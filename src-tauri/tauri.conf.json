@@ -10,7 +10,6 @@
     "frontendDist": "../build"
   },
   "app": {
-    "macosPrivateApi": true,
     "windows": [],
     "security": {
       "csp": null
