@@ -109,7 +109,7 @@ pub fn toggle_tray_popup<R: Runtime>(app: &tauri::AppHandle<R>) {
         let _ = popup.show();
         let _ = popup.set_focus();
     } else {
-        if let Ok(popup) = WebviewWindowBuilder::new(
+        let _builder = WebviewWindowBuilder::new(
             app,
             "tray-popup",
             WebviewUrl::App("tray".into()),
@@ -117,14 +117,17 @@ pub fn toggle_tray_popup<R: Runtime>(app: &tauri::AppHandle<R>) {
         .title("")
         .inner_size(330.0, 225.0)
         .decorations(false)
-        .transparent(true)
         .skip_taskbar(true)
         .always_on_top(true)
         .resizable(true)
         .min_inner_size(275.0, 225.0)
         .max_inner_size(800.0, 600.0)
-        .visible(false)
-        .build()
+        .visible(false);
+
+        #[cfg(not(target_os = "macos"))]
+        let _builder = _builder.transparent(true);
+
+        if let Ok(popup) = _builder.build()
         {
             if let Some((x, y)) = load_popup_pos(app) {
                 let _ = popup.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
