@@ -53,7 +53,7 @@ pub fn discord_song_link_get<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
     discord_song_link_path(app)
         .and_then(|p| std::fs::read_to_string(p).ok())
         .map(|s| s.trim() == "true")
-        .unwrap_or(false)
+        .unwrap_or(true)
 }
 
 pub fn discord_song_link_set<R: Runtime>(app: &tauri::AppHandle<R>, enabled: bool) {

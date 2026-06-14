@@ -39,9 +39,9 @@
   let showVolume  = $state(false);
   let showConfig      = $state(false);
   let discordEnabled  = $state(true);
-  let discordSongLink  = $state(false);
-  let discordBarStyle  = $state(0); // 0=off 1=━╌ 2=█░ 3=▰▱
-  let queueThumbs     = $state(false);
+  let discordSongLink  = $state(true);
+  let discordBarStyle  = $state(0); // 0=off 1=▰▱ 2=▬▭ 3=●○ 4=■□
+  let queueThumbs     = $state(true);
   let autostart       = $state(false);
   let colorMode    = $state("dynamic"); // "dynamic" | "fixed"
   let fixedTheme   = $state(0);         // index into THEMES
@@ -222,7 +222,7 @@
         bgBase = cfg.bgBase || "art";
         bgViz  = cfg.bgViz  || "none";
       }
-      queueThumbs = cfg.queueThumbs ?? false;
+      queueThumbs = cfg.queueThumbs ?? true;
     } catch {}
   }
 
