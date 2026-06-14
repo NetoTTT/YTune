@@ -5,6 +5,46 @@ use tauri::{Emitter, Manager};
 
 pub const DISCORD_CLIENT_ID: &str = "1513965769199980634";
 
+// Clamp a string to Discord's 2–128 char requirement, truncating with ellipsis if needed.
+fn discord_field(s: &str, fallback: &str) -> String {
+    let s = s.trim();
+    let s = if s.chars().count() > 128 {
+        let mut t: String = s.chars().take(127).collect();
+        t.push('…');
+        t
+    } else {
+        s.to_string()
+    };
+    if s.chars().count() < 2 { fallback.to_string() } else { s }
+}
+
+fn progress_bar(current: f64, total: f64, style: u8) -> String {
+    let (filled, empty) = match style {
+        1 => ('▰', '▱'),
+        2 => ('▬', '▭'),
+        3 => ('●', '○'),
+        4 => ('■', '□'),
+        _ => ('▰', '▱'),
+    };
+    let pct = if total > 0.0 { (current / total).clamp(0.0, 1.0) } else { 0.0 };
+    const W: usize = 15;
+    let dot = ((pct * W as f64).round() as usize).min(W - 1);
+    let bar: String = (0..W).map(|i| {
+        if i < dot { filled } else if i == dot { '●' } else { empty }
+    }).collect();
+    let fmt = |s: f64| format!("{}:{:02}", s as u64 / 60, s as u64 % 60);
+    format!("{} {} {}", fmt(current), bar, fmt(total))
+}
+
+// Strips 4-digit year segments (e.g. "Piano Glow • La Foule • 2024" → "Piano Glow • La Foule")
+fn strip_year(s: &str) -> String {
+    let parts: Vec<&str> = s.split('•')
+        .map(|p| p.trim())
+        .filter(|p| !p.is_empty() && !p.chars().all(|c| c.is_ascii_digit()))
+        .collect();
+    parts.join(" • ")
+}
+
 // Removes view/like count segments from YTM's subtitle field (e.g. "803 mil visualizações")
 fn clean_artist(raw: &str) -> String {
     const STAT_KEYWORDS: &[&str] = &["visualiza", "marca", "gostei", "views", "likes"];
@@ -34,6 +74,10 @@ pub fn start_discord_thread(handle: tauri::AppHandle) {
                     println!("[discord] connected");
                     if let Some(state) = handle.try_state::<DiscordState>() {
                         *state.0.lock().unwrap() = Some(client);
+                        // Force immediate resend on reconnect so Discord shows correct state
+                        if let Some(ts) = handle.try_state::<crate::DiscordTrackState>() {
+                            ts.0.lock().unwrap().2 = 0;
+                        }
                         loop {
                             std::thread::sleep(std::time::Duration::from_secs(5));
                             let gone = handle.try_state::<DiscordState>()
@@ -62,7 +106,12 @@ pub fn handle_player_state(app: &tauri::AppHandle, payload: &str) {
     let liked        = state["liked"].as_bool().unwrap_or(false);
     let current_time = state["currentTime"].as_f64().unwrap_or(0.0);
     let duration     = state["duration"].as_f64().unwrap_or(0.0);
+    let track_url    = state["trackUrl"].as_str().unwrap_or("").to_string();
     let thumbnail    = state["thumbnail"].as_str().unwrap_or("").to_string();
+    let thumbnail_discord = state["thumbnailDiscord"].as_str()
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&thumbnail)
+        .to_string();
 
     let palette_str = match (state["paletteH"].as_array(), state["paletteS"].as_array()) {
         (Some(hs), Some(ss)) => format!("{:?}/{:?}", hs, ss),
@@ -78,28 +127,31 @@ pub fn handle_player_state(app: &tauri::AppHandle, payload: &str) {
     // Forward to tray popup
     let _ = app.emit("player_state_changed", &state);
 
-    // Rate-limited Discord update: only when title/playing changes, or every 15s
+    // Rate-limited Discord update: only when title/playing changes, or every 15s (5s with progress bar)
     let now_unix = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs() as i64;
 
+    let bar_style = crate::tray::discord_bar_style_get(app);
+    let stale_secs: i64 = if bar_style > 0 { 5 } else { 15 };
+
     let should_update = if let Some(ts) = app.try_state::<DiscordTrackState>() {
         let mut t = ts.0.lock().unwrap();
         let song_changed      = t.0 != title;
         let play_changed      = t.3 != playing;
-        let thumbnail_changed = t.4 != thumbnail && !thumbnail.is_empty();
+        let thumbnail_changed = t.4 != thumbnail_discord && !thumbnail_discord.is_empty();
         let liked_changed     = t.5 != liked;
-        let stale             = now_unix - t.2 >= 15;
+        let stale             = now_unix - t.2 >= stale_secs;
 
         if song_changed {
             // Use now_unix as song_start to avoid stale currentTime from the previous track
-            *t = (title.clone(), now_unix, now_unix, playing, thumbnail.clone(), liked);
+            *t = (title.clone(), now_unix, now_unix, playing, thumbnail_discord.clone(), liked);
             true
         } else if play_changed || thumbnail_changed || liked_changed || stale {
             t.2 = now_unix;
             t.3 = playing;
-            t.4 = thumbnail.clone();
+            t.4 = thumbnail_discord.clone();
             t.5 = liked;
             true
         } else {
@@ -119,32 +171,73 @@ pub fn handle_player_state(app: &tauri::AppHandle, payload: &str) {
         if let Some(discord) = app.try_state::<DiscordState>() {
             let mut guard = discord.0.lock().unwrap();
             if let Some(client) = guard.as_mut() {
-                let status_line = match (playing, liked) {
-                    (false, true)  => "❤️ Liked · Paused",
-                    (false, false) => "⏸ Paused",
-                    (true,  true)  => "❤️ Liked",
-                    (true,  false) => "",
-                };
-
-                let assets = if thumbnail.starts_with("https://") {
-                    println!("[discord] thumb url: {}", &thumbnail[..thumbnail.len().min(80)]);
-                    let a = activity::Assets::new().large_image(&thumbnail);
-                    if status_line.is_empty() { a } else { a.large_text(status_line) }
+                let (details, state, status_line) = if bar_style > 0 && playing {
+                    let artist_clean = strip_year(&artist);
+                    let bar = progress_bar(current_time, duration, bar_style);
+                    let sl = if liked {
+                        if artist_clean.is_empty() { "❤️ Liked".to_string() }
+                        else { format!("{} · ❤️ Liked", artist_clean) }
+                    } else {
+                        artist_clean
+                    };
+                    (discord_field(&title, "♪"), discord_field(&bar, "…"), sl)
                 } else {
-                    println!("[discord] no https thumb, using fallback. thumb={:?}", &thumbnail[..thumbnail.len().min(30)]);
-                    let a = activity::Assets::new().large_image("ytmusic");
-                    if status_line.is_empty() { a } else { a.large_text(status_line) }
+                    let sl = match (playing, liked) {
+                        (false, true)  => "❤️ Liked · Paused".to_string(),
+                        (false, false) => "⏸ Paused".to_string(),
+                        (true,  true)  => "❤️ Liked".to_string(),
+                        (true,  false) => String::new(),
+                    };
+                    (discord_field(&title, "♪"), discord_field(&artist, "Unknown artist"), sl)
                 };
 
+                let assets = if thumbnail_discord.starts_with("https://") {
+                    println!("[discord] thumb url: {}", &thumbnail_discord[..thumbnail_discord.len().min(80)]);
+                    let a = activity::Assets::new().large_image(&thumbnail_discord);
+                    if status_line.is_empty() { a } else { a.large_text(&status_line) }
+                } else {
+                    println!("[discord] no https thumb, using fallback. thumb={:?}", &thumbnail_discord[..thumbnail_discord.len().min(30)]);
+                    let a = activity::Assets::new().large_image("ytmusic");
+                    if status_line.is_empty() { a } else { a.large_text(&status_line) }
+                };
                 let mut act = activity::Activity::new()
                     .activity_type(activity::ActivityType::Listening)
                     .status_display_type(activity::StatusDisplayType::Details)
-                    .details(&title)
-                    .state(&artist)
+                    .details(&details)
+                    .state(&state)
                     .assets(assets);
                 if playing {
                     act = act.timestamps(activity::Timestamps::new().start(start_ts));
                 }
+
+                // Build buttons (Discord allows max 2)
+                let listen_url = app.try_state::<crate::RoomState>().and_then(|rs| {
+                    let info = rs.0.lock().unwrap();
+                    if info.listen_with_me && info.role.as_deref() == Some("host") {
+                        info.room_id.as_ref().map(|id| {
+                            format!("https://ytune.asktome.com.br/listen?room={id}")
+                        })
+                    } else { None }
+                });
+                let song_link_enabled = crate::tray::discord_song_link_get(app);
+                let song_url = if song_link_enabled && track_url.starts_with("https://") {
+                    Some(track_url.clone())
+                } else {
+                    None
+                };
+                println!("[discord] song_link_enabled={} track_url={:?} song_url={:?}",
+                    song_link_enabled, &track_url[..track_url.len().min(60)], song_url.as_deref().map(|u| &u[..u.len().min(60)]));
+                let mut buttons: Vec<activity::Button> = Vec::new();
+                if let Some(ref url) = listen_url {
+                    buttons.push(activity::Button::new("Listen With Me", url));
+                }
+                if let Some(ref url) = song_url {
+                    buttons.push(activity::Button::new("Open in YouTube Music", url));
+                }
+                if !buttons.is_empty() {
+                    act = act.buttons(buttons);
+                }
+
                 let result = client.set_activity(act);
                 match result {
                     Ok(_)  => println!("[discord] set_activity ok title={:?} playing={} liked={}", title, playing, liked),

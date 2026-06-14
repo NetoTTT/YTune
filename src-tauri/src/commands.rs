@@ -1,6 +1,10 @@
 use tauri::{Emitter, Runtime, Manager};
 use discord_rich_presence::DiscordIpc;
-use crate::tray::{monitor_at, discord_enabled_get, discord_enabled_set};
+use crate::tray::{monitor_at, discord_enabled_get, discord_enabled_set,
+    discord_song_link_get as tray_song_link_get,
+    discord_song_link_set as tray_song_link_set,
+    discord_bar_style_get as tray_bar_style_get,
+    discord_bar_style_set as tray_bar_style_set};
 
 #[tauri::command]
 pub fn discord_get<R: Runtime>(app: tauri::AppHandle<R>) -> bool {
@@ -22,6 +26,33 @@ pub fn discord_set<R: Runtime>(app: tauri::AppHandle<R>, enabled: bool) {
         let _ = main.eval(&format!("window.__ytune__?.setDiscordState?.({})", enabled));
     }
     let _ = app.emit("ytune-discord-state", enabled);
+}
+
+#[tauri::command]
+pub fn discord_song_link_get<R: Runtime>(app: tauri::AppHandle<R>) -> bool {
+    tray_song_link_get(&app)
+}
+
+#[tauri::command]
+pub fn discord_song_link_set<R: Runtime>(app: tauri::AppHandle<R>, enabled: bool) {
+    tray_song_link_set(&app, enabled);
+    // Force Discord to re-render on the next poll cycle
+    if let Some(ts) = app.try_state::<crate::DiscordTrackState>() {
+        ts.0.lock().unwrap().2 = 0;
+    }
+}
+
+#[tauri::command]
+pub fn discord_bar_style_get<R: Runtime>(app: tauri::AppHandle<R>) -> u8 {
+    tray_bar_style_get(&app)
+}
+
+#[tauri::command]
+pub fn discord_bar_style_set<R: Runtime>(app: tauri::AppHandle<R>, style: u8) {
+    tray_bar_style_set(&app, style);
+    if let Some(ts) = app.try_state::<crate::DiscordTrackState>() {
+        ts.0.lock().unwrap().2 = 0;
+    }
 }
 
 #[tauri::command]
@@ -62,46 +93,80 @@ pub fn player_control<R: Runtime>(app: tauri::AppHandle<R>, action: String) {
     }
 }
 
-#[tauri::command]
-pub fn resize_popup<R: Runtime>(app: tauri::AppHandle<R>, height: f64) {
-    let Some(popup) = app.get_webview_window("tray-popup") else { return };
-    let Ok(cur_size) = popup.inner_size() else { return };
-    let Ok(pos)      = popup.outer_position() else { return };
+fn animate_popup(
+    popup: tauri::WebviewWindow<impl Runtime>,
+    start_w: i32, start_h: i32,
+    target_w: i32, target_h: i32,
+    start_x: i32, bottom: i32,
+    mp_x: i32, mp_y: i32, ms_w: i32, ms_h: i32,
+    margin: i32,
+) {
+    std::thread::spawn(move || {
+        const DURATION_MS: f64 = 90.0;
+        let start = std::time::Instant::now();
+        loop {
+            let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+            let t = (elapsed / DURATION_MS).min(1.0);
+            let e = 1.0 - (1.0 - t).powi(3); // ease-out cubic
+            let w = (start_w as f64 + (target_w - start_w) as f64 * e).round() as i32;
+            let h = (start_h as f64 + (target_h - start_h) as f64 * e).round() as i32;
+            let x = start_x.clamp(mp_x + margin, mp_x + ms_w - w - margin);
+            let y = (bottom - h).clamp(mp_y + margin, mp_y + ms_h - h - margin);
+            let _ = popup.set_size(tauri::Size::Physical(tauri::PhysicalSize {
+                width: w as u32, height: h as u32,
+            }));
+            let _ = popup.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
+            if t >= 1.0 { break; }
+            std::thread::sleep(std::time::Duration::from_millis(8));
+        }
+    });
+}
 
-    // Find the monitor the popup is actually on using physical coords
+#[tauri::command]
+pub fn set_popup_size<R: Runtime>(app: tauri::AppHandle<R>, width: f64, height: f64) {
+    let Some(popup)   = app.get_webview_window("tray-popup") else { return };
+    let Ok(cur_size)  = popup.inner_size()                   else { return };
+    let Ok(pos)       = popup.outer_position()               else { return };
     let cx = pos.x + cur_size.width  as i32 / 2;
     let cy = pos.y + cur_size.height as i32 / 2;
     let Some(monitor) = monitor_at(&app, cx, cy) else { return };
+    let scale  = monitor.scale_factor();
+    let margin = (8.0 * scale) as i32;
+    let mp_x   = monitor.position().x;
+    let mp_y   = monitor.position().y;
+    let ms_w   = monitor.size().width  as i32;
+    let ms_h   = monitor.size().height as i32;
+    let target_w = (width  * scale).round() as i32;
+    let target_h = (height * scale).round() as i32;
+    let bottom   = pos.y + cur_size.height as i32;
+    animate_popup(popup,
+        cur_size.width as i32, cur_size.height as i32,
+        target_w, target_h,
+        pos.x, bottom, mp_x, mp_y, ms_w, ms_h, margin,
+    );
+}
 
+#[tauri::command]
+pub fn resize_popup<R: Runtime>(app: tauri::AppHandle<R>, height: f64) {
+    let Some(popup)   = app.get_webview_window("tray-popup") else { return };
+    let Ok(cur_size)  = popup.inner_size()                   else { return };
+    let Ok(pos)       = popup.outer_position()               else { return };
+    let cx = pos.x + cur_size.width  as i32 / 2;
+    let cy = pos.y + cur_size.height as i32 / 2;
+    let Some(monitor) = monitor_at(&app, cx, cy) else { return };
     let scale    = monitor.scale_factor();
     let margin   = (8.0 * scale) as i32;
-    let w_phys   = (340.0 * scale).round() as i32;
-    let start_h  = cur_size.height as i32;
-    let target_h = (height * scale).round() as i32;
-    let bottom   = pos.y + start_h;
     let mp_x     = monitor.position().x;
     let mp_y     = monitor.position().y;
-    let ms_w     = monitor.size().width as i32;
+    let ms_w     = monitor.size().width  as i32;
     let ms_h     = monitor.size().height as i32;
-    let target_x = pos.x.clamp(mp_x + margin, mp_x + ms_w - w_phys - margin);
-
-    std::thread::spawn(move || {
-        const STEPS: u32 = 12;
-        const STEP_MS: u64 = 12;
-        for i in 1..=STEPS {
-            let t     = i as f64 / STEPS as f64;
-            let eased = 1.0 - (1.0 - t).powi(3);
-            let h     = (start_h as f64 + (target_h - start_h) as f64 * eased).round() as i32;
-            let y     = (bottom - h).clamp(mp_y + margin, mp_y + ms_h - h - margin);
-            let _ = popup.set_size(tauri::Size::Physical(tauri::PhysicalSize {
-                width: w_phys as u32, height: h as u32,
-            }));
-            let _ = popup.set_position(tauri::Position::Physical(tauri::PhysicalPosition {
-                x: target_x, y,
-            }));
-            std::thread::sleep(std::time::Duration::from_millis(STEP_MS));
-        }
-    });
+    let target_h = (height * scale).round() as i32;
+    let bottom   = pos.y + cur_size.height as i32;
+    animate_popup(popup,
+        cur_size.width as i32, cur_size.height as i32,
+        cur_size.width as i32, target_h,
+        pos.x, bottom, mp_x, mp_y, ms_w, ms_h, margin,
+    );
 }
 
 #[tauri::command]
@@ -122,4 +187,57 @@ pub fn player_volume<R: Runtime>(app: tauri::AppHandle<R>, volume: f64) {
 pub fn get_auth_token<R: Runtime>(app: tauri::AppHandle<R>) -> Option<String> {
     app.try_state::<crate::AuthTokenState>()
         .and_then(|s| s.0.lock().ok()?.clone().into())
+}
+
+#[tauri::command]
+pub fn read_clipboard() -> String {
+    arboard::Clipboard::new().ok()
+        .and_then(|mut c| c.get_text().ok())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn listen_with_me_set<R: Runtime>(app: tauri::AppHandle<R>, enabled: bool) {
+    if let Some(rs) = app.try_state::<crate::RoomState>() {
+        rs.0.lock().unwrap().listen_with_me = enabled;
+    }
+}
+
+#[tauri::command]
+pub fn get_pending_join_room<R: Runtime>(app: tauri::AppHandle<R>) -> Option<String> {
+    app.try_state::<crate::RoomState>().and_then(|rs| {
+        rs.0.lock().unwrap().pending_join.take()
+    })
+}
+
+#[tauri::command]
+pub fn autostart_get<R: Runtime>(app: tauri::AppHandle<R>) -> bool {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+pub fn autostart_set<R: Runtime>(app: tauri::AppHandle<R>, enabled: bool) {
+    use tauri_plugin_autostart::ManagerExt;
+    // Mark as explicitly configured so first-launch logic never overrides
+    if let Ok(flag) = app.path().app_config_dir().map(|d| d.join("autostart_configured")) {
+        let _ = std::fs::create_dir_all(flag.parent().unwrap_or(&flag));
+        let _ = std::fs::write(&flag, b"1");
+    }
+    if enabled { let _ = app.autolaunch().enable(); }
+    else        { let _ = app.autolaunch().disable(); }
+}
+
+#[tauri::command]
+pub fn navigate_ytm<R: Runtime>(app: tauri::AppHandle<R>, url: String) -> Result<(), String> {
+    let url = url.trim().to_string();
+    if !url.contains("music.youtube.com") {
+        return Err("Not a YouTube Music URL".into());
+    }
+    if let Some(main) = app.get_webview_window("main") {
+        let parsed = tauri::Url::parse(&url).map_err(|e| e.to_string())?;
+        let _ = app.emit("ytune-navigating", ());
+        let _ = main.navigate(parsed);
+    }
+    Ok(())
 }

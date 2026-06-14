@@ -45,6 +45,42 @@ pub fn discord_enabled_set<R: Runtime>(app: &tauri::AppHandle<R>, enabled: bool)
     }
 }
 
+fn discord_song_link_path<R: Runtime>(app: &tauri::AppHandle<R>) -> Option<std::path::PathBuf> {
+    app.path().app_data_dir().ok().map(|d| d.join("discord_song_link"))
+}
+
+pub fn discord_song_link_get<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
+    discord_song_link_path(app)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .map(|s| s.trim() == "true")
+        .unwrap_or(true)
+}
+
+pub fn discord_song_link_set<R: Runtime>(app: &tauri::AppHandle<R>, enabled: bool) {
+    if let Some(path) = discord_song_link_path(app) {
+        if let Some(parent) = path.parent() { let _ = std::fs::create_dir_all(parent); }
+        let _ = std::fs::write(path, if enabled { "true" } else { "false" });
+    }
+}
+
+fn discord_bar_style_path<R: Runtime>(app: &tauri::AppHandle<R>) -> Option<std::path::PathBuf> {
+    app.path().app_data_dir().ok().map(|d| d.join("discord_bar_style"))
+}
+
+pub fn discord_bar_style_get<R: Runtime>(app: &tauri::AppHandle<R>) -> u8 {
+    discord_bar_style_path(app)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| s.trim().parse::<u8>().ok())
+        .unwrap_or(0)
+}
+
+pub fn discord_bar_style_set<R: Runtime>(app: &tauri::AppHandle<R>, style: u8) {
+    if let Some(path) = discord_bar_style_path(app) {
+        if let Some(parent) = path.parent() { let _ = std::fs::create_dir_all(parent); }
+        let _ = std::fs::write(path, style.to_string());
+    }
+}
+
 fn save_popup_pos<R: Runtime>(app: &tauri::AppHandle<R>, popup: &tauri::WebviewWindow<R>) {
     let Ok(pos) = popup.outer_position() else { return };
     // Save physical pixels — unambiguous across monitors and DPI settings
@@ -79,19 +115,21 @@ pub fn toggle_tray_popup<R: Runtime>(app: &tauri::AppHandle<R>) {
             WebviewUrl::App("tray".into()),
         )
         .title("")
-        .inner_size(340.0, 205.0)
+        .inner_size(330.0, 225.0)
         .decorations(false)
         .transparent(true)
         .skip_taskbar(true)
         .always_on_top(true)
-        .resizable(false)
+        .resizable(true)
+        .min_inner_size(275.0, 225.0)
+        .max_inner_size(800.0, 600.0)
         .visible(false)
         .build()
         {
             if let Some((x, y)) = load_popup_pos(app) {
                 let _ = popup.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
             } else {
-                position_popup(app, &popup, 205.0);
+                position_popup(app, &popup, 225.0);
             }
             let _ = popup.show();
             let _ = popup.set_focus();
