@@ -39,7 +39,8 @@
   let showVolume  = $state(false);
   let showConfig      = $state(false);
   let discordEnabled  = $state(true);
-  let discordSongLink = $state(false);
+  let discordSongLink  = $state(false);
+  let discordBarStyle  = $state(0); // 0=off 1=━╌ 2=█░ 3=▰▱
   let queueThumbs     = $state(false);
   let autostart       = $state(false);
   let colorMode    = $state("dynamic"); // "dynamic" | "fixed"
@@ -410,6 +411,7 @@
     loadConfig();
     discordEnabled  = await invoke("discord_get").catch(() => true);
     discordSongLink = await invoke("discord_song_link_get").catch(() => false);
+    discordBarStyle = await invoke("discord_bar_style_get").catch(() => 0);
     autostart       = await invoke("autostart_get").catch(() => false);
     const initH = colorMode === "fixed" ? THEMES[fixedTheme].h : 280;
     const initS = colorMode === "fixed" ? THEMES[fixedTheme].s : 65;
@@ -1167,6 +1169,16 @@
         </div>
       </div>
       <div class="cfg-section">
+        <p class="cfg-label">Progress bar in presence</p>
+        <div class="mode-row mode-row-wrap">
+          <button class="mode-btn" class:mode-active={discordBarStyle === 0} onclick={() => { discordBarStyle = 0; invoke('discord_bar_style_set', { style: 0 }); }}>Off</button>
+          <button class="mode-btn" class:mode-active={discordBarStyle === 1} onclick={() => { discordBarStyle = 1; invoke('discord_bar_style_set', { style: 1 }); }}>▰▱</button>
+          <button class="mode-btn" class:mode-active={discordBarStyle === 2} onclick={() => { discordBarStyle = 2; invoke('discord_bar_style_set', { style: 2 }); }}>▬▭</button>
+          <button class="mode-btn" class:mode-active={discordBarStyle === 3} onclick={() => { discordBarStyle = 3; invoke('discord_bar_style_set', { style: 3 }); }}>●○</button>
+          <button class="mode-btn" class:mode-active={discordBarStyle === 4} onclick={() => { discordBarStyle = 4; invoke('discord_bar_style_set', { style: 4 }); }}>■□</button>
+        </div>
+      </div>
+      <div class="cfg-section">
         <p class="cfg-label">Queue thumbnails</p>
         <div class="mode-row">
           <button class="mode-btn" class:mode-active={queueThumbs}  onclick={() => { queueThumbs = true;  saveConfig(); }}>On</button>
@@ -1779,6 +1791,8 @@
   }
 
   .mode-row { display: flex; gap: 6px; }
+  .mode-row-wrap { flex-wrap: wrap; }
+  .mode-row-wrap .mode-btn { flex: 1 1 60px; }
   .mode-btn {
     flex: 1; padding: 8px 2px;
     border-radius: 9px; border: 1px solid rgba(255,255,255,0.1);

@@ -63,6 +63,24 @@ pub fn discord_song_link_set<R: Runtime>(app: &tauri::AppHandle<R>, enabled: boo
     }
 }
 
+fn discord_bar_style_path<R: Runtime>(app: &tauri::AppHandle<R>) -> Option<std::path::PathBuf> {
+    app.path().app_data_dir().ok().map(|d| d.join("discord_bar_style"))
+}
+
+pub fn discord_bar_style_get<R: Runtime>(app: &tauri::AppHandle<R>) -> u8 {
+    discord_bar_style_path(app)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| s.trim().parse::<u8>().ok())
+        .unwrap_or(0)
+}
+
+pub fn discord_bar_style_set<R: Runtime>(app: &tauri::AppHandle<R>, style: u8) {
+    if let Some(path) = discord_bar_style_path(app) {
+        if let Some(parent) = path.parent() { let _ = std::fs::create_dir_all(parent); }
+        let _ = std::fs::write(path, style.to_string());
+    }
+}
+
 fn save_popup_pos<R: Runtime>(app: &tauri::AppHandle<R>, popup: &tauri::WebviewWindow<R>) {
     let Ok(pos) = popup.outer_position() else { return };
     // Save physical pixels — unambiguous across monitors and DPI settings
