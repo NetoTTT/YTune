@@ -19,6 +19,8 @@ jobs:
             args: '--target aarch64-apple-darwin'
           - platform: macos-latest
             args: '--target x86_64-apple-darwin'
+          - platform: ubuntu-22.04
+            args: ''
 
     runs-on: ${{ matrix.platform }}
 
@@ -35,6 +37,12 @@ jobs:
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
 
+      - name: Install Linux dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libayatana-appindicator3-dev
+
       - name: Install frontend dependencies
         run: npm install
 
@@ -48,8 +56,41 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: ytune ${{ github.ref_name }}
           releaseBody: |
-            ## Novidades
-            Veja os assets abaixo para baixar e instalar esta versão.
+            ## What's new in 0.3.0
+
+            ### Discord Rich Presence
+            - Progress bar in presence with 4 selectable styles (▰▱ ▬▭ ●○ ■□)
+            - "Open in YouTube Music" song link button (enabled by default)
+            - Artist and year shown in thumbnail tooltip when bar mode is active
+            - Fixed thumbnail lagging behind current track
+            - Fixed activity always showing fallback image
+            - Improved thumbnail resolution
+
+            ### Auto-Update
+            - In-app update notifications via bell panel
+            - Install updates directly from the tray popup
+
+            ### Tray Popup & UI
+            - Adaptive resizable popup with persistent size and hero layout
+            - Queue panel with optional thumbnails (up to 13 items)
+            - Frosted glass config panel with custom scrollbar
+            - URL navigation with clipboard detection
+            - Smooth animations and panel transitions
+            - Queue thumbnails and song link enabled by default
+
+            ### System
+            - Deep link support (`ytune://` scheme)
+            - Start with system (autostart)
+
+            ---
+
+            > ⚠️ **Listen With Me (Room Sync) — Beta**
+            > Real-time room sync is included but is still in early development.
+            > It may contain bugs and is not yet stable. Use with caution.
+
+            ---
+
+            See assets below to download and install.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
