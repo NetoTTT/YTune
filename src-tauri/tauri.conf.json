@@ -18,7 +18,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "RWT5miEuQqmnp2qphWhXcLaAtgD772Dh9RzXHxMcLnKVDQ8eQ1PKRMiz",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMzRUU0RDYwNTM2MTRCODQKUldTRVMyRlRZRTN1dythaTlaVnZlNkRnajRJUDVTczhocS95Ti9SQ2ExY1FpL1lidlRrbVR3Z0MK",
       "endpoints": [
         "https://github.com/NetoTTT/YTune/releases/latest/download/latest.json"
       ]
