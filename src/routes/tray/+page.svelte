@@ -1776,6 +1776,9 @@
     gap: 18px;
     padding: 10px 12px 8px;
     flex: 1;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,0.15) transparent;
     animation: panel-enter 80ms ease-out both;
     background: rgba(10, 10, 12, 0.78);
     backdrop-filter: blur(18px);
@@ -1783,6 +1786,13 @@
     border-radius: 10px;
     margin: 0 -3px -2px;
   }
+  .config-panel::-webkit-scrollbar { width: 4px; }
+  .config-panel::-webkit-scrollbar-track { background: transparent; }
+  .config-panel::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,0.15);
+    border-radius: 4px;
+  }
+  .config-panel::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.28); }
   .cfg-section { display: flex; flex-direction: column; gap: 8px; }
   .cfg-label {
     font-size: 10px; font-weight: 700;
