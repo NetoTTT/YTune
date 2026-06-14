@@ -40,6 +40,9 @@
       "icons/icon.ico"
     ],
     "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      },
       "deb": {
         "depends": ["libayatana-appindicator3-1 | libappindicator3-1", "libwebkit2gtk-4.1-0"]
       }
