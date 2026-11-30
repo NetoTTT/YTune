@@ -50,7 +50,7 @@ npm run tauri dev
 
 ## Discord Rich Presence
 
-To enable Discord Rich Presence, create an application at the [Discord Developer Portal](https://discord.com/developers/applications), copy the Client ID, and replace `YOUR_CLIENT_ID_HERE` in `src-tauri/src/lib.rs`.
+Works out of the box when the Discord desktop app is running. To use your own Discord application, replace `DISCORD_CLIENT_ID` in `src-tauri/src/discord.rs`.
 
 ## Tech stack
 
@@ -60,6 +60,10 @@ To enable Discord Rich Presence, create an application at the [Discord Developer
 | Frontend | Svelte 5 + SvelteKit |
 | Bundler | Vite |
 | Discord RPC | discord-rich-presence |
+
+## License
+
+[GPL-3.0](LICENSE)
 
 ## Credits
 

@@ -1343,32 +1343,6 @@ pub const INJECT_JS: &str = r##"
             window.__ytune__._refreshAllAccountUI();
     };
 
-    window.__ytune__.setRoomStatus = function(data) {
-        let bar = document.getElementById('ytune-room-bar');
-        if (!data || !data.roomId) {
-            if (bar) bar.remove();
-            return;
-        }
-        if (!bar) {
-            bar = document.createElement('div');
-            bar.id = 'ytune-room-bar';
-            bar.style.cssText = [
-                'position:fixed','bottom:76px','left:50%','transform:translateX(-50%)',
-                'background:rgba(0,0,0,0.75)','backdrop-filter:blur(8px)',
-                'border:1px solid rgba(255,255,255,0.12)','border-radius:20px',
-                'padding:5px 14px','display:flex','align-items:center','gap:8px',
-                'font-size:12px','color:#fff','z-index:9999','pointer-events:auto',
-                'font-family:sans-serif','cursor:default',
-            ].join(';');
-            document.body.appendChild(bar);
-        }
-        const icon    = data.role === 'host' ? '\u{1F4E1}' : '\u{1F3B5}';
-        const label   = data.role === 'host' ? 'Anfi\u{00E3}o' : 'Ouvindo junto';
-        const members = data.memberCount > 0 ? ' \u{00B7} ' + data.memberCount + ' ouvindo' : '';
-        bar.innerHTML = icon + ' <strong>' + data.roomId + '</strong>'
-            + ' <span style="opacity:.6">' + label + members + '</span>';
-    };
-
     function waitForHeaderButtons() {
         if (document.querySelector('#right-content ytmusic-settings-button')) {
             injectHeaderButtons();

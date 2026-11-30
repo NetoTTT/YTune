@@ -66,46 +66,9 @@
   let unlisten;
   let unlistenViz;
   let unlistenNav;
-  let unlistenJoinRoom;
   let updateAvailable   = $state(null); // { version, update } or null
   let updateInstalling  = $state(false);
   let unlistenInstall;
-
-  // ── Sync rooms ────────────────────────────────────────────────────
-  const BACKEND_WS = 'wss://ytune.asktome.com.br/ws';
-  let roomId           = $state(null);
-  let roomRole         = $state(null);   // 'host' | 'member' | null
-  let listenWithMe     = $state(false);  // host-only toggle for Discord button
-  let memberCount      = $state(0);
-  let participants     = $state([]);     // [{role, username, avatarUrl}]
-  let showRoomInput    = $state(false);
-  let roomInputId      = $state('');
-  let trackUrl         = $state('');
-  let ws               = null;
-  let wsReconnectTimer = null;
-  let pendingJoinRoomId = null; // room ID from deep link, joined when WS is ready
-  let pendingSeekPos      = null;
-  let _pendingStartedAtMs = null; // wall clock anchor for fresh seek when player loads
-  let _lastPlayingSync    = null;
-  let _playPauseAt        = 0;    // epoch ms of last play/pause toggle — debounce
-  let _syncedToVideoId    = null;
-  let _lastSentUrl        = '';
-  let _lastSentPlaying    = null;
-  let _lastSentPosition   = 0;
-  const SYNC_DRIFT_MAX    = 8;
-  const PLAY_PAUSE_GAP    = 1500; // ms — ignore play/pause messages within this window after toggling
-
-  function extractVideoId(url) {
-    try { const m = url.match(/[?&]v=([^&]+)/); return m ? m[1] : url; } catch { return url; }
-  }
-
-  function applyRoomMsg(msg) {
-    roomId       = msg.roomId;
-    roomRole     = msg.role;
-    memberCount  = msg.memberCount ?? 0;
-    participants = msg.participants ?? [];
-    emit('ytune-room-status', msg);
-  }
 
   // ── Visualizer canvas ─────────────────────────────────────────────
   let vizCanvas = null; // set in onMount via querySelector — bind:this unreliable in runes mode
@@ -426,30 +389,8 @@
     });
     checkClipboard();
     checkForUpdate();
-    invoke('get_auth_token').then(t => {
-      console.log('[ytune-room] auth token:', t ? 'present' : 'null');
-      if (t) connectWs(t); else wsStatus = 'no-token';
-    }).catch(() => { wsStatus = 'no-token'; });
-    // Also connect when token is restored from YTM localStorage (app restart case)
-    listen('ytune-auth-ready', (e) => {
-      const t = e.payload;
-      if (t) connectWs(t);
-    });
-    // Pick up room ID from deep link that arrived before frontend was ready (cold start)
-    invoke('get_pending_join_room').then(id => {
-      if (id) pendingJoinRoomId = id;
-    });
     if (bgViz === "cava" || bgViz === "spectrum") startViz();
     unlistenInstall = await listen("ytune-install-update", () => installUpdate());
-    unlistenJoinRoom = await listen("ytune-join-room", (e) => {
-      const id = typeof e.payload === 'string' ? e.payload.trim().toUpperCase() : '';
-      if (id.length !== 6) return;
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'join_room', roomId: id }));
-      } else {
-        pendingJoinRoomId = id; // will be sent in ws.onopen
-      }
-    });
     unlistenNav = await listen("ytune-navigating", () => {
       queue = [];
       showQueue = false;
@@ -516,23 +457,10 @@
       title     = newTitle;
       artist    = p.artist    || "";
       thumbnail = p.thumbnail || "";
-      if (p.trackUrl) trackUrl = p.trackUrl;
       // Use data URI when available; clears on song change, repopulates ~1s later
       if (songChanged) thumbnailData = "";
       if (p.thumbnailData) thumbnailData = p.thumbnailData;
       playing   = p.playing;
-      // Sync room: consume pending seek once player has loaded the new song (duration > 0 = metadata ready)
-      if (pendingSeekPos !== null && p.duration > 0) {
-        // Recompute position from wall clock to correct for navigation delay
-        const pos = _pendingStartedAtMs !== null
-          ? Math.max(0, (Date.now() - _pendingStartedAtMs) / 1000)
-          : pendingSeekPos;
-        pendingSeekPos = null;
-        _pendingStartedAtMs = null;
-        console.log('[ytune-room] player ready after nav, seeking to', pos.toFixed(1));
-        setTimeout(() => invoke('player_seek', { position: pos }).catch(() => {}), 300);
-      }
-      wsSendState();
       if (!isVolAdjusting) volume = p.volume ?? volume;
       if (!songChanged) duration = newDur;
       shuffled   = p.shuffled   ?? false;
@@ -551,9 +479,6 @@
     unlistenViz?.();
     unlistenInstall?.();
     unlistenNav?.();
-    unlistenJoinRoom?.();
-    clearTimeout(wsReconnectTimer);
-    ws?.close();
     stopViz();
     clearTimeout(seekTimeout);
     clearTimeout(volTimeout);
@@ -603,7 +528,6 @@
   function toggleLinkInput() {
     showLinkInput = !showLinkInput;
     if (showLinkInput) {
-      showRoomInput = false;
       linkUrl = clipboardUrl;
       clipboardPollInterval = setInterval(async () => {
         const prev = clipboardUrl;
@@ -641,179 +565,6 @@
   function onLinkKeydown(e) {
     if (e.key === 'Enter') navigateUrl();
     if (e.key === 'Escape') { showLinkInput = false; linkUrl = ''; }
-  }
-
-  // ── WebSocket / room logic ────────────────────────────────────────
-  let wsStatus = $state('disconnected'); // 'disconnected' | 'connecting' | 'connected' | 'no-token'
-
-  function connectWs(token) {
-    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
-    wsStatus = 'connecting';
-    console.log('[ytune-room] connecting to', BACKEND_WS);
-    ws = new WebSocket(`${BACKEND_WS}?token=${encodeURIComponent(token)}`);
-    ws.onopen  = () => {
-      wsStatus = 'connected';
-      console.log('[ytune-room] WS connected');
-      // Deep link: join room that arrived before WS was ready
-      if (pendingJoinRoomId) {
-        console.log('[ytune-room] consuming pending join for', pendingJoinRoomId);
-        ws.send(JSON.stringify({ type: 'join_room', roomId: pendingJoinRoomId }));
-        pendingJoinRoomId = null;
-      } else if (roomId && roomRole === 'member') {
-        // Reconnect: re-join room we were in before disconnect
-        console.log('[ytune-room] auto-rejoining room', roomId);
-        ws.send(JSON.stringify({ type: 'join_room', roomId }));
-      }
-    };
-    ws.onmessage = (e) => { try { handleWsMsg(JSON.parse(e.data)); } catch {} };
-    ws.onerror = (e) => { console.error('[ytune-room] WS error', e); };
-    ws.onclose   = (e) => {
-      wsStatus = 'disconnected';
-      console.log('[ytune-room] WS closed', e.code, e.reason);
-      ws = null;
-      clearTimeout(wsReconnectTimer);
-      wsReconnectTimer = setTimeout(async () => {
-        const t = await invoke('get_auth_token').catch(() => null);
-        if (t) connectWs(t); else wsStatus = 'no-token';
-      }, 5000);
-    };
-  }
-
-  function handleWsMsg(msg) {
-    console.log('[ytune-room] msg:', JSON.stringify(msg));
-    switch (msg.type) {
-      case 'room_created':
-      case 'room_joined':
-      case 'room_status':
-        applyRoomMsg(msg);
-        break;
-      case 'member_joined':
-      case 'member_left':
-        memberCount  = msg.count;
-        participants = msg.participants ?? participants;
-        emit('ytune-room-status', { roomId, role: roomRole, memberCount, participants });
-        break;
-      case 'play_now': {
-        if (roomRole !== 'member' || !msg.url) break;
-        const hostVid = extractVideoId(msg.url);
-
-        // Compute target position from wall clock
-        const targetPos = msg.playing
-          ? Math.max(0, (Date.now() - msg.startedAtMs) / 1000)
-          : msg.pausedElapsedMs / 1000;
-
-        if (_syncedToVideoId === hostVid) {
-          if (pendingSeekPos !== null) {
-            // Navigation still in progress — just update the seek target, never seek now
-            pendingSeekPos = targetPos;
-          } else {
-            // Stable: check drift and play/pause
-            const drift = Math.abs(targetPos - currentTime);
-            if (drift > SYNC_DRIFT_MAX) {
-              console.log('[ytune-room] play_now: drift', drift.toFixed(1), 's → seek to', targetPos.toFixed(1));
-              invoke('player_seek', { position: targetPos }).catch(() => {});
-            }
-            if (typeof msg.playing === 'boolean' && msg.playing !== _lastPlayingSync && msg.playing !== playing
-                && (Date.now() - _playPauseAt) > PLAY_PAUSE_GAP) {
-              _lastPlayingSync = msg.playing;
-              _playPauseAt = Date.now();
-              invoke('player_control', { action: 'play_pause' }).catch(() => {});
-            }
-          }
-        } else {
-          // New song — navigate and seek once player is ready
-          console.log('[ytune-room] play_now: navigate to', hostVid, 'seek=', targetPos.toFixed(1));
-          _syncedToVideoId    = hostVid;
-          _pendingStartedAtMs = msg.playing ? msg.startedAtMs : null;
-          if (pendingSeekPos !== null) {
-            pendingSeekPos = targetPos;
-          } else {
-            pendingSeekPos = targetPos;
-            setTimeout(() => { pendingSeekPos = null; _pendingStartedAtMs = null; }, 20000);
-            invoke('navigate_ytm', { url: msg.url }).catch(() => { pendingSeekPos = null; _pendingStartedAtMs = null; });
-          }
-          // Don't toggle play/pause mid-navigation — let it stabilize first
-        }
-        break;
-      }
-      case 'paused': {
-        if (roomRole !== 'member') break;
-        if (playing && _lastPlayingSync !== false && (Date.now() - _playPauseAt) > PLAY_PAUSE_GAP) {
-          _lastPlayingSync = false;
-          _playPauseAt = Date.now();
-          invoke('player_control', { action: 'play_pause' }).catch(() => {});
-        }
-        break;
-      }
-      case 'resumed': {
-        if (roomRole !== 'member') break;
-        if (!playing && _lastPlayingSync !== true && (Date.now() - _playPauseAt) > PLAY_PAUSE_GAP) {
-          _lastPlayingSync = true;
-          _playPauseAt = Date.now();
-          invoke('player_control', { action: 'play_pause' }).catch(() => {});
-        }
-        if (msg.startedAtMs && (Date.now() - _playPauseAt) > PLAY_PAUSE_GAP) {
-          const pos = Math.max(0, (Date.now() - msg.startedAtMs) / 1000);
-          const drift = Math.abs(pos - currentTime);
-          if (drift > SYNC_DRIFT_MAX) {
-            invoke('player_seek', { position: pos }).catch(() => {});
-          }
-        }
-        break;
-      }
-      case 'room_dissolved':
-      case 'room_left':
-        roomId = null; roomRole = null; memberCount = 0;
-        _syncedToVideoId = null; _lastPlayingSync = null; _pendingStartedAtMs = null;
-        _lastSentUrl = ''; _lastSentPlaying = null; _lastSentPosition = 0; _playPauseAt = 0;
-        listenWithMe = false; invoke('listen_with_me_set', { enabled: false });
-        emit('ytune-room-status', {});
-        break;
-    }
-  }
-
-  function wsSendState() {
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    if (roomRole !== 'host') return;
-    if (!trackUrl) return;
-
-    // New or changed song → play_track with current position
-    if (trackUrl !== _lastSentUrl) {
-      _lastSentUrl      = trackUrl;
-      _lastSentPlaying  = playing;
-      _lastSentPosition = currentTime;
-      ws.send(JSON.stringify({ type: 'play_track', url: trackUrl, position: Math.round(currentTime) }));
-      return;
-    }
-
-    // Play/pause changed → pause or resume
-    if (playing !== _lastSentPlaying) {
-      _lastSentPlaying = playing;
-      ws.send(JSON.stringify({ type: playing ? 'resume' : 'pause' }));
-      _lastSentPosition = currentTime;
-      return;
-    }
-
-    // Seek detection: position jumped more than expected natural ~1s advance
-    const expectedDrift = currentTime - (_lastSentPosition + 1.5);
-    _lastSentPosition = currentTime;
-    if (Math.abs(expectedDrift) > 5) {
-      console.log('[ytune-room] host seek detected, resending play_track at', currentTime.toFixed(1));
-      ws.send(JSON.stringify({ type: 'play_track', url: trackUrl, position: Math.round(currentTime) }));
-    }
-  }
-
-  function joinRoom() {
-    const id = roomInputId.trim().toUpperCase();
-    if (!id || !ws || ws.readyState !== WebSocket.OPEN) return;
-    ws.send(JSON.stringify({ type: 'join_room', roomId: id }));
-    showRoomInput = false;
-    roomInputId = '';
-  }
-
-  function leaveRoom() {
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    ws.send(JSON.stringify({ type: 'leave_room' }));
   }
 
   function onHeaderDrag(e) {
@@ -927,12 +678,6 @@
     <span class="brand">ytune</span>
     <div class="header-actions">
       {#if !showConfig}
-        <button onclick={() => { showRoomInput = !showRoomInput; if (showRoomInput) showLinkInput = false; }} class:active-link={showRoomInput || roomId} aria-label="Sync room" title="Sync room">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/>
-            <path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>
-          </svg>
-        </button>
         <button onclick={toggleLinkInput} class:active-link={showLinkInput} class:clip-ready={clipboardUrl && !showLinkInput} aria-label="Open URL" title="Open YouTube Music link">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/>
@@ -970,39 +715,6 @@
 
     <!-- Transient input panels — overlaid below header, outside flex flow -->
     <div class="panel-overlay">
-      {#if showRoomInput && !roomId}
-        {#if wsStatus === 'no-token'}
-          <div class="room-bar" style="background:rgba(255,69,58,0.12);border-color:rgba(255,69,58,0.3)">
-            <span class="room-info"><span style="opacity:.7">Sign in to ytune to use rooms</span></span>
-          </div>
-        {:else if wsStatus !== 'connected'}
-          <div class="room-bar" style="background:rgba(255,159,10,0.12);border-color:rgba(255,159,10,0.3)">
-            <span class="room-info"><span style="opacity:.7">Connecting to server… ({wsStatus})</span></span>
-          </div>
-        {:else}
-          <div class="link-bar">
-            <input
-              class="link-input"
-              type="text"
-              placeholder="Room ID (e.g. GUY4LX)"
-              bind:value={roomInputId}
-              onkeydown={(e) => { if (e.key === 'Enter') joinRoom(); if (e.key === 'Escape') showRoomInput = false; }}
-              autofocus
-            />
-            <button class="link-go" onclick={joinRoom} disabled={roomInputId.trim().length < 4} aria-label="Join">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
-              </svg>
-            </button>
-          </div>
-          <button class="add-bot-btn" onclick={() => emit('ytune-open-url', 'https://discord.com/oauth2/authorize?client_id=1513965769199980634')}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M20.317 4.37a19.791 19.791 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.037A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028 14.09 14.09 0 001.226-1.994.076.076 0 00-.041-.106 13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128 10.2 10.2 0 00.372-.292.074.074 0 01.077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 01.078.01c.12.098.246.198.373.292a.077.077 0 01-.006.127 12.299 12.299 0 01-1.873.892.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.03z"/>
-            </svg>
-            Add bot to Discord
-          </button>
-        {/if}
-      {/if}
       {#if showLinkInput}
         <div class="link-bar">
           <input
@@ -1022,43 +734,6 @@
       {/if}
     </div>
   </header>
-
-  <!-- ── Room status bar ── -->
-  {#if roomId}
-    <div class="room-bar">
-      <span class="room-info">
-        {#if participants.length > 0}
-          <div class="room-avatars">
-            {#each participants as p, i}
-              <img class="room-avatar" src={p.avatarUrl} alt={p.username}
-                title="{p.role === 'host' ? '👑 ' : ''}{p.username}"
-                style="opacity:{Math.max(0.35, 1 - i * 0.2)}; margin-left:{i > 0 ? '-7px' : '0'}; z-index:{participants.length - i}" />
-            {/each}
-          </div>
-        {:else}
-          <span style="opacity:.5;font-size:10px">{roomRole === 'host' ? '📡' : '🎵'}</span>
-        {/if}
-        <strong>{roomId}</strong>
-        <span class="room-sub">{roomRole === 'host' ? 'host' : 'listening'}{memberCount > 0 ? ` · ${memberCount}` : ''}</span>
-      </span>
-      <span class="room-actions">
-        {#if roomRole === 'host'}
-          <button
-            class="room-lwm"
-            class:lwm-on={listenWithMe}
-            onclick={() => { listenWithMe = !listenWithMe; invoke('listen_with_me_set', { enabled: listenWithMe }); }}
-            title={listenWithMe ? 'Listen With Me button ON (visible on Discord)' : 'Enable Listen With Me button on Discord'}
-            aria-label="Listen With Me"
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M20.317 4.37a19.791 19.791 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.037A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 00-.041-.106 13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128 10.2 10.2 0 00.372-.292.074.074 0 01.077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 01.078.01c.12.098.246.198.373.292a.077.077 0 01-.006.127 12.299 12.299 0 01-1.873.892.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.03z"/>
-            </svg>
-          </button>
-        {/if}
-        <button class="room-leave" onclick={leaveRoom} title="Leave room">✕</button>
-      </span>
-    </div>
-  {/if}
 
   <!-- ── Update banner ── -->
   {#if updateAvailable}
@@ -1444,48 +1119,6 @@
   .header-actions .close:hover { color: #ff453a; }
   .header-actions .active-link { color: var(--accent); }
   .header-actions .clip-ready  { color: var(--accent); opacity: 0.7; }
-
-  /* Room bar */
-  .room-bar {
-    display: flex; align-items: center; justify-content: space-between;
-    background: var(--accent-dim);
-    border-radius: 6px; border: 1px solid rgba(255,255,255,0.07);
-    padding: 2px 8px 2px 6px; font-size: 10px; color: rgba(255,255,255,0.85);
-    animation: panel-enter 80ms ease-out both;
-    flex-shrink: 0;
-  }
-  .room-info { display: flex; align-items: center; gap: 5px; min-width: 0; }
-  .room-info strong { color: var(--accent); letter-spacing: 0.04em; flex-shrink: 0; }
-  .room-sub { opacity: 0.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .room-actions { display: flex; align-items: center; gap: 0; flex-shrink: 0; }
-  .room-leave {
-    background: none; border: none; color: rgba(255,255,255,0.35);
-    cursor: pointer; padding: 2px 2px 2px 6px; font-size: 10px; line-height: 1;
-  }
-  .room-leave:hover { color: #ff453a; }
-  .room-lwm {
-    background: none; border: none; cursor: pointer;
-    color: rgba(255,255,255,0.3); padding: 2px 4px; line-height: 1;
-    transition: color .15s;
-  }
-  .room-lwm:hover { color: #7289da; }
-  .room-lwm.lwm-on { color: #7289da; }
-  .add-bot-btn {
-    display: flex; align-items: center; justify-content: center; gap: 5px;
-    width: 100%; padding: 5px 10px;
-    background: rgba(28,28,30,0.82); backdrop-filter: blur(14px);
-    border: 1px solid rgba(88, 101, 242, 0.35);
-    border-radius: 8px; color: rgba(255,255,255,0.55); font-size: 10px;
-    cursor: pointer; transition: background 0.15s, color 0.15s;
-  }
-  .add-bot-btn:hover { background: rgba(88, 101, 242, 0.25); color: rgba(255,255,255,0.9); }
-  .room-avatars { display: flex; align-items: center; }
-  .room-avatar {
-    width: 18px; height: 18px; border-radius: 50%;
-    border: 1.5px solid rgba(0,0,0,0.5);
-    object-fit: cover; flex-shrink: 0;
-    position: relative;
-  }
 
   /* Update banner */
   .update-banner {

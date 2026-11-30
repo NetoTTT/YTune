@@ -211,14 +211,6 @@ pub fn handle_player_state(app: &tauri::AppHandle, payload: &str) {
                 }
 
                 // Build buttons (Discord allows max 2)
-                let listen_url = app.try_state::<crate::RoomState>().and_then(|rs| {
-                    let info = rs.0.lock().unwrap();
-                    if info.listen_with_me && info.role.as_deref() == Some("host") {
-                        info.room_id.as_ref().map(|id| {
-                            format!("https://ytune.asktome.com.br/listen?room={id}")
-                        })
-                    } else { None }
-                });
                 let song_link_enabled = crate::tray::discord_song_link_get(app);
                 let song_url = if song_link_enabled && track_url.starts_with("https://") {
                     Some(track_url.clone())
@@ -228,9 +220,6 @@ pub fn handle_player_state(app: &tauri::AppHandle, payload: &str) {
                 println!("[discord] song_link_enabled={} track_url={:?} song_url={:?}",
                     song_link_enabled, &track_url[..track_url.len().min(60)], song_url.as_deref().map(|u| &u[..u.len().min(60)]));
                 let mut buttons: Vec<activity::Button> = Vec::new();
-                if let Some(ref url) = listen_url {
-                    buttons.push(activity::Button::new("Listen With Me", url));
-                }
                 if let Some(ref url) = song_url {
                     buttons.push(activity::Button::new("Open in YouTube Music", url));
                 }
