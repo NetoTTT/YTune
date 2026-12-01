@@ -35,3 +35,7 @@ lastfm-credentials.txt
 
 # Local cargo config (target dir on another drive)
 src-tauri/.cargo/
+
+# Landing page (site/)
+site/node_modules/
+site/dist/
