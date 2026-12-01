@@ -32,3 +32,6 @@ Thumbs.db
 lastfm-credentials.txt
 *.key
 *.key.pub
+
+# Local cargo config (target dir on another drive)
+src-tauri/.cargo/

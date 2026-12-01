@@ -15,19 +15,6 @@ use discord::{DiscordState, DiscordTrackState};
 use discord_rich_presence::DiscordIpc;
 use inject::INJECT_JS;
 
-pub struct AuthTokenState(pub Mutex<Option<String>>);
-
-fn parse_auth_token(url_str: &str) -> Option<String> {
-    if !url_str.starts_with("ytune://auth/callback") {
-        return None;
-    }
-    url_str.split_once('?')
-        .and_then(|(_, q)| q.split('&')
-            .find(|p| p.starts_with("token="))
-            .map(|p| p.trim_start_matches("token=").to_string())
-        )
-}
-
 fn percent_decode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let b = s.as_bytes();
@@ -69,21 +56,6 @@ fn apply_navigate_url(app: &tauri::AppHandle, url: String) {
     }
 }
 
-fn apply_auth_token(app: &tauri::AppHandle, token: String) {
-    if let Some(state) = app.try_state::<AuthTokenState>() {
-        *state.0.lock().unwrap() = Some(token.clone());
-    }
-    if let Some(w) = app.get_webview_window("main") {
-        let token_js = token.replace('\\', "\\\\").replace('"', "\\\"");
-        let _ = w.eval(&format!(
-            "window.__ytune__?.setAuthToken?.(\"{}\")",
-            token_js
-        ));
-        let _ = w.show();
-        let _ = w.set_focus();
-    }
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -102,10 +74,6 @@ pub fn run() {
             // On Windows, deep links arrive as args to the blocked second instance.
             // single_instance forwards them here — deep_link's on_open_url won't fire.
             for arg in &args {
-                if let Some(token) = parse_auth_token(arg) {
-                    apply_auth_token(app, token);
-                    break;
-                }
                 if let Some(url) = parse_navigate_url(arg) {
                     apply_navigate_url(app, url);
                     break;
@@ -114,7 +82,6 @@ pub fn run() {
         }))
         .manage(DiscordState(Mutex::new(None)))
         .manage(DiscordTrackState(Mutex::new((String::new(), 0, 0, false, String::new(), false))))
-        .manage(AuthTokenState(Mutex::new(None)))
         .setup(|app| {
             // Using events (plugin:event|emit) instead of commands because Tauri 2 only allows
             // plugin commands from remote origins — user commands require a plugin + permission file.
@@ -122,16 +89,12 @@ pub fn run() {
 
             // on_open_url fires when the app itself is launched with a deep link (first instance,
             // or some platforms). On Windows with single_instance, see the callback above instead.
-            let handle_auth = app.handle().clone();
+            let handle_deeplink = app.handle().clone();
             app.deep_link().on_open_url(move |event| {
                 for url in event.urls() {
                     let s = url.to_string();
-                    if let Some(token) = parse_auth_token(&s) {
-                        apply_auth_token(&handle_auth, token);
-                        break;
-                    }
                     if let Some(nav) = parse_navigate_url(&s) {
-                        apply_navigate_url(&handle_auth, nav);
+                        apply_navigate_url(&handle_deeplink, nav);
                         break;
                     }
                 }
@@ -187,18 +150,6 @@ pub fn run() {
             let handle_install = app.handle().clone();
             app.listen("ytune-install-update", move |_| {
                 let _ = handle_install.emit("ytune-install-update", ());
-            });
-
-            let handle_restore = app.handle().clone();
-            app.listen("ytune-auth-restore", move |event| {
-                let token = serde_json::from_str::<String>(event.payload())
-                    .unwrap_or_else(|_| event.payload().trim_matches('"').to_string());
-                if token.is_empty() { return; }
-                if let Some(state) = handle_restore.try_state::<AuthTokenState>() {
-                    *state.0.lock().unwrap() = Some(token.clone());
-                }
-                // Notify popup so it can connect WS with the restored token
-                let _ = handle_restore.emit("ytune-auth-ready", token);
             });
 
             let handle_state_req = app.handle().clone();
@@ -329,7 +280,6 @@ pub fn run() {
             commands::discord_song_link_set,
             commands::discord_bar_style_get,
             commands::discord_bar_style_set,
-            commands::get_auth_token,
             commands::set_popup_size,
             commands::navigate_ytm,
             commands::read_clipboard,

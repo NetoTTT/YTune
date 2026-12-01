@@ -184,12 +184,6 @@ pub fn player_volume<R: Runtime>(app: tauri::AppHandle<R>, volume: f64) {
 }
 
 #[tauri::command]
-pub fn get_auth_token<R: Runtime>(app: tauri::AppHandle<R>) -> Option<String> {
-    app.try_state::<crate::AuthTokenState>()
-        .and_then(|s| s.0.lock().ok()?.clone().into())
-}
-
-#[tauri::command]
 pub fn read_clipboard() -> String {
     arboard::Clipboard::new().ok()
         .and_then(|mut c| c.get_text().ok())
