@@ -1,6 +1,6 @@
 [package]
 name = "ytune"
-version = "0.4.0"
+version = "0.4.1"
 description = "YouTube Music desktop client with Discord Rich Presence"
 authors = ["NetoTTT"]
 license = "GPL-3.0-only"
