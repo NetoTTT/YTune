@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Emitter, Runtime, Manager};
 use discord_rich_presence::DiscordIpc;
 use crate::tray::{monitor_at, discord_enabled_get, discord_enabled_set,
@@ -5,6 +6,43 @@ use crate::tray::{monitor_at, discord_enabled_get, discord_enabled_set,
     discord_song_link_set as tray_song_link_set,
     discord_bar_style_get as tray_bar_style_get,
     discord_bar_style_set as tray_bar_style_set};
+
+// Visualizer gate: the popup says whether its bg mode wants FFT data; Rust ANDs that
+// with popup visibility and tells the YTM page whether to run its emit loop at all.
+pub static VIZ_WANTED: AtomicBool = AtomicBool::new(false);
+pub static VIZ_ON: AtomicBool = AtomicBool::new(false);
+
+pub fn sync_viz<R: Runtime>(app: &tauri::AppHandle<R>) {
+    let visible = app.get_webview_window("tray-popup")
+        .and_then(|w| w.is_visible().ok())
+        .unwrap_or(false);
+    let on = visible && VIZ_WANTED.load(Ordering::Relaxed);
+    VIZ_ON.store(on, Ordering::Relaxed);
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.eval(&format!("window.__ytune__?.setViz?.({})", on));
+    }
+}
+
+/// Popup is gone: force the gate off without asking a window that may still be tearing down
+pub fn viz_off<R: Runtime>(app: &tauri::AppHandle<R>) {
+    VIZ_ON.store(false, Ordering::Relaxed);
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.eval("window.__ytune__?.setViz?.(false)");
+    }
+}
+
+/// Asks the YTM page to resend thumbnail/queue on the next state emit (popup (re)shown).
+pub fn request_full_state<R: Runtime>(app: &tauri::AppHandle<R>) {
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.eval("window.__ytune__?.resendFull?.()");
+    }
+}
+
+#[tauri::command]
+pub fn set_viz_enabled<R: Runtime>(app: tauri::AppHandle<R>, on: bool) {
+    VIZ_WANTED.store(on, Ordering::Relaxed);
+    sync_viz(&app);
+}
 
 #[tauri::command]
 pub fn discord_get<R: Runtime>(app: tauri::AppHandle<R>) -> bool {
@@ -60,14 +98,13 @@ pub fn show_main_window<R: Runtime>(app: tauri::AppHandle<R>) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.set_focus();
+        crate::set_mem_low(&w, false);
     }
 }
 
 #[tauri::command]
 pub fn hide_tray_popup<R: Runtime>(app: tauri::AppHandle<R>) {
-    if let Some(w) = app.get_webview_window("tray-popup") {
-        let _ = w.hide();
-    }
+    crate::tray::close_tray_popup(&app);
 }
 
 #[tauri::command]

@@ -177,7 +177,7 @@ pub const INJECT_JS: &str = r##"
                         const cd = document.createElement('canvas');
                         cd.width = cd.height = DISP;
                         cd.getContext('2d').drawImage(img, sx, sy, s, s, 0, 0, DISP, DISP);
-                        const displayDataUri = cd.toDataURL('image/jpeg', 0.92);
+                        const displayDataUri = cd.toDataURL('image/jpeg', 0.85);
                         // 60×60 canvas for palette extraction
                         const SIZE = 60;
                         const c = document.createElement('canvas');
@@ -516,10 +516,9 @@ pub const INJECT_JS: &str = r##"
                 if (mode === 'ALL') return 'all';
                 return 'none';
             })(),
-            queue:       getQueue(),
+            // queue / thumbnailData are attached by the poll only when they changed (see attachHeavy)
             paletteH:      _palette.h,
             paletteS:      _palette.s,
-            thumbnailData: _palette.url === thumb ? (_thumbData.display || _thumbData.data) : '',
             // Discord's image proxy can't fetch yt3.googleusercontent.com — use ytimg CDN instead.
             // Prefer thumb when it's already i.ytimg.com (Media Session API, updates immediately);
             // getVideoId() reads ytmusic-player[video-id] which can lag several polls behind.
@@ -552,52 +551,111 @@ pub const INJECT_JS: &str = r##"
     let _vizRunning = false;
     let _audioTries = 0;
     let _audioVideo = null; // video element the current analyser is connected to
+    let _vizGen     = 0;     // bumped to kill any older rAF loop
+    let _vizWanted  = false; // set by Rust (popup visible + bg viz mode)
+    // One AudioContext per page; a <video> can only ever get ONE MediaElementSource,
+    // so sources are cached per element and reused when YTM swaps elements back.
+    // Never close()/suspend() the ctx while a source is attached: that mutes playback.
+    let _srcByEl    = new WeakMap();
 
+    function stopVizEmit() {
+        _vizRunning = false;
+        _vizGen++;
+    }
+
+    // Emit loop only exists while the popup wants it AND the video is playing
+    function updateViz() {
+        const v = _audioVideo || getActiveVideo();
+        const want = _vizWanted && !!_audioVideo && !!v && !v.paused;
+        if (want && !_vizRunning) startVizEmit();
+        else if (!want && _vizRunning) stopVizEmit();
+    }
+
+    // Idle reload (Rust asks after a long pause with the window hidden): reload to the
+    // current watch URL; the flag lets the next page undo YTM's autoplay once
+    window.__ytune__.idleReload = function() {
+        const v = getActiveVideo();
+        if (v && !v.paused) return false;
+        const url = getState().trackUrl;
+        try { sessionStorage.setItem('ytune-idle-reload', String(Date.now())); } catch {}
+        if (url && url.includes('music.youtube.com/watch')) location.href = url;
+        else location.reload();
+        return true;
+    };
+    let _idleGuardUntil = 0;
+    try {
+        const t = +sessionStorage.getItem('ytune-idle-reload') || 0;
+        sessionStorage.removeItem('ytune-idle-reload');
+        if (Date.now() - t < 60000) _idleGuardUntil = Date.now() + 20000;
+    } catch {}
+
+    window.__ytune__.setViz = function(on) {
+        _vizWanted = !!on;
+        updateViz();
+    };
+
+    // Detach from the current element only; ctx, analyser and cached sources stay alive
     function teardownAudioAnalyser() {
-        if (_audioCtx) { _audioCtx.close().catch(() => {}); }
-        _audioCtx   = null;
-        _analyser   = null;
-        _freqData   = null;
+        stopVizEmit();
         _audioVideo = null;
         _audioTries = 0;
+        if (_audioCtx && _audioCtx.state === 'closed') {
+            _audioCtx = null;
+            _analyser = null;
+            _freqData = null;
+            _srcByEl  = new WeakMap(); // sources of a closed ctx are dead
+        }
     }
 
     function setupAudioAnalyser() {
-        if (_audioCtx || _audioTries >= 8) return;
+        if (_audioVideo || _audioTries >= 8) return;
         _audioTries++;
         const video = getActiveVideo();
         if (!video || video.readyState < 2) return;
+        let fresh = null;
         try {
-            const ctx = new (window.AudioContext || window.webkitAudioContext)();
-            const src = ctx.createMediaElementSource(video);
-            const an  = ctx.createAnalyser();
-            an.fftSize = 64;               // 32 frequency bins
-            an.smoothingTimeConstant = 0.55;
-            src.connect(an);
-            an.connect(ctx.destination);   // audio keeps playing normally
-            ctx.resume().catch(() => {});
-            _audioCtx   = ctx;
-            _analyser   = an;
-            _freqData   = new Uint8Array(an.frequencyBinCount);
+            if (!_audioCtx) {
+                fresh = new (window.AudioContext || window.webkitAudioContext)();
+                const an = fresh.createAnalyser();
+                an.fftSize = 64;               // 32 frequency bins
+                an.smoothingTimeConstant = 0.55;
+                an.connect(fresh.destination); // audio keeps playing normally
+                _audioCtx = fresh;
+                _analyser = an;
+                _freqData = new Uint8Array(an.frequencyBinCount);
+            }
+            let src = _srcByEl.get(video);
+            if (!src) {
+                src = _audioCtx.createMediaElementSource(video);
+                src.connect(_analyser);
+                _srcByEl.set(video, src);
+            }
+            _audioCtx.resume().catch(() => {});
             _audioVideo = video;
             _audioTries = 0; // reset on success so a future teardown can retry
-            console.log('[ytune] Web Audio ready, bins:', an.frequencyBinCount);
+            console.log('[ytune] Web Audio ready, bins:', _analyser.frequencyBinCount);
         } catch(e) {
             console.warn('[ytune] Web Audio setup failed:', e.message);
+            // A ctx created in this call has no live source yet: safe to close
+            if (fresh && _audioCtx === fresh) {
+                try { fresh.close(); } catch(_) {}
+                _audioCtx = null; _analyser = null; _freqData = null;
+            }
         }
     }
 
     function startVizEmit() {
         if (_vizRunning) return;
         _vizRunning = true;
+        const gen = ++_vizGen;
         let lastVizTime = 0;
         const VIZ_INTERVAL = 33; // ~30 fps
         function loop(now) {
-            if (!_vizRunning) return;
+            if (!_vizRunning || gen !== _vizGen) return;
+            if (_audioVideo && _audioVideo.paused) { stopVizEmit(); return; }
             if (now - lastVizTime >= VIZ_INTERVAL) {
                 lastVizTime = now;
                 if (_analyser && _audioCtx) {
-                    if (_audioCtx.state === 'suspended') _audioCtx.resume().catch(() => {});
                     _analyser.getByteFrequencyData(_freqData);
                     window.__TAURI_INTERNALS__.invoke('plugin:event|emit', {
                         event: 'ytune-viz',
@@ -610,22 +668,70 @@ pub const INJECT_JS: &str = r##"
         requestAnimationFrame(loop);
     }
 
+    // Heavy fields (cover data URI, queue) go out only when they change, or after resendFull()
+    let _sentThumbUrl = '';
+    let _lastQueueKey = '';
+    function queueKey() {
+        const container = document.querySelector('ytmusic-player-queue #contents')
+                       || document.querySelector('ytmusic-player-queue');
+        if (!container) return 'none';
+        const items = container.querySelectorAll('ytmusic-player-queue-item');
+        let sel = -1;
+        for (let i = 0; i < items.length; i++) { if (items[i].hasAttribute('selected')) { sel = i; break; } }
+        // first item text catches a new radio/playlist of the same length
+        const first = items[0] ? (items[0].textContent || '').trim().slice(0, 80) : '';
+        return items.length + '|' + sel + '|' + first;
+    }
+    function attachHeavy(state) {
+        let changed = false;
+        const thumb = state.thumbnail;
+        const disp = _thumbData.display || _thumbData.data;
+        if (thumb && _palette.url === thumb && _thumbData.url && disp && _sentThumbUrl !== thumb) {
+            state.thumbnailData = disp;
+            _sentThumbUrl = thumb;
+            changed = true;
+        }
+        const qk = queueKey();
+        if (qk !== _lastQueueKey) {
+            state.queue = getQueue();
+            _lastQueueKey = qk;
+            changed = true;
+        }
+        return changed;
+    }
+    window.__ytune__.resendFull = function() {
+        _sentThumbUrl = '';
+        _lastQueueKey = '';
+        _lastStateKey = '';
+    };
+
     let pollCount = 0;
     let _lastStateKey = '';
+    let _pollTimer = null;
     function startPolling() {
+        if (_pollTimer) return;
         console.log('[ytune] polling started');
-        setInterval(() => {
+        // Fresh page (cold start or navigate): ask Rust to push the current viz gate
+        window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'ytune-page-ready', payload: null }).catch(() => {});
+        _pollTimer = setInterval(() => {
             const state = getState();
             pollCount++;
+            // Just idle-reloaded: pause YTM's autoplay once, within a short window
+            if (_idleGuardUntil) {
+                const gv = getActiveVideo();
+                if (Date.now() > _idleGuardUntil) _idleGuardUntil = 0;
+                else if (gv && !gv.paused) { gv.pause(); _idleGuardUntil = 0; state.playing = false; }
+            }
             // Re-setup if the video element was swapped out or the context closed
             const activeVideo = getActiveVideo();
-            if (_audioCtx && (activeVideo !== _audioVideo || _audioCtx.state === 'closed')) {
+            if (_audioVideo && (activeVideo !== _audioVideo || _audioCtx.state === 'closed')) {
                 console.log('[ytune] audio source changed, resetting analyser');
                 teardownAudioAnalyser();
-                _vizRunning = false;
             }
-            if (!_audioCtx) setupAudioAnalyser();
-            if (_audioCtx && !_vizRunning) startVizEmit();
+            if (!_audioVideo) setupAudioAnalyser();
+            // Autoplay policy can leave the context suspended (= muted output); checked here, not per frame
+            if (_audioCtx && _audioCtx.state === 'suspended') _audioCtx.resume().catch(() => {});
+            updateViz();
             if (pollCount <= 3) {
                 const t = getDisplayedTimes();
                 const tEl = document.querySelector('.time-info.ytmusic-player-bar');
@@ -636,8 +742,9 @@ pub const INJECT_JS: &str = r##"
             if (!state.title) return;
             window.__ytune__?.setVinylPlaying?.(state.playing);
             // Skip emit if nothing meaningful changed
+            const heavy = attachHeavy(state);
             const stateKey = state.title + '|' + state.artist + '|' + state.playing + '|' + Math.floor(state.currentTime / 2) + '|' + state.trackUrl;
-            if (stateKey === _lastStateKey && pollCount > 3) return;
+            if (!heavy && stateKey === _lastStateKey && pollCount > 3) return;
             _lastStateKey = stateKey;
             window.__TAURI_INTERNALS__.invoke('plugin:event|emit', {
                 event: 'ytune-state',
@@ -658,11 +765,12 @@ pub const INJECT_JS: &str = r##"
             if (hasPlayerBar()) {
                 console.log('[ytune] player-bar appeared');
                 obs.disconnect();
+                clearTimeout(obsTimeout);
                 startPolling();
             }
         });
         obs.observe(document.documentElement, { childList: true, subtree: true });
-        setTimeout(() => { obs.disconnect(); startPolling(); }, 10000);
+        const obsTimeout = setTimeout(() => { obs.disconnect(); startPolling(); }, 10000);
     }
 
     // ── Header buttons (player + menu + notification bell) ───────────

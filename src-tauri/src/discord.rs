@@ -97,6 +97,12 @@ pub fn start_discord_thread(handle: tauri::AppHandle) {
     });
 }
 
+/// Last state seen from YTM, replayed to a freshly created popup (it is destroyed on hide)
+pub static LAST_STATE: Mutex<Option<serde_json::Value>> = Mutex::new(None);
+
+/// Since when YTM has been paused (or had nothing loaded); None while playing. Feeds the idle reload.
+pub static PAUSED_SINCE: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+
 pub fn handle_player_state(app: &tauri::AppHandle, payload: &str) {
     let Ok(state) = serde_json::from_str::<serde_json::Value>(payload) else { return };
 
@@ -124,8 +130,18 @@ pub fn handle_player_state(app: &tauri::AppHandle, payload: &str) {
     println!("[ytune] state: title={:?} playing={} time={}:{:02}/{}:{:02} palette={}",
         title, playing, cur_m, cur_s, dur_m, dur_s, palette_str);
 
+    if let Ok(mut p) = PAUSED_SINCE.lock() {
+        if playing { *p = None; } else if p.is_none() { *p = Some(std::time::Instant::now()); }
+    }
+
     // Forward to tray popup
-    let _ = app.emit("player_state_changed", &state);
+    let _ = app.emit_to("tray-popup", "player_state_changed", &state);
+    if let Ok(mut last) = LAST_STATE.lock() {
+        let mut light = state.clone();
+        // Heavy fields are re-sent by resendFull when the popup comes back
+        if let Some(o) = light.as_object_mut() { o.remove("thumbnailData"); o.remove("queue"); }
+        *last = Some(light);
+    }
 
     // Rate-limited Discord update: only when title/playing changes, or every 15s (5s with progress bar)
     let now_unix = SystemTime::now()

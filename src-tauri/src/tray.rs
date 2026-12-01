@@ -83,31 +83,47 @@ pub fn discord_bar_style_set<R: Runtime>(app: &tauri::AppHandle<R>, style: u8) {
 
 fn save_popup_pos<R: Runtime>(app: &tauri::AppHandle<R>, popup: &tauri::WebviewWindow<R>) {
     let Ok(pos) = popup.outer_position() else { return };
-    // Save physical pixels — unambiguous across monitors and DPI settings
+    let Ok(size) = popup.outer_size() else { return };
+    // Save physical pixels — unambiguous across monitors and DPI settings.
+    // The bottom edge is stored because resizes keep the bottom anchored: a fresh popup
+    // starts at the default height and grows back up to its saved size.
     if let Some(path) = popup_pos_path(app) {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        let _ = std::fs::write(path, format!("{},{}", pos.x, pos.y));
+        let _ = std::fs::write(path, format!("{},{},b", pos.x, pos.y + size.height as i32));
     }
 }
 
-fn load_popup_pos<R: Runtime>(app: &tauri::AppHandle<R>) -> Option<(i32, i32)> {
+/// Destroys the popup (frees its renderer instead of keeping it hidden).
+/// Rust keeps the last player state and replays it on the next ytune-popup-ready.
+pub fn close_tray_popup<R: Runtime>(app: &tauri::AppHandle<R>) {
+    if let Some(popup) = app.get_webview_window("tray-popup") {
+        save_popup_pos(app, &popup);
+        let _ = popup.destroy();
+    }
+    crate::commands::viz_off(app);
+}
+
+fn load_popup_pos<R: Runtime>(app: &tauri::AppHandle<R>) -> Option<(i32, i32, bool)> {
     let path = popup_pos_path(app)?;
     let content = std::fs::read_to_string(path).ok()?;
-    let (xs, ys) = content.split_once(',')?;
-    Some((xs.trim().parse().ok()?, ys.trim().parse().ok()?))
+    let mut parts = content.split(',');
+    let x = parts.next()?.trim().parse().ok()?;
+    let y = parts.next()?.trim().parse().ok()?;
+    Some((x, y, parts.next().map(str::trim) == Some("b")))
 }
 
 pub fn toggle_tray_popup<R: Runtime>(app: &tauri::AppHandle<R>) {
     if let Some(popup) = app.get_webview_window("tray-popup") {
         if popup.is_visible().unwrap_or(false) {
-            save_popup_pos(app, &popup);
-            let _ = popup.hide();
+            close_tray_popup(app);
             return;
         }
         let _ = popup.show();
         let _ = popup.set_focus();
+        crate::commands::sync_viz(app);
+        crate::commands::request_full_state(app);
     } else {
         let _builder = WebviewWindowBuilder::new(
             app,
@@ -122,6 +138,7 @@ pub fn toggle_tray_popup<R: Runtime>(app: &tauri::AppHandle<R>) {
         .resizable(true)
         .min_inner_size(275.0, 225.0)
         .max_inner_size(800.0, 600.0)
+        .additional_browser_args(crate::BROWSER_ARGS)
         .visible(false);
 
         #[cfg(not(target_os = "macos"))]
@@ -129,7 +146,9 @@ pub fn toggle_tray_popup<R: Runtime>(app: &tauri::AppHandle<R>) {
 
         if let Ok(popup) = _builder.build()
         {
-            if let Some((x, y)) = load_popup_pos(app) {
+            if let Some((x, y, is_bottom)) = load_popup_pos(app) {
+                let h = if is_bottom { popup.outer_size().map(|s| s.height as i32).unwrap_or(0) } else { 0 };
+                let y = y - h;
                 let _ = popup.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
             } else {
                 position_popup(app, &popup, 225.0);

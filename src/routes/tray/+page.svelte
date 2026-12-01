@@ -34,6 +34,7 @@
   let prevVolume  = 100;
   let currentTime = $state(0);
   let duration    = $state(0);
+  /** @type {any[]} */
   let queue       = $state([]);
   let showQueue   = $state(false);
   let showVolume  = $state(false);
@@ -52,31 +53,44 @@
   let currentPalette  = $state({ h: 280, s: 65 });
   let cycleMode       = $state("none"); // "none" | "cycle"
   // let crossfade       = $state(0);      // crossfade disabled
+  /** @type {number | null} */
   let cycleAnimFrame  = null;
+  /** @type {number | null} */
   let crossAnimFrame  = null;
   let showLinkInput  = $state(false);
   let linkUrl        = $state('');
   let clipboardUrl   = $state('');
-  let clipboardPollInterval = null;
+  /** @type {ReturnType<typeof setInterval> | undefined} */
+  let clipboardPollInterval = undefined;
   let isSeeking      = $state(false);
   let seekValue      = $state(0);
   let isVolAdjusting = false;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
   let seekTimeout;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
   let volTimeout;
+  /** @type {(() => void) | undefined} */
   let unlisten;
+  /** @type {(() => void) | undefined} */
   let unlistenViz;
+  /** @type {(() => void) | undefined} */
   let unlistenNav;
+  /** @type {{ version: string, update: import('@tauri-apps/plugin-updater').Update } | null} */
   let updateAvailable   = $state(null); // { version, update } or null
   let updateInstalling  = $state(false);
+  /** @type {(() => void) | undefined} */
   let unlistenInstall;
 
   // ── Visualizer canvas ─────────────────────────────────────────────
+  /** @type {HTMLCanvasElement | null} */
   let vizCanvas = null; // set in onMount via querySelector — bind:this unreliable in runes mode
+  /** @type {number | null | undefined} */
   let vizFrame;
   const VIZ_MAX  = 64; // internal resolution — never changes
   let vizBars    = Array(VIZ_MAX).fill(0);
   let vizTargets = Array(VIZ_MAX).fill(0);
   let vizPhase   = 0;
+  /** @type {number[]} */
   let rawBars    = Array(32).fill(0); // real FFT data from Web Audio API
 
   // ── Palette ───────────────────────────────────────────────────────
@@ -84,6 +98,7 @@
   // and arrive here as paletteH / paletteS in the state payload.
   // Setting all vars directly avoids relying on the browser to re-evaluate
   // chained custom-property references when an ancestor var changes.
+  /** @param {number} h @param {number} s */
   function applyPalette(h, s) {
     const S = Math.max(45, s);
     const H2 = (h + 35) % 360;
@@ -96,6 +111,7 @@
     root.style.setProperty('--grad',       `linear-gradient(135deg,hsl(${h},${S}%,62%),hsl(${H2},${S}%,62%))`);
   }
 
+  /** @param {number} a @param {number} b @param {number} t */
   function lerpHue(a, b, t) {
     let diff = b - a;
     if (diff > 180) diff -= 360;
@@ -103,6 +119,7 @@
     return ((a + diff * t) % 360 + 360) % 360;
   }
 
+  /** @param {number} targetH @param {number} targetS @param {() => void} [onDone] */
   function smoothToColor(targetH, targetS, onDone) {
     if (crossAnimFrame) cancelAnimationFrame(crossAnimFrame);
     if (cycleAnimFrame) { cancelAnimationFrame(cycleAnimFrame); cycleAnimFrame = null; }
@@ -125,6 +142,7 @@
     crossAnimFrame = requestAnimationFrame(tick);
   }
 
+  /** @param {{ h: number, s: number }[]} palettes */
   function startCycle(palettes) {
     if (cycleAnimFrame) cancelAnimationFrame(cycleAnimFrame);
     const SEGMENT_MS = 3000;
@@ -147,6 +165,7 @@
     cycleAnimFrame = requestAnimationFrame(tick);
   }
 
+  /** @param {string} mode */
   function setCycleMode(mode) {
     cycleMode = mode;
     if (colorMode === "dynamic") {
@@ -219,6 +238,7 @@
     invoke("resize_popup", { height: h });
   }
 
+  /** @param {string} mode */
   function setColorMode(mode) {
     colorMode = mode;
     if (crossAnimFrame) cancelAnimationFrame(crossAnimFrame);
@@ -232,6 +252,7 @@
     saveConfig();
   }
 
+  /** @param {number} index */
   function selectTheme(index) {
     fixedTheme = index;
     colorMode  = "fixed";
@@ -244,18 +265,23 @@
     saveConfig();
   }
 
+  /** @param {string} base */
   function setBgBase(base) {
     bgBase = base;
     saveConfig();
   }
 
+  /** @param {string} viz */
   function setBgViz(viz) {
     bgViz = viz;
     if (viz === "cava" || viz === "spectrum") startViz(); else stopViz();
+    // Rust ANDs this with popup visibility to gate the YTM FFT emitter
+    invoke("set_viz_enabled", { on: viz === "cava" || viz === "spectrum" }).catch(() => {});
     syncConfigSize();
     saveConfig();
   }
 
+  /** @param {string} mode */
   function setVizColorMode(mode) {
     vizColorMode = mode;
     saveConfig();
@@ -288,6 +314,7 @@
     return `hsla(${p.h},${Math.max(45, p.s)}%,62%,${alpha})`;
   }
 
+  /** @param {CanvasRenderingContext2D} ctx @param {number} w @param {number} h */
   function drawBars(ctx, w, h) {
     ctx.clearRect(0, 0, w, h);
     const n    = Math.max(16, Math.min(VIZ_MAX, Math.round(w / 14)));
@@ -343,7 +370,7 @@
         vizBars[i] += (vizTargets[i] - vizBars[i]) * spd;
       }
       if (vizCanvas && (bgViz === "cava" || bgViz === "spectrum")) {
-        drawBars(vizCanvas.getContext("2d"), vizCanvas.width, vizCanvas.height);
+        drawBars(/** @type {CanvasRenderingContext2D} */ (vizCanvas.getContext("2d")), vizCanvas.width, vizCanvas.height);
       }
     } catch(e) {
     }
@@ -366,7 +393,7 @@
   onMount(async () => {
     await tick();
 
-    vizCanvas = document.querySelector('canvas') ?? document.querySelector('.viz-canvas');
+    vizCanvas = /** @type {HTMLCanvasElement | null} */ (document.querySelector('canvas') ?? document.querySelector('.viz-canvas'));
     if (vizCanvas) {
       vizCanvas.width  = window.innerWidth;
       vizCanvas.height = window.innerHeight;
@@ -406,7 +433,7 @@
       } catch {}
     });
     unlisten = await listen("player_state_changed", (e) => {
-      const p = e.payload;
+      const p = /** @type {any} */ (e.payload);
       const newTitle = p.title    || "Nothing playing";
       const newDur   = p.duration || 0;
       const newTime  = p.currentTime || 0;
@@ -441,7 +468,7 @@
 
       // Palette pre-computed by injection script (~1s after song change)
       const newPalettes = Array.isArray(p.paletteH)
-        ? p.paletteH.map((h, i) => ({ h, s: p.paletteS?.[i] ?? 65 }))
+        ? p.paletteH.map((/** @type {number} */ h, /** @type {number} */ i) => ({ h, s: p.paletteS?.[i] ?? 65 }))
         : p.paletteH !== undefined
           ? [{ h: p.paletteH, s: p.paletteS ?? 65 }]
           : [{ h: 280, s: 65 }];
@@ -456,17 +483,21 @@
 
       title     = newTitle;
       artist    = p.artist    || "";
-      thumbnail = p.thumbnail || "";
-      // Use data URI when available; clears on song change, repopulates ~1s later
-      if (songChanged) thumbnailData = "";
+      // Data URI is sent once per cover: drop the old one only when the cover URL changes
+      if ((p.thumbnail || "") !== thumbnail) thumbnailData = "";
       if (p.thumbnailData) thumbnailData = p.thumbnailData;
+      thumbnail = p.thumbnail || "";
       playing   = p.playing;
       if (!isVolAdjusting) volume = p.volume ?? volume;
       if (!songChanged) duration = newDur;
       shuffled   = p.shuffled   ?? false;
       repeatMode = p.repeatMode ?? 'none';
-      queue = p.queue || [];
+      // queue only arrives when it changed
+      if (p.queue) queue = p.queue;
     });
+    // Listeners are up: report viz need and ask for a full state (cover + queue)
+    invoke("set_viz_enabled", { on: bgViz === "cava" || bgViz === "spectrum" }).catch(() => {});
+    emit("ytune-popup-ready", null);
   });
 
   onDestroy(() => {
@@ -479,11 +510,13 @@
     unlistenViz?.();
     unlistenInstall?.();
     unlistenNav?.();
+    invoke("set_viz_enabled", { on: false }).catch(() => {});
     stopViz();
     clearTimeout(seekTimeout);
     clearTimeout(volTimeout);
   });
 
+  /** @param {number} secs */
   function fmt(secs) {
     if (!secs || isNaN(secs)) return "0:00";
     const h = Math.floor(secs / 3600);
@@ -493,7 +526,7 @@
     return `${m}:${s}`;
   }
 
-  const control = (action) => invoke("player_control", { action });
+  const control = (/** @type {string} */ action) => invoke("player_control", { action });
   const openApp = () => { invoke("show_main_window"); invoke("hide_tray_popup"); };
   const close   = () => invoke("hide_tray_popup");
 
@@ -540,7 +573,7 @@
     } else {
       linkUrl = '';
       clearInterval(clipboardPollInterval);
-      clipboardPollInterval = null;
+      clipboardPollInterval = undefined;
     }
   }
 
@@ -562,33 +595,39 @@
     } catch {}
   }
 
+  /** @param {KeyboardEvent} e */
   function onLinkKeydown(e) {
     if (e.key === 'Enter') navigateUrl();
     if (e.key === 'Escape') { showLinkInput = false; linkUrl = ''; }
   }
 
+  /** @param {MouseEvent} e */
   function onHeaderDrag(e) {
-    if (e.target.closest('button')) return;
+    if (/** @type {Element} */ (e.target).closest('button')) return;
     getCurrentWindow().startDragging();
   }
 
-  function onSeekInput(e) { isSeeking = true; seekValue = +e.target.value; }
+  /** @param {Event} e */
+  function onSeekInput(e) { isSeeking = true; seekValue = +/** @type {HTMLInputElement} */ (e.target).value; }
+  /** @param {Event} e */
   function onSeekCommit(e) {
-    seekValue = +e.target.value;
+    seekValue = +/** @type {HTMLInputElement} */ (e.target).value;
     invoke("player_seek", { position: seekValue });
     clearTimeout(seekTimeout);
     // Fallback: release after 5s if the player never confirms the new position
     seekTimeout = setTimeout(() => { isSeeking = false; }, 5000);
   }
 
+  /** @param {Event} e */
   function onVolumeInput(e) {
-    volume = +e.target.value;
+    volume = +/** @type {HTMLInputElement} */ (e.target).value;
     isVolAdjusting = true;
     clearTimeout(volTimeout);
     volTimeout = setTimeout(() => { isVolAdjusting = false; }, 2000);
     invoke("player_volume", { volume });
   }
 
+  /** @param {HTMLElement} node */
   function scrollOnHover(node) {
     function start() {
       const overflow = node.offsetWidth - wrap.clientWidth;
@@ -599,7 +638,7 @@
     function stop() {
       node.classList.remove('scrolling');
     }
-    const wrap = node.parentElement;
+    const wrap = /** @type {HTMLElement} */ (node.parentElement);
     wrap.addEventListener('mouseenter', start);
     wrap.addEventListener('mouseleave', stop);
     return { destroy() { wrap.removeEventListener('mouseenter', start); wrap.removeEventListener('mouseleave', stop); } };
@@ -674,6 +713,7 @@
   <canvas class="viz-canvas" class:viz-on={bgViz === "cava" || bgViz === "spectrum"}></canvas>
 
   <!-- ── Header ── -->
+  <!-- svelte-ignore a11y_no_static_element_interactions (window drag region) -->
   <header data-tauri-drag-region onmousedown={onHeaderDrag}>
     <span class="brand">ytune</span>
     <div class="header-actions">
@@ -717,6 +757,7 @@
     <div class="panel-overlay">
       {#if showLinkInput}
         <div class="link-bar">
+          <!-- svelte-ignore a11y_autofocus -->
           <input
             class="link-input"
             type="url"
@@ -1021,6 +1062,7 @@
       <p class="queue-label">Queue</p>
       <ul class:with-thumbs={queueThumbs}>
         {#each queue.slice(0, MAX_ITEMS) as item}
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
           <li class:current={item.current} class:q-clickable={!item.current} onclick={() => { if (!item.current) control(`queue_jump_${item.domIndex}`); }}>
             {#if queueThumbs && item.thumb}
               <img class="q-thumb" src={item.thumb} alt="" draggable="false" />
@@ -1246,7 +1288,7 @@
     box-shadow: 0 8px 28px rgba(0,0,0,0.7) !important;
   }
 
-  .title.scrolling, .artist.scrolling {
+  .title:global(.scrolling), .artist:global(.scrolling) {
     animation: marquee-scroll 3.5s ease-in-out infinite;
   }
   @keyframes marquee-scroll {
