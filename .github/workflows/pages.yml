@@ -5,7 +5,11 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'src-tauri/tauri.conf.json'
       - '.github/workflows/pages.yml'
+  # rebuild when a release is published, so the version shown on the site follows it
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:

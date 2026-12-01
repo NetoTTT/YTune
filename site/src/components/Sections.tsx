@@ -39,7 +39,7 @@ export function Lightweight() {
             That keeps the download and install size small.
           </p>
           <p className="leading-relaxed">
-            YouTube Music is still a heavy web app, so the webview itself uses real memory. Version 0.4.0 focuses on keeping
+            YouTube Music is still a heavy web app, so the webview itself uses real memory. Since version 0.4.0 YTune focuses on keeping
             that in check over long sessions: the visualizer only runs while the popup is open, the popup is destroyed when
             closed, the hidden main window switches to a low-memory mode, and an idle reload releases memory that builds up over time.
           </p>

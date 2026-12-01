@@ -14,7 +14,7 @@ export default function Hero() {
           {/* Platform badge */}
           <div className="reveal in mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-muted">
             <span className="h-1.5 w-1.5 rounded-full bg-violet" />
-            v0.4.0<span className="hidden sm:inline"> · Windows · macOS · Linux</span> · Free &amp; open source
+            v{__APP_VERSION__}<span className="hidden sm:inline"> · Windows · macOS · Linux</span> · Free &amp; open source
           </div>
 
           <h1 className="reveal font-display text-4xl font-bold leading-[1.02] tracking-tight sm:text-5xl md:text-6xl lg:text-7xl">
