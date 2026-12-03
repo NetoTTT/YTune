@@ -1,17 +1,1170 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="YTune: a lightweight, unofficial desktop client for YouTube Music with a tray mini player and Discord Rich Presence. Windows, macOS and Linux." />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-    <title>YTune: YouTube Music desktop client</title>
-    <link rel="icon" type="image/png" href="/favicon.png" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YTune</title>
+<link rel="icon" type="image/svg+xml" href="art/logo-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  html { scroll-behavior: smooth; overflow-x: clip; }
+  body { overflow-x: clip; }   /* full-bleed nav/sky never cause a sideways scroll */
+  /* vertical scrollbar in the site's colours */
+  html { scrollbar-color: #7f9c86 #1b2621; scrollbar-width: thin; }
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-track { background: #1b2621; }
+  ::-webkit-scrollbar-thumb { background: #7f9c86; border-radius: 10px; border: 2px solid #1b2621; }
+  ::-webkit-scrollbar-thumb:hover { background: #e8b86b; }
+  @font-face { font-family: "YTune Brush"; src: url("YTuneBrush.woff2?v=3") format("woff2"); font-display: swap; }
+  :root { --skyH: max(200vw, 340vh); --skyW: max(100vw, calc(var(--skyH) / 2));   /* keep the drawing's proportions on tall phones */
+    --bg: #23312a; --bg2: #1b2621; --paper: #f3ead4; --ink: #1b2621; --muted: #b9b39f;
+    --amber: #e8b86b; --clay: #c9674a; --sage: #7f9c86;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--paper); font-family: Nunito, system-ui, sans-serif; line-height: 1.55; }
+  /* paper grain without blur */
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .08;
+    background-image: radial-gradient(#000 1px, transparent 1px); background-size: 3px 3px; }
+  .brush { font-family: "YTune Brush", cursive; font-weight: normal; letter-spacing: 0; }
+  a { color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 36px; position: relative;
+    width: 100vw; margin-left: calc(50% - 50vw); }   /* edge to edge: logo in the corner, GitHub in the other */
+  nav .logo { font-size: 38px; text-decoration: none; }
+  nav ul { position: absolute; left: 50%; translate: -50% 0; }
+  nav .gh { color: var(--paper); opacity: .85; transition: opacity .15s, transform .15s; display: flex; }
+  nav .gh:hover { opacity: 1; transform: rotate(-6deg) scale(1.06); }
+  /* logo and GitHub stay pinned to the corners while scrolling; the centre links scroll away */
+  nav .logo, nav .gh { position: fixed; top: 22px; z-index: 50; }
+  nav .logo { left: 36px; } nav .gh { right: 36px; top: 30px; }
+  nav { min-height: 90px; }
+
+  .hero { display: grid; grid-template-columns: 1fr 1.05fr; grid-template-rows: 1fr auto; gap: 40px 56px; align-items: center;
+    padding: 40px 0 40px; min-height: calc(100vh - 90px); }
+  .hero h1 { font-size: clamp(54px, 7.2vw, 96px); line-height: .95; margin: 0 0 22px; }
+  .hero .copy p { font-size: 19px; color: var(--muted); max-width: 460px; margin: 0; }
+  .cta { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .btn.big { padding: 18px 34px; font-size: 18px; }
+  .cta .note { margin: 0; }
+
+  /* preview player: really plays the two demo waltzes */
+  .pl { background: var(--paper); color: var(--ink); border-radius: 16px; border: 3px solid var(--pl-edge, var(--ink));
+    box-shadow: 10px 10px 0 var(--bg2); transform: rotate(1.2deg); overflow: hidden; }
+  .pl-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; background: var(--pl-bar, var(--ink)); color: var(--pl-bartx, var(--paper)); }
+  .pl-bar span { font-size: 22px; } .pl .dots i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-left: 6px; background: var(--clay); }
+  .pl { position: relative; width: 100%; max-width: 426px; justify-self: center; align-self: center; }
+  /* resize from any edge or corner; the card is centred in its cell, so it grows both ways */
+  .pl-h { position: absolute; z-index: 3; }
+  .pl-h[data-d=n], .pl-h[data-d=s] { left: 12px; right: 12px; height: 10px; cursor: ns-resize; }
+  .pl-h[data-d=e], .pl-h[data-d=w] { top: 12px; bottom: 12px; width: 10px; cursor: ew-resize; }
+  .pl-h[data-d=n] { top: -3px; } .pl-h[data-d=s] { bottom: -3px; } .pl-h[data-d=e] { right: -3px; } .pl-h[data-d=w] { left: -3px; }
+  .pl-h[data-d=ne], .pl-h[data-d=nw], .pl-h[data-d=se], .pl-h[data-d=sw] { width: 16px; height: 16px; }
+  .pl-h[data-d=ne] { top: -3px; right: -3px; cursor: nesw-resize; } .pl-h[data-d=sw] { bottom: -3px; left: -3px; cursor: nesw-resize; }
+  .pl-h[data-d=nw] { top: -3px; left: -3px; cursor: nwse-resize; } .pl-h[data-d=se] { bottom: -3px; right: -3px; cursor: nwse-resize; }
+  .pl-grip { pointer-events: none; }
+  /* tall (large, portrait): the cover takes the stage, controls under it */
+  .pl.tall .pl-body { grid-template-columns: 1fr; grid-template-rows: auto auto; padding: 16px 20px 8px; gap: 12px; }
+  .pl.tall .pl-cover { width: var(--cv, 204px); height: var(--cv, 204px); justify-self: center; object-fit: cover; }
+  .pl.tall .pl-now { text-align: center; } .pl.tall .pl-t { font-size: 24px; }
+  .pl.tall .pl-q { display: none; }
+  .pl.tall .eq { height: 40px; }
+
+  .pl .wb { display: flex; gap: 4px; }
+  .pl .wb button { width: 30px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--pl-bartx, var(--paper)); cursor: pointer; display: grid; place-items: center; }
+  .pl .wb button:hover { background: rgba(243,234,212,.12); } .pl .wb .x:hover { background: var(--clay); }
+  .pl .wb svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .pl-grip { position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; cursor: nwse-resize; z-index: 2;
+    background: linear-gradient(135deg, transparent 0 45%, #b9ad90 45% 52%, transparent 52% 64%, #b9ad90 64% 71%, transparent 71%); }
+  /* colours follow the cover (pastel), crossfading on track change */
+  .pl, .pl * { transition-property: background-color, border-color, color, fill; transition-duration: .6s; }
+  .pl .eq b { transition: height .07s linear, background-color .6s; }
+  .pl.demo { transition: width .6s cubic-bezier(.3,.7,.2,1), height .6s cubic-bezier(.3,.7,.2,1); }
+  .pl.drag { user-select: none; }
+  .pl.drag, .pl.drag * { transition: none !important; }
+  /* the eq bars follow the real audio (analyser), no css animation */
+  .pl .eq b { animation: none; height: 8%; transition: height .07s linear; }
+  /* compact sizes: no queue when short, mini player when narrow */
+  .pl.short .pl-q { display: none; }
+  .pl.mini .pl-body { grid-template-columns: 64px 1fr; gap: 12px; padding: 12px 14px; }
+  .pl.mini .pl-cover { width: 64px; height: 64px; border-width: 2px; border-radius: 8px; }
+  .pl.mini .pl-t { font-size: 15px; } .pl.mini .pl-a { font-size: 12px; margin-bottom: 6px; }
+  .pl.mini .eq { display: none; }
+  .pl.mini .ctrl { margin-top: 8px; justify-content: flex-start; gap: 8px; }
+  .pl.mini .ctrl button { width: 32px; height: 32px; border-width: 2px; } .pl.mini .ctrl .play { width: 38px; height: 38px; }
+  .pl.mini:not(.withq) .pl-q { display: none; }
+  .pl.mini.withq .pl-q { padding-top: 6px; }
+  /* leftover height with no room for the list: keep the mini player centred, not stuck to the top */
+  .pl.mini:not(.withq) { display: flex; flex-direction: column; } .pl.mini:not(.withq) .pl-body { flex: 1; align-content: center; }
+  /* closed / minimised: the app goes to the tray */
+  .pl-tray { display: none; padding: 14px; text-align: center; font-weight: 700; cursor: pointer; color: var(--pl-mute, #5b6a5f); }
+  .pl.tray .pl-body, .pl.tray .pl-q, .pl.tray .pl-grip { display: none; } .pl.tray .pl-tray { display: block; }
+  .pl-body { display: grid; grid-template-columns: 170px 1fr; gap: 20px; padding: 20px 20px 14px; align-items: center; }
+  .pl-cover { width: 170px; height: 170px; object-fit: cover; border-radius: 10px; border: 3px solid var(--pl-edge, var(--ink)); display: block; }
+  .pl-now { min-width: 0; }
+  .pl-t { font-weight: 800; font-size: 21px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pl-a { color: var(--pl-mute, #5b6a5f); font-weight: 600; font-size: 14px; margin: 2px 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pl .eq { height: 34px; margin-bottom: 10px; }
+  .pl:not(.on) .eq b { animation-play-state: paused; }
+  .pl-seek { display: flex; align-items: center; gap: 10px; font: 600 12px "JetBrains Mono", monospace; color: var(--pl-mute, #5b6a5f); font-variant-numeric: tabular-nums; }
+  .pl-seek .prog { flex: 1; margin: 0; cursor: pointer; background: var(--pl-line, #d8ccb0); }
+  .pl-seek .prog i { display: block; height: 100%; width: 0; background: var(--ink); border-radius: 4px; }
+  .pl .ctrl { justify-content: center; margin-top: 12px; }
+  .pl .ctrl button { display: grid; place-items: center; padding: 0; color: var(--ink); transition: transform .12s; }
+  .pl .ctrl button:hover { transform: scale(1.08); } .pl .ctrl button:active { transform: scale(.94); }
+  .pl .ctrl svg { width: 18px; height: 18px; fill: currentColor; }
+  .pl .ctrl .play { color: var(--pl-on, var(--paper)); } .pl .ctrl .play svg { width: 22px; height: 22px; }
+  .pl-q { border-top: 2px dashed var(--pl-line, #cfc3a6); padding: 8px 12px 12px; display: grid; gap: 4px; }
+  .pl-q button { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 6px 8px; border-radius: 8px; cursor: pointer;
+    font: 600 14px Nunito, sans-serif; color: var(--ink); text-align: left; }
+  .pl-q button:hover { background: rgba(27,38,33,.07); } .pl-q button.cur { background: var(--pl-cur, rgba(201,103,74,.14)); }
+  .pl-q img { width: 34px; height: 34px; border-radius: 6px; object-fit: cover; }
+  .pl-q small { display: block; color: var(--pl-mute, #6b776d); font-weight: 600; font-size: 12px; }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; min-height: 0; } nav ul { display: none; }
+    .pl-body { grid-template-columns: 110px 1fr; } .pl-cover { width: 110px; height: 110px; } }
+  nav ul { display: flex; gap: 26px; list-style: none; margin: 0; padding: 0; font-weight: 600; color: var(--muted); }
+  nav ul a { text-decoration: none; } nav ul a:hover { color: var(--paper); }
+
+  .btns { display: flex; gap: 14px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 999px; font-weight: 800;
+    text-decoration: none; border: 2px solid var(--paper); transition: transform .15s; }
+  .btn:hover { transform: translateY(-2px) rotate(-1deg); }
+  .btn.solid { background: var(--paper); color: var(--ink); }
+  .note { margin-top: 16px; font-size: 13px; color: var(--sage); font-family: "JetBrains Mono", monospace; }
+
+  /* app window mock, flat and hand-made */
+  .win { background: var(--paper); color: var(--ink); border-radius: 14px; border: 3px solid var(--ink);
+    box-shadow: 10px 10px 0 var(--bg2); transform: rotate(1.5deg); overflow: hidden; }
+  .win .bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; background: var(--ink); color: var(--paper); }
+  .win .bar span { font-size: 22px; } .win .dots i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-left: 6px; background: var(--clay); }
+  .win .dots i:nth-child(2) { background: var(--amber); } .win .dots i:nth-child(3) { background: var(--sage); }
+  .win .body { display: grid; grid-template-columns: 150px 1fr; gap: 18px; padding: 18px; }
+  .cover { aspect-ratio: 1; border-radius: 10px; border: 3px solid var(--ink);
+    background: linear-gradient(160deg, #e9a46a 0 45%, #a8553f 45% 70%, #3e5a49 70%); position: relative; }
+  .cover::after { content: ""; position: absolute; left: 50%; top: 42%; width: 34px; height: 34px; margin: -17px; border-radius: 50%;
+    background: var(--paper); border: 3px solid var(--ink); }
+  .now .t { font-size: 30px; line-height: 1; margin: 2px 0 2px; } .now .a { color: #5b6a5f; font-weight: 600; margin: 0 0 12px; }
+  .eq { display: flex; align-items: flex-end; gap: 4px; height: 44px; margin-bottom: 12px; }
+  .eq b { flex: 1; background: var(--sage); border-radius: 3px 3px 0 0; animation: eq 1.1s ease-in-out infinite alternate; }
+  .eq b:nth-child(3n) { background: var(--amber); } .eq b:nth-child(4n) { background: var(--clay); }
+  @keyframes eq { from { height: 20%; } to { height: 100%; } }
+  .ctrl { display: flex; align-items: center; gap: 10px; }
+  .ctrl button { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--ink); background: var(--paper); font-size: 15px; cursor: pointer; }
+  .ctrl button.play { width: 50px; height: 50px; background: var(--clay); color: var(--paper); }
+  .prog { height: 8px; border-radius: 4px; background: #d8ccb0; margin-top: 14px; overflow: hidden; }
+  .prog i { display: block; height: 100%; width: 42%; background: var(--ink); }
+
+  section { padding: 80px 0; }
+  h2 { font-size: clamp(44px, 6vw, 72px); margin: 0 0 8px; line-height: 1; }
+  .lead { color: var(--muted); font-size: 18px; margin: 0 0 40px; max-width: 560px; }
+
+  /* features as an album tracklist */
+  .tracks { list-style: none; margin: 0; padding: 0; border-top: 2px dashed #4a5c51; }
+  .tracks li { display: grid; grid-template-columns: 60px 1fr auto; gap: 18px; align-items: baseline; padding: 22px 6px;
+    border-bottom: 2px dashed #4a5c51; transition: background .2s; }
+  .tracks li:hover { background: rgba(243,234,212,.06); }  /* light veil: works on any card colour */
+  .tracks .n { font-family: "JetBrains Mono", monospace; color: var(--amber); }
+  .tracks h3 { font-family: "YTune Brush", cursive; font-weight: normal; font-size: 36px; margin: 0; line-height: 1.1; }
+  .tracks p { margin: 4px 0 0; color: var(--muted); }
+  .tracks .d { font-family: "JetBrains Mono", monospace; color: var(--sage); font-size: 14px; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+  .dcard { background: #2b2d31; color: #dbdee1; border-radius: 12px; padding: 16px; max-width: 380px; font-family: system-ui, sans-serif;
+    box-shadow: 8px 8px 0 var(--bg2); transform: rotate(-1.5deg); }
+  .dcard small { font-weight: 700; font-size: 12px; } .dcard .in { display: flex; gap: 14px; margin-top: 10px; }
+  .dcard .c { width: 80px; height: 80px; border-radius: 8px; background: linear-gradient(160deg, #7f9c86, #23312a); position: relative; flex: none; }
+  .dcard .c i { position: absolute; right: -6px; bottom: -6px; width: 26px; height: 26px; border-radius: 50%; background: #1b1724; border: 3px solid #2b2d31;
+    display: grid; place-items: center; color: #ff7fd2; font-style: normal; font-size: 13px; }
+  .dcard b { display: block; color: #fff; } .dcard .bar2 { height: 4px; background: #4e5058; border-radius: 2px; margin-top: 12px; }
+  .dcard .bar2 i { display: block; width: 35%; height: 100%; background: #fff; border-radius: 2px; }
+
+  .big { text-align: center; padding: 110px 0; }
+  .big h2 { font-size: clamp(56px, 9vw, 112px); }
+  .stamp { display: inline-block; margin-top: 22px; padding: 6px 14px; border: 2px solid var(--amber); color: var(--amber);
+    border-radius: 8px; transform: rotate(-3deg); font-family: "JetBrains Mono", monospace; font-size: 13px; }
+
+  details { border-bottom: 2px dashed #4a5c51; padding: 18px 4px; }
+  summary { cursor: pointer; font-family: "YTune Brush", cursive; font-size: 30px; list-style: none; }
+  /* the "+" turns into "×" with a little spin when the answer opens */
+  summary::after { content: "+"; float: right; font-family: Nunito; color: var(--amber); transition: transform .35s cubic-bezier(.3,1.4,.5,1); }
+  details[open] summary::after { transform: rotate(135deg); }
+  summary { transition: transform .25s; } summary:hover { transform: translateX(4px); }
+  summary::-webkit-details-marker { display: none; }
+  /* answers slide open (height animates from 0) and the text drifts up into place */
+  details { interpolate-size: allow-keywords; }
+  details::details-content { block-size: 0; overflow: hidden;
+    transition: block-size .4s cubic-bezier(.3,.7,.2,1), content-visibility .4s allow-discrete; }
+  details[open]::details-content { block-size: auto; }
+  details p { opacity: 0; transform: translateY(-8px); transition: opacity .35s ease .08s, transform .4s cubic-bezier(.3,.7,.2,1) .05s; }
+  details[open] p { opacity: 1; transform: none; }
+  details p { color: var(--muted); margin: 8px 0 0; }
+
+  footer { padding: 40px 0 60px; color: var(--sage); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  footer { color: #5a3424; font-weight: 600; }
+  footer .brush { font-size: 38px; color: #3a2219; }
+
+  .doodle { stroke: var(--paper); fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+
+  @media (max-width: 820px) {
+    nav ul { display: none; }
+    .hero, .two { grid-template-columns: 1fr; }
+    .win .body { grid-template-columns: 100px 1fr; }
+    .tracks li { grid-template-columns: 40px 1fr; } .tracks .d { display: none; }
+  }
+
+  /* sky: one tall illustration that slides slower than the page (green night -> amber dusk) */
+  html { background: #1b2621; }
+  body { background: transparent; }
+  .sky { position: fixed; inset: 0; z-index: -7; background: url("art/bg-base.svg") center top / var(--skyW, 100%) var(--skyH, 200vw) no-repeat, #1b2621; will-change: background-position; }
+  .sky.stars { z-index: -4; background: url("art/bg-stars.svg?v=7") center top / calc(var(--skyW, 100vw) * 1.24) var(--skyH, 200vw) no-repeat; /* cut edges off-screen, like the clouds */ pointer-events: none; }
+  .sky.stars.soft { z-index: -5; background-image: url("art/bg-stars-soft.svg?v=7"); filter: blur(1.6px); opacity: .85; }
+  .sky.clouds { z-index: -3; background: url("art/bg-clouds.svg?v=7") center top / calc(var(--skyW, 100vw) * 1.24) var(--skyH, 200vw) no-repeat; /* wider than the screen: the cut edges of the drawing stay off-screen */ pointer-events: none; }
+  /* depth follows sharpness, the blurrier the farther back:
+     sky (-7) < blurred icons (-6, 4px) < soft stars (-5, 1.6px) < sharp stars (-4) < clouds (-3) < sharp icons (-1) */
+  .float { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+  .float img { position: absolute; will-change: transform; filter: drop-shadow(6px 8px 0 rgba(0,0,0,.25)); /* bob animation off for testing: parallax only */ }
+  .float.back { z-index: -6; position: fixed; }   /* fixed like the sky: only the eased scroll moves it, never the raw one */
+  .float.back img { filter: blur(6px) saturate(.7); opacity: .55; }
+  
+  @keyframes bob { from { translate: 0 -4px; rotate: -2deg; } to { translate: 0 5px; rotate: 2deg; } }
+  .page { position: relative; }
+  /* sections as big rounded cards that rise in, Discord-style, with the cat peeking over the edge */
+  .card { position: relative; background: var(--card, rgba(27,38,33,.92)); border: 3px solid var(--card-line, #f3ead41f); border-radius: 40px; padding: 56px 48px;
+    opacity: 0; transform: translateY(60px) scale(.96); transition: opacity .7s, transform .7s cubic-bezier(.2,.8,.2,1); }
+  .card.in { opacity: 1; transform: none; }
+  .peek { position: absolute; z-index: 3; pointer-events: none; filter: drop-shadow(0 6px 0 rgba(0,0,0,.2)); }
+  .card.in .peek { translate: 0 0; opacity: 1; }
+  @media (max-width: 820px) { .card { padding: 36px 22px; border-radius: 28px; } .peek { width: 100px; top: -80px; right: 24px; } }
+
+  /* ---- paper sections (torn edges) instead of boxed cards ---- */
+  /* a torn sheet floating on the sky: the outline is a clip-path rebuilt by JS (and animated as the tear forms) */
+  .paper { position: relative; margin: 90px auto; width: min(1180px, 92vw); color: var(--pink);
+    filter: drop-shadow(0 10px 0 rgba(0,0,0,.22)); transform: rotate(var(--tilt, -.6deg)); }
+  .paper > .sheet { position: relative; background: var(--pp); padding: 80px 0; clip-path: var(--clip, none); }
+  .paper > .sheet::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .12;
+    background-image: radial-gradient(#5b4a32 .8px, transparent .9px); background-size: 4px 4px; }
+  .paper.kraft { --tilt: .5deg; }
+  /* crumpled paper: lit noise relief multiplied over the paper colour */
+  .paper > .sheet::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: url("art/crumple.svg") left top / 900px 900px; mix-blend-mode: multiply; opacity: .32; }
+  .scrap { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+  .paper .wrap { position: relative; padding: 0 56px; }
+  .paper.cream { --pp: #efe6d2; --pink: #23312a; }
+  .paper.kraft { --pp: #d7ad78; --pink: #3a2219; }
+  .paper .lead, .paper .tracks p, .paper details p { color: color-mix(in srgb, var(--pink) 72%, transparent); }
+  .paper .tracks, .paper .tracks li, .paper details { border-color: color-mix(in srgb, var(--pink) 25%, transparent); }
+  .paper .tracks .n { color: #b5532f; } .paper .tracks .d { color: color-mix(in srgb, var(--pink) 55%, transparent); }
+  .paper .tracks li:hover { background: color-mix(in srgb, var(--pink) 6%, transparent); }
+  .paper summary::after { color: #8a3d22; }
+  .paper .peek { top: -150px; }
+  /* first letter big, editorial style */
+  .cap { font-size: 1.6em; line-height: .6; margin-right: .02em; vertical-align: -.08em; }
+  /* loose sections sit straight on the sky; "play" gets a thin frame */
+  .loose { padding: 120px 0; }
+  .frame { border: 1.5px solid rgba(243,234,212,.55); padding: 60px 40px; max-width: 760px; margin: 0 auto; text-align: center; position: relative; }
+  .frame::before, .frame::after { content: "✦"; position: absolute; color: var(--amber); font-size: 18px; }
+  .frame::before { top: -14px; left: -9px; } .frame::after { bottom: -14px; right: -9px; }
+  .loose .dcard { transform: rotate(-3deg); box-shadow: 10px 12px 0 rgba(0,0,0,.35); }
+  /* side index: album side + roman numeral, highlights the current section */
+  .index { position: fixed; left: 22px; top: 50%; transform: translateY(-50%); z-index: 5; list-style: none; margin: 0; padding: 0;
+    font: 600 13px/1.9 Nunito, sans-serif; }
+  /* section index as a little tracklist: a rail that fills with the scroll, a dot per track,
+     the current one "playing" (amber dot with a ring, label in the brush font) */
+  .index { padding-left: 18px !important; }
+  .index li { position: relative; }
+  .index .rail { position: absolute; left: 5px; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: rgba(243,234,212,.16); }
+  .index .rail b { position: absolute; left: 0; top: 0; width: 100%; height: 0; border-radius: 2px; background: var(--amber); transition: height .12s linear; }
+  .index a { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; text-decoration: none; color: rgba(243,234,212,.5);
+    font-size: 14px; font-weight: 700; transition: color .3s; position: relative; }
+  .index a::before { content: ""; position: absolute; left: -18px; top: 50%; width: 12px; height: 12px; margin-top: -6px; box-sizing: border-box; border-radius: 50%;
+    background: var(--bg); border: 2px solid rgba(243,234,212,.35); transition: all .3s; }
+  .index a i { font: 600 11px "JetBrains Mono", monospace; font-style: normal; opacity: .7; }
+  .index a span { transition: transform .3s, font-size .3s; }
+  .index a:hover { color: var(--paper); }
+  .index a.on { color: var(--paper); }
+  .index a.on::before { background: var(--amber); border-color: var(--amber); box-shadow: 0 0 0 4px rgba(232,184,107,.22); }
+  .index a.on span { font-family: "YTune Brush", cursive; font-weight: normal; font-size: 21px; }
+  .index a.on i { color: var(--amber); opacity: 1; }
+  /* over the light paper / sunset: ink colours */
+  .index.dark a { color: rgba(58,34,25,.55); } .index.dark a.on, .index.dark a:hover { color: #3a2219; }
+  .index.dark .rail { background: rgba(58,34,25,.18); } .index.dark a::before { background: #f2e2c2; border-color: rgba(58,34,25,.45); }   /* filled, so the rail never shows through */
+  .index.dark a.on::before { background: #3a2219; border-color: #3a2219; box-shadow: 0 0 0 4px rgba(58,34,25,.18); }
+  .index.dark .rail b { background: #3a2219; } .index.dark a.on i { color: #3a2219; }
+  @media (max-width: 1100px) { .index { display: none; } }
+
+  /* Features: drawn as a playlist screen inside the app (no paper here) */
+  .appsec { padding: 90px 0; }
+  .appwin { background: rgba(20,29,25,.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(243,234,212,.12); border-radius: 18px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+  .aw-bar { display: flex; align-items: center; gap: 18px; padding: 10px 18px; border-bottom: 1px solid rgba(243,234,212,.08); }
+  .aw-bar .brush { font-size: 22px; } .aw-path { flex: 1; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .aw-dots { display: flex; gap: 14px; margin-left: auto; }   /* stays in the right corner even when the path is hidden */ .aw-dots i { width: 12px; height: 2px; background: var(--muted); opacity: .7; }
+  .aw-dots i:nth-child(2) { height: 10px; width: 10px; background: none; border: 1.6px solid var(--muted); }
+  .aw-dots i:nth-child(3) { background: none; position: relative; } .aw-dots i:nth-child(3)::before, .aw-dots i:nth-child(3)::after {
+    content: ""; position: absolute; left: 0; top: 0; width: 13px; height: 1.6px; background: var(--muted); rotate: 45deg; transform-origin: 0 0; }
+  .aw-dots i:nth-child(3)::after { rotate: -45deg; top: 9px; }
+  .aw-head { display: flex; gap: 28px; align-items: flex-end; padding: 34px 32px 26px;
+    background: linear-gradient(180deg, rgba(232,184,107,.18), transparent); }
+  .aw-art { width: 168px; height: 168px; flex: none; border-radius: 14px; display: grid; place-items: center;
+    background: linear-gradient(140deg, #e8b86b, #c9674a 60%, #7f9c86); box-shadow: 0 14px 40px rgba(0,0,0,.35); }
+  .aw-art svg { width: 92px; } .aw-art circle { fill: none; stroke: #1b2621; stroke-width: 4; } .aw-art path { fill: #1b2621; }
+  .aw-head small { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 800; color: var(--muted); }
+  .aw-head h2 { font-size: clamp(52px, 7vw, 86px); line-height: 1; margin: 4px 0 8px; }
+  .aw-head .lead { margin: 0 0 8px; color: var(--muted); }
+  .aw-meta { font-size: 13px; font-weight: 700; color: var(--paper); opacity: .8; }
+  .aw-cols, .aw-list li { display: grid; grid-template-columns: 44px 44px 1fr 60px; gap: 16px; align-items: center; padding: 0 28px; }
+  .aw-cols { padding-top: 10px; padding-bottom: 10px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); border-bottom: 1px solid rgba(243,234,212,.08); }
+  .aw-cols span:last-child, .aw-list .d { text-align: right; }
+  .aw-list { list-style: none; margin: 0; padding: 8px 0 14px; }
+  .aw-list li { padding-top: 14px; padding-bottom: 14px; border-radius: 10px; margin: 0 10px; padding-inline: 18px; cursor: default; transition: background .2s; }
+  .aw-list li:hover { background: rgba(243,234,212,.06); }
+  .aw-list li.on { background: rgba(232,184,107,.10); } .aw-list li.on h3 { color: var(--amber); }
+  .aw-list .n { font-family: "JetBrains Mono", monospace; color: var(--muted); font-size: 14px; position: relative; }
+  .aw-list .bars { display: none; gap: 2px; align-items: flex-end; height: 14px; }
+  .aw-list li.on .n b { display: none; } .aw-list li.on .bars { display: inline-flex; }
+  .aw-list .bars u { width: 3px; background: var(--amber); animation: awb .9s ease-in-out infinite alternate; }
+  .aw-list .bars u:nth-child(2) { animation-delay: -.3s; } .aw-list .bars u:nth-child(3) { animation-delay: -.6s; }
+  @keyframes awb { from { height: 25%; } to { height: 100%; } }
+  .aw-list .ic { width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center; background: rgba(243,234,212,.07); }
+  .aw-list .ic svg { width: 22px; height: 22px; fill: none; stroke: var(--paper); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .aw-list h3 { margin: 0; font-size: 17px; font-weight: 800; transition: color .2s; }
+  .aw-list p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  .aw-list .d { font-family: "JetBrains Mono", monospace; color: var(--muted); font-size: 13px; }
+  @media (max-width: 700px) { .aw-head { flex-direction: column; align-items: flex-start; } .aw-art { width: 120px; height: 120px; }
+    .aw-cols, .aw-list li { grid-template-columns: 30px 40px 1fr; } .aw-cols span:last-child, .aw-list .d { display: none; } }
+
+  /* Features playlist in the player's beige, hand-made style (overrides the dark version above) */
+  .appwin { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 18px;
+    box-shadow: 12px 12px 0 var(--bg2); backdrop-filter: none; -webkit-backdrop-filter: none; transform: rotate(-.6deg); }
+  .aw-bar { background: var(--ink); color: var(--paper); border-bottom: 0; }
+  .aw-bar .aw-path { color: #b9b39f; }
+  .aw-dots i, .aw-dots i:nth-child(3)::before, .aw-dots i:nth-child(3)::after { background: var(--paper); }
+  .aw-dots i:nth-child(2) { border-color: var(--paper); background: none; } .aw-dots i:nth-child(3) { background: none; }
+  .aw-head { background: none; border-bottom: 2px dashed #cfc3a6; }
+  .aw-art { border: 3px solid var(--ink); box-shadow: 6px 6px 0 rgba(27,38,33,.18); }
+  .aw-head small, .aw-head .lead, .aw-cols, .aw-list p, .aw-list .d, .aw-list .n { color: #5b6a5f; }
+  .aw-meta { color: var(--ink); }
+  .aw-cols { border-bottom: 2px dashed #cfc3a6; }
+  .aw-list li:hover { background: rgba(27,38,33,.06); }
+  .aw-list li.on { background: rgba(201,103,74,.13); } .aw-list li.on h3 { color: var(--clay); }
+  .aw-list .bars u { background: var(--clay); }
+  .aw-list .ic { background: none; border: 2.5px solid var(--ink); border-radius: 10px; }
+  .aw-list .ic svg { stroke: var(--ink); }
+  .aw-list h3 { font-family: "YTune Brush", cursive; font-weight: normal; font-size: 26px; line-height: 1.1; }
+
+  /* sticker icons for the feature tracks */
+  .aw-list .ic { width: 56px; height: 56px; border: 0; background: none; }
+  .aw-list .ic svg { width: 52px; height: 52px; stroke: none; overflow: visible; transition: transform .25s; }
+  .aw-list li:hover .ic svg, .aw-list li.on .ic svg { transform: rotate(-6deg) scale(1.06); }
+  .ic .k, .ic .kl { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .ic .kl { stroke: var(--paper); stroke-width: 1.6; opacity: .5; } .ic .thin { stroke-width: 2; }
+  .ic .f1 { fill: var(--clay); } .ic .f2 { fill: var(--amber); } .ic .f3 { fill: var(--sage); }
+  .ic .fk, .ic .ink { fill: var(--ink); } .ic .bg, .ic .bgf { fill: var(--paper); }
+  .ic .f1, .ic .f2, .ic .f3 { transform: translate(.6px, .6px); }   /* colour slightly off-register, like a print */
+  .aw-list { --gap-ic: 56px; } .aw-cols, .aw-list li { grid-template-columns: 44px 56px 1fr 60px; }
+  .aw-art { overflow: hidden; background: #1b2621; } .aw-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* Discord: a faithful profile card in Discord's own colours */
+  .dpoints { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 12px; }
+  .dpoints li { padding-left: 26px; position: relative; color: var(--muted); }
+  .dpoints li::before { content: "♪"; position: absolute; left: 0; color: var(--amber); }
+  .dpoints b { color: var(--paper); }
+  .dnote { margin-top: 18px; font-size: 14px; color: var(--sage); font-style: italic; }
+  .dprof { width: min(380px, 100%); justify-self: center; background: #111214; border-radius: 10px; overflow: hidden; color: #dbdee1;
+    font-family: "gg sans", "Noto Sans", "Segoe UI", system-ui, sans-serif; box-shadow: 0 8px 30px rgba(0,0,0,.45); position: relative; }
+  .dp-banner { height: 100px; background: #5865f2; }
+  .dp-ava { position: absolute; top: 56px; left: 16px; width: 88px; height: 88px; border-radius: 50%; border: 6px solid #111214;
+    background: #e8b86b; display: grid; place-items: center; font: 800 34px Nunito, sans-serif; color: #1b2621; }
+  .dp-ava i { position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 50%; background: #23a55a; border: 5px solid #111214; }
+  .dp-body { padding: 52px 16px 16px; }
+  .dp-name { font-size: 20px; font-weight: 700; color: #f2f3f5; } .dp-name small { display: block; font-size: 14px; font-weight: 500; color: #b5bac1; }
+  .dp-act { margin-top: 14px; }
+  .dp-h { font-size: 12px; font-weight: 700; color: #b5bac1; margin-bottom: 8px; }
+  .dp-box { background: #232428; border-radius: 8px; padding: 12px; }
+  .dp-t { font-size: 12px; font-weight: 700; color: #f2f3f5; margin-bottom: 10px; }
+  .dp-row { display: flex; gap: 12px; align-items: center; }
+  .dp-row img { width: 96px; height: 96px; border-radius: 8px; object-fit: cover; flex: none; }
+  .dp-txt { display: grid; gap: 2px; font-size: 14px; min-width: 0; }
+  .dp-txt b { color: #f2f3f5; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dp-txt em { font-style: normal; }
+  /* Discord's own listening bar: time, thin track, time */
+  .dp-bar { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #dbdee1; font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+  .dp-bar i { font-style: normal; }
+  .dp-track { flex: 1; height: 4px; border-radius: 2px; background: #4e5058; overflow: hidden; }
+  .dp-track span { display: block; height: 100%; width: 0; background: #fff; border-radius: 2px; }
+  .dp-el { color: #23a55a; font-family: "JetBrains Mono", monospace; font-size: 13px; }
+  .loose .dprof { transform: rotate(-2deg); }
+
+  /* readability over the clouds without another card: a soft night "mist" pooled behind the text,
+     no edges, plus a dark halo on the letters */
+  #discord .two > div:first-child { position: relative; isolation: isolate; }
+  #discord .two > div:first-child::before { content: ""; position: absolute; inset: -60px -90px -60px -120px; z-index: -1; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(20,29,25,.82), rgba(20,29,25,.55) 60%, transparent);
+    filter: blur(18px); }
+  #discord .lead, #discord .dpoints li, #discord .dnote { text-shadow: 0 1px 2px rgba(12,18,15,.9), 0 0 14px rgba(12,18,15,.7); }
+  #discord .dpoints li { color: #d6d0bb; } #discord .dnote { color: #a9c4b0; }
+  /* banner in the site's own green, darker; the peeking cat is the avatar */
+  .dp-banner { background: #16211c; }
+  .dp-banner { position: relative; overflow: hidden; }
+  .dp-banner img { position: absolute; left: 50%; bottom: -6px; width: 190px; translate: -30% 0; }   /* peeking over the bottom edge */
+
+  /* download: the cat naps on its record until you hover the button */
+  .dl { padding-top: 30px; }
+  .nap { position: relative; width: min(340px, 80%); margin: -120px auto 4px; }
+  .nap img { width: 100%; display: block; transform-origin: 50% 85%; animation: breathe 3.6s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.012, 1.03); } }
+  .zz { position: absolute; left: 22%; top: 8%; font: 800 20px Nunito, sans-serif; color: var(--paper); pointer-events: none; }
+  .zz i { position: absolute; font-style: normal; opacity: 0; animation: zz 3.6s ease-out infinite; }
+  .zz i:nth-child(2) { animation-delay: 1.2s; font-size: 16px; } .zz i:nth-child(3) { animation-delay: 2.4s; font-size: 24px; }
+  @keyframes zz { 0% { opacity: 0; transform: translate(0, 0) rotate(-10deg); } 20% { opacity: .85; }
+    100% { opacity: 0; transform: translate(-26px, -54px) rotate(8deg); } }
+  /* hovering download: the zzz stop and the cat "wakes" with a little stretch */
+  .dl:has(.dl-btn:hover) .zz { opacity: 0; transition: opacity .3s; }
+  .dl:has(.dl-btn:hover) .nap img { animation: wake .6s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes wake { 0% { transform: none; } 40% { transform: scale(1.04, .94) translateY(4px); } 100% { transform: scale(.99, 1.05) translateY(-6px); } }
+  .dl-sub { color: var(--muted); font-size: 18px; margin: 0 0 26px; }
+  .dl-meta { margin-top: 14px; font-size: 13px; color: #d6d0bb; font-family: "JetBrains Mono", monospace; }
+  .dl-meta a { color: var(--amber); }
+  /* the top line fades out as it reaches the sleeping cat, instead of running behind it */
+  .frame.dl { border-top-color: transparent;
+    background: linear-gradient(to right, rgba(243,234,212,.55) 0 26%, transparent 37% 63%, rgba(243,234,212,.55) 74% 100%) top / 100% 1.5px no-repeat; }
+  /* readability in the download area with no box and no mist: only the letters get a soft dark halo,
+     and the small text is a touch brighter */
+  .dl h2 { text-shadow: 0 2px 0 rgba(12,18,15,.35), 0 0 22px rgba(12,18,15,.45); }
+  .dl-sub, .dl-meta { text-shadow: 0 1px 1px rgba(12,18,15,.85), 0 0 10px rgba(12,18,15,.75), 0 0 22px rgba(12,18,15,.5); }
+  .dl-sub { color: #e2dcc8; } .dl-meta { color: #e2dcc8; }
+  .dl .stamp { text-shadow: 0 0 8px rgba(12,18,15,.7); box-shadow: 0 0 18px rgba(12,18,15,.25); }
+  /* leaving the button: the cat settles back down instead of snapping, and the eyes close at the end */
+  @keyframes settle { 0% { transform: scale(.99, 1.05) translateY(-6px); } 55% { transform: scale(1.02, .97) translateY(2px); } 100% { transform: none; } }
+  .dl.woke:not(:has(.dl-btn:hover)) .nap img { animation: settle .8s cubic-bezier(.4,0,.2,1) both, breathe 3.6s ease-in-out .8s infinite; }
+  .dl.woke:not(:has(.dl-btn:hover)) .zz { transition: opacity .6s ease .8s; }
+  /* eyes are their own layers over the body: hover swaps only the eyes (no masks, nothing overlaps) */
+  .nap .eyes { position: absolute; inset: 0; transition: opacity .25s ease; }
+  .nap .eyes.open { opacity: 0; }
+  .dl:has(.dl-btn:hover) .nap .eyes.open { opacity: 1; }
+  .dl:has(.dl-btn:hover) .nap .eyes.closed { opacity: 0; }
+  .dl.woke:not(:has(.dl-btn:hover)) .nap .eyes { transition-duration: .4s; transition-delay: .3s; }
+
+  /* OS picker under the centred download button: detected system preselected, others one click away */
+  .os { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(12,18,15,.35); border: 1px solid rgba(243,234,212,.14); }
+  .os button { border: 0; background: none; color: var(--muted); font: 700 13px Nunito, sans-serif; padding: 6px 14px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
+  .os button:hover { color: var(--paper); }
+  .os button.on { background: var(--paper); color: var(--ink); }
+  .dl .os { margin-top: 14px; }
+  /* the sitting cat watches the sky at the very end of the page, bottom-left */
+  .endcat { position: relative; height: 0; }
+  .endcat img { position: absolute; left: 3vw; bottom: 90px; width: clamp(150px, 15vw, 240px); pointer-events: none;
+    filter: drop-shadow(0 8px 14px rgba(40,20,10,.25)); }
+  @media (max-width: 700px) { .endcat img { display: none; } }
+  /* without a wide empty margin beside the footer, the cat sits above the footer row instead of on the name */
+  @media (min-width: 701px) and (max-width: 1640px) { .endcat img { bottom: 150px; width: clamp(130px, 13vw, 190px); } }
+  /* logos: the spirit mark next to the name; the "singing" mark in the footer */
+  nav .logo { display: inline-flex; align-items: center; gap: 10px; }
+  nav .logo .mark { width: 44px; height: auto; transition: transform .3s; }
+  nav .logo:hover .mark { transform: rotate(-6deg) scale(1.06); }
+  .fbrand { display: inline-flex; align-items: center; gap: 10px; }
+  .fbrand .sing { width: 54px; height: auto; }
+  .fbrand .sing { overflow: visible; } #singEyes { transform-box: fill-box; transform-origin: center; }
+
+  /* ---------- phones ---------- */
+  @media (max-width: 700px) {
+    nav { padding: 16px 16px; }
+    /* fixed logo + GitHub over the content: a soft frosted strip behind them, fading out downwards */
+    nav::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: 74px; z-index: 49; pointer-events: none;
+      background: transparent;                              /* no tint: the strip takes the colour of what is under it */
+      -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15);
+      -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
+    nav .logo { left: 16px; top: 14px; } nav .gh { right: 16px; top: 22px; }
+    /* legible on any colour that scrolls under the strip */
+    nav .logo, nav .gh { filter: drop-shadow(0 1px 2px rgba(12,18,15,.55)) drop-shadow(0 0 8px rgba(12,18,15,.35)); }
+    .hero { padding: 20px 0 30px; gap: 28px; }
+    .hero h1 { font-size: 50px; }
+    .hero .copy p { font-size: 17px; }
+    /* preview player: a fixed medium card, no resizing / showcase on touch screens */
+    .pl { max-width: 100%; transform: none; justify-self: stretch; }
+    .pl-h, .pl-grip, #plMini { display: none; }
+    .pl-body { grid-template-columns: 96px 1fr; gap: 14px; padding: 14px; }
+    .pl-cover { width: 96px; height: 96px; }
+    .pl-t { font-size: 17px; } .pl .eq { height: 26px; }
+    .btn.big { padding: 15px 24px; font-size: 16px; white-space: nowrap; }
+    .os button { padding: 6px 11px; }
+    /* features playlist: no number column, compact rows */
+    .appsec { padding: 50px 0; }
+    .appwin { transform: none; border-radius: 14px; }
+    .aw-path { display: none; }
+    .aw-head { padding: 22px 18px 18px; gap: 16px; }
+    .aw-art { width: 110px; height: 110px; }
+    .aw-head h2 { font-size: 48px; }
+    .aw-cols { display: none; }
+    .aw-list li { grid-template-columns: 46px 1fr; gap: 12px; margin: 0 6px; padding-inline: 10px; }
+    .aw-list .n, .aw-list .d { display: none; }
+    .aw-list .ic { width: 46px; height: 46px; } .aw-list .ic svg { width: 42px; height: 42px; }
+    .aw-list h3 { font-size: 21px; }
+    /* discord + download */
+    .dprof { transform: none !important; }
+    .frame { padding: 40px 18px; }
+    .nap { margin-top: -90px; width: 82%; }
+    .dl-meta { line-height: 1.8; }
+    .zz { display: none; }
+    /* FAQ sheet */
+    .paper .wrap { padding: 0 22px; }
+    .paper > .sheet { padding: 50px 0; }
+    summary { font-size: 22px; line-height: 1.25; display: flex; justify-content: space-between; gap: 12px; }
+    summary::after { float: none; flex: none; }
+    details p { font-size: 15px; }
+    footer { flex-direction: column; align-items: flex-start; padding-bottom: 40px; }
+  }
+</style>
+</head>
+<body>
+<div class="sky" id="sky"></div>
+<div class="sky stars soft" id="starsSoft"></div>
+<div class="sky stars" id="stars"></div>
+<div class="sky clouds" id="clouds"></div>
+<ol class="index" id="index">
+  <li class="rail"><b id="railFill"></b></li>
+  <li><a href="#faixas"><i>01</i><span>Features</span></a></li><li><a href="#discord"><i>02</i><span>Discord</span></a></li>
+  <li><a href="#baixar"><i>03</i><span>Download</span></a></li><li><a href="#faq"><i>04</i><span>FAQ</span></a></li>
+</ol>
+<div class="page" id="page">
+<div class="float back" id="floatBack"></div>
+<div class="float" id="float"></div>
+<div class="wrap">
+  <nav class="navbar">
+    <a class="logo brush" href="#"><img class="mark" src="art/logo-mark.svg" alt="">YTune</a>
+    <ul><li><a href="#faixas">Features</a></li><li><a href="#discord">Discord</a></li><li><a href="#faq">FAQ</a></li></ul>
+    <a class="gh" href="https://github.com/NetoTTT/YTune" aria-label="Source code on GitHub" title="Source code on GitHub">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+    </a>
+  </nav>
+
+  <header class="hero">
+    <div class="copy">
+      <h1 class="brush">your music,<br>weightless.</h1>
+      <p>A desktop player for YouTube Music. It sits quietly in your tray, stays light on memory and lets Discord know what you're listening to.</p>
+    </div>
+    <div class="pl" id="pl" aria-label="YTune player preview">
+      <div class="pl-bar"><span class="brush">YTune</span><span class="wb"><button id="plMin" aria-label="Minimize" title="Minimize"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button><button id="plMini" aria-label="Mini player" title="Mini player"><svg viewBox="0 0 12 12"><path id="plMiniIco" d="M2.5 2.5h7v7h-7z"/></svg></button><button id="plX" class="x" aria-label="Close" title="Close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></span></div>
+      <div class="pl-body">
+        <img class="pl-cover" id="plCover" src="media/waltz-cover.jpg" alt="">
+        <div class="pl-now">
+          <div class="pl-t" id="plT">Waltz of the Flowers</div>
+          <div class="pl-a" id="plA">Tchaikovsky · The Nutcracker · 1892</div>
+          <div class="eq" id="plEq"><b></b><b style="animation-delay:-.3s"></b><b style="animation-delay:-.7s"></b><b style="animation-delay:-.1s"></b><b style="animation-delay:-.5s"></b><b style="animation-delay:-.9s"></b><b style="animation-delay:-.2s"></b><b style="animation-delay:-.6s"></b><b style="animation-delay:-.4s"></b><b style="animation-delay:-.8s"></b></div>
+          <div class="pl-seek"><span id="plCur">0:00</span><div class="prog" id="plProg"><i id="plFill"></i></div><span id="plDur">0:00</span></div>
+          <div class="ctrl">
+            <button id="plPrev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+            <button class="play" id="plPlay" aria-label="Play"><svg viewBox="0 0 24 24"><path id="plIco" d="M8 5v14l11-7z"/></svg></button>
+            <button id="plNext" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="pl-q" id="plQ"></div>
+      <div class="pl-h" data-d="n"></div>
+      <div class="pl-h" data-d="s"></div>
+      <div class="pl-h" data-d="e"></div>
+      <div class="pl-h" data-d="w"></div>
+      <div class="pl-h" data-d="ne"></div>
+      <div class="pl-h" data-d="nw"></div>
+      <div class="pl-h" data-d="se"></div>
+      <div class="pl-h" data-d="sw"></div>
+      <div class="pl-grip"></div>
+      <div class="pl-tray" id="plTray">YTune is in the tray · click to open</div>
+    </div>
+    <div class="cta">
+      <a class="btn solid big dl-main" href="https://github.com/NetoTTT/YTune/releases/latest"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span class="dl-lbl">Download for Windows</span></a>
+      <div class="os" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac">macOS</button><button data-os="linux">Linux</button></div>
+      <div class="note"><span class="ver">v0.4.1</span> · free · open source</div>
+    </div>
+  </header>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="1.1"/></filter></svg>
+<section id="faixas" class="appsec" data-side="I">
+  <div class="wrap">
+    <div class="appwin" aria-label="What YTune does, shown as a playlist">
+      <div class="aw-bar"><span class="brush">YTune</span><span class="aw-path">Library › Playlists › Features</span><span class="aw-dots"><i></i><i></i><i></i></span></div>
+      <div class="aw-head">
+        <div class="aw-art"><img src="art/criatura-hq.webp" alt=""></div>
+        <div>
+          <small>Playlist</small>
+          <h2 class="brush">Features</h2>
+          <p class="lead">Everything YTune does, in short tracks.</p>
+          <span class="aw-meta">YTune · 5 tracks · 13 min</span>
+        </div>
+      </div>
+      <div class="aw-cols"><span>#</span><span></span><span>Title</span><span>⏱</span></div>
+      <ol class="aw-list">
+<li class="on"><span class="n"><b>01</b><i class="bars"><u></u><u></u><u></u></i></span><span class="ic"><svg viewBox="0 0 48 48"><g filter="url(#rough)"><path class="f2" d="M38 7C26 8 15 17 13 30l-1 5c11-1 21-8 25-17 2-4 2-8 1-11z"/><path class="k" d="M38 7C26 8 15 17 13 30l-1 5c11-1 21-8 25-17 2-4 2-8 1-11z"/><path class="k" d="M37 8C29 15 20 24 13 34L8 41"/><path class="k thin" d="M31.5 14l-2-6M27 19l-2-6M22.5 24l-2-6M27 19l6 0M22.5 24l6 0M18 29l6 0"/><path class="k thin" d="M5 30h5M7 35h3"/></g></svg></span><div><h3>Actually lightweight</h3><p>Uses far less memory than a browser tab with YouTube Music open.</p></div><span class="d">2:14</span></li>
+<li><span class="n"><b>02</b><i class="bars"><u></u><u></u><u></u></i></span><span class="ic"><svg viewBox="0 0 48 48"><g filter="url(#rough)"><rect x="4" y="25" width="40" height="18" rx="5" class="f3"/><circle cx="34" cy="34" r="6" class="f1"/><path class="k" d="M4 30c0-3 2-5 5-5h30c3 0 5 2 5 5v8c0 3-2 5-5 5H9c-3 0-5-2-5-5z"/><path class="k thin" d="M10 34h2M16 34h2M22 34h2"/><circle cx="34" cy="34" r="6" class="k"/><path class="fk" d="M32.2 31v6l4.8-3z"/><path class="k thin" d="M30 15h5l-5 5h5M38 6h4l-4 4h4"/></g></svg></span><div><h3>Lives in your tray</h3><p>Close the window and the music keeps going. A mini player shows up when you need it.</p></div><span class="d">3:02</span></li>
+<li><span class="n"><b>03</b><i class="bars"><u></u><u></u><u></u></i></span><span class="ic"><svg viewBox="0 0 48 48"><g filter="url(#rough)"><rect x="5" y="13" width="18" height="18" rx="4" class="f2"/><rect x="26" y="17" width="18" height="18" rx="4" class="f3"/><path class="k" d="M5 29V15c0-2 1-3 3-3h12c2 0 3 1 3 3v14c0 2-1 3-3 3H8c-2 0-3-1-3-3zM5 27h18"/><path class="k" d="M26 33V19c0-2 1-3 3-3h12c2 0 3 1 3 3v14c0 2-1 3-3 3H29c-2 0-3-1-3-3zM26 31h18"/><path class="fk" d="M11 16v8l6-4z"/><path class="fk" d="M31 20v7l5-3.5zM37 20v7h2v-7z"/></g></svg></span><div><h3>Media keys</h3><p>Play, pause and skip straight from your keyboard's media keys.</p></div><span class="d">1:47</span></li>
+<li><span class="n"><b>04</b><i class="bars"><u></u><u></u><u></u></i></span><span class="ic"><svg viewBox="0 0 48 48"><g filter="url(#rough)"><rect x="5" y="8" width="22" height="22" rx="3" class="f3"/><path class="f2" d="M5 23c5-6 9-6 13-2 3-3 6-3 9 0v6c0 2-1 3-3 3H8c-2 0-3-1-3-3z"/><circle cx="20" cy="15" r="3" class="f1"/><rect x="5" y="8" width="22" height="22" rx="3" class="k"/><path class="k thin" d="M14 36c4 3 10 3 15-1M26 33l3 2-2 3"/><circle cx="38" cy="12" r="4.5" class="f1"/><circle cx="38" cy="24" r="4.5" class="f2"/><circle cx="38" cy="36" r="4.5" class="f3"/><circle cx="38" cy="12" r="4.5" class="k thin"/><circle cx="38" cy="24" r="4.5" class="k thin"/><circle cx="38" cy="36" r="4.5" class="k thin"/></g></svg></span><div><h3>Themes that follow the cover</h3><p>The app colours shift with the song that is playing, or pick a fixed theme.</p></div><span class="d">2:38</span></li>
+<li><span class="n"><b>05</b><i class="bars"><u></u><u></u><u></u></i></span><span class="ic"><svg viewBox="0 0 48 48"><g filter="url(#rough)"><path class="f2" d="M8 28h7v11H8z"/><path class="f2" d="M33 28h7v11h-7z"/><path class="k" d="M8 31c0-10 7-18 16-18s16 8 16 18"/><path class="k" d="M7 29c0-1 1-2 2-2h5c1 0 2 1 2 2v9c0 1-1 2-2 2H9c-1 0-2-1-2-2zM32 29c0-1 1-2 2-2h5c1 0 2 1 2 2v9c0 1-1 2-2 2h-5c-1 0-2-1-2-2z"/><path class="f1" d="M24 35c-4-3-6-5-6-7a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 2-2 4-6 7z"/><path class="k thin" d="M24 35c-4-3-6-5-6-7a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 2-2 4-6 7z"/></g></svg></span><div><h3>Your account, your Premium</h3><p>Sign in with your YouTube Music account and everything stays the same: library, likes and Premium.</p></div><span class="d">3:21</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="discord" class="loose" data-side="II">
+  <div class="wrap two">
+    <div>
+      <h2 class="brush">Discord</h2>
+      <p class="lead">Your friends see what you're listening to, right on your profile: the cover, the song, how far in you are, and a little heart when it's one of your liked songs.</p>
+      <ul class="dpoints">
+        <li><b>Automatic.</b> Open Discord on the same PC and it just shows up. No bots, no tokens, nothing to log into.</li>
+        <li><b>Real cover art.</b> The album cover of whatever is playing, in high quality.</li>
+        <li><b>Live progress.</b> Elapsed time and a progress line that follow the song, even when you seek.</li>
+        <li><b>Your call.</b> Turn it off any time, or hide the progress line in Settings.</li>
+      </ul>
+      <p class="dnote">Try it: press play on the player at the top and watch the card follow along.</p>
+    </div>
+    <div class="dprof" aria-label="Discord profile preview">
+      <div class="dp-banner"><img src="art/cat0.png?v=2" alt=""></div>
+      <div class="dp-ava"><span>Y</span><i></i></div>
+      <div class="dp-body">
+        <div class="dp-name">you<small>your_username</small></div>
+        <div class="dp-act">
+          <div class="dp-h">Current activity</div>
+          <div class="dp-box">
+            <div class="dp-t">Listening to YTune</div>
+            <div class="dp-row">
+              <img id="dcCover" src="media/waltz-cover.jpg" alt="">
+              <div class="dp-txt">
+                <b id="dcTitle">Waltz of the Flowers</b>
+                <span class="dp-bar"><i id="dcCur">0:00</i><span class="dp-track"><span id="dcFill"></span></span><i id="dcDur">7:30</i></span>
+                <span><em id="dcArtist">Tchaikovsky</em> · <span class="dp-like">💗 Liked</span></span>
+                <span class="dp-el">♫ <span id="dcEl">0:00</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="big loose" id="baixar" data-side="III">
+  <div class="wrap"><div class="frame dl">
+    <div class="nap" aria-hidden="true">
+      <span class="zz"><i>z</i><i>z</i><i>Z</i></span>
+      <img src="art/cat2-body.png?v=1" alt="">
+      <img class="eyes closed" src="art/cat2-eyes-closed.png?v=1" alt="">
+      <img class="eyes open" src="art/cat2-eyes-open.png?v=1" alt="">
+    </div>
+    <h2 class="brush">Press play.</h2>
+    <p class="dl-sub">Free, open source, and light enough to leave running all day.</p>
+    <a class="btn solid big dl-btn dl-main" href="https://github.com/NetoTTT/YTune/releases/latest">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span class="dl-lbl">Download for Windows</span></a>
+    <div class="os" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac">macOS</button><button data-os="linux">Linux</button></div>
+    <div class="dl-meta"><span class="dl-req">Windows 10 / 11 · 64-bit</span> · <a href="https://github.com/NetoTTT/YTune/releases">all releases</a></div>
+    <div class="stamp">your music, one click away</div>
+  </div></div>
+</section>
+
+<section id="faq" class="paper kraft" data-side="IV"><div class="sheet">
+  <div class="wrap">
+    <h2 class="brush">FAQ</h2>
+    <details><summary>Is it free?</summary><p>Yes. Free, and the source code is open on GitHub.</p></details>
+    <details><summary>Is YTune official?</summary><p>No. YTune is an unofficial, community project and is not affiliated with, endorsed by or sponsored by Google LLC, YouTube or Discord. It loads the official music.youtube.com website in a desktop window.</p></details>
+    <details><summary>Does it collect any data?</summary><p>No. There is no YTune account, server or analytics. You sign in to YouTube Music directly with Google inside the window, exactly as in a browser. See the <a href="https://github.com/NetoTTT/YTune#privacy-policy">privacy policy</a>.</p></details>
+    <details><summary>Does it block ads?</summary><p>No. It is the official site, so ads behave like on the web. If you have YouTube Music Premium, it works just like it does in your browser.</p></details>
+    <details><summary>Why does my antivirus or SmartScreen warn me?</summary><p>New releases from small open-source projects have little download reputation yet, so Windows SmartScreen or some antivirus engines may show a warning. The source is public and you can build it yourself. Only download from the official GitHub releases page.</p></details>
+    <details><summary>Which platforms are supported?</summary><p>Windows, macOS (Apple Silicon and Intel) and Linux.</p></details>
+  </div></div>
+</section>
+
+<div class="wrap">
+  <footer><span class="brush fbrand"><svg class="sing" id="sing" viewBox="0 0 560 400" aria-hidden="true"><path id="singWave" fill="#C9674A" d="M213.0,359.5C212.5,359.2 211.7,359.0 211.1,359.0C209.7,359.0 199.2,353.8 198.0,352.5C197.5,352.0 196.6,351.3 196.0,351.0C194.7,350.3 189.0,344.7 189.0,344.1C189.0,343.9 188.4,343.0 187.6,342.1C186.8,341.2 185.9,339.9 185.5,339.3C184.1,336.9 183.5,336.0 182.9,335.4C182.6,335.1 181.9,333.9 181.4,332.8C180.8,331.6 180.2,330.6 180.0,330.5C179.5,330.2 171.0,313.1 171.0,312.5C171.0,311.9 160.7,291.5 159.6,289.7C159.2,289.1 158.3,288.0 157.6,287.2C157.0,286.5 156.2,285.4 155.9,284.8C155.3,283.7 152.0,280.5 150.4,279.5C149.7,279.1 148.5,278.4 147.7,277.9C146.9,277.4 145.6,277.0 145.0,277.0C144.4,277.0 143.5,276.8 143.0,276.5C142.5,276.2 141.4,276.0 140.5,276.0C139.6,276.0 138.5,276.2 138.0,276.5C137.5,276.8 136.7,277.0 136.1,277.0C135.0,277.0 125.1,281.7 123.3,283.1C121.5,284.5 120.0,285.4 116.9,287.0C115.2,287.9 113.6,288.8 113.5,289.0C113.2,289.5 110.2,291.0 109.5,291.0C109.2,291.0 108.2,291.4 107.2,291.9C106.3,292.4 105.0,292.9 104.5,293.0C103.3,293.3 101.6,293.9 100.1,294.5C99.5,294.8 98.5,295.0 97.9,295.0C97.3,295.0 96.5,295.2 96.0,295.5C95.4,295.8 94.1,296.0 92.0,296.0C89.9,296.0 88.6,296.2 88.0,296.5C87.4,296.8 86.1,297.0 84.0,297.0C81.9,297.0 80.6,296.8 80.0,296.5C79.5,296.2 78.2,296.0 76.5,296.0C74.8,296.0 73.5,295.8 73.0,295.5C72.5,295.2 71.5,295.0 70.6,295.0C69.7,295.0 68.5,294.8 67.9,294.5C66.5,294.0 64.8,293.4 63.5,293.0C61.7,292.5 60.2,291.9 58.1,291.0C56.9,290.4 55.8,290.0 55.5,290.0C54.8,290.0 49.8,287.5 49.5,287.0C49.4,286.8 48.4,286.2 47.2,285.6C46.1,285.1 44.9,284.4 44.6,284.1C44.0,283.5 43.1,282.9 40.7,281.5C40.1,281.1 38.8,280.2 37.9,279.4C37.0,278.6 36.1,278.0 35.9,278.0C35.2,278.0 28.6,271.2 27.8,269.6C26.7,267.5 26.7,263.6 27.7,261.6C29.4,258.2 31.6,257.0 36.1,257.0C38.1,257.0 39.4,257.2 40.0,257.5C40.5,257.8 41.4,258.0 42.0,258.0C42.6,258.0 43.5,258.2 44.0,258.5C44.5,258.8 45.8,259.0 47.0,259.0C48.2,259.0 49.5,259.2 50.0,259.5C51.2,260.2 67.8,260.2 69.0,259.5C69.5,259.2 70.3,259.0 70.9,259.0C71.5,259.0 72.5,258.8 73.1,258.5C74.6,257.9 76.3,257.3 77.5,257.0C78.6,256.7 86.5,252.8 88.3,251.6C88.9,251.2 90.4,250.0 91.5,248.9C92.7,247.9 93.8,247.0 94.0,247.0C94.6,247.0 98.3,243.3 98.9,242.2C99.2,241.6 100.2,240.3 101.2,239.3C102.2,238.2 103.0,237.2 103.0,237.0C103.0,236.8 103.7,235.9 104.5,235.0C105.3,234.1 106.0,233.2 106.0,233.0C106.0,232.9 106.4,232.2 106.9,231.6C107.4,230.9 108.1,230.0 108.4,229.4C108.7,228.9 109.4,227.8 110.0,227.0C110.6,226.2 111.3,225.1 111.6,224.5C111.9,224.0 112.8,222.9 113.5,222.0C114.2,221.1 115.1,220.0 115.4,219.5C115.7,218.9 116.4,217.8 117.0,217.0C117.6,216.2 118.3,215.1 118.6,214.5C118.9,214.0 119.7,212.9 120.4,212.2C121.0,211.4 121.8,210.4 122.1,209.8C122.7,208.6 133.0,198.5 134.7,197.4C136.7,196.2 140.5,194.2 141.5,194.0C142.7,193.7 144.4,193.1 145.9,192.5C147.5,191.8 156.8,191.8 158.0,192.5C158.5,192.8 159.3,193.0 159.9,193.0C160.9,193.0 168.4,196.6 171.3,198.4C173.1,199.6 180.3,206.7 181.0,208.0C181.3,208.6 182.0,209.5 182.5,210.0C183.0,210.5 183.9,211.8 184.5,213.1C185.1,214.3 185.8,215.4 186.0,215.5C186.2,215.6 187.3,217.6 188.5,220.0C189.7,222.4 190.8,224.4 191.0,224.5C191.2,224.6 194.1,230.2 197.5,236.9C204.6,251.0 204.4,250.6 207.5,253.9C212.3,259.0 215.5,259.2 219.9,254.6C221.6,252.9 228.3,240.2 229.0,237.5C229.4,236.0 230.0,234.5 231.0,232.0C232.0,229.6 232.6,228.1 233.0,226.5C233.2,226.0 233.5,225.0 233.7,224.3C233.9,223.7 234.3,222.6 234.5,222.0C234.7,221.4 235.1,220.3 235.3,219.7C235.5,219.0 235.8,218.0 236.0,217.5C236.1,217.0 236.6,215.7 237.1,214.7C238.0,212.8 238.5,211.2 239.0,209.5C239.5,207.7 240.1,206.2 241.0,204.1C241.6,202.9 242.0,201.8 242.0,201.5C242.0,201.2 242.5,200.1 243.0,199.0C243.5,197.9 244.0,196.8 244.0,196.5C244.0,196.2 244.5,195.1 245.0,194.0C245.5,192.9 246.0,191.8 246.0,191.5C246.0,191.2 246.7,189.6 247.5,188.0C248.3,186.4 249.0,184.8 249.0,184.5C249.0,183.9 253.5,174.8 254.0,174.5C254.2,174.4 254.8,173.4 255.4,172.2C255.9,171.1 256.6,169.9 256.9,169.6C257.5,169.0 258.2,167.9 259.5,165.7C259.9,165.0 261.3,163.4 262.6,162.0C263.9,160.5 265.0,159.2 265.0,159.0C265.0,158.4 268.7,154.7 269.8,154.1C270.4,153.8 271.5,153.0 272.2,152.4C275.0,149.9 282.3,146.0 284.1,146.0C284.7,146.0 285.5,145.8 286.0,145.5C287.2,144.8 296.8,144.8 298.0,145.5C298.5,145.8 299.6,146.0 300.4,146.0C301.5,146.0 302.6,146.3 304.0,147.0C305.1,147.5 306.2,148.0 306.6,148.0C307.1,148.0 308.0,148.5 311.3,150.5C311.9,150.9 313.2,151.8 314.1,152.6C315.0,153.4 315.8,154.0 316.0,154.0C316.6,154.0 320.4,157.8 321.0,159.0C321.3,159.6 322.2,160.8 323.0,161.5C323.8,162.2 324.7,163.4 325.0,164.0C325.7,165.2 326.9,167.0 327.9,168.3C328.3,168.8 329.0,170.1 329.6,171.2C330.2,172.4 330.8,173.4 331.0,173.5C331.5,173.8 337.0,184.9 337.0,185.5C337.0,185.8 337.4,186.9 338.0,188.0C338.6,189.1 339.0,190.2 339.0,190.5C339.0,190.8 339.6,192.2 340.4,193.8C341.1,195.3 341.9,197.0 342.0,197.5C342.4,198.9 343.0,200.5 344.0,203.0C345.0,205.5 345.6,207.1 346.0,208.5C346.1,209.0 346.6,210.3 347.1,211.2C347.6,212.2 348.0,213.2 348.0,213.5C348.0,213.8 348.4,214.9 349.0,216.0C349.6,217.1 350.0,218.2 350.0,218.5C350.0,218.8 350.4,219.9 351.0,221.0C351.6,222.1 352.0,223.2 352.0,223.5C352.0,224.0 357.2,234.4 358.4,236.3C360.5,239.5 364.7,243.0 366.5,243.0C369.2,243.0 375.4,236.8 378.5,230.9C379.1,229.7 379.8,228.6 380.0,228.5C380.2,228.4 380.9,227.3 381.5,226.0C382.1,224.7 382.8,223.6 383.0,223.5C383.2,223.4 383.9,222.3 384.5,221.0C385.1,219.7 385.8,218.6 386.0,218.5C386.2,218.4 386.9,217.3 387.5,216.1C388.2,214.8 389.1,213.3 389.5,212.7C389.9,212.0 390.6,211.0 391.0,210.5C391.4,210.0 392.1,209.0 392.5,208.3C392.9,207.7 393.6,206.6 394.0,206.0C394.7,204.7 405.0,194.5 406.7,193.4C408.1,192.5 414.8,189.2 416.3,188.7C417.0,188.4 418.6,188.1 420.0,188.0C421.4,187.9 422.8,187.6 423.2,187.4C424.2,186.9 427.8,186.9 428.8,187.4C429.2,187.6 430.6,187.9 432.0,188.0C435.1,188.3 435.6,188.5 441.5,191.4C446.7,194.0 447.7,194.5 450.0,196.6C450.9,197.4 451.9,198.0 452.1,198.0C452.3,198.0 455.4,200.9 459.0,204.5C462.6,208.1 465.7,211.0 466.0,211.0C466.2,211.0 467.5,212.1 469.0,213.4C470.4,214.7 472.0,216.1 472.7,216.5C474.9,217.8 476.0,218.5 476.6,219.1C477.4,219.8 485.2,223.7 486.5,224.0C487.7,224.3 489.4,224.9 490.9,225.5C491.5,225.8 492.5,226.0 493.1,226.0C493.7,226.0 494.5,226.2 495.0,226.5C495.7,226.9 497.7,227.0 505.0,227.0C512.3,227.0 514.3,226.9 515.0,226.5C516.4,225.7 520.7,225.8 522.6,226.8C525.4,228.2 528.0,231.7 528.0,234.0C528.0,234.6 527.2,236.6 526.2,238.6C524.5,242.0 524.2,242.4 519.4,247.0C516.7,249.7 514.0,252.2 513.3,252.6C511.4,253.8 501.6,258.7 500.5,259.0C499.3,259.3 497.6,259.9 496.1,260.5C495.5,260.8 494.3,261.0 493.4,261.0C492.5,261.0 491.5,261.2 491.0,261.5C490.3,261.9 488.5,262.0 482.0,262.0C475.5,262.0 473.7,261.9 473.0,261.5C472.5,261.2 471.2,261.0 470.0,261.0C468.8,261.0 467.5,260.8 467.0,260.5C466.5,260.2 465.6,260.0 465.0,260.0C464.4,260.0 463.5,259.8 463.0,259.5C462.5,259.2 461.6,259.0 461.0,259.0C460.4,259.0 459.5,258.8 459.0,258.5C458.5,258.2 457.4,258.0 456.6,258.0C455.7,258.0 454.5,257.8 454.0,257.5C452.7,256.8 440.2,256.9 438.3,257.6C436.6,258.3 430.0,261.6 428.7,262.4C427.0,263.5 421.7,268.7 421.1,269.8C420.8,270.4 420.0,271.5 419.4,272.2C417.9,273.9 417.0,275.2 415.5,278.1C414.9,279.3 414.2,280.4 414.0,280.5C413.8,280.6 412.9,282.2 412.0,284.0C411.1,285.8 410.2,287.4 410.0,287.5C409.8,287.6 408.9,289.2 408.0,291.0C407.1,292.8 406.2,294.4 406.0,294.5C405.8,294.6 404.9,296.2 404.0,298.0C403.1,299.8 402.2,301.4 402.0,301.5C401.8,301.6 401.2,302.6 400.6,303.8C400.0,304.9 399.3,306.2 398.9,306.7C397.9,308.0 396.7,309.8 396.0,311.0C395.7,311.6 395.0,312.5 394.5,313.0C394.0,313.5 393.3,314.4 393.0,315.0C392.3,316.3 383.1,325.4 381.3,326.6C377.9,328.8 371.4,331.6 369.0,332.0C368.2,332.1 367.2,332.4 366.8,332.6C365.7,333.2 356.1,333.1 355.0,332.5C354.5,332.2 353.7,332.0 353.1,332.0C351.7,332.0 341.2,326.8 340.0,325.5C339.5,325.0 338.6,324.3 338.0,324.0C336.7,323.3 332.0,318.6 332.0,318.0C332.0,317.8 331.1,316.7 330.1,315.5C327.9,313.1 327.2,312.1 325.5,308.9C324.9,307.7 324.2,306.6 324.0,306.5C323.8,306.4 323.1,305.3 322.5,304.0C321.9,302.7 321.2,301.6 321.0,301.5C320.5,301.2 317.0,294.2 317.0,293.5C317.0,293.2 316.1,291.2 315.0,289.0C313.9,286.8 313.0,284.8 313.0,284.5C313.0,284.0 305.8,269.6 304.6,267.7C303.2,265.6 299.2,261.6 297.6,260.8C293.7,258.8 289.1,261.0 285.4,266.7C284.2,268.6 280.0,277.0 280.0,277.5C280.0,277.8 279.3,279.4 278.5,281.0C277.7,282.6 277.0,284.2 277.0,284.5C277.0,284.8 276.4,286.2 275.6,287.8C274.9,289.3 274.1,290.9 274.0,291.5C273.6,293.1 273.0,294.7 272.0,296.9C271.4,298.1 271.0,299.2 271.0,299.5C271.0,299.8 270.6,300.9 270.0,302.0C269.4,303.1 269.0,304.2 269.0,304.5C269.0,304.8 268.6,305.9 268.0,307.0C267.4,308.1 267.0,309.2 267.0,309.5C267.0,309.8 266.6,310.9 266.0,312.0C265.4,313.1 265.0,314.2 265.0,314.5C265.0,315.1 254.8,335.5 253.9,336.7C252.9,338.0 251.7,339.7 251.0,341.0C250.7,341.6 249.8,342.8 249.0,343.5C248.2,344.2 247.3,345.4 247.0,346.0C246.4,347.2 242.6,351.0 242.0,351.0C241.8,351.0 240.9,351.6 240.0,352.4C236.4,355.6 230.7,358.4 227.0,359.0C226.2,359.1 225.2,359.4 224.8,359.6C223.7,360.2 214.1,360.1 213.0,359.5Z"/><path id="singEyes" fill="#3a2219" d="M222.5,106.8C219.2,105.1 217.9,103.7 215.8,99.6C214.0,96.0 214.0,96.0 214.0,87.9C214.0,81.5 214.1,79.7 214.5,79.0C214.8,78.5 215.0,77.5 215.0,76.6C215.0,75.7 215.2,74.5 215.5,73.9C216.0,72.5 216.6,70.8 217.0,69.5C217.6,67.4 218.1,66.1 220.1,61.9C221.2,59.5 222.5,57.2 222.8,56.7C223.6,55.8 224.4,54.4 225.5,52.6C225.9,52.0 227.9,49.7 230.0,47.6C235.3,42.1 237.4,41.0 242.5,41.0C248.8,41.0 251.2,43.1 254.4,51.3C255.1,53.2 255.2,67.7 254.5,69.0C254.2,69.5 254.0,70.7 254.0,71.6C254.0,72.4 253.8,73.5 253.5,74.0C253.2,74.5 253.0,75.3 253.0,75.9C253.0,76.5 252.8,77.5 252.5,78.1C251.9,79.6 251.3,81.3 251.0,82.5C250.7,83.6 245.8,93.5 244.6,95.3C244.2,95.9 243.1,97.3 242.1,98.3C241.2,99.3 240.2,100.6 239.9,101.2C239.1,102.7 236.8,104.4 232.6,106.7C229.0,108.5 226.0,108.6 222.5,106.8ZM315.5,107.3C312.3,105.6 309.8,102.3 307.6,96.7C306.9,94.8 306.8,81.3 307.5,80.0C307.8,79.5 308.0,78.4 308.0,77.5C308.0,76.7 308.2,75.5 308.5,74.9C309.0,73.5 309.6,71.8 310.0,70.5C310.6,68.3 311.2,66.9 313.9,61.5C317.0,55.3 317.5,54.4 319.6,52.0C320.4,51.1 321.0,50.2 321.0,50.0C321.0,49.4 323.8,46.6 325.0,46.0C325.6,45.7 326.6,45.0 327.1,44.4C327.6,43.9 328.7,43.1 329.6,42.8C334.8,40.5 336.9,40.4 340.5,42.3C343.8,43.9 344.2,44.3 346.3,48.6C347.8,51.6 348.0,52.2 348.0,54.1C348.0,55.3 348.2,56.5 348.5,57.0C348.8,57.5 349.0,58.7 349.0,60.0C349.0,61.3 348.8,62.5 348.5,63.0C348.2,63.6 348.0,64.9 348.0,67.0C348.0,69.1 347.8,70.4 347.5,71.0C347.2,71.5 347.0,72.3 347.0,72.9C347.0,73.5 346.8,74.4 346.6,74.8C346.4,75.2 346.1,76.2 346.0,77.0C345.7,78.8 345.2,80.1 344.0,82.9C343.4,84.1 343.0,85.2 343.0,85.5C343.0,86.2 340.5,91.2 340.0,91.5C339.8,91.6 339.2,92.6 338.6,93.8C338.0,94.9 337.0,96.5 336.3,97.2C335.6,98.0 335.0,98.8 335.0,99.0C335.0,99.2 333.9,100.5 332.6,101.9C330.6,104.0 329.6,104.7 326.6,106.2C323.0,108.0 323.0,108.0 319.9,108.0C317.5,108.0 316.6,107.8 315.5,107.3Z"/></svg>YTune</span><span>Independent project · not affiliated with YouTube or Google</span></footer>
+</div>
+<div class="endcat" aria-hidden="true"><img src="art/cat3.png?v=2" alt=""></div>
+
+</div>
+<script>
+// floating stickers: [file, left %, top in page-heights, width px, depth]; depth < 1 = far (slower), > 1 = near (faster, blurred)
+// [file, left %, top in page-heights, width px, speed]; speed < 1 = back layer (slow, blurred, behind clouds)
+const ITEMS = [
+  ['s1', 6, .05, 130, .35], ['s2', 86, .12, 130, .35],
+  ['s4', 3, .21, 110, .35], ['s7', 84, .30, 120, .35],
+];
+const page = document.getElementById('page'), sky = document.getElementById('sky'), clouds = document.getElementById('clouds'), stars = document.getElementById('stars'), starsSoft = document.getElementById('starsSoft');
+const els = ITEMS.map(([f, x, y, w, depth], i) => {
+  const img = new Image(); img.src = `art/${f}.png?v=2`; img.alt = '';
+    img.style.cssText = `left:${x}%;width:${w}px;animation-delay:${-i * 0.9}s`;
+  document.getElementById(depth < 1 ? 'floatBack' : 'float').appendChild(img);
+  return { img, y, depth };
+});
+function place(sv = scrollY) {
+  const H = (place.H ||= page.scrollHeight), s = sv, max = Math.max(1, H - innerHeight);
+  for (const e of els) e.img.style.transform = e.depth < 1
+    ? `translateY(${e.y * H - s * e.depth}px)`
+    : `translateY(${e.y * H - s * (e.depth - 1) + (scrollY - s)}px)`;
+  // the sky moves from its top (night) to its bottom (dusk) over the whole page
+  const imgH = Math.max(innerWidth * 2, innerHeight * 3.4);   // same as --skyH
+  // cards follow the sky: forest green (night) -> deep teal (mid sky) -> warm cocoa (dusk)
+  const STOPS = [[0, [27, 38, 33], [243, 234, 212], .12], [.3, [27, 38, 33], [243, 234, 212], .12],
+                 [.5, [24, 52, 58], [168, 205, 210], .22], [.68, [26, 50, 56], [168, 205, 210], .22],
+                 [.9, [58, 36, 28], [232, 184, 107], .37], [1, [58, 36, 28], [232, 184, 107], .37]];
+  const p = s / max;
+  let k = STOPS.findIndex(st => st[0] >= p); if (k <= 0) k = 1;
+  const [p0, c0, l0, a0] = STOPS[k - 1], [p1, c1, l1, a1] = STOPS[k];
+  const t = Math.min(1, Math.max(0, (p - p0) / (p1 - p0 || 1)));
+  const mix = (a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const [r, g, b] = mix(c0, c1), [lr, lg, lb] = mix(l0, l1);
+  document.documentElement.style.setProperty('--card', `rgba(${r},${g},${b},.93)`);
+  document.documentElement.style.setProperty('--card-line', `rgba(${lr},${lg},${lb},${a0 + (a1 - a0) * t})`);
+  const pos = `center ${-(s / max) * Math.max(0, imgH - innerHeight)}px`;
+  sky.style.backgroundPosition = pos;
+  // three depths like a real sky: gradient (far) < stars < clouds (near)
+  // stars are far away: they barely move (half the sky's travel)
+  stars.style.backgroundPosition = `center ${-(s / max) * Math.max(0, imgH - innerHeight) * 0.5}px`;
+  starsSoft.style.backgroundPosition = `center ${-(s / max) * Math.max(0, imgH - innerHeight) * 0.42}px`;   // blurred = farther = slower
+  // clouds sit a little closer to the viewer: they drift slightly faster than the stars
+  clouds.style.backgroundPosition = `center ${-(s / max) * Math.max(0, imgH - innerHeight) - s * 0.09}px`;
+}
+// eased scroll: layers glide to the target instead of snapping (slow, soft motion)
+// time-based exponential smoothing (same feel at 60/120/144 Hz), with a cap on speed so a big wheel
+// flick or a jump doesn't whip the sky across the screen
+let target = scrollY, cur = scrollY, ticking = false, last = 0;
+const SMOOTH = 0.0035, MAXV = 2.2;            // lower = softer; MAXV in px per ms
+function loop(t) {
+  const dt = Math.min(48, last ? t - last : 16); last = t;
+  let step = (target - cur) * (1 - Math.exp(-SMOOTH * dt));
+  step = Math.max(-MAXV * dt, Math.min(MAXV * dt, step));
+  cur += step;
+  if (Math.abs(target - cur) < 0.3) cur = target;
+  place(cur);
+  if (cur !== target) requestAnimationFrame(loop); else { ticking = false; last = 0; }
+}
+addEventListener('scroll', () => { target = scrollY; if (!ticking) { ticking = true; requestAnimationFrame(loop); } }, { passive: true });
+addEventListener('resize', () => { place.H = 0; place(); }); place();
+// first visit: fonts and images arrive after the first measure and make the page taller, so measure again
+// once they are in (FAQ answers opening later must NOT re-measure, that is why the height is cached)
+const remeasure = () => { place.H = 0; place(); };
+addEventListener('load', remeasure);
+document.fonts && document.fonts.ready.then(remeasure);
+document.querySelectorAll('img').forEach(im => im.complete || im.addEventListener('load', remeasure, { once: true }));
+const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add('in')), { threshold: .15 });
+document.querySelectorAll('.card').forEach(c => io.observe(c));
+
+// torn sheet outline: jagged points all around; amount 0 = clean rectangle, 1 = fully torn.
+// When the sheet scrolls into view the tear "forms": the edges bite in over ~1.2 s.
+// One rip goes all the way around the sheet: top (left->right), right side, bottom (right->left), left side.
+// Each point is bitten once the rip front passes it; when an edge is done its torn-off strip falls away.
+const PART = [[0, .34], [.34, .5], [.5, .84], [.84, 1]];   // share of the rip time per edge
+function edgesOf(w, h, seed0) {
+  let seed = seed0;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const sides = [
+    [w, (t, d) => [t, d], (t) => [t, 0]],                    // top
+    [h, (t, d) => [w - d * .6, t], (t) => [w, t]],           // right
+    [w, (t, d) => [w - t, h - d], (t) => [w - t, h]],        // bottom
+    [h, (t, d) => [d * .6, t], (t) => [0, t]],               // left (built top-down, reversed below)
+  ];
+  return sides.map(([len, torn, flat], i) => {
+    const pts = [];
+    seed = seed0 * 7 + i * 1013;   // per-side sequence: independent of the sheet's other dimension
+    // horizontal edges walk from their own end; sides use a fixed step pattern so extra height only appends
+    for (let t = 0; t <= len; t += 8 + rnd() * 20) pts.push({ t: t / len, d: 4 + rnd() * 26 + Math.sin(t / 70) * 5, torn: d => torn(Math.min(t, len), d), flat: flat(Math.min(t, len)) });
+    if (i === 3) pts.reverse();   // polygon goes up the left side; the pattern stays anchored at the top
+    return { pts, from: PART[i][0], to: PART[i][1] };
+  });
+}
+const poly = pts => 'polygon(' + pts.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(',') + ')';
+function tornClip(edges, prog) {
+  const out = [];
+  for (const e of edges) for (const p of e.pts) {
+    const f = e.from + (e.to - e.from) * p.t;                 // where this point sits along the rip
+    const k = Math.min(1, Math.max(0, (prog - f) / 0.06));     // short soft front
+    out.push(p.torn(p.d * k));
+  }
+  return poly(out);
+}
+const sheets = [...document.querySelectorAll('.paper > .sheet')].map((el, i) => ({ el, seed: 11 + i * 37, amt: 1.1, shown: true, dropped: new Set() }));  // already torn, no rip animation
+function drawSheet(sh) {
+  sh.edges = edgesOf(sh.el.offsetWidth, sh.el.offsetHeight, sh.seed);
+  sh.el.style.setProperty('--clip', tornClip(sh.edges, sh.amt));
+}
+// torn-off scraps: the strip outside the rip line breaks into small pieces as the rip front passes,
+// so the waste peels off continuously right behind the "hand" instead of all at once
+function chunksOf(e) {
+  const out = [];
+  for (let i = 0; i < e.pts.length - 1; i += 4) out.push(e.pts.slice(i, Math.min(i + 5, e.pts.length)));
+  return out;
+}
+function dropChunk(sh, i, pts) {
+  const shape = [...pts.map(p => p.flat), ...pts.slice().reverse().map(p => p.torn(p.d))];
+  // hinge on the end nearest to the rip front, so the piece looks pulled off the sheet, not dropped
+  const [hx, hy] = pts[pts.length - 1].flat;
+  const scrap = document.createElement('div');
+  scrap.className = 'scrap';
+  scrap.style.cssText = `background:${getComputedStyle(sh.el).backgroundColor};clip-path:${poly(shape)};transform-origin:${hx}px ${hy}px`;
+  sh.el.parentElement.appendChild(scrap);
+  const out = [[0, -1], [1, 0], [0, 1], [-1, 0]][i];   // away from the sheet
+  const dir = [[1, 0], [0, 1], [-1, 0], [0, -1]][i];   // direction the rip travels
+  const lift = (i === 0 || i === 3 ? -1 : 1) * (10 + Math.random() * 12);
+  scrap.animate([
+    { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
+    { transform: `translate(${out[0] * 3 + dir[0] * 3}px, ${out[1] * 3 + dir[1] * 3}px) rotate(${lift * .25}deg)`, opacity: 1, offset: .3 },
+    { transform: `translate(${out[0] * 22 + dir[0] * 30}px, ${out[1] * 22 + dir[1] * 30}px) rotate(${lift * .7}deg) scale(.95)`, opacity: 0 },
+  ], { duration: 700 + Math.random() * 300, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' }).onfinish = () => scrap.remove();
+}
+sheets.forEach(drawSheet);
+addEventListener('resize', () => sheets.forEach(drawSheet));
+const roSheet = new ResizeObserver(es => es.forEach(e => { const sh = sheets.find(x => x.el === e.target); if (sh) drawSheet(sh); }));
+sheets.forEach(sh => roSheet.observe(sh.el));
+const io2 = new IntersectionObserver(es => es.forEach(e => {
+  const sh = sheets.find(x => x.el === e.target);
+  if (!e.isIntersecting || sh.shown) return;
+  sh.shown = true;
+  const t0 = performance.now(), DUR = 2200;
+  (function step(now) {
+    const k = Math.min(1, (now - t0) / DUR);
+    sh.amt = k * 1.06;                                        // steady hand speed, ends past the last point
+    sh.el.style.setProperty('--clip', tornClip(sh.edges, sh.amt));
+    sh.edges.forEach((e, i) => chunksOf(e).forEach((c, j) => {
+      const key = i + ':' + j, f = e.from + (e.to - e.from) * c[0].t;   // spawn as the rip reaches the piece: no gap
+      if (sh.amt >= f && !sh.dropped.has(key)) { sh.dropped.add(key); dropChunk(sh, i, c); }
+    }));
+    sh.el.parentElement.style.translate = `0 ${Math.sin(k * Math.PI * 10) * (1 - k) * 2}px`;   // small jolts while ripping
+    if (k < 1) requestAnimationFrame(step);
+  })(t0);
+}), { threshold: .25 });
+// rip animation disabled: sheets.forEach(sh => io2.observe(sh.el));
+// side index follows the section in view; dark ink while over paper
+const idx = document.getElementById('index'), links = [...idx.querySelectorAll('a')];
+const sides = [...document.querySelectorAll('[data-side]')];
+function markIndex() {
+  const mid = innerHeight / 2;
+  let cur = null;
+  for (const sec of sides) { const r = sec.getBoundingClientRect(); if (r.top < mid && r.bottom > mid - 200) cur = sec; }
+  links.forEach(a => a.classList.toggle('on', cur && a.getAttribute('href') === '#' + cur.id));
+  // rail fills down to the current track's dot
+  // rail follows the scroll continuously: between two dots it fills in proportion to how far the page
+  // is between those two sections
+  const rail = idx.querySelector('.rail');
+  const rr = rail.getBoundingClientRect(), dotY = a => { const b = a.getBoundingClientRect(); return b.top + b.height / 2 - rr.top; };
+  const tops = sides.map(sec => sec.getBoundingClientRect().top + scrollY), y = scrollY + mid;
+  let h = 0;
+  if (y >= tops[0]) {
+    let k = tops.findIndex((t, i) => y < (tops[i + 1] ?? Infinity));
+    if (k === tops.length - 1) h = dotY(links[k]);
+    else {
+      const f = (y - tops[k]) / (tops[k + 1] - tops[k]);
+      h = dotY(links[k]) + (dotY(links[k + 1]) - dotY(links[k])) * f;
+    }
+  } else h = dotY(links[0]) * Math.max(0, y / tops[0]);
+  document.getElementById('railFill').style.height = h + 'px';
+  const r = idx.getBoundingClientRect();
+  idx.classList.toggle('dark', sides.some(sec => sec.classList.contains('paper') && (b => b.top < r.bottom && b.bottom > r.top)(sec.getBoundingClientRect())));
+}
+addEventListener('scroll', markIndex, { passive: true }); markIndex();
+</script>
+<script>
+// preview player: the two demo waltzes from the old site
+(() => {
+  const TR = [
+    { src: 'media/waltz.mp3', cover: 'media/waltz-cover.jpg', t: 'Waltz of the Flowers', a: 'Tchaikovsky · The Nutcracker · 1892' },
+    { src: 'media/sleeping-beauty.mp3', cover: 'media/sleeping-beauty-cover.jpg', t: 'Sleeping Beauty Waltz', a: 'Tchaikovsky · Sleeping Beauty · 1890' },
+  ];
+  const $ = id => document.getElementById(id);
+  const pl = $('pl'), au = new Audio(); au.preload = 'auto';
+  let i = 0;
+  window.__yt = { au, TR, get i() { return i; } };
+  const fmt = x => isFinite(x) ? `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}` : '0:00';
+  const PLAY = 'M8 5v14l11-7z', PAUSE = 'M6 5h4v14H6zm8 0h4v14h-4z';
+  $('plQ').innerHTML = TR.map((x, k) => `<button data-k="${k}"><img src="${x.cover}" alt=""><span>${x.t}<small>${x.a}</small></span></button>`).join('');
+  function load(k, go) {
+    i = (k + TR.length) % TR.length; const x = TR[i];
+    // whole file as a blob: seeking works even on servers without Range requests
+    const want = i;
+    (x.blob ? Promise.resolve(x.blob) : fetch(x.src).then(r => r.blob()).then(b => (x.blob = URL.createObjectURL(b))))
+      .then(u => { if (want !== i) return; au.src = u; if (go) au.play().catch(() => {}); });
+    $('plCover').src = x.cover; $('plT').textContent = x.t; $('plA').textContent = x.a;
+    $('plFill').style.width = '0'; $('plCur').textContent = '0:00';
+    [...$('plQ').children].forEach((b, n) => b.classList.toggle('cur', n === i));
+  }
+  // eq: real spectrum from the playing audio
+  const bars = [...$('plEq').children];
+  let an = null, buf = null;
+  function eqStart() {
+    if (!an) {
+      const ac = new AudioContext(), src = ac.createMediaElementSource(au);
+      an = ac.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = .75;
+      src.connect(an); an.connect(ac.destination); buf = new Uint8Array(an.frequencyBinCount);
+      eqStart.ac = ac;
+    }
+    eqStart.ac.resume();
+    (function tick() {
+      an.getByteFrequencyData(buf);
+      const half = bars.length / 2;
+      bars.forEach((b, k) => {
+        // mirrored: centre bars = bass (strongest), outer bars = highs; log-spaced bands
+        const d = Math.floor(Math.abs(k + .5 - half)), n = Math.ceil(half);
+        const lo = Math.floor(2 * Math.pow(40, d / n)), hi = Math.max(lo + 1, Math.floor(2 * Math.pow(40, (d + 1) / n)));
+        let m = 0; for (let j = lo; j < hi; j++) m = Math.max(m, buf[j]);
+        b.style.height = Math.max(8, Math.pow(m / 255, 1.4) * 100) + '%';
+      });
+      if (!au.paused) requestAnimationFrame(tick); else bars.forEach(b => b.style.height = '8%');
+    })();
+  }
+  au.addEventListener('play', eqStart);
+  // pastel palette from the cover: average colour -> soft paper, deep ink, accents around its hue
+  function tint(img) {
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 24;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 24, 24);
+      const d = g.getImageData(0, 0, 24, 24).data;
+      let r = 0, gg = 0, b = 0, w = 0;
+      for (let k = 0; k < d.length; k += 4) {
+        const mx = Math.max(d[k], d[k + 1], d[k + 2]), mn = Math.min(d[k], d[k + 1], d[k + 2]);
+        const wt = 1 + (mx - mn) / 32;        // favour coloured pixels over greys
+        r += d[k] * wt; gg += d[k + 1] * wt; b += d[k + 2] * wt; w += wt;
+      }
+      let lum = 0; for (let k = 0; k < d.length; k += 4) lum += .2126 * d[k] + .7152 * d[k + 1] + .0722 * d[k + 2];
+      lum /= (d.length / 4) * 255;                 // plain average brightness of the cover
+      r /= w * 255; gg /= w * 255; b /= w * 255;
+      const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); let h = 0;
+      if (mx !== mn) h = mx === r ? ((gg - b) / (mx - mn)) % 6 : mx === gg ? (b - r) / (mx - mn) + 2 : (r - gg) / (mx - mn) + 4;
+      h = Math.round(h * 60 + 360) % 360;
+      const hsl = (hh, ss, ll) => `hsl(${(hh + 360) % 360} ${ss}% ${ll}%)`;
+      const dark = lum < .3;   // dark cover -> dark player (same pastel accents)
+      const v = dark ? {
+        '--paper': hsl(h, 14, 17), '--ink': hsl(h, 30, 90), '--pl-edge': hsl(h, 18, 7), '--pl-bar': hsl(h, 16, 10), '--pl-bartx': hsl(h, 30, 90),
+        '--clay': hsl(h, 38, 66), '--amber': hsl(h, 30, 54), '--sage': hsl(h, 18, 42), '--pl-on': hsl(h, 16, 12),
+        '--pl-mute': hsl(h, 12, 66), '--pl-line': hsl(h, 12, 30), '--pl-cur': hsl(h, 38, 66).replace(')', ' / .16)'),
+      } : {
+        '--pl-edge': hsl(h, 28, 16), '--pl-bar': hsl(h, 28, 16), '--pl-bartx': hsl(h, 42, 90), '--pl-on': hsl(h, 42, 96),
+        '--paper': hsl(h, 42, 90), '--ink': hsl(h, 28, 16), '--clay': hsl(h, 40, 52),
+        // accents are shades of the cover's own hue (no red/green from the site palette)
+        '--amber': hsl(h, 36, 68), '--sage': hsl(h, 24, 58),
+        '--pl-mute': hsl(h, 14, 38), '--pl-line': hsl(h, 26, 78), '--pl-cur': hsl(h, 40, 52).replace(')', ' / .18)'),
+      };
+      for (const k in v) pl.style.setProperty(k, v[k]);
+    } catch (e) { /* cover not readable: keep the site palette */ }
+  }
+  $('plCover').addEventListener('load', e => tint(e.target));
+  if ($('plCover').complete) tint($('plCover'));
+  const ui = () => {
+    const on = !au.paused; pl.classList.toggle('on', on);
+    $('plIco').setAttribute('d', on ? PAUSE : PLAY); $('plPlay').setAttribute('aria-label', on ? 'Pause' : 'Play');
+  };
+  au.addEventListener('play', ui); au.addEventListener('pause', ui);
+  au.addEventListener('loadedmetadata', () => $('plDur').textContent = fmt(au.duration));
+  au.addEventListener('timeupdate', () => {
+    $('plCur').textContent = fmt(au.currentTime);
+    $('plFill').style.width = (au.duration ? au.currentTime / au.duration * 100 : 0) + '%';
+  });
+  au.addEventListener('ended', () => load(i + 1, true));
+  $('plPlay').onclick = () => au.paused ? au.play().catch(() => {}) : au.pause();
+  $('plNext').onclick = () => load(i + 1, !au.paused);
+  $('plPrev').onclick = () => au.currentTime > 3 ? (au.currentTime = 0) : load(i - 1, !au.paused);
+  $('plQ').onclick = e => { const b = e.target.closest('button'); if (b) load(+b.dataset.k, true); };
+  $('plProg').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (au.duration) au.currentTime = (e.clientX - r.left) / r.width * au.duration;
+  };
+  // window buttons
+  $('plMini').onclick = () => {
+    if (pl.classList.contains('mini')) { pl.style.width = ''; pl.style.height = ''; }
+    else { pl.style.width = '340px'; pl.style.height = ''; }
+    fit();
+  };
+  $('plMin').onclick = $('plX').onclick = () => pl.classList.add('tray');
+  $('plTray').onclick = () => pl.classList.remove('tray');
+  // resize from the corner grip; layout follows the size (like the real app)
+  const PHONE = matchMedia('(max-width: 700px)');
+  function fit() {
+    // phones: always the small (mini) player, nothing else
+    if (PHONE.matches) {
+      ['tall', 'short', 'withq'].forEach(c => pl.classList.remove(c)); pl.classList.add('mini');
+      pl.style.width = pl.style.height = '';
+      return;
+    }
+    const r = pl.getBoundingClientRect(), manualH = !!pl.style.height;
+    // preferred layout from the size, then step down while anything (the buttons) gets cut off
+    const want = manualH && r.width >= 300 && (r.height > r.width * 1.15 || r.height >= 440) ? 'tall'
+      : r.width < 400 ? 'mini' : manualH && r.height < 400 ? 'short' : 'full';
+    // narrow: no medium layout (it gets cramped); stay large until it no longer fits, then small
+    const narrow = r.width < 400;
+    const order = narrow ? ['tall', 'mini'] : ['tall', 'full', 'short', 'mini'];
+    const set = l => ['tall', 'short', 'mini'].forEach(c => pl.classList.toggle(c, c === l));
+    let i = narrow ? 0 : order.indexOf(want);
+    // FLIP: remember where things were, so a layout change glides instead of jumping
+    const prev = ['tall', 'short', 'mini'].find(c => pl.classList.contains(c)) || 'full';
+    const parts = [...pl.querySelectorAll('.pl-cover, .pl-t, .pl-a, .eq, .pl-seek, .ctrl')];
+    // measured as seen on screen (mid-animation included), so a new change continues from there.
+    // Animations are NOT cancelled here: fit() runs on every pointer move while dragging.
+    const before = parts.map(el => el.getBoundingClientRect());
+    set(order[i]);
+    const ctrl = pl.querySelector('.ctrl');
+    // buttons cut off? layout offsets, so a running FLIP transform doesn't fool it
+    const cut = () => { let y = ctrl.offsetHeight; for (let e = ctrl; e && e !== pl; e = e.offsetParent) y += e.offsetTop; return y > pl.clientHeight - 4; };
+    // large layout: the cover takes whatever height is left (shrinks instead of leaving a gap / cutting the buttons)
+    const sizeCover = () => {
+      if (!pl.classList.contains('tall')) return;
+      pl.style.setProperty('--cv', '204px');
+      let y = ctrl.offsetHeight; for (let e = ctrl; e && e !== pl; e = e.offsetParent) y += e.offsetTop;
+      const cv = Math.min(pl.clientWidth - 40, 204 + (pl.clientHeight - 8 - y), 300);
+      pl.style.setProperty('--cv', Math.max(0, Math.floor(cv)) + 'px');
+      return cv;
+    };
+    while (i < order.length - 1) {
+      const cv = sizeCover();
+      if (cv !== undefined ? cv >= 110 : !cut()) break;   // large needs a cover of at least 110px
+      set(order[++i]);
+    }
+    const mini = pl.classList.contains('mini');
+    // small but tall: use the spare height for the track list instead of empty paper
+    pl.classList.remove('withq');
+    if (mini) {
+      pl.classList.add('withq');
+      const q = pl.querySelector('.pl-q');
+      let y = q.offsetHeight; for (let e = q; e && e !== pl; e = e.offsetParent) y += e.offsetTop;
+      if (y > pl.clientHeight - 4) pl.classList.remove('withq');
+    }
+    const now = ['tall', 'short', 'mini'].find(c => pl.classList.contains(c)) || 'full';
+    if (now !== prev) {
+      parts.forEach(el => el.getAnimations().forEach(a => a.cancel()));
+      parts.forEach((el, k) => {
+        const a = before[k], b = el.getBoundingClientRect();
+        if (!b.width || !a.width) return el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+        const dx = a.left - b.left, dy = a.top - b.top;
+        // only the cover and the bars scale; text and buttons just move (no squashed letters)
+        const sc = el.matches('.pl-cover, .eq'), sx = sc ? a.width / b.width : 1, sy = sc ? a.height / b.height : 1;
+        el.animate([{ transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
+                    { transformOrigin: '0 0', transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      });
+      const q = pl.querySelector('.pl-q');
+      if (now === 'full') q.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'ease-out' });
+    }
+    $('plMiniIco').setAttribute('d', mini ? 'M2 4.5h5.5v5.5H2zM4.5 4.5V2H10v5.5H7.5' : 'M2.5 2.5h7v7h-7z');
+  }
+  pl.querySelectorAll('.pl-h').forEach(h => h.addEventListener('pointerdown', e => {
+    e.preventDefault(); h.setPointerCapture(e.pointerId); pl.classList.add('drag');
+    const d = h.dataset.d, r = pl.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+    const sx = d.includes('e') ? 2 : d.includes('w') ? -2 : 0, sy = d.includes('s') ? 2 : d.includes('n') ? -2 : 0;   // x2: centred card
+    const move = ev => {
+      // max size picked by hand on the live page (bigger than this pushes the hero layout)
+      if (sx) pl.style.width = Math.max(322, Math.min(426, r.width + (ev.clientX - x0) * sx)) + 'px';
+      if (sy) pl.style.height = Math.max(188, Math.min(461, r.height + (ev.clientY - y0) * sy)) + 'px';
+      fit();
+    };
+    const up = () => { pl.classList.remove('drag'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
+  }));
+  new ResizeObserver(fit).observe(pl);
+  PHONE.addEventListener('change', () => { pl.classList.remove('mini'); fit(); });
+  // showcase: every 10 s the window takes another size, so the layouts show themselves; stops for good
+  // as soon as the visitor resizes or uses a window button
+  const DEMO = [[426, 461], [322, 188], [360, 420], [426, 330], null];   // large, small, large narrow, medium w/o list, default
+  // no showcase on phones: the card has a fixed layout there
+  let demoI = 0, demoT = matchMedia('(max-width: 700px)').matches ? 0 : setInterval(() => {
+    if (pl.classList.contains('tray')) return;
+    const r = pl.getBoundingClientRect();
+    pl.classList.add('demo');
+    const d = DEMO[demoI++ % DEMO.length];
+    // from "auto" a height transition needs a starting px value
+    if (!pl.style.height) { pl.style.width = r.width + 'px'; pl.style.height = r.height + 'px'; pl.offsetHeight; }
+    if (d) { pl.style.width = d[0] + 'px'; pl.style.height = d[1] + 'px'; }
+    else { pl.classList.remove('demo'); pl.style.width = ''; pl.style.height = ''; }   // default = natural size
+  }, 10000);
+  const stopDemo = () => { clearInterval(demoT); demoT = 0; pl.classList.remove('demo'); };
+  pl.querySelectorAll('.pl-h, .wb button').forEach(el => el.addEventListener('pointerdown', stopDemo));
+  load(0, false); ui();
+})();
+</script>
+<script>
+// Discord card follows the preview player (dot progress like the current YTune, ticking elapsed time)
+(() => {
+  const yt = window.__yt; if (!yt) return;
+  const $ = id => document.getElementById(id);
+  const fmt = x => isFinite(x) ? `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}` : '0:00';
+  let started = 0, last = -1;
+  function upd() {
+    const x = yt.TR[yt.i], au = yt.au;
+    if (last !== yt.i) { last = yt.i; $('dcCover').src = x.cover; $('dcTitle').textContent = x.t; $('dcArtist').textContent = x.a.split(' · ')[0]; started = Date.now(); }
+    const d = au.duration || 0, t = au.currentTime || 0, n = 14, on = d ? Math.round(t / d * n) : 0;
+    $('dcCur').textContent = fmt(t); $('dcDur').textContent = fmt(d); $('dcFill').style.width = (d ? t / d * 100 : 0) + '%';
+    $('dcEl').textContent = fmt(au.paused ? t : (Date.now() - started) / 1000 + 0 * t);
+  }
+  yt.au.addEventListener('timeupdate', upd); yt.au.addEventListener('loadedmetadata', upd);
+  yt.au.addEventListener('play', () => { started = Date.now() - yt.au.currentTime * 1000; upd(); });
+  yt.au.addEventListener('seeked', () => { started = Date.now() - yt.au.currentTime * 1000; upd(); });
+  upd();
+})();
+</script>
+<script>
+// download cat: remember it was woken, and keep the closed eyes hidden while the open ones fade out
+(() => {
+  const dl = document.querySelector('.dl'), b = document.querySelector('.dl-btn'); if (!dl || !b) return;
+  let t = 0;
+  b.addEventListener('mouseenter', () => { clearTimeout(t); dl.classList.add('woke'); dl.classList.remove('closing'); });
+  b.addEventListener('mouseleave', () => { dl.classList.add('closing'); t = setTimeout(() => dl.classList.remove('closing'), 700); });
+})();
+</script>
+<script>
+// download buttons: preselect the visitor's OS; the picker switches label, requirements and the file.
+// The version is written in at build time (site/build.mjs, from src-tauri/tauri.conf.json) and then
+// refreshed from the latest GitHub release, so a new release shows up even before the site is rebuilt.
+(() => {
+  const REPO = 'NetoTTT/YTune';
+  let ver = '__APP_VERSION__';
+  if (ver.startsWith('__')) ver = '0.4.1';   // opened locally without the build step
+  const OS = {
+    win: { lbl: 'Download for Windows', req: 'Windows 10 / 11 · 64-bit', file: v => `ytune_${v}_x64-setup.exe` },
+    mac: { lbl: 'Download for macOS', req: 'macOS · Apple Silicon', file: v => `ytune_${v}_aarch64.dmg`,
+           alt: v => ['Intel Mac', `ytune_${v}_x64.dmg`] },
+    linux: { lbl: 'Download for Linux', req: 'Linux · 64-bit AppImage', file: v => `ytune_${v}_amd64.AppImage`,
+             alt: v => ['.deb', `ytune_${v}_amd64.deb`] },
+  };
+  const url = (v, f) => `https://github.com/${REPO}/releases/download/v${v}/${f}`;
+  const ua = navigator.userAgent;
+  let cur = /Mac/i.test(ua) ? 'mac' : /Linux|X11/i.test(ua) && !/Android/i.test(ua) ? 'linux' : 'win';
+  function render() {
+    const o = OS[cur];
+    document.querySelectorAll('.dl-lbl').forEach(e => e.textContent = o.lbl);
+    document.querySelectorAll('.dl-main').forEach(a => a.href = url(ver, o.file(ver)));
+    document.querySelectorAll('.dl-req').forEach(e => {
+      const alt = o.alt && o.alt(ver);
+      e.innerHTML = o.req + (alt ? ` · <a href="${url(ver, alt[1])}">${alt[0]}</a>` : '');
+    });
+    document.querySelectorAll('.ver').forEach(e => e.textContent = 'v' + ver);
+    document.querySelectorAll('.os button').forEach(b => { b.classList.toggle('on', b.dataset.os === cur); b.setAttribute('aria-selected', b.dataset.os === cur); });
+  }
+  document.querySelectorAll('.os button').forEach(b => b.addEventListener('click', () => { cur = b.dataset.os; render(); }));
+  render();
+  fetch(`https://api.github.com/repos/${REPO}/releases/latest`).then(r => r.ok ? r.json() : null).then(j => {
+    const v = j && String(j.tag_name || '').replace(/^v/, '');
+    if (v && v !== ver) { ver = v; render(); }
+  }).catch(() => {});
+})();
+</script>
+<script>
+// logo 2 in the footer: the ORIGINAL ribbon drawing undulates like a wave: every point of its outline is
+// pushed up/down by a travelling sine (strongest in the middle, still at the tips), and the eyes blink.
+(() => {
+  const wave = document.getElementById('singWave'), eyes = document.getElementById('singEyes'), svg = document.getElementById('sing');
+  if (!wave) return;
+  const D = wave.getAttribute('d');
+  const X0 = 25, X1 = 530;
+  const shape = t => D.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (_, xs, ys) => {
+    const x = +xs, y = +ys, u = Math.min(1, Math.max(0, (x - X0) / (X1 - X0)));
+    const env = Math.pow(Math.sin(Math.PI * u), 1.2);
+    return x + ',' + (y + env * 26 * Math.sin(2 * Math.PI * 1.1 * u - t)).toFixed(1);
+  });
+  let on = false;
+  function frame(now) {
+    if (!on) return;
+    const t = now / 1000;
+    wave.setAttribute('d', shape(t * 2.6));
+    const b = t % 4.2;   // quick blink every ~4 s
+    eyes.style.transform = b < .12 ? `scaleY(${Math.max(.1, Math.abs(b - .06) / .06)})` : '';
+    requestAnimationFrame(frame);
+  }
+  new IntersectionObserver(es => { on = es[0].isIntersecting; if (on) requestAnimationFrame(frame); }).observe(svg);
+})();
+</script>
+</body>
 </html>
