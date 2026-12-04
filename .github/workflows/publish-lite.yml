@@ -1,6 +1,7 @@
 name: Publish YTune Lite
 
-# YTune Lite (lite/) releases: push a tag like `lite-v0.1.0` (same version as lite/Cargo.toml).
+# YTune (apps/ytune, formerly YTune Lite) releases: push a tag like `lite-v0.1.0` (same version as
+# apps/ytune/Cargo.toml and Packager.toml).
 # Builds the Windows installer, signs it for the in-app updater (minisign, same key as YTune),
 # publishes it as a release (never "Latest", which stays YTune's) and refreshes `lite-updater/latest.json`, which the app checks.
 on:
@@ -17,7 +18,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: lite
+        working-directory: apps/ytune
     steps:
       - uses: actions/checkout@v5
 
@@ -25,22 +26,22 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: lite
+          # one Cargo workspace at the repo root: the build output is <root>/target
+          workspaces: .
 
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-packager
 
-      - name: Check the tag matches lite/Cargo.toml
+      # the updater public key is compiled in by build.rs from keys/updater.pub (it fails the build in CI
+      # when the key is missing)
+      - name: Check the tag matches Cargo.toml and Packager.toml
         run: |
           V=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          P=$(grep -m1 '^version' Packager.toml | cut -d'"' -f2)
           T="${GITHUB_REF_NAME#lite-v}"
-          if [ "$V" != "$T" ]; then echo "tag $T != Cargo.toml $V"; exit 1; fi
+          if [ "$V" != "$T" ] || [ "$P" != "$T" ]; then echo "tag $T, Cargo.toml $V, Packager.toml $P"; exit 1; fi
           echo "VERSION=$V" >> "$GITHUB_ENV"
-
-      # public half of YTune's updater key (also in src-tauri/tauri.conf.json), compiled into the app
-      - name: Read the updater public key
-        run: echo "YTUNE_UPDATER_PUBKEY=$(node -p "require('../src-tauri/tauri.conf.json').plugins.updater.pubkey")" >> "$GITHUB_ENV"
 
       - name: Build
         run: cargo build --release --locked
@@ -49,7 +50,7 @@ jobs:
         run: |
           cargo packager --release -f nsis -c Packager.toml
           mkdir -p out
-          cp "$(ls target/packages/*-setup.exe | head -1)" "out/ytune-lite_${VERSION}_x64-setup.exe"
+          cp "$(ls ../../target/packages/*-setup.exe | head -1)" "out/ytune-lite_${VERSION}_x64-setup.exe"
 
       # signed with Tauri's own signer: it reads YTune's key secrets exactly as publish.yml does
       # (cargo-packager's signer rejects that key's empty password)

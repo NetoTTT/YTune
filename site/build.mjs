@@ -1,14 +1,14 @@
 // Builds the static site into site/dist: copies the files and writes the app version
-// (from src-tauri/tauri.conf.json, bumped on every release) into index.html.
+// (from old/src-tauri/tauri.conf.json, bumped on every release) into index.html.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "dist");
-const { version } = JSON.parse(readFileSync(join(here, "../src-tauri/tauri.conf.json"), "utf-8"));
-// YTune Lite's version (lite/Cargo.toml, equal to its newest lite-v* tag)
-const lite = readFileSync(join(here, "../lite/Cargo.toml"), "utf-8").match(/^version\s*=\s*"([^"]+)"/m)[1];
+const { version } = JSON.parse(readFileSync(join(here, "../old/src-tauri/tauri.conf.json"), "utf-8"));
+// YTune Lite's version (apps/ytune/Cargo.toml, equal to its newest lite-v* tag)
+const lite = readFileSync(join(here, "../apps/ytune/Cargo.toml"), "utf-8").match(/^version\s*=\s*"([^"]+)"/m)[1];
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);

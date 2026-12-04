@@ -1,17 +1,17 @@
-# Installer (cargo-packager 0.11). Build the release exe first, then, in lite/:
+# Installer (cargo-packager 0.11). Build the release exe first, then, in apps/ytune/:
 #   cargo packager --release -c Packager.toml
-# Output: target/packages/ytune-lite_<versão>_x64-setup.exe (CARGO_TARGET_DIR moves "target")
+# Output: <repo>/target/packages/ytune-lite_<versão>_x64-setup.exe (workspace target; CARGO_TARGET_DIR moves it)
 # Signing for the updater: see UPDATER.md (the private key never goes into this repo).
 name = "ytune-lite"
 product-name = "YTune Lite"
-version = "0.1.4"
+version = "0.1.5"
 identifier = "io.github.netottt.ytune-lite"
 publisher = "netottt"
 description = "Player leve do YouTube Music"
 homepage = "https://github.com/NetoTTT/YTune"
 formats = ["nsis"]
-out-dir = "target/packages"
-binaries-dir = "target/release"
+out-dir = "../../target/packages"
+binaries-dir = "../../target/release"
 icons = ["assets/icon-32.png", "assets/icon-128.png", "assets/icon-256.png", "assets/icon.ico"]
 category = "Music"
 

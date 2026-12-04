@@ -1,19 +1,19 @@
 # Dependencies
 node_modules/
 
-# SvelteKit / Vite build output
-/build
-/.svelte-kit
-/package
+# SvelteKit / Vite build output (YTune Old, old/)
+old/build/
+old/.svelte-kit/
+old/package/
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
 # Rust / Cargo
-src-tauri/target/
-src-tauri/gen/schemas/
+old/src-tauri/target/
+old/src-tauri/gen/schemas/
 
 # Tauri generated tools (downloaded at build time)
-src-tauri/WixTools/
+old/src-tauri/WixTools/
 
 # Environment
 .env
@@ -34,12 +34,16 @@ lastfm-credentials.txt
 *.key.pub
 
 # Local cargo config (target dir on another drive)
-src-tauri/.cargo/
+old/src-tauri/.cargo/
 
 # Landing page (site/)
 site/node_modules/
 site/dist/
 
-# YTune Lite (lite/, native Rust + Slint)
-lite/target*/
-lite/tools/results/
+# YTune (apps/ytune, native Rust + Slint; lite/ is the old location's build output)
+lite/
+apps/ytune/target*/
+apps/ytune/tools/results/
+
+# Cargo workspace build output (root)
+/target/

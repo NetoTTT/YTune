@@ -1,6 +1,6 @@
 ﻿# Test driver: starts the MVP exe with a --script, samples RAM/GPU of its tree every 3 s (tagged with
 # the current script step) and takes a PrintWindow screenshot of the main window at every "mark:NAME".
-param([string]$Tag = 'full', [string]$Script = 'wait:60;quit', [string]$Extra = '', [int]$Max = 400, [string]$Exe = (Join-Path $PSScriptRoot '..\target\release\ytune-lite.exe'))
+param([string]$Tag = 'full', [string]$Script = 'wait:60;quit', [string]$Extra = '', [int]$Max = 400, [string]$Exe = (Join-Path $PSScriptRoot '..\..\..\target\release\ytune-lite.exe'))
 $ErrorActionPreference = 'Stop'
 $dir = "$PSScriptRoot\results\$Tag"; New-Item -ItemType Directory -Force $dir | Out-Null
 Get-ChildItem $dir | Remove-Item

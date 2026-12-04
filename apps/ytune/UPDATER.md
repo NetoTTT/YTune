@@ -2,15 +2,15 @@
 
 ## Gerar o instalador
 
-Em `lite/` (PowerShell):
+Em `apps/ytune/` (PowerShell):
 
 ```powershell
-$env:YTUNE_UPDATER_PUBKEY='<sua chave pública>'   # ver abaixo; sem ela o app não instala atualizações
+# a chave pública vem de keys/updater.pub (build.rs); YTUNE_UPDATER_PUBKEY só é preciso para usar outra
 cargo build --release
 cargo packager --release -f nsis -c Packager.toml
 ```
 
-O resultado fica em `lite\target\packages\ytune-lite_<versão>_x64-setup.exe`. Não defina `CARGO_TARGET_DIR`: o `Packager.toml` procura o exe em `target/release`.
+O resultado fica em `target\packages\ytune-lite_<versão>_x64-setup.exe`, na raiz do repositório (workspace). Não defina `CARGO_TARGET_DIR`: o `Packager.toml` procura o exe em `../../target/release`.
 - A instalação é por usuário, em `%LOCALAPPDATA%\YTune Lite`, e não pede admin.
 - O identificador é `io.github.netottt.ytune-lite`.
 - O ícone vem de `assets/icon.ico`.
@@ -26,7 +26,7 @@ Nada aqui gera nem guarda chave privada. Isso fica com você.
    ```
 
    O comando também funciona com `tauri signer generate`, porque o formato minisign é o mesmo. Ele cria `ytune-lite.key` (privada, com senha) e `ytune-lite.key.pub` (pública).
-   - Pode reaproveitar a chave do Lite, se quiser. A pública dele está em `lite/src-tauri/tauri.conf.json`.
+   - Pode reaproveitar a chave do Lite, se quiser. A pública está em `keys/updater.pub`.
 2. **Ligar a chave pública ao build:** coloque o conteúdo do `.pub` em `YTUNE_UPDATER_PUBKEY` antes do `cargo build`. Pode ser o texto em base64, igual ao `pubkey` do Tauri, ou o texto puro.
    - Sem essa variável, o app procura atualizações normalmente, mas recusa instalar e avisa "chave pública do atualizador não configurada neste build".
 3. **Assinar cada instalador:**

@@ -56,7 +56,9 @@ jobs:
             libgstreamer1.0-dev \
             libgstreamer-plugins-base1.0-dev
 
+      # YTune Old lives in old/ (SvelteKit + Tauri)
       - name: Install frontend dependencies
+        working-directory: old
         run: npm install
 
       - name: Build and publish
@@ -72,4 +74,5 @@ jobs:
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+          projectPath: old
           includeUpdaterJson: true

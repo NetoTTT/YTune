@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="lite/assets/icon-256.png" width="128" height="128" /><br>
+  <img src="apps/ytune/assets/icon-256.png" width="128" height="128" /><br>
   YTune
 </h1>
 
@@ -28,7 +28,7 @@
 
 ## YTune Lite
 
-A second, lighter app in this repository (`lite/`): its own native interface (Rust + Slint) with the official YouTube Music player running hidden behind it, so ads and YouTube Music Premium work as usual. It uses about 150-200 MB less memory than YTune.
+A second, lighter app in this repository (`apps/ytune/`): its own native interface (Rust + Slint) with the official YouTube Music player running hidden behind it, so ads and YouTube Music Premium work as usual. It uses about 150-200 MB less memory than YTune.
 
 - Home, search, library, albums, artists and playlists in a native UI that follows the cover colors
 - Now Playing with synced lyrics, tray mini player with three sizes
@@ -57,12 +57,12 @@ Both are also linked on the [homepage](https://netottt.github.io/YTune/).
 
 ```bash
 git clone https://github.com/NetoTTT/YTune.git
-cd YTune
+cd YTune/old
 npm install
 npm run tauri build
 ```
 
-The installer will be at `src-tauri/target/release/bundle/`.
+The installer will be at `old/src-tauri/target/release/bundle/`.
 
 For development with hot-reload:
 
@@ -75,17 +75,17 @@ npm run tauri dev
 Only Rust is needed (no Node). On Windows:
 
 ```bash
-cd lite
+cd apps/ytune
 cargo run --release          # run it
 cargo install cargo-packager --locked
-cargo packager --release -f nsis -c Packager.toml   # installer in lite/target/packages/
+cargo packager --release -f nsis -c Packager.toml   # installer in apps/ytune/target/packages/
 ```
 
 From the repository root the same is available as `npm run run:lite` and `npm run build:lite`. Each app builds on its own; building one never compiles the other.
 
 ## Discord Rich Presence
 
-Works out of the box when the Discord desktop app is running. To use your own Discord application, replace `DISCORD_CLIENT_ID` in `src-tauri/src/discord.rs`.
+Works out of the box when the Discord desktop app is running. To use your own Discord application, replace `DISCORD_CLIENT_ID` in `old/src-tauri/src/discord.rs`.
 
 ## Tech stack
 

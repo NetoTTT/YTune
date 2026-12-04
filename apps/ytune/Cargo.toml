@@ -28,8 +28,3 @@ winresource = "0.1"
 [[bin]]
 name = "ytune-lite"
 path = "src/main.rs"
-
-[profile.release]
-opt-level = 3
-lto = "thin"
-strip = true
