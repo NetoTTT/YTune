@@ -52,7 +52,6 @@
   let lastPalettes     = [{ h: 280, s: 65 }];
   let currentPalette  = $state({ h: 280, s: 65 });
   let cycleMode       = $state("none"); // "none" | "cycle"
-  // let crossfade       = $state(0);      // crossfade disabled
   /** @type {number | null} */
   let cycleAnimFrame  = null;
   /** @type {number | null} */
@@ -94,8 +93,6 @@
   let rawBars    = Array(32).fill(0); // real FFT data from Web Audio API
 
   // ── Palette ───────────────────────────────────────────────────────
-  // Colors are extracted in the injection script (music.youtube.com context)
-  // and arrive here as paletteH / paletteS in the state payload.
   // Setting all vars directly avoids relying on the browser to re-evaluate
   // chained custom-property references when an ancestor var changes.
   /** @param {number} h @param {number} s */
@@ -177,12 +174,6 @@
     saveConfig();
   }
 
-  // function setCrossfade(val) { // crossfade disabled
-  //   crossfade = val;
-  //   invoke("set_crossfade", { duration: val });
-  //   saveConfig();
-  // }
-
   // ── Config persistence ────────────────────────────────────────────
   function loadConfig() {
     try {
@@ -193,7 +184,6 @@
       fixedTheme        = cfg.fixedTheme        ?? 0;
       vizColorMode      = cfg.vizColorMode      || "dynamic";
       cycleMode         = cfg.cycleMode         || "none";
-      // crossfade      = cfg.crossfade         ?? 0; // crossfade disabled
       // migrate old single bgMode field
       if (cfg.bgMode && !cfg.bgBase) {
         if      (cfg.bgMode === "solid")    { bgBase = "solid"; bgViz = "none"; }
@@ -407,7 +397,6 @@
     const initS = colorMode === "fixed" ? THEMES[fixedTheme].s : 65;
     currentPalette = { h: initH, s: initS };
     applyPalette(initH, initS);
-    // invoke("set_crossfade", { duration: crossfade }); // crossfade disabled
     await restorePopupSize();
     window.addEventListener('resize', savePopupSize);
     window.addEventListener('focus', checkClipboard);
@@ -848,17 +837,6 @@
           <button class="mode-btn" class:mode-active={bgViz === "spectrum"} onclick={() => setBgViz("spectrum")}>Spectrum</button>
         </div>
       </div>
-
-      <!-- crossfade disabled
-      <div class="cfg-section">
-        <p class="cfg-label">Crossfade</p>
-        <div class="mode-row">
-          <button class="mode-btn" onclick={() => setCrossfade(0)}>Off</button>
-          <button class="mode-btn" onclick={() => setCrossfade(3)}>3s</button>
-          <button class="mode-btn" onclick={() => setCrossfade(5)}>5s</button>
-        </div>
-      </div>
-      -->
 
       {#if bgViz === "cava" || bgViz === "spectrum"}
         <div class="cfg-section">

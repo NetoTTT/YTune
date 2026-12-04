@@ -134,7 +134,6 @@ pub fn handle_player_state(app: &tauri::AppHandle, payload: &str) {
         if playing { *p = None; } else if p.is_none() { *p = Some(std::time::Instant::now()); }
     }
 
-    // Forward to tray popup
     let _ = app.emit_to("tray-popup", "player_state_changed", &state);
     if let Ok(mut last) = LAST_STATE.lock() {
         let mut light = state.clone();
@@ -226,7 +225,7 @@ pub fn handle_player_state(app: &tauri::AppHandle, payload: &str) {
                     act = act.timestamps(activity::Timestamps::new().start(start_ts));
                 }
 
-                // Build buttons (Discord allows max 2)
+                // Discord allows max 2 buttons
                 let song_link_enabled = crate::tray::discord_song_link_get(app);
                 let song_url = if song_link_enabled && track_url.starts_with("https://") {
                     Some(track_url.clone())

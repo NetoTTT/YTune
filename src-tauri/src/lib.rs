@@ -88,7 +88,7 @@ pub fn set_mem_low<R: tauri::Runtime>(_w: &tauri::WebviewWindow<R>, _low: bool) 
 
 /// WebView2 browser args, shared by every window: WebView2 refuses a second webview whose
 /// args differ (same user data dir), and setting them replaces wry's defaults, so keep those.
-/// RAM trims (phase 4): Translate/OptimizationHints/MediaRouter/Autofill server = background
+/// RAM trims: Translate/OptimizationHints/MediaRouter/Autofill server = background
 /// services ytune never uses; BackForwardCache is useless in the YTM SPA; SpareRenderer stops
 /// Chromium pre-spawning an idle renderer (~40 MB). --optimize-for-size makes V8 favor heap size.
 /// NOTE: args are per environment, so both windows must keep using this exact const.

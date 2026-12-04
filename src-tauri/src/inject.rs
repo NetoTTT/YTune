@@ -232,8 +232,7 @@ pub const INJECT_JS: &str = r##"
 
     function getQueue() {
         // Scope to the queue panel — only rendered in DOM when the panel has been opened.
-        // Global fallback was removed: it picks up items from unrelated DOM contexts
-        // (suggestions, shelves) producing wrong track lists and broken current detection.
+        // No global fallback: it picks up unrelated items (suggestions, shelves).
         const container = document.querySelector('ytmusic-player-queue #contents')
                        || document.querySelector('ytmusic-player-queue');
         if (!container) return [];
@@ -532,7 +531,7 @@ pub const INJECT_JS: &str = r##"
                 if (location.href.includes('music.youtube.com/watch')) return location.href;
                 const vid = getVideoId();
                 if (vid) return 'https://music.youtube.com/watch?v=' + vid;
-                // Try from thumb URL directly (already computed above)
+                // Try from thumb URL directly
                 if (thumb) {
                     const m = thumb.match(/\/vi(?:_webp)?\/([a-zA-Z0-9_-]{11})(?:\/|$)/);
                     if (m) return 'https://music.youtube.com/watch?v=' + m[1];
@@ -910,7 +909,6 @@ pub const INJECT_JS: &str = r##"
                 const r = bellBtn.getBoundingClientRect();
                 notifPanel.style.top   = (r.bottom + 8) + 'px';
                 notifPanel.style.right = (window.innerWidth - r.right) + 'px';
-                // Clear badge when panel is opened
                 badge.style.display = 'none';
             }
         });
