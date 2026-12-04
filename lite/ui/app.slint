@@ -457,7 +457,7 @@ export component SkipToast inherits Window {
     in property <bool> can-skip;
     in property <bool> auto;
     callback skip();
-    callback close();
+    callback dismiss();
     Rectangle {
         x: 2px; y: 2px; width: parent.width - 4px; height: parent.height - 4px;
         border-radius: 14px; background: Theme.paper;
@@ -492,7 +492,7 @@ export component SkipToast inherits Window {
             Rectangle {
                 width: 22px; height: 22px; y: (parent.height - self.height) / 2; border-radius: 11px;
                 background: tca.has-hover ? Theme.paper2 : transparent;
-                tca := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
+                tca := TouchArea { mouse-cursor: pointer; clicked => { root.dismiss(); } }
                 Text { text: "\u{E711}"; font-family: "Segoe Fluent Icons"; color: Theme.inkmute; font-size: 9px; }
             }
         }
@@ -793,11 +793,11 @@ export component AppWindow inherits Window {
     in property <int> fx-mini;
     in property <float> fx-mini-alpha: 1.0;
     // own title bar: header press moves the window, buttons minimize / maximize / close
-    in property <bool> maximized;
+    in property <bool> is-maximized;
     callback win-drag();
     // title-bar area for Windows' hit test (window coordinates): the empty header part, full header height
     out property <length> drag-x: hdrag.absolute-position.x;
-    out property <length> drag-w: hdrag.width;
+    out property <length> drag-w: root.expanded ? 0px : hdrag.width;   // Now Playing covers the header: no title-bar area then
     out property <length> drag-h: hdrag.absolute-position.y + hdrag.height + 8px;
     callback win-btn(string);   // min | max | close
     changed width => { root.win-btn("sized"); }
@@ -914,7 +914,7 @@ export component AppWindow inherits Window {
                         // window buttons (the Windows title bar is gone)
                         HorizontalLayout {
                             spacing: 4px; padding-left: 6px;
-                            for b in [{ id: "min", ic: "\u{E921}" }, { id: "max", ic: root.maximized ? "\u{E923}" : "\u{E922}" }, { id: "close", ic: "\u{E8BB}" }]: Rectangle {
+                            for b in [{ id: "min", ic: "\u{E921}" }, { id: "max", ic: root.is-maximized ? "\u{E923}" : "\u{E922}" }, { id: "close", ic: "\u{E8BB}" }]: Rectangle {
                                 width: 40px; height: 34px; y: (parent.height - self.height) / 2; border-radius: 10px;
                                 background: wba.has-hover ? (b.id == "close" ? #c42b1c : Theme.panel2) : transparent;
                                 wba := TouchArea { clicked => { root.win-btn(b.id); } }

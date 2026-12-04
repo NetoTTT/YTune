@@ -8,9 +8,8 @@ use slint::{ComponentHandle, Timer, TimerMode};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::time::Duration;
-use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
+use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
-use windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub const W: f32 = 320.0;
@@ -135,10 +134,6 @@ impl Mini {
             }
         });
         Ok(m)
-    }
-
-    pub fn hwnd(&self) -> Option<HWND> {
-        crate::player::hwnd_of(self.win.window())
     }
 
     /// Press on the cover / title starts a move (followed by `resize(0)` on every mouse move).

@@ -3,7 +3,7 @@
 // area and WM_NCHITTEST answers the resize edges. The app draws its own minimize / maximize / close
 // buttons and the header moves the window (see `drag`).
 use std::sync::atomic::{AtomicIsize, Ordering};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 static OLD: AtomicIsize = AtomicIsize::new(0);
@@ -85,7 +85,7 @@ pub fn install(h: HWND) {
         return;
     }
     unsafe {
-        let prev = SetWindowLongPtrW(h, GWLP_WNDPROC, proc as usize as isize);
+        let prev = SetWindowLongPtrW(h, GWLP_WNDPROC, proc as *const () as usize as isize);
         OLD.store(prev, Ordering::Relaxed);
         let _ = SetWindowPos(h, None, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }

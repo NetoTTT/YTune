@@ -187,6 +187,13 @@ fn list_item(r: &Value) -> Option<Value> {
             "thumb": thumb,
             "duration": duration,
             "mvt": video_type(&r["overlay"]).or_else(|| video_type(&col(0)["runs"])),
+            // the row's like button: on "Liked music" it says LIKE even where the player's answer for
+            // this exact video id does not (the like sits on its song / clip counterpart)
+            "rating": find_key(&r["menu"], "likeStatus").and_then(|s| s.as_str()).map(|s| match s {
+                "LIKE" => "like",
+                "DISLIKE" => "dislike",
+                _ => "none",
+            }),
         }));
     }
     let id = b["browseId"].as_str()?;

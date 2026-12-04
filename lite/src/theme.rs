@@ -29,12 +29,6 @@ pub fn color(c: [f32; 3]) -> Color {
     Color::from_rgb_u8(c[0].round() as u8, c[1].round() as u8, c[2].round() as u8)
 }
 
-/// `t` of `a` over base color `b`.
-pub fn mix(a: [f32; 3], b: u32, t: f32) -> [f32; 3] {
-    let b = rgb(b);
-    [a[0] * t + b[0] * (1.0 - t), a[1] * t + b[1] * (1.0 - t), a[2] * t + b[2] * (1.0 - t)]
-}
-
 fn to_hsv(c: [f32; 3]) -> (f32, f32, f32) {
     let (r, g, b) = (c[0] / 255.0, c[1] / 255.0, c[2] / 255.0);
     let max = r.max(g).max(b);

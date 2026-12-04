@@ -5,9 +5,6 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::UI::Controls::MARGINS;
 
-/// Setting index (0 plain window, 1 see-through, 2 Mica, 3 Acrylic, 4 Tabbed, 5 legacy blur).
-pub const NAMES: [&str; 6] = ["Desligado", "Transparente", "Mica", "Acrylic", "Tabbed", "Blur"];
-
 #[repr(C)]
 struct AccentPolicy {
     state: u32,

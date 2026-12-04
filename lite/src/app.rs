@@ -1542,21 +1542,29 @@ impl App {
         if let Some(t) = self.tray.borrow().as_ref() {
             t.set_tooltip(&format!("{} — {}", x["title"].as_str().unwrap_or(""), song_sub(&x)));
         }
-        self.st.borrow_mut().rating = "none".into();
-        self.ui.set_rating("none".into());
+        // the list row's own like state first (if it has one); the account check below may confirm it
+        let row_rating = x["rating"].as_str().unwrap_or("none").to_string();
+        self.st.borrow_mut().rating = row_rating.clone();
+        self.ui.set_rating(row_rating.as_str().into());
         // like state of this track from the account (queue items do not carry it)
         if self.ui.get_logged() {
             let (api, v2, v3) = (self.api.clone(), vid.clone(), vid.clone());
             bg(move || api.next(Some(&v2), None, None), move |app, r| {
-                let Ok(info) = r else { return };
-                if let Some(r) = info["rating"].as_str() {
+                let info = match r {
+                    Ok(i) => i,
+                    Err(e) => return log("rating", json!({ "id": v3, "e": e })),
+                };
+                log("rating", json!({ "id": v3, "rating": info["rating"], "want": app.st.borrow().want }));
+                // "none" from the player does not undo a like the row reported (see parse::list_item)
+                let keep_row = info["rating"] == "none" && app.st.borrow().rating != "none";
+                if let (Some(r), false) = (info["rating"].as_str(), keep_row) {
                     if app.st.borrow().want == v3 {
                         app.set_rating(r);
                     }
                 }
             });
         }
-        log("play", json!({ "i": i, "id": vid, "title": x["title"], "mvt": x["mvt"] }));
+        log("play", json!({ "i": i, "id": vid, "title": x["title"], "mvt": x["mvt"], "row_rating": x["rating"] }));
         let existing = self.player.borrow().clone();
         match existing {
             Some(p) => p.load(&vid),
@@ -2042,7 +2050,7 @@ impl App {
                         }
                     });
                     let w = Rc::downgrade(self);
-                    t.on_close(move || {
+                    t.on_dismiss(move || {
                         if let Some(a) = w.upgrade() {
                             // hidden for this ad only
                             a.toast_hide();
@@ -2376,7 +2384,16 @@ impl App {
     // ---------------- like / dislike ----------------
 
     fn set_rating(&self, r: &str) {
-        self.st.borrow_mut().rating = r.into();
+        {
+            // remembered on the queue item too, so playing it again starts from the new state
+            let mut st = self.st.borrow_mut();
+            st.rating = r.into();
+            if let Some(i) = st.idx {
+                if let Some(x) = st.queue.get_mut(i) {
+                    x["rating"] = json!(r);
+                }
+            }
+        }
         self.ui.set_rating(r.into());
         self.push_presence();
         self.mini_sync();
@@ -3195,6 +3212,14 @@ fn run_script(app: Rc<App>, steps: Rc<Vec<String>>, i: usize) {
             app.open_page(json!({ "browseId": id, "kind": kind, "title": "" }), true);
         }
         "back" => app.back(),
+        "dumpbrowse" => {
+            let api = app.api.clone();
+            let id = a.clone();
+            std::thread::spawn(move || {
+                let r = api.call("browse", json!({ "browseId": id }));
+                let _ = std::fs::write(std::env::temp_dir().join("ytl-browse.json"), r.map(|v| v.to_string()).unwrap_or_else(|e| e));
+            });
+        }
         "dumpnext" => {
             // raw "next" answer for a video id, to a file (test driver)
             let api = app.api.clone();
@@ -3650,7 +3675,7 @@ pub fn run() {
             }
             _ => {}
         }
-        a.ui.set_maximized(w.is_maximized());
+        a.ui.set_is_maximized(w.is_maximized());
     });
     cb!(on_set_fx, |a, w: i32, i: i32| a.set_fx(w, i));
     cb!(on_set_fx_alpha, |a, w: i32, f: f32| a.set_fx_alpha(w, f));
