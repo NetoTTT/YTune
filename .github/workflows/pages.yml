@@ -6,6 +6,7 @@ on:
     paths:
       - 'site/**'
       - 'src-tauri/tauri.conf.json'
+      - 'lite/Cargo.toml'
       - '.github/workflows/pages.yml'
   # rebuild when a release is published, so the version shown on the site follows it
   release:

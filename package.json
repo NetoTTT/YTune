@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json --watch",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "build:lite": "cd lite && cargo build --release && cargo packager --release -f nsis -c Packager.toml",
+    "run:lite": "cd lite && cargo run --release"
   },
   "license": "GPL-3.0-only",
   "dependencies": {

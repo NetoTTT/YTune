@@ -26,9 +26,24 @@
 - Single instance enforcement — reopening the app brings the existing window to focus
 - Works on Windows and Linux
 
+## YTune Lite (beta)
+
+A second, lighter app in this repository (`lite/`): its own native interface (Rust + Slint) with the official YouTube Music player running hidden behind it, so ads and YouTube Music Premium work as usual. It uses about 150-200 MB less memory than YTune.
+
+- Home, search, library, albums, artists and playlists in a native UI that follows the cover colors
+- Now Playing with synced lyrics, tray mini player with three sizes
+- Optional notice for skippable ads (or skip automatically once YouTube offers it)
+- Discord Rich Presence, start with Windows, in-app updates
+- Windows 10 / 11 only for now
+
+Lite releases are tagged `lite-v*` and published as pre-releases.
+
 ## Download
 
-Installers are available on the [Releases](https://github.com/NetoTTT/YTune/releases) page.
+- **YTune:** [latest release](https://github.com/NetoTTT/YTune/releases/latest) (Windows, macOS, Linux)
+- **YTune Lite:** [releases page](https://github.com/NetoTTT/YTune/releases), look for "YTune Lite" (Windows)
+
+Both are also linked on the [homepage](https://netottt.github.io/YTune/).
 
 ## Building from source
 
@@ -55,6 +70,19 @@ For development with hot-reload:
 npm run tauri dev
 ```
 
+### YTune Lite
+
+Only Rust is needed (no Node). On Windows:
+
+```bash
+cd lite
+cargo run --release          # run it
+cargo install cargo-packager --locked
+cargo packager --release -f nsis -c Packager.toml   # installer in lite/target/packages/
+```
+
+From the repository root the same is available as `npm run run:lite` and `npm run build:lite`. Each app builds on its own; building one never compiles the other.
+
 ## Discord Rich Presence
 
 Works out of the box when the Discord desktop app is running. To use your own Discord application, replace `DISCORD_CLIENT_ID` in `src-tauri/src/discord.rs`.
@@ -68,19 +96,6 @@ Works out of the box when the Discord desktop app is running. To use your own Di
 | Bundler | Vite |
 | Discord RPC | discord-rich-presence |
 
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-Only release binaries built by the project's GitHub Actions workflow ([`publish.yml`](.github/workflows/publish.yml)) from the source code in this repository are signed. Locally built binaries are never signed or published.
-
-Team roles:
-
-- **Committers and reviewers:** [NetoTTT](https://github.com/NetoTTT)
-- **Approvers:** [NetoTTT](https://github.com/NetoTTT)
-
-All team members use multi-factor authentication on GitHub and SignPath.
-
 ## Privacy policy
 
 YTune does not collect, store or send any personal data or telemetry to the project or its developers. It has no servers of its own.
@@ -90,6 +105,8 @@ The program connects only to the following services, and only to provide its fea
 - **YouTube Music** (`music.youtube.com` and related Google domains): the official website is loaded in the app window. Your login and session stay in the local WebView2/WebKit profile on your computer and are governed by [Google's Privacy Policy](https://policies.google.com/privacy).
 - **Discord** (local IPC only, optional): when Discord Rich Presence is enabled, the current track title, artist, artwork and a link to the song are sent to the Discord client running on your computer, which shows them on your profile under [Discord's Privacy Policy](https://discord.com/privacy). It can be turned off in the YTune menu.
 - **GitHub** (`github.com`): the app checks the project's Releases page for updates and downloads signed update packages from there.
+
+YTune Lite also calls YouTube Music's own web API (the same requests the website makes) to show home, search, library and lyrics, and loads cover images from Google's image servers.
 
 Settings (such as popup position and preferences) are stored only locally on your computer.
 

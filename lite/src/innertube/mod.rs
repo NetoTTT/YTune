@@ -1,0 +1,283 @@
+// Blocking InnerTube client (music.youtube.com/youtubei/v1, WEB_REMIX). Anonymous in the MVP, but the
+// request path already carries a cookie jar + SAPISIDHASH so login can be plugged in later.
+pub mod parse;
+
+use serde_json::{json, Value};
+use sha1::{Digest, Sha1};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const ORIGIN: &str = "https://music.youtube.com";
+const MOBILE_VERSION: &str = "7.27.52";
+const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+
+/// Client context reported by the player page's `ytcfg` (preferred over the built-in fallback).
+#[derive(Default, Clone, Debug)]
+pub struct YtCfg {
+    pub client_version: Option<String>,
+    pub visitor_data: Option<String>,
+    pub hl: Option<String>,
+    pub gl: Option<String>,
+}
+
+/// Cheap to clone; shared by worker threads.
+#[derive(Clone)]
+pub struct Api {
+    agent: ureq::Agent,
+    pub cfg: Arc<Mutex<YtCfg>>,
+    /// Google cookies (name -> value). Empty = anonymous. Filled by a future login module.
+    pub cookies: Arc<Mutex<HashMap<String, String>>>,
+}
+
+fn hash(ts: u64, sid: &str) -> String {
+    hex::encode(Sha1::digest(format!("{ts} {sid} {ORIGIN}").as_bytes()))
+}
+
+fn auth_header(c: &HashMap<String, String>) -> Option<String> {
+    let ts = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
+    let s3 = c.get("__Secure-3PAPISID").or(c.get("SAPISID"))?;
+    let mut h = format!("SAPISIDHASH {ts}_{}", hash(ts, c.get("SAPISID").unwrap_or(s3)));
+    if let Some(s1) = c.get("__Secure-1PAPISID") {
+        h += &format!(" SAPISID1PHASH {ts}_{}", hash(ts, s1));
+    }
+    h += &format!(" SAPISID3PHASH {ts}_{}", hash(ts, s3));
+    Some(h)
+}
+
+/// YYYYMMDD (UTC), only for the fallback clientVersion.
+fn today() -> String {
+    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
+    let z = secs / 86400 + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+    format!("{y:04}{m:02}{d:02}")
+}
+
+/// Search params as built by ytmusicapi.
+fn search_params(filter: &str) -> Option<&'static str> {
+    Some(match filter {
+        "songs" => "EgWKAQIIAWoMEA4QChADEAQQCRAF",
+        "videos" => "EgWKAQIQAWoMEA4QChADEAQQCRAF",
+        "albums" => "EgWKAQIYAWoMEA4QChADEAQQCRAF",
+        "artists" => "EgWKAQIgAWoMEA4QChADEAQQCRAF",
+        "playlists" => "EgWKAQIoAWoMEA4QChADEAQQCRAF",
+        _ => return None,
+    })
+}
+
+impl Api {
+    pub fn new(agent: ureq::Agent) -> Self {
+        Api { agent, cfg: Default::default(), cookies: Default::default() }
+    }
+
+    pub fn call(&self, endpoint: &str, body: Value) -> Result<Value, String> {
+        self.call_q(endpoint, body, "")
+    }
+
+    /// `extra_query` is appended to the URL (legacy continuation tokens go there too).
+    pub fn call_q(&self, endpoint: &str, mut body: Value, extra_query: &str) -> Result<Value, String> {
+        let cfg = self.cfg.lock().unwrap().clone();
+        let mut client = json!({
+            "clientName": "WEB_REMIX",
+            "clientVersion": cfg.client_version.clone().unwrap_or_else(|| format!("1.{}.01.00", today())),
+            "hl": cfg.hl.clone().unwrap_or_else(|| "pt".into()),
+            "gl": cfg.gl.clone().unwrap_or_else(|| "BR".into()),
+        });
+        if let Some(v) = &cfg.visitor_data {
+            client["visitorData"] = json!(v);
+        }
+        body["context"] = json!({ "client": client, "user": {} });
+        let mut req = self
+            .agent
+            .post(&format!("{ORIGIN}/youtubei/v1/{endpoint}?alt=json&prettyPrint=false{extra_query}"))
+            .header("Origin", ORIGIN)
+            .header("X-Origin", ORIGIN)
+            .header("User-Agent", UA);
+        if let Some(v) = &cfg.visitor_data {
+            req = req.header("X-Goog-Visitor-Id", v);
+        }
+        let cookies = self.cookies.lock().unwrap().clone();
+        if !cookies.is_empty() {
+            let c = cookies.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("; ");
+            req = req.header("Cookie", &c).header("X-Goog-AuthUser", "0");
+            if let Some(a) = auth_header(&cookies) {
+                req = req.header("Authorization", &a);
+            }
+        }
+        let mut resp = req.send_json(&body).map_err(|e| e.to_string())?;
+        let v: Value = resp.body_mut().with_config().limit(32 << 20).read_json().map_err(|e| e.to_string())?;
+        // Anonymous continuations come back empty without a visitor id: keep the first one we get.
+        if cfg.visitor_data.is_none() {
+            if let Some(vd) = v["responseContext"]["visitorData"].as_str() {
+                self.cfg.lock().unwrap().visitor_data.get_or_insert_with(|| vd.to_string());
+            }
+        }
+        Ok(v)
+    }
+
+    /// Home page shelves: [{title, type: cards|rows, items}]. Anonymous home sends only a couple of
+    /// shelves per page, so up to `pages` section continuations are followed.
+    pub fn home(&self, pages: usize) -> Result<Vec<Value>, String> {
+        let raw = self.call("browse", json!({ "browseId": "FEmusic_home" }))?;
+        let (mut out, mut tok) = parse::sections(&raw);
+        for _ in 0..pages {
+            let Some(t) = tok.take() else { break };
+            let q = format!("&ctoken={t}&continuation={t}&type=next");
+            match self.call_q("browse", json!({ "continuation": t }), &q) {
+                Ok(raw) => {
+                    let (more, next) = parse::sections(&raw);
+                    out.extend(more);
+                    tok = next;
+                }
+                Err(_) => break,
+            }
+        }
+        Ok(out)
+    }
+
+    /// Search shelves; `filter` = None (all) or songs | videos | albums | artists | playlists.
+    pub fn search(&self, q: &str, filter: Option<&str>) -> Result<Vec<Value>, String> {
+        let q: String = q.chars().take(200).collect();
+        let mut body = json!({ "query": q });
+        if let Some(p) = filter.and_then(search_params) {
+            body["params"] = json!(p);
+        }
+        let raw = self.call("search", body)?;
+        Ok(arr(parse::shelves(&raw)["shelves"].take()))
+    }
+
+    /// Search suggestions for what is being typed (plain strings, up to 8).
+    pub fn suggest(&self, q: &str) -> Result<Vec<String>, String> {
+        let q: String = q.chars().take(120).collect();
+        let raw = self.call("music/get_search_suggestions", json!({ "input": q }))?;
+        Ok(parse::suggestions(&raw).as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default())
+    }
+
+    /// Next page of a long list (search results, playlist tracks, library grids).
+    pub fn more(&self, endpoint: &str, token: &str) -> Result<Value, String> {
+        if endpoint != "browse" && endpoint != "search" {
+            return Err("invalid endpoint".into());
+        }
+        let q = format!("&ctoken={token}&continuation={token}&type=next");
+        let raw = self.call_q(endpoint, json!({ "continuation": token }), &q)?;
+        Ok(parse::more(&raw))
+    }
+
+    /// Lyrics browse id of a track (the "Letra" tab of `next`), None when it has no lyrics.
+    pub fn lyrics_id(&self, video_id: &str) -> Result<Option<String>, String> {
+        let raw = self.call("next", json!({ "videoId": video_id, "isAudioOnly": true }))?;
+        Ok(parse::lyrics_id(&raw))
+    }
+
+    /// Lyrics exactly as YouTube Music returns them: synced lines (mobile client, with cue times)
+    /// when available, else plain text. {synced, lines:[{t, ms}], source} or Null.
+    pub fn lyrics(&self, browse_id: &str) -> Result<Value, String> {
+        if !browse_id.starts_with("MPLYt") {
+            return Err("invalid lyrics id".into());
+        }
+        match self.call_mobile("browse", json!({ "browseId": browse_id })) {
+            Ok(raw) => {
+                let l = parse::timed_lyrics(&raw);
+                if !l.is_null() {
+                    return Ok(l);
+                }
+            }
+            Err(e) => crate::log::log("error", json!({ "where": "lyrics-mobile", "e": e })),
+        }
+        let raw = self.call("browse", json!({ "browseId": browse_id }))?;
+        let p = parse::lyrics(&raw);
+        if p.is_null() {
+            return Ok(Value::Null);
+        }
+        let lines: Vec<Value> = p["text"].as_str().unwrap_or("").lines().map(|l| json!({ "t": l, "ms": null })).collect();
+        Ok(json!({ "synced": false, "lines": lines, "source": p["source"] }))
+    }
+
+    /// Anonymous call as the YouTube Music Android client (the only one that returns lyric cue times).
+    fn call_mobile(&self, endpoint: &str, mut body: Value) -> Result<Value, String> {
+        let (hl, gl) = {
+            let c = self.cfg.lock().unwrap();
+            (c.hl.clone().unwrap_or_else(|| "pt".into()), c.gl.clone().unwrap_or_else(|| "BR".into()))
+        };
+        body["context"] = json!({ "client": { "clientName": "ANDROID_MUSIC", "clientVersion": MOBILE_VERSION,
+            "androidSdkVersion": 34, "hl": hl, "gl": gl }, "user": {} });
+        let ua = format!("com.google.android.apps.youtube.music/{MOBILE_VERSION} (Linux; U; Android 14) gzip");
+        let mut resp = self
+            .agent
+            .post(&format!("{ORIGIN}/youtubei/v1/{endpoint}?alt=json&prettyPrint=false"))
+            .header("User-Agent", &ua)
+            .send_json(&body)
+            .map_err(|e| e.to_string())?;
+        resp.body_mut().with_config().limit(32 << 20).read_json().map_err(|e| e.to_string())
+    }
+
+    /// Queue from `next`: track radio (RDAMVM<id>) or a playlist. Returns {queue, continuation}.
+    pub fn next(&self, video_id: Option<&str>, playlist_id: Option<&str>, cont: Option<&str>) -> Result<Value, String> {
+        let mut body = json!({ "isAudioOnly": true, "enablePersistentPlaylistPanel": true });
+        match (video_id, playlist_id) {
+            (_, Some(pl)) => body["playlistId"] = json!(pl),
+            (Some(v), None) => body["playlistId"] = json!(format!("RDAMVM{v}")),
+            (None, None) => return Err("videoId or playlistId required".into()),
+        }
+        if let Some(v) = video_id {
+            body["videoId"] = json!(v);
+        }
+        if let Some(c) = cont {
+            body["continuation"] = json!(c);
+        }
+        let raw = self.call("next", body)?;
+        Ok(parse::next_info(&raw))
+    }
+
+    /// like / dislike / removelike (YTM: dislike also takes the track out of recommendations).
+    pub fn rate(&self, video_id: &str, action: &str) -> Result<(), String> {
+        let ep = match action {
+            "like" => "like/like",
+            "dislike" => "like/dislike",
+            "removelike" => "like/removelike",
+            _ => return Err("invalid action".into()),
+        };
+        self.call(ep, json!({ "target": { "videoId": video_id } })).map(|_| ())
+    }
+
+    /// Signed-in account: {name, handle, photo} (Err when anonymous).
+    pub fn account(&self) -> Result<Value, String> {
+        let raw = self.call("account/account_menu", json!({}))?;
+        let h = find_key(&raw, "activeAccountHeaderRenderer").ok_or("sem conta")?;
+        let text = |v: &Value| -> String {
+            v["simpleText"].as_str().map(String::from).unwrap_or_else(|| {
+                v["runs"].as_array().map(|a| a.iter().filter_map(|r| r["text"].as_str()).collect::<String>()).unwrap_or_default()
+            })
+        };
+        let photo = h["accountPhoto"]["thumbnails"].as_array().and_then(|a| a.last()).and_then(|t| t["url"].as_str()).unwrap_or("");
+        Ok(json!({ "name": text(&h["accountName"]), "handle": text(&h["channelHandle"]), "photo": photo }))
+    }
+
+    /// Album / playlist / artist page: {header, shelves}.
+    pub fn page(&self, browse_id: &str) -> Result<Value, String> {
+        let raw = self.call("browse", json!({ "browseId": browse_id }))?;
+        Ok(parse::page(&raw))
+    }
+}
+
+fn find_key<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
+    match v {
+        Value::Object(m) => m.get(key).or_else(|| m.values().find_map(|x| find_key(x, key))),
+        Value::Array(a) => a.iter().find_map(|x| find_key(x, key)),
+        _ => None,
+    }
+}
+
+fn arr(v: Value) -> Vec<Value> {
+    match v {
+        Value::Array(a) => a,
+        _ => vec![],
+    }
+}

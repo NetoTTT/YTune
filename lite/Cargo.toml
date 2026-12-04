@@ -1,0 +1,35 @@
+[package]
+description = "YTune Lite: lightweight YouTube Music player"
+name = "ytune-lite"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "raw-window-handle-06"] }
+raw-window-handle = "0.6"
+wry = "=0.58.2"
+webview2-com = "=0.39.1"
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Memory", "Win32_Graphics_Gdi", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_SystemInformation", "Win32_Graphics_Dwm", "Win32_UI_Controls", "Win32_System_LibraryLoader", "Win32_UI_HiDpi"] }
+windows-core = "=0.62.2"
+tray-icon = "0.27"
+serde_json = "1"
+ureq = { version = "3", features = ["json"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+sha1 = "0.10"
+hex = "0.4"
+discord-rich-presence = "1.1"
+minisign-verify = "0.2"
+base64 = "0.22"
+
+[build-dependencies]
+slint-build = "1.19"
+winresource = "0.1"
+
+[[bin]]
+name = "ytune-lite"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

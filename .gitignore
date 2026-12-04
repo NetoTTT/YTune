@@ -39,3 +39,7 @@ src-tauri/.cargo/
 # Landing page (site/)
 site/node_modules/
 site/dist/
+
+# YTune Lite (lite/, native Rust + Slint)
+lite/target/
+lite/tools/results/

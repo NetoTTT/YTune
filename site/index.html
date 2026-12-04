@@ -447,6 +447,10 @@
   .dl:has(.dl-btn:hover) .nap .eyes.closed { opacity: 0; }
   .dl.woke:not(:has(.dl-btn:hover)) .nap .eyes { transition-duration: .4s; transition-delay: .3s; }
 
+  /* app picker (YTune / Lite) above the download button, same look as the OS picker */
+  .os.ed { margin: 0 auto 10px; }
+  .os.ed small { font-size: .72em; opacity: .75; text-transform: uppercase; letter-spacing: .06em; }
+  .ed-note { margin: 0 auto 16px; max-width: 34em; font-size: .92em; opacity: .85; }
   /* OS picker under the centred download button: detected system preselected, others one click away */
   .os { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(12,18,15,.35); border: 1px solid rgba(243,234,212,.14); }
   .os button { border: 0; background: none; color: var(--muted); font: 700 13px Nunito, sans-serif; padding: 6px 14px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
@@ -575,7 +579,7 @@
     </div>
     <div class="cta">
       <a class="btn solid big dl-main" href="https://github.com/NetoTTT/YTune/releases/latest"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span class="dl-lbl">Download for Windows</span></a>
-      <div class="os" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac">macOS</button><button data-os="linux">Linux</button></div>
+      <div class="os sys" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac">macOS</button><button data-os="linux">Linux</button></div>
       <div class="note"><span class="ver">v0.4.1</span> · free · open source</div>
     </div>
   </header>
@@ -655,6 +659,8 @@
     </div>
     <h2 class="brush">Press play.</h2>
     <p class="dl-sub">Free, open source, and light enough to leave running all day.</p>
+    <div class="os ed" role="tablist" aria-label="Choose the app"><button data-ed="full">YTune</button><button data-ed="lite">YTune Lite <small>beta</small></button></div>
+    <p class="ed-note"></p>
     <a class="btn solid big dl-btn dl-main" href="https://github.com/NetoTTT/YTune/releases/latest">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span class="dl-lbl">Download for Windows</span></a>
     <div class="os" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac">macOS</button><button data-os="linux">Linux</button></div>
@@ -1120,9 +1126,26 @@ addEventListener('scroll', markIndex, { passive: true }); markIndex();
              alt: v => ['.deb', `ytune_${v}_amd64.deb`] },
   };
   const url = (v, f) => `https://github.com/${REPO}/releases/download/v${v}/${f}`;
+  // YTune Lite: Windows only, pre-releases tagged lite-v*; its newest one is looked up below
+  let ed = 'full', lite = null;   // lite = version of the newest lite-v* release
+  const NOTE = {
+    full: 'The complete YouTube Music website in a light desktop window. Windows, macOS and Linux.',
+    lite: 'Its own native interface with the official player hidden behind it: about 150-200 MB less memory. Windows only, beta.',
+  };
   const ua = navigator.userAgent;
   let cur = /Mac/i.test(ua) ? 'mac' : /Linux|X11/i.test(ua) && !/Android/i.test(ua) ? 'linux' : 'win';
   function render() {
+    document.querySelectorAll('.os.ed button').forEach(b => { b.classList.toggle('on', b.dataset.ed === ed); b.setAttribute('aria-selected', b.dataset.ed === ed); });
+    document.querySelectorAll('.ed-note').forEach(e => e.textContent = NOTE[ed]);
+    document.querySelectorAll('.os.sys').forEach(e => e.style.display = ed === 'lite' ? 'none' : '');
+    if (ed === 'lite') {
+      const f = lite && `ytune-lite_${lite}_x64-setup.exe`;
+      document.querySelectorAll('#baixar .dl-lbl').forEach(e => e.textContent = 'Download YTune Lite');
+      document.querySelectorAll('#baixar .dl-main').forEach(a => a.href = f
+        ? `https://github.com/${REPO}/releases/download/lite-v${lite}/${f}` : `https://github.com/${REPO}/releases`);
+      document.querySelectorAll('#baixar .dl-req').forEach(e => e.textContent = 'Windows 10 / 11 · 64-bit' + (lite ? ` · v${lite} beta` : ''));
+      return;
+    }
     const o = OS[cur];
     document.querySelectorAll('.dl-lbl').forEach(e => e.textContent = o.lbl);
     document.querySelectorAll('.dl-main').forEach(a => a.href = url(ver, o.file(ver)));
@@ -1131,13 +1154,18 @@ addEventListener('scroll', markIndex, { passive: true }); markIndex();
       e.innerHTML = o.req + (alt ? ` · <a href="${url(ver, alt[1])}">${alt[0]}</a>` : '');
     });
     document.querySelectorAll('.ver').forEach(e => e.textContent = 'v' + ver);
-    document.querySelectorAll('.os button').forEach(b => { b.classList.toggle('on', b.dataset.os === cur); b.setAttribute('aria-selected', b.dataset.os === cur); });
+    document.querySelectorAll('.os.sys button').forEach(b => { b.classList.toggle('on', b.dataset.os === cur); b.setAttribute('aria-selected', b.dataset.os === cur); });
   }
-  document.querySelectorAll('.os button').forEach(b => b.addEventListener('click', () => { cur = b.dataset.os; render(); }));
+  document.querySelectorAll('.os.sys button').forEach(b => b.addEventListener('click', () => { cur = b.dataset.os; render(); }));
+  document.querySelectorAll('.os.ed button').forEach(b => b.addEventListener('click', () => { ed = b.dataset.ed; render(); }));
   render();
   fetch(`https://api.github.com/repos/${REPO}/releases/latest`).then(r => r.ok ? r.json() : null).then(j => {
     const v = j && String(j.tag_name || '').replace(/^v/, '');
     if (v && v !== ver) { ver = v; render(); }
+  }).catch(() => {});
+  fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`).then(r => r.ok ? r.json() : null).then(list => {
+    const r = (list || []).find(x => /^lite-v\d/.test(x.tag_name || '') && !x.draft);
+    if (r) { lite = r.tag_name.replace(/^lite-v/, ''); render(); }
   }).catch(() => {});
 })();
 </script>

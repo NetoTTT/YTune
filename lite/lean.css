@@ -1,0 +1,7 @@
+/* Lean mode for the hidden player page: only the video player is laid out.
+   Ad and skip-button elements are never hidden (the user must be able to skip when YouTube allows). */
+*, *::before, *::after { animation: none !important; transition: none !important; }
+ytmusic-nav-bar, ytmusic-player-bar, #side-panel, .side-panel, ytmusic-tab-renderer,
+ytmusic-browse-response, ytmusic-guide-renderer, tp-yt-app-drawer, #guide-wrapper,
+ytmusic-player-page #side-panel, ytmusic-carousel-shelf-renderer { display: none !important; }
+img:not(.video-stream):not(.ytp-ad-module img):not(.ytp-ad-player-overlay img) { visibility: hidden !important; }

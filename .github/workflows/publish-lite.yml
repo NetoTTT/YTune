@@ -1,0 +1,90 @@
+name: Publish YTune Lite
+
+# YTune Lite (lite/) releases: push a tag like `lite-v0.1.0` (same version as lite/Cargo.toml).
+# Builds the Windows installer, signs it for the in-app updater (minisign, same key as YTune),
+# publishes it as a pre-release and refreshes `lite-updater/latest.json`, which the app checks.
+on:
+  push:
+    tags:
+      - 'lite-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: lite
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: lite
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-packager
+
+      - name: Check the tag matches lite/Cargo.toml
+        run: |
+          V=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          T="${GITHUB_REF_NAME#lite-v}"
+          if [ "$V" != "$T" ]; then echo "tag $T != Cargo.toml $V"; exit 1; fi
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+
+      # public half of YTune's updater key (also in src-tauri/tauri.conf.json), compiled into the app
+      - name: Read the updater public key
+        run: echo "YTUNE_UPDATER_PUBKEY=$(node -p "require('../src-tauri/tauri.conf.json').plugins.updater.pubkey")" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Installer (signed for the updater)
+        env:
+          CARGO_PACKAGER_SIGN_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          CARGO_PACKAGER_SIGN_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          cargo packager --release -f nsis -c Packager.toml
+          mkdir -p out
+          SETUP=$(ls target/packages/*-setup.exe | head -1)
+          cp "$SETUP" "out/ytune-lite_${VERSION}_x64-setup.exe"
+          cp "$SETUP.sig" "out/ytune-lite_${VERSION}_x64-setup.exe.sig"
+          ls -l out
+
+      - name: latest.json for the in-app updater
+        run: |
+          node -e '
+            const fs = require("fs"), v = process.env.VERSION;
+            const f = `ytune-lite_${v}_x64-setup.exe`;
+            fs.writeFileSync("out/latest.json", JSON.stringify({
+              version: v,
+              notes: `YTune Lite ${v}`,
+              pub_date: new Date().toISOString(),
+              platforms: { "windows-x86_64": {
+                url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${process.env.GITHUB_REF_NAME}/${f}`,
+                signature: fs.readFileSync(`out/${f}.sig`, "utf8").trim(),
+              } },
+            }, null, 2));'
+          cat out/latest.json
+
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/ytune-lite_${VERSION}_x64-setup.exe out/ytune-lite_${VERSION}_x64-setup.exe.sig \
+            --prerelease --title "YTune Lite ${VERSION}" \
+            --notes "YTune Lite ${VERSION} (beta, Windows 10/11). Download \`ytune-lite_${VERSION}_x64-setup.exe\` below. Windows SmartScreen may warn because the installer is new and unsigned: More info > Run anyway."
+
+      # fixed tag the app reads: lite-updater/latest.json (a pre-release, so it never becomes "Latest")
+      - name: Refresh lite-updater/latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view lite-updater >/dev/null 2>&1 || gh release create lite-updater --prerelease --title "YTune Lite updater" --notes "Update feed for YTune Lite (latest.json). Downloads are in the lite-v* releases."
+          gh release upload lite-updater out/latest.json --clobber
