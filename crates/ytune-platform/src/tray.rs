@@ -26,7 +26,7 @@ pub struct Tray {
 
 /// Simplified YTune mark (ring + play) in the current theme accents.
 fn make_icon(acc: [u32; 3]) -> Icon {
-    Icon::from_rgba(crate::theme::mark_rgba(acc, 32), 32, 32).expect("icon")
+    Icon::from_rgba(ytune_core::color::mark_rgba(acc, 32), 32, 32).expect("icon")
 }
 
 impl Tray {
@@ -67,7 +67,7 @@ impl Tray {
             .with_tooltip("YTune")
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
-            .with_icon(make_icon(crate::theme::PRESETS[0].1))
+            .with_icon(make_icon(ytune_core::color::PRESETS[0].1))
             .build()
             .map_err(|e| e.to_string())?;
         Ok(Tray { icon, toggle, items: [show, mini, next, prev, quit], playing: std::cell::Cell::new(false) })

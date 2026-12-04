@@ -1,0 +1,74 @@
+// Settings file, window and tray.
+use super::*;
+
+impl App {
+    // ---------------- settings ----------------
+
+    pub(super) fn save_settings(&self) {
+        let (name, vol) = {
+            let st = self.st.borrow();
+            (PRESETS.get(st.theme).map(|p| p.0).unwrap_or("cover"), st.volume)
+        };
+        {
+            let mut s = self.settings.borrow_mut();
+            if !s.is_object() {
+                *s = json!({});
+            }
+            s["theme_name"] = json!(name);
+            s["volume"] = json!(vol);
+        }
+        self.write_settings();
+    }
+
+    pub(super) fn set_setting(&self, k: &str, v: Value) {
+        {
+            let mut s = self.settings.borrow_mut();
+            if !s.is_object() {
+                *s = json!({});
+            }
+            s[k] = v;
+        }
+        self.write_settings();
+    }
+
+    /// Atomic write (temp file + rename), UTF-8.
+    pub(super) fn write_settings(&self) {
+        let _ = std::fs::create_dir_all(data_dir());
+        let p = data_dir().join("settings.json");
+        let tmp = p.with_extension("json.tmp");
+        let txt = serde_json::to_string_pretty(&*self.settings.borrow()).unwrap_or_default();
+        if std::fs::write(&tmp, txt).is_ok() {
+            let _ = std::fs::rename(&tmp, &p);
+        }
+    }
+
+    // ---------------- window / tray ----------------
+
+    pub fn show_window(&self) {
+        let _ = self.ui.show();
+        let w = self.ui.window();
+        w.set_minimized(false);
+        if let Some(h) = crate::player::hwnd_of(w) {
+            crate::chrome::install(h);
+            unsafe {
+                let _ = windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow(h);
+            }
+        }
+        log("window", json!({ "visible": true }));
+    }
+
+    pub fn tray_cmd(self: &Rc<Self>, c: TrayCmd) {
+        log("tray", json!({ "cmd": format!("{c:?}") }));
+        match c {
+            TrayCmd::Show => {
+                self.close_mini("show");
+                self.show_window()
+            }
+            TrayCmd::Mini(anchor) => self.toggle_mini(anchor),
+            TrayCmd::Toggle => self.toggle(),
+            TrayCmd::Next => self.step(1),
+            TrayCmd::Prev => self.prev(),
+            TrayCmd::Quit => quit(),
+        }
+    }
+}

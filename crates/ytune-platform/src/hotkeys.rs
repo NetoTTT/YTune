@@ -96,6 +96,14 @@ enum Cmd {
 }
 
 static TX: Mutex<Option<(Sender<Cmd>, u32)>> = Mutex::new(None);
+/// Called with the action name when a shortcut is pressed, on the shortcut thread (see `on_press`).
+static HANDLER: std::sync::OnceLock<Box<dyn Fn(&'static str) + Send + Sync>> = std::sync::OnceLock::new();
+
+/// What to do when a shortcut is pressed (set once, before `apply`). It runs on the shortcut thread,
+/// so a UI has to hop to its own thread from there.
+pub fn on_press(f: impl Fn(&'static str) + Send + Sync + 'static) {
+    let _ = HANDLER.set(Box::new(f));
+}
 const WM_WAKE: u32 = WM_APP + 1;
 
 fn send(c: Cmd) {
@@ -137,8 +145,9 @@ fn run(rx: std::sync::mpsc::Receiver<Cmd>, ready: Sender<u32>) {
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             if msg.message == WM_HOTKEY {
                 if let Some(name) = ACTIONS.get((msg.wParam.0).wrapping_sub(1)) {
-                    let name = *name;
-                    let _ = slint::invoke_from_event_loop(move || crate::app::with_app(|a| a.hotkey(name)));
+                    if let Some(h) = HANDLER.get() {
+                        h(name);
+                    }
                 }
                 continue;
             }

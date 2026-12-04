@@ -6661,6 +6661,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ytune-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "discord-rich-presence",
+ "hex",
+ "image",
+ "minisign-verify",
+ "serde_json",
+ "sha1",
+ "ureq",
+ "windows",
+]
+
+[[package]]
 name = "ytune-lite"
 version = "0.1.5"
 dependencies = [
@@ -6681,6 +6696,18 @@ dependencies = [
  "windows-core",
  "winresource",
  "wry",
+ "ytune-core",
+ "ytune-platform",
+]
+
+[[package]]
+name = "ytune-platform"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tray-icon",
+ "windows",
+ "ytune-core",
 ]
 
 [[package]]

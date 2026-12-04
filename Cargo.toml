@@ -2,7 +2,7 @@
 # YTune Old (old/, Tauri) keeps its own lockfile and is not part of it.
 [workspace]
 resolver = "2"
-members = ["apps/ytune"]
+members = ["apps/ytune", "crates/*"]
 exclude = ["old"]
 
 [profile.release]

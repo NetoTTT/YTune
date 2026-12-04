@@ -135,8 +135,8 @@ pub const BADGE_GRADIENTS: [[u32; 2]; 75] = [
 
 /// Cover colour -> badge colour: same hue, lively saturation, mid lightness (as the generator script).
 fn stylize(c: [f32; 3]) -> [f32; 3] {
-    let (h, l, s) = crate::theme::to_hls(c);
-    crate::theme::from_hls(h, l.clamp(0.5, 0.68), s.max(0.62))
+    let (h, l, s) = crate::color::to_hls(c);
+    crate::color::from_hls(h, l.clamp(0.5, 0.68), s.max(0.62))
 }
 
 fn unpack(c: u32) -> [f32; 3] {
@@ -151,7 +151,7 @@ fn dist(a: [f32; 3], b: [f32; 3]) -> f32 {
 pub fn badge_pick(two: Option<([f32; 3], Option<[f32; 3]>)>) -> usize {
     let Some((a, b)) = two else { return BADGE_NEUTRAL };
     let Some(b) = b else {
-        let (h, _, _) = crate::theme::to_hls(a);
+        let (h, _, _) = crate::color::to_hls(a);
         return ((h / 30.0).round() as usize) % 12;
     };
     let (a, b) = (stylize(a), stylize(b));

@@ -1,0 +1,71 @@
+// Copy link, item actions.
+use super::*;
+
+impl App {
+    /// "Copiar link": page -1 = queue row `ii`, -2 = the playing track, else a page item.
+    pub fn copy_link(&self, which: i32, si: usize, ii: usize) {
+        let link = match which {
+            -2 => {
+                let w = self.st.borrow().want.clone();
+                (!w.is_empty()).then(|| format!("https://music.youtube.com/watch?v={w}"))
+            }
+            -1 => self.st.borrow().queue.get(ii).and_then(item_link),
+            _ => self.page(which).data.borrow().get(si).and_then(|sh| sh["items"].get(ii).and_then(item_link)),
+        };
+        let Some(link) = link else { return };
+        log("copy-link", json!({ "link": link }));
+        self.toast(&if set_clipboard(&link) { tr("Link copiado") } else { tr("Não deu para copiar o link") });
+    }
+
+    /// Click on a shelf item: songs play (with their radio; on an album/playlist page,
+    /// the page's track list), everything else opens its page.
+    pub fn activate(self: &Rc<Self>, which: i32, si: usize, ii: usize) {
+        let Some(x) = self.page(which).data.borrow().get(si).and_then(|sh| sh["items"].get(ii).cloned()) else { return };
+        log("activate", json!({ "page": which, "shelf": si, "item": ii, "kind": x["kind"], "title": x["title"] }));
+        if x["kind"] == "song" {
+            let tracks_si = self.detail_meta.borrow()["tracks"].as_i64().unwrap_or(-1);
+            let from_list = (which == DETAIL && tracks_si == si as i64) || (which == LIBRARY && self.st.borrow().lib_tab == 1);
+            if from_list {
+                let songs = self.page(which).data.borrow()[si]["items"].as_array().cloned().unwrap_or_default();
+                return self.play_tracks(songs, ii, false);
+            }
+            self.start_radio(x);
+        } else if x["browseId"].is_string() {
+            self.open_page(x, true);
+        } else {
+            self.play_list(x);
+        }
+    }
+
+    /// Play overlay on a card: plays without opening the page.
+    pub fn play_item(self: &Rc<Self>, which: i32, si: usize, ii: usize) {
+        let Some(x) = self.page(which).data.borrow().get(si).and_then(|sh| sh["items"].get(ii).cloned()) else { return };
+        log("play-item", json!({ "page": which, "kind": x["kind"], "title": x["title"] }));
+        if x["kind"] == "song" {
+            self.start_radio(x);
+        } else {
+            self.play_list(x);
+        }
+    }
+
+    /// Queue = `tracks` (from a page), starting at `i`; `shuffled` shuffles them first.
+    pub fn play_tracks(self: &Rc<Self>, tracks: Vec<Value>, i: usize, shuffled: bool) {
+        let mut q: Vec<Value> = tracks.into_iter().filter(|t| t["kind"] == "song").collect();
+        if q.is_empty() {
+            return;
+        }
+        let first = q.get(i).cloned();
+        if shuffled {
+            shuffle(&mut q);
+        }
+        let q = self.prep_queue(q, &[]);
+        let start = if shuffled { 0 } else { first.and_then(|f| q.iter().position(|x| x["videoId"] == f["videoId"])).unwrap_or(0) };
+        {
+            let mut st = self.st.borrow_mut();
+            st.gen += 1;
+        }
+        log("tracks", json!({ "len": q.len(), "start": start, "shuffle": shuffled }));
+        self.set_queue(q, start, None);
+        self.play_index(start);
+    }
+}

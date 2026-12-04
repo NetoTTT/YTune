@@ -1,0 +1,8 @@
+// YTune core: everything that talks to YouTube Music or decides app behaviour without a window system.
+// UI crates (Slint today, a terminal UI later) and platform code build on top of it.
+pub mod color;
+pub mod discord;
+pub mod i18n;
+pub mod innertube;
+pub mod log;
+pub mod updater;

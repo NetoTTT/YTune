@@ -2,23 +2,20 @@
 // Args: --log=path.jsonl --script="..." --vol=0..1
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod app;
-mod chrome;
 mod covers;
-mod discord;
-mod fx;
-mod hotkeys;
 mod i18n;
-mod innertube;
-mod log;
 mod mini;
 mod player;
 mod theme;
-mod tray;
 mod updater;
 
 slint::include_modules!();
 
+pub use ytune_core::{discord, innertube, log};
+pub use ytune_platform::{chrome, fx, hotkeys, tray};
+
 fn main() {
+    i18n::init();
     log::init(&log::arg("log", ""));
     slint::BackendSelector::new().renderer_name("software".into()).select().ok();
     log::log("start", serde_json::json!({ "pid": std::process::id(), "args": std::env::args().collect::<Vec<_>>() }));
