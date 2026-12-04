@@ -10,7 +10,7 @@ const { version } = JSON.parse(readFileSync(join(here, "../src-tauri/tauri.conf.
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
-for (const p of ["art", "media", "YTuneBrush.woff2"]) cpSync(join(here, p), join(out, p), { recursive: true });
+for (const p of ["art", "media", "badges", "YTuneBrush.woff2"]) cpSync(join(here, p), join(out, p), { recursive: true });
 const html = readFileSync(join(here, "index.html"), "utf-8")
   .replaceAll("__APP_VERSION__", version)
   .replace(/<span class="ver">v[\d.]+<\/span>/g, `<span class="ver">v${version}</span>`);
