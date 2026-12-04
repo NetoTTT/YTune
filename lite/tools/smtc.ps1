@@ -1,6 +1,6 @@
 ﻿# SMTC probe: lists media sessions and, with -Next, sends "next track" ONLY to the session whose app id
 # matches -Match (our MVP exe), never to other players. Output: one line per session.
-param([string]$Match = 'ytune-native-mvp', [switch]$Next)
+param([string]$Match = 'ytune-lite', [switch]$Next)
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
 function Await($op, [Type]$t) { $task = $asTask.MakeGenericMethod($t).Invoke($null, @($op)); $task.Wait(-1) | Out-Null; $task.Result }

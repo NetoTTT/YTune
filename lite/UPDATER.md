@@ -5,7 +5,6 @@
 Em `lite/` (PowerShell):
 
 ```powershell
-$env:RUSTUP_HOME='E:\rust\rustup'; $env:CARGO_HOME='E:\rust\cargo'; $env:Path="E:\rust\cargo\bin;$env:Path"
 $env:YTUNE_UPDATER_PUBKEY='<sua chave pública>'   # ver abaixo; sem ela o app não instala atualizações
 cargo build --release
 cargo packager --release -f nsis -c Packager.toml

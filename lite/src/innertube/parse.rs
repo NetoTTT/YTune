@@ -533,7 +533,19 @@ pub fn next_info(raw: &Value) -> Value {
             }
         }
     }
-    let rating = find_key(raw, "likeButtonRenderer").and_then(|l| l["likeStatus"].as_str()).map(|s| match s {
+    // like state of the playing track, from the player overlay (other like buttons belong to queue items).
+    // Current format: videoActionBar > ... > likeButtonViewModel > likeStatusEntity.likeStatus;
+    // older one: actions[] > likeButtonRenderer.likeStatus.
+    let overlay = &raw["playerOverlays"]["playerOverlayRenderer"];
+    let status = find_key(&overlay["videoActionBar"], "likeStatusEntity")
+        .and_then(|e| e["likeStatus"].as_str())
+        .or_else(|| {
+            overlay["actions"].as_array()
+                .and_then(|a| a.iter().find_map(|x| x.get("likeButtonRenderer")))
+                .or_else(|| find_key(raw, "likeButtonRenderer"))
+                .and_then(|l| l["likeStatus"].as_str())
+        });
+    let rating = status.map(|s| match s {
         "LIKE" => "like",
         "DISLIKE" => "dislike",
         _ => "none",

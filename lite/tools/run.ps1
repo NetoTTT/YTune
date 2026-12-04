@@ -1,6 +1,6 @@
 ﻿# Test driver: starts the MVP exe with a --script, samples RAM/GPU of its tree every 3 s (tagged with
 # the current script step) and takes a PrintWindow screenshot of the main window at every "mark:NAME".
-param([string]$Tag = 'full', [string]$Script = 'wait:60;quit', [string]$Extra = '', [int]$Max = 400, [string]$Exe = 'E:\rust\targets\native-mvp\app\release\ytune-native-mvp.exe')
+param([string]$Tag = 'full', [string]$Script = 'wait:60;quit', [string]$Extra = '', [int]$Max = 400, [string]$Exe = (Join-Path $PSScriptRoot '..\target\release\ytune-lite.exe'))
 $ErrorActionPreference = 'Stop'
 $dir = "$PSScriptRoot\results\$Tag"; New-Item -ItemType Directory -Force $dir | Out-Null
 Get-ChildItem $dir | Remove-Item
@@ -33,7 +33,7 @@ public static class Shot {
   }
 }
 '@
-$marker = 'io.github.netottt.ytune-native-mvp'
+$marker = 'io.github.netottt.ytune-lite'
 [Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::InvariantCulture
 "t,step,app_priv_mb,wv_priv_mb,total_priv_mb,app_ws_mb,total_ws_mb,gpu_ded_mb,gpu_shared_mb,nproc" | Out-File $ram -Encoding utf8
 $t0 = Get-Date; $seen = 0; $step = 'start'; $nextSample = 3

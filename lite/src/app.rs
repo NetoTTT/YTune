@@ -1544,6 +1544,18 @@ impl App {
         }
         self.st.borrow_mut().rating = "none".into();
         self.ui.set_rating("none".into());
+        // like state of this track from the account (queue items do not carry it)
+        if self.ui.get_logged() {
+            let (api, v2, v3) = (self.api.clone(), vid.clone(), vid.clone());
+            bg(move || api.next(Some(&v2), None, None), move |app, r| {
+                let Ok(info) = r else { return };
+                if let Some(r) = info["rating"].as_str() {
+                    if app.st.borrow().want == v3 {
+                        app.set_rating(r);
+                    }
+                }
+            });
+        }
         log("play", json!({ "i": i, "id": vid, "title": x["title"], "mvt": x["mvt"] }));
         let existing = self.player.borrow().clone();
         match existing {
@@ -3183,6 +3195,15 @@ fn run_script(app: Rc<App>, steps: Rc<Vec<String>>, i: usize) {
             app.open_page(json!({ "browseId": id, "kind": kind, "title": "" }), true);
         }
         "back" => app.back(),
+        "dumpnext" => {
+            // raw "next" answer for a video id, to a file (test driver)
+            let api = app.api.clone();
+            let id = a.clone();
+            std::thread::spawn(move || {
+                let r = api.call("next", json!({ "videoId": id, "playlistId": format!("RDAMVM{id}"), "isAudioOnly": true }));
+                let _ = std::fs::write(std::env::temp_dir().join("ytl-next.json"), r.map(|v| v.to_string()).unwrap_or_else(|e| e));
+            });
+        }
         "playid" => app.start_radio(json!({ "kind": "song", "videoId": a, "title": a })),
         "dplay" => app.detail_play(num(0) as i32),
         "more" => app.more(num(0) as i32, num(1) as usize),
