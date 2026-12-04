@@ -499,3 +499,24 @@ msgstr "Download fehlgeschlagen: {}"
 
 msgid "não foi possível iniciar o instalador: {}"
 msgstr "Installer konnte nicht gestartet werden: {}"
+
+msgid "YTune Lite {} disponível: Configurações › Sobre"
+msgstr "YTune Lite {} verfügbar: Einstellungen › Über"
+
+msgid "Selo de curtida"
+msgstr "Gefällt-mir-Abzeichen"
+
+msgid "Aparece no canto da capa quando a música está curtida"
+msgstr "Erscheint in der Ecke des Covers, wenn der Song gefällt"
+
+msgid "Cor do selo"
+msgstr "Farbe des Abzeichens"
+
+msgid "Cor: seguir a música"
+msgstr "Farbe: der Musik folgen"
+
+msgid "Link copiado"
+msgstr "Link kopiert"
+
+msgid "Não deu para copiar o link"
+msgstr "Link konnte nicht kopiert werden"

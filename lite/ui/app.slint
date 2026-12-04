@@ -266,8 +266,10 @@ component Row inherits Rectangle {
     in property <Item> it;
     in property <int> index: -1;
     callback clicked();
+    callback copy();
+    property <bool> hot: ta.has-hover || ca.has-hover;
     height: 60px; border-radius: 10px;
-    background: it.playing ? Theme.a1.with-alpha(0.16) : (ta.has-hover ? Theme.paper2 : transparent);
+    background: it.playing ? Theme.a1.with-alpha(0.16) : (hot ? Theme.paper2 : transparent);
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
     HorizontalLayout {
         padding: 7px; padding-left: 10px; padding-right: 14px; spacing: 12px;
@@ -276,6 +278,13 @@ component Row inherits Rectangle {
             alignment: center; spacing: 2px;
             Text { text: it.title; color: it.playing ? Theme.a1 : Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
             Text { text: it.subtitle; color: Theme.inkmute; font-size: 12px; overflow: elide; }
+        }
+        // copy link (on hover)
+        Rectangle {
+            width: 30px; height: 30px; y: (parent.height - self.height) / 2; border-radius: 15px;
+            background: ca.has-hover ? Theme.paper : transparent; opacity: root.hot ? 1 : 0;
+            ca := TouchArea { mouse-cursor: pointer; clicked => { root.copy(); } }
+            Icon { text: "\u{E71B}"; color: Theme.ink; font-size: 12px; }
         }
         Text { text: it.duration; color: Theme.inkmute; font-size: 12px; font-family: "Consolas"; vertical-alignment: center; horizontal-alignment: right; width: 46px; }
     }
@@ -289,7 +298,8 @@ component QueueRow inherits Rectangle {
     callback clicked();
     callback move(int);     // -1 up, +1 down
     callback remove();
-    property <bool> hot: ta.has-hover || ua.has-hover || da.has-hover || ra.has-hover;
+    callback copy();
+    property <bool> hot: ta.has-hover || ua.has-hover || da.has-hover || ra.has-hover || ka.has-hover;
     height: 60px; border-radius: 10px;
     background: it.playing ? Theme.a1.with-alpha(0.16) : (hot ? Theme.paper2 : transparent);
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
@@ -302,8 +312,8 @@ component QueueRow inherits Rectangle {
             Text { text: it.subtitle; color: Theme.inkmute; font-size: 12px; overflow: elide; }
         }
         Rectangle {
-            width: 96px;
-            Text { visible: !root.hot; text: it.duration; color: Theme.inkmute; font-size: 12px; font-family: "Consolas"; vertical-alignment: center; horizontal-alignment: right; width: 96px; }
+            width: 129px;
+            Text { visible: !root.hot; text: it.duration; color: Theme.inkmute; font-size: 12px; font-family: "Consolas"; vertical-alignment: center; horizontal-alignment: right; width: 129px; }
             Rectangle { x: 0; width: 30px; height: 30px; border-radius: 15px; background: ua.has-hover ? Theme.paper : transparent;
                 visible: root.hot; opacity: root.index > 0 ? 1 : 0.3;
                 ua := TouchArea { mouse-cursor: pointer; clicked => { if (root.index > 0) { root.move(-1); } } }
@@ -316,6 +326,10 @@ component QueueRow inherits Rectangle {
                 visible: root.hot; opacity: it.playing ? 0.3 : 1;
                 ra := TouchArea { mouse-cursor: pointer; clicked => { if (!it.playing) { root.remove(); } } }
                 Icon { text: "\u{E711}"; color: Theme.ink; font-size: 12px; } }
+            Rectangle { x: 99px; width: 30px; height: 30px; border-radius: 15px; background: ka.has-hover ? Theme.paper : transparent;
+                visible: root.hot;
+                ka := TouchArea { mouse-cursor: pointer; clicked => { root.copy(); } }
+                Icon { text: "\u{E71B}"; color: Theme.ink; font-size: 12px; } }
         }
     }
 }
@@ -355,6 +369,7 @@ component ShelfPage inherits ScrollView {
     callback activate(int, int);
     callback play(int, int);
     callback more(int);
+    callback copy(int, int);
     in property <length> cs: 144px;
     property <length> step: cs + 20px;
     property <int> cols: max(1, floor((self.visible-width - 18px) / step));
@@ -367,7 +382,7 @@ component ShelfPage inherits ScrollView {
             if sh.rows: Paper {
                 VerticalLayout {
                     padding: 8px; spacing: 2px;
-                    for it[ii] in sh.items: Row { it: it; clicked => { root.activate(si, ii); } }
+                    for it[ii] in sh.items: Row { it: it; clicked => { root.activate(si, ii); } copy => { root.copy(si, ii); } }
                 }
             }
             if !sh.rows && !sh.grid: Flickable {
@@ -721,6 +736,13 @@ export component AppWindow inherits Window {
     in property <image> account-img;
     in property <bool> discord-on: true;
     in property <int> discord-bar;          // 0 full, 1 elapsed, 2 none
+    // liked badge on the Discord card: style (heart, star) and color (0 = follow the music, 1.. gradients)
+    in property <int> badge-style;
+    in property <int> badge-color;
+    in property <[color]> badge-c0;   // badge gradients: start, middle, end
+    in property <[color]> badge-c1;
+    in property <[color]> badge-c2;
+    callback set-badge(int, int);
     in property <bool> autostart;
     in property <bool> prefer-video;        // false = song (ATV), true = clip (OMV)
     in property <bool> gpu-off: true;
@@ -751,6 +773,7 @@ export component AppWindow inherits Window {
     callback play-queue(int);
     callback queue-move(int, int);          // from, to
     callback queue-remove(int);
+    callback copy-link(int, int, int);      // page, shelf, item; page -1 = queue (item), -2 = the playing track
     callback toggle-shuffle();
     callback cycle-repeat();
     callback toggle();
@@ -923,6 +946,7 @@ export component AppWindow inherits Window {
                             content-y <=> root.home-y;
                             cs: root.card-size == 0 ? 112px : (root.card-size == 2 ? 196px : 144px);
                             activate(s, i) => { root.activate(0, s, i); }
+                            copy(s, i) => { root.copy-link(0, s, i); }
                             play(s, i) => { root.play-item(0, s, i); }
                         }
                         if root.page == 1: ShelfPage {
@@ -931,6 +955,7 @@ export component AppWindow inherits Window {
                             content-y <=> root.search-y;
                             cs: root.card-size == 0 ? 112px : (root.card-size == 2 ? 196px : 144px);
                             activate(s, i) => { root.activate(1, s, i); }
+                            copy(s, i) => { root.copy-link(1, s, i); }
                             play(s, i) => { root.play-item(1, s, i); }
                         }
                         if root.page == 3 && root.logged: ShelfPage {
@@ -939,6 +964,7 @@ export component AppWindow inherits Window {
                             content-y <=> root.lib-y;
                             cs: root.card-size == 0 ? 112px : (root.card-size == 2 ? 196px : 144px);
                             activate(s, i) => { root.activate(3, s, i); }
+                            copy(s, i) => { root.copy-link(3, s, i); }
                             play(s, i) => { root.play-item(3, s, i); }
                             more(s) => { root.more(3, s); }
                             if root.lib-msg != "": Text { text: root.lib-msg; color: Theme.muted; font-size: 14px; }
@@ -967,6 +993,7 @@ export component AppWindow inherits Window {
                             shelves: root.detail-shelves;
                             content-y <=> root.detail-y;
                             activate(s, i) => { root.activate(4, s, i); }
+                            copy(s, i) => { root.copy-link(4, s, i); }
                             play(s, i) => { root.play-item(4, s, i); }
                             more(s) => { root.more(4, s); }
                             PageHeader {
@@ -1064,6 +1091,52 @@ export component AppWindow inherits Window {
                                     }
                                     if root.discord-on: SettingRow { label: @tr("Barra de tempo no Discord"); hint: @tr("Completa mostra quanto falta"); soon: false;
                                         Seg { options: [@tr("Completa"), @tr("Só decorrido"), @tr("Nenhuma")]; selected: root.discord-bar; picked(i) => { root.set-discord-bar(i); } }
+                                    }
+                                    // liked badge: "follow the music" or a fixed color (the grid), drawn in the chosen shape
+                                    if root.discord-on: SettingRow { label: @tr("Selo de curtida"); soon: false; height: 156px;
+                                        hint: @tr("Aparece no canto da capa quando a música está curtida");
+                                        VerticalLayout {
+                                            alignment: center; spacing: 8px;
+                                            HorizontalLayout {
+                                                spacing: 6px;
+                                                // follow the music: on = the color comes from each cover
+                                                Rectangle {
+                                                    width: 170px; height: 28px; border-radius: 14px;
+                                                    background: root.badge-color == 0 ? Theme.a1 : (bfa.has-hover ? Theme.paper2 : transparent);
+                                                    border-width: 2px; border-color: root.badge-color == 0 ? Theme.edge : Theme.paper2;
+                                                    bfa := TouchArea { mouse-cursor: pointer; clicked => { root.set-badge(root.badge-style, 0); } }
+                                                    HorizontalLayout {
+                                                        alignment: center; spacing: 6px;
+                                                        Rectangle { width: 14px; height: 14px; border-radius: 7px; y: (parent.height - self.height) / 2;
+                                                            background: @linear-gradient(135deg, #ef6b6b 0%, #e9e36a 35%, #5fd6e4 65%, #b06ef0 100%); }
+                                                        Text { text: @tr("Seguir a música"); font-size: 12px; font-weight: 700; vertical-alignment: center;
+                                                            color: root.badge-color == 0 ? Theme.onacc : Theme.ink; }
+                                                    }
+                                                }
+                                                Rectangle { horizontal-stretch: 1; }
+                                                for g[i] in ["\u{EB52}", "\u{E735}"]: Rectangle {
+                                                    width: 34px; height: 28px; border-radius: 14px;
+                                                    background: root.badge-style == i ? Theme.a1 : (bsa.has-hover ? Theme.paper2 : transparent);
+                                                    border-width: 2px; border-color: root.badge-style == i ? Theme.edge : Theme.paper2;
+                                                    bsa := TouchArea { mouse-cursor: pointer; clicked => { root.set-badge(i, root.badge-color); } }
+                                                    Text { text: g; font-family: "Segoe Fluent Icons"; font-size: 13px; color: root.badge-style == i ? Theme.onacc : Theme.ink; }
+                                                }
+                                            }
+                                            // fixed colors (picking one turns "follow the music" off); dimmed while following
+                                            for row in 4: HorizontalLayout {
+                                                spacing: 3px;
+                                                for j in 19: Rectangle {
+                                                    property <int> i: row * 19 + j + 1;
+                                                    visible: i <= root.badge-c0.length;
+                                                    opacity: root.badge-color == 0 ? 0.55 : 1.0;
+                                                    width: 22px; height: 22px; border-radius: 11px;
+                                                    background: @linear-gradient(135deg, root.badge-c0[i - 1] 0%, root.badge-c1[i - 1] 50%, root.badge-c2[i - 1] 100%);
+                                                    border-width: root.badge-color == i ? 3px : 1px; border-color: root.badge-color == i ? Theme.ink : Theme.edge;
+                                                    TouchArea { mouse-cursor: pointer; clicked => { root.set-badge(root.badge-style, parent.i); } }
+                                                    Text { text: root.badge-style == 0 ? "\u{EB52}" : "\u{E735}"; font-family: "Segoe Fluent Icons"; font-size: 9px; color: #ffffff; }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                                 Section {
@@ -1168,6 +1241,7 @@ export component AppWindow inherits Window {
                                             clicked => { root.play-queue(i); }
                                             move(d) => { root.queue-move(i, i + d); }
                                             remove => { root.queue-remove(i); }
+                                            copy => { root.copy-link(-1, 0, i); }
                                         }
                                     }
                                 }
@@ -1263,6 +1337,7 @@ export component AppWindow inherits Window {
                         Icon { text: "\u{E8E1}"; color: root.rating == "like" ? Theme.a1 : Theme.ink; font-size: 14px; }
                     }
                     IconBtn { icon: "\u{E8E0}"; size: 32px; on-paper: true; enabled: root.has-track && !root.ad; y: (parent.height - self.height) / 2; clicked => { root.dislike(); } }
+                    IconBtn { icon: "\u{E71B}"; size: 32px; on-paper: true; enabled: root.has-track && !root.ad; y: (parent.height - self.height) / 2; clicked => { root.copy-link(-2, 0, 0); } }
                     Rectangle { width: 6px; }
                     Icon { text: root.volume <= 0.001 ? "\u{E74F}" : "\u{E767}"; color: Theme.inkmute; font-size: 15px; width: 20px; }
                     vol := Bar { width: 120px; value: root.volume; y: (parent.height - self.height) / 2; moved(f) => { root.set-volume(f); } commit(f) => { root.set-volume(f); } }

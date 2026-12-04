@@ -89,6 +89,67 @@ fn pack(c: [f32; 3]) -> u32 {
 /// Accents from cover pixels (RGBA): dominant hue bucket weighted by saturation^2 * value; the average
 /// brightness of the whole cover decides light paper or dark paper (encoded in acc[1]'s lightness).
 /// Gray covers fall back to the default preset.
+/// Two main colours of a cover (hue bins weighted by saturation^2 * value; the second one at least
+/// 40 degrees away and with 15% of the first's weight), None when the cover has no colour.
+pub fn two_colours(rgba: &[u8]) -> Option<([f32; 3], Option<[f32; 3]>)> {
+    let mut bins = [[0f32; 4]; 18];
+    for px in rgba.chunks_exact(4).step_by(2) {
+        let c = [px[0] as f32, px[1] as f32, px[2] as f32];
+        let (h, s, v) = to_hsv(c);
+        let w = s * s * v;
+        if w < 0.02 {
+            continue;
+        }
+        let b = &mut bins[((h / 20.0) as usize).min(17)];
+        b[0] += w;
+        b[1] += c[0] * w;
+        b[2] += c[1] * w;
+        b[3] += c[2] * w;
+    }
+    let mut order: Vec<usize> = (0..18).collect();
+    order.sort_by(|&a, &b| bins[b][0].partial_cmp(&bins[a][0]).unwrap());
+    let first = order[0];
+    if bins[first][0] < 0.5 {
+        return None;
+    }
+    let col = |i: usize| [bins[i][1] / bins[i][0], bins[i][2] / bins[i][0], bins[i][3] / bins[i][0]];
+    let second = order[1..].iter().copied().find(|&i| {
+        let gap = (i as i32 - first as i32).unsigned_abs().min(18 - (i as i32 - first as i32).unsigned_abs());
+        bins[i][0] > bins[first][0] * 0.15 && gap >= 2
+    });
+    Some((col(first), second.map(col)))
+}
+
+/// RGB 0..255 -> (hue degrees, lightness 0..1, saturation 0..1).
+pub fn to_hls(c: [f32; 3]) -> (f32, f32, f32) {
+    let (r, g, b) = (c[0] / 255.0, c[1] / 255.0, c[2] / 255.0);
+    let (mx, mn) = (r.max(g).max(b), r.min(g).min(b));
+    let l = (mx + mn) / 2.0;
+    let d = mx - mn;
+    if d < 1e-6 {
+        return (0.0, l, 0.0);
+    }
+    let s = if l > 0.5 { d / (2.0 - mx - mn) } else { d / (mx + mn) };
+    let h = if mx == r { ((g - b) / d).rem_euclid(6.0) } else if mx == g { (b - r) / d + 2.0 } else { (r - g) / d + 4.0 };
+    (h * 60.0, l, s)
+}
+
+pub fn from_hls(h: f32, l: f32, s: f32) -> [f32; 3] {
+    let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
+    let hp = h.rem_euclid(360.0) / 60.0;
+    let x = c * (1.0 - (hp % 2.0 - 1.0).abs());
+    let (r, g, b) = match hp as u32 {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    };
+    let m = l - c / 2.0;
+    [((r + m) * 255.0).round(), ((g + m) * 255.0).round(), ((b + m) * 255.0).round()]
+}
+
 pub fn from_cover(rgba: &[u8]) -> [u32; 3] {
     let mut bins = [[0f32; 4]; 18]; // weight, r, g, b
     let (mut lum, mut n) = (0f32, 0f32);

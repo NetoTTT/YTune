@@ -58,6 +58,11 @@ const LYR_PAD: f32 = 22.0;
 const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_NAME: &str = "YTuneLite";
 
+thread_local! {
+    /// The running update check was started in the background (no message unless something is found).
+    static AUTO_CHECK: Cell<bool> = const { Cell::new(false) };
+}
+
 thread_local! { static APP: RefCell<Option<Rc<App>>> = const { RefCell::new(None) }; }
 
 /// Runs `f` with the app on the UI thread (no-op after shutdown).
@@ -356,6 +361,8 @@ struct St {
     ad: bool,
     theme: usize,
     cover_accents: Option<[u32; 3]>,
+    /// Liked badge "follow the music" picked from the playing cover.
+    badge_auto: usize,
     /// Accents of the album / playlist / artist page being viewed ("follow the cover" uses them there).
     detail_accents: Option<[u32; 3]>,
     /// Palette currently on screen (interpolated during a transition) and the one being animated to.
@@ -683,6 +690,65 @@ impl App {
         self.ui.set_filter(f);
         let q = self.st.borrow().query.clone();
         self.do_search(q);
+    }
+
+}
+
+/// Copies text to the Windows clipboard (Unicode).
+fn set_clipboard(text: &str) -> bool {
+    use windows::Win32::Foundation::{HANDLE, HGLOBAL};
+    use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
+    use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+    use windows::Win32::System::Ole::CF_UNICODETEXT;
+    let w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        if OpenClipboard(None).is_err() {
+            return false;
+        }
+        let _ = EmptyClipboard();
+        let ok = (|| {
+            let h: HGLOBAL = GlobalAlloc(GMEM_MOVEABLE, w.len() * 2).ok()?;
+            let p = GlobalLock(h) as *mut u16;
+            if p.is_null() {
+                return None;
+            }
+            std::ptr::copy_nonoverlapping(w.as_ptr(), p, w.len());
+            let _ = GlobalUnlock(h);
+            SetClipboardData(CF_UNICODETEXT.0 as u32, Some(HANDLE(h.0))).ok()
+        })()
+        .is_some();
+        let _ = CloseClipboard();
+        ok
+    }
+}
+
+/// YouTube Music link of an item: track, playlist / album or artist page.
+fn item_link(x: &Value) -> Option<String> {
+    if let Some(v) = x["videoId"].as_str().filter(|v| !v.is_empty()) {
+        return Some(format!("https://music.youtube.com/watch?v={v}"));
+    }
+    if let Some(l) = x["playlistId"].as_str().filter(|v| !v.is_empty()) {
+        return Some(format!("https://music.youtube.com/playlist?list={l}"));
+    }
+    x["browseId"].as_str().filter(|v| !v.is_empty()).map(|b| {
+        if b.starts_with("UC") { format!("https://music.youtube.com/channel/{b}") } else { format!("https://music.youtube.com/browse/{b}") }
+    })
+}
+
+impl App {
+    /// "Copiar link": page -1 = queue row `ii`, -2 = the playing track, else a page item.
+    pub fn copy_link(&self, which: i32, si: usize, ii: usize) {
+        let link = match which {
+            -2 => {
+                let w = self.st.borrow().want.clone();
+                (!w.is_empty()).then(|| format!("https://music.youtube.com/watch?v={w}"))
+            }
+            -1 => self.st.borrow().queue.get(ii).and_then(item_link),
+            _ => self.page(which).data.borrow().get(si).and_then(|sh| sh["items"].get(ii).and_then(item_link)),
+        };
+        let Some(link) = link else { return };
+        log("copy-link", json!({ "link": link }));
+        self.toast(&if set_clipboard(&link) { tr("Link copiado") } else { tr("Não deu para copiar o link") });
     }
 
     /// Click on a shelf item: songs play (with their radio; on an album/playlist page,
@@ -2236,10 +2302,11 @@ impl App {
                 start: discord::now_secs() - st.t.max(0.0) as i64,
                 d: st.dur,
                 liked: st.rating == "like",
+                badge: self.badge_url(&st),
             }
         };
         let same = self.st.borrow().presence.as_ref().map(|o| {
-            o.video_id == p.video_id && o.title == p.title && o.playing == p.playing && o.liked == p.liked
+            o.video_id == p.video_id && o.title == p.title && o.playing == p.playing && o.liked == p.liked && o.badge == p.badge
                 && (o.d - p.d).abs() < 1.5 && (!p.playing || (o.start - p.start).abs() <= 2)
         });
         if same == Some(true) {
@@ -2247,6 +2314,21 @@ impl App {
         }
         self.st.borrow_mut().presence = Some(p.clone());
         self.discord.update(p);
+    }
+
+    /// Liked badge: chosen style, in the chosen hue or (auto) the hue nearest to the current accent.
+    fn badge_url(&self, st: &St) -> String {
+        let style = self.ui.get_badge_style().clamp(0, 1) as usize;
+        let c = self.ui.get_badge_color();
+        let hue = if c > 0 { (c - 1) as usize } else { st.badge_auto };
+        discord::badge_url(style, hue)
+    }
+
+    pub fn set_badge(&self, style: i32, color: i32) {
+        self.ui.set_badge_style(style.clamp(0, 1));
+        self.ui.set_badge_color(color.clamp(0, discord::BADGE_GRADIENTS.len() as i32));
+        self.set_setting("discord_badge", json!([style, color]));
+        self.push_presence();
     }
 
     fn discord_config(&self) {
@@ -2704,7 +2786,12 @@ impl App {
 
     fn cover_theme_from(&self, b: &Buf) {
         let acc = theme::from_cover(b.as_bytes());
-        self.st.borrow_mut().cover_accents = Some(acc);
+        {
+            let mut st = self.st.borrow_mut();
+            st.cover_accents = Some(acc);
+            st.badge_auto = discord::badge_pick(theme::two_colours(b.as_bytes()));
+        }
+        self.push_presence();
         self.refresh_cover_theme();
     }
 
@@ -2952,6 +3039,15 @@ impl App {
         ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(120))).build().into()
     }
 
+    /// Background check (start + every 6 h): silent unless a new version exists.
+    fn update_auto(&self) {
+        if self.ui.get_upd_state() >= 3 {
+            return;
+        }
+        AUTO_CHECK.with(|q| q.set(true));
+        self.update_check();
+    }
+
     pub fn update_check(&self) {
         self.ui.set_upd_state(1);
         self.ui.set_upd_text(tr("Procurando…").into());
@@ -2964,8 +3060,18 @@ impl App {
     }
 
     fn update_checked(&self, r: Result<Option<crate::updater::Update>, String>) {
+        let quiet = AUTO_CHECK.with(|q| q.replace(false));
+        if quiet && !matches!(r, Ok(Some(_))) {
+            // background check with nothing new (or offline): leave Settings as it was
+            self.ui.set_upd_state(0);
+            self.ui.set_upd_text("".into());
+            return;
+        }
         match r {
             Ok(Some(u)) => {
+                if quiet {
+                    self.toast(&trf("YTune Lite {} disponível: Configurações › Sobre", &[&u.version]));
+                }
                 log("update-found", json!({ "version": u.version, "url": u.url, "signed": !u.signature.is_empty() }));
                 let notes = u.notes.lines().next().unwrap_or("").trim().to_string();
                 self.ui.set_upd_text(if notes.is_empty() { trf("Versão {} disponível", &[&u.version]) } else { trf("Versão {} disponível: {}", &[&u.version, &notes]) }.into());
@@ -3480,6 +3586,7 @@ pub fn run() {
     cb!(on_open_artist, |a| a.open_artist());
     cb!(on_set_np_tab, |a, i: i32| a.set_np_tab(i));
     cb!(on_activate, |a, p: i32, s: i32, i: i32| a.activate(p, s as usize, i as usize));
+    cb!(on_copy_link, |a, p: i32, s: i32, i: i32| a.copy_link(p, s as usize, i as usize));
     cb!(on_play_queue, |a, i: i32| a.play_index(i as usize));
     cb!(on_queue_move, |a, f: i32, t: i32| a.queue_move(f.max(0) as usize, t.max(0) as usize));
     cb!(on_queue_remove, |a, i: i32| a.queue_remove(i.max(0) as usize));
@@ -3491,6 +3598,7 @@ pub fn run() {
     cb!(on_seek, |a, f: f32| a.seek(f));
     cb!(on_set_volume, |a, f: f32| a.set_volume(f));
     cb!(on_set_skip_mode, |a, m: i32| a.set_skip_mode(m));
+    cb!(on_set_badge, |a, s: i32, c: i32| a.set_badge(s, c));
     cb!(on_set_lang, |a, i: i32| a.set_lang(i));
     cb!(on_win_drag, |a| {
         log("win-drag", json!({}));
@@ -3608,13 +3716,44 @@ pub fn run() {
     app.ui.set_gpu_off(pl::GPU_OFF.load(std::sync::atomic::Ordering::Relaxed));
     let auto = autostart_on();
     app.ui.set_autostart(auto);
+    if let Some(b) = settings["discord_badge"].as_array() {
+        app.ui.set_badge_style(b.first().and_then(|v| v.as_i64()).unwrap_or(0).clamp(0, 1) as i32);
+        app.ui.set_badge_color(b.get(1).and_then(|v| v.as_i64()).unwrap_or(0).clamp(0, discord::BADGE_GRADIENTS.len() as i64) as i32);
+    }
+    // swatches: start / middle / end color of each badge gradient (2-stop ones get their midpoint)
+    {
+        let rgb = |c: u32| slint::Color::from_rgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8);
+        let mid = |a: u32, b: u32| slint::Color::from_rgb_u8(
+            ((((a >> 16) & 255) + ((b >> 16) & 255)) / 2) as u8,
+            ((((a >> 8) & 255) + ((b >> 8) & 255)) / 2) as u8,
+            (((a & 255) + (b & 255)) / 2) as u8);
+        let col = |k: usize| -> Vec<slint::Color> {
+            discord::BADGE_GRADIENTS.iter().map(|st| match (k, st.len()) {
+                (0, _) => rgb(st[0]),
+                (1, 2) => mid(st[0], st[1]),
+                (1, _) => rgb(st[1]),
+                (_, n) => rgb(st[n - 1]),
+            }).collect()
+        };
+        app.ui.set_badge_c0(ModelRc::from(Rc::new(VecModel::from(col(0)))));
+        app.ui.set_badge_c1(ModelRc::from(Rc::new(VecModel::from(col(1)))));
+        app.ui.set_badge_c2(ModelRc::from(Rc::new(VecModel::from(col(2)))));
+    }
     app.discord_config();
+    // updates: checked quietly 20 s after start, then every 6 hours
+    Timer::single_shot(Duration::from_secs(20), || with_app(|a| a.update_auto()));
+    {
+        let t = Timer::default();
+        t.start(TimerMode::Repeated, Duration::from_secs(6 * 3600), || with_app(|a| a.update_auto()));
+        std::mem::forget(t);
+    }
     log("settings", json!({ "gpu_off": pl::GPU_OFF.load(std::sync::atomic::Ordering::Relaxed), "prefer_video": prefer_video, "autostart": auto,
         "logged_saved": settings["logged"], "banned": app.st.borrow().banned.len(), "minimized": minimized }));
     // "theme_name" (v2); old files stored an index where 3 meant "Da capa".
     let theme_i = match settings["theme_name"].as_str() {
         Some("cover") => theme::COVER,
         Some(n) => PRESETS.iter().position(|p| p.0 == n).unwrap_or(0),
+        None if settings["theme"].is_null() => theme::COVER,
         None => match settings["theme"].as_u64().unwrap_or(0) as usize {
             3 => theme::COVER,
             i => i.min(theme::COVER),

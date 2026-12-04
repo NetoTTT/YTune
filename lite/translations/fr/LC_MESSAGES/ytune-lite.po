@@ -499,3 +499,24 @@ msgstr "échec du téléchargement : {}"
 
 msgid "não foi possível iniciar o instalador: {}"
 msgstr "impossible de lancer l'installateur : {}"
+
+msgid "YTune Lite {} disponível: Configurações › Sobre"
+msgstr "YTune Lite {} disponible : Paramètres › À propos"
+
+msgid "Selo de curtida"
+msgstr "Badge « J’aime »"
+
+msgid "Aparece no canto da capa quando a música está curtida"
+msgstr "S’affiche dans le coin de la pochette quand le titre est aimé"
+
+msgid "Cor do selo"
+msgstr "Couleur du badge"
+
+msgid "Cor: seguir a música"
+msgstr "Couleur : suivre la musique"
+
+msgid "Link copiado"
+msgstr "Lien copié"
+
+msgid "Não deu para copiar o link"
+msgstr "Impossible de copier le lien"

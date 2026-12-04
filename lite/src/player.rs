@@ -252,6 +252,20 @@ impl Drop for Login {
     }
 }
 
+/// No taskbar button / thumbnail: tool window without WS_EX_APPWINDOW (winit sets it, and it wins
+/// over both the tool style and the owner).
+fn hide_from_taskbar(h: windows::Win32::Foundation::HWND) {
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    unsafe {
+        let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+        let want = (ex & !(WS_EX_APPWINDOW.0 as isize)) | (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) as isize;
+        if want != ex {
+            SetWindowLongPtrW(h, GWL_EXSTYLE, want);
+            let _ = SetWindowPos(h, None, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+}
+
 /// A plain window that is never shown, used as owner of the hidden player (no taskbar entry).
 fn hidden_owner() -> Option<windows::Win32::Foundation::HWND> {
     use windows::core::w;
@@ -311,6 +325,10 @@ impl Player {
     }
 
     fn place(&self) {
+        // winit may put the taskbar style back when the window changes
+        if let Some(h) = hwnd_of(self.host.window()) {
+            hide_from_taskbar(h);
+        }
         // Desktop size while an ad runs so YouTube lays out its skip button; tiny otherwise.
         let (w, h) = if self.ad_layout.get() { (1280.0, 720.0) } else { (480.0, 360.0) };
         self.host.window().set_size(slint::LogicalSize::new(w, h));
@@ -321,8 +339,7 @@ impl Player {
         let Some(hwnd) = hwnd_of(self.host.window()) else { return false };
         unsafe {
             use windows::Win32::UI::WindowsAndMessaging::*;
-            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) as isize);
+            hide_from_taskbar(hwnd);
             // owned by a never-shown window: Windows gives owned windows no taskbar button / thumbnail
             // (winit may rewrite the extended style later, the owner stays)
             if let Some(o) = hidden_owner() {
