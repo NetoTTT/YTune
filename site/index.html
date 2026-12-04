@@ -456,6 +456,8 @@
   .os button { border: 0; background: none; color: var(--muted); font: 700 13px Nunito, sans-serif; padding: 6px 14px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
   .os button:hover { color: var(--paper); }
   .os button.on { background: var(--paper); color: var(--ink); }
+  .os button:disabled { opacity: .35; cursor: not-allowed; }
+  .os button:disabled:hover { color: var(--muted); }
   .dl .os { margin-top: 14px; }
   /* the sitting cat watches the sky at the very end of the page, bottom-left */
   .endcat { position: relative; height: 0; }
@@ -663,7 +665,7 @@
     <p class="ed-note"></p>
     <a class="btn solid big dl-btn dl-main" href="https://github.com/NetoTTT/YTune/releases/latest">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span class="dl-lbl">Download for Windows</span></a>
-    <div class="os" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac">macOS</button><button data-os="linux">Linux</button></div>
+    <div class="os sys" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac">macOS</button><button data-os="linux">Linux</button></div>
     <div class="dl-meta"><span class="dl-req">Windows 10 / 11 · 64-bit</span> · <a href="https://github.com/NetoTTT/YTune/releases">all releases</a></div>
     <div class="stamp">your music, one click away</div>
   </div></div>
@@ -1135,17 +1137,7 @@ addEventListener('scroll', markIndex, { passive: true }); markIndex();
   const ua = navigator.userAgent;
   let cur = /Mac/i.test(ua) ? 'mac' : /Linux|X11/i.test(ua) && !/Android/i.test(ua) ? 'linux' : 'win';
   function render() {
-    document.querySelectorAll('.os.ed button').forEach(b => { b.classList.toggle('on', b.dataset.ed === ed); b.setAttribute('aria-selected', b.dataset.ed === ed); });
-    document.querySelectorAll('.ed-note').forEach(e => e.textContent = NOTE[ed]);
-    document.querySelectorAll('.os.sys').forEach(e => e.style.display = ed === 'lite' ? 'none' : '');
-    if (ed === 'lite') {
-      const f = lite && `ytune-lite_${lite}_x64-setup.exe`;
-      document.querySelectorAll('#baixar .dl-lbl').forEach(e => e.textContent = 'Download YTune Lite');
-      document.querySelectorAll('#baixar .dl-main').forEach(a => a.href = f
-        ? `https://github.com/${REPO}/releases/download/lite-v${lite}/${f}` : `https://github.com/${REPO}/releases`);
-      document.querySelectorAll('#baixar .dl-req').forEach(e => e.textContent = 'Windows 10 / 11 · 64-bit' + (lite ? ` · v${lite} beta` : ''));
-      return;
-    }
+    // YTune (every OS picker on the page), then the download section is overridden when Lite is chosen
     const o = OS[cur];
     document.querySelectorAll('.dl-lbl').forEach(e => e.textContent = o.lbl);
     document.querySelectorAll('.dl-main').forEach(a => a.href = url(ver, o.file(ver)));
@@ -1154,7 +1146,22 @@ addEventListener('scroll', markIndex, { passive: true }); markIndex();
       e.innerHTML = o.req + (alt ? ` · <a href="${url(ver, alt[1])}">${alt[0]}</a>` : '');
     });
     document.querySelectorAll('.ver').forEach(e => e.textContent = 'v' + ver);
-    document.querySelectorAll('.os.sys button').forEach(b => { b.classList.toggle('on', b.dataset.os === cur); b.setAttribute('aria-selected', b.dataset.os === cur); });
+    document.querySelectorAll('.os.sys button').forEach(b => {
+      b.classList.toggle('on', b.dataset.os === cur); b.setAttribute('aria-selected', b.dataset.os === cur); b.disabled = false; b.title = '';
+    });
+    document.querySelectorAll('.os.ed button').forEach(b => { b.classList.toggle('on', b.dataset.ed === ed); b.setAttribute('aria-selected', b.dataset.ed === ed); });
+    document.querySelectorAll('.ed-note').forEach(e => e.textContent = NOTE[ed]);
+    if (ed !== 'lite') return;
+    // Lite: Windows only, so the section's picker shows Windows and greys out the others
+    document.querySelectorAll('#baixar .os.sys button').forEach(b => {
+      const w = b.dataset.os === 'win';
+      b.classList.toggle('on', w); b.setAttribute('aria-selected', w); b.disabled = !w; b.title = w ? '' : 'YTune Lite is Windows only for now';
+    });
+    const f = lite && `ytune-lite_${lite}_x64-setup.exe`;
+    document.querySelectorAll('#baixar .dl-lbl').forEach(e => e.textContent = 'Download YTune Lite');
+    document.querySelectorAll('#baixar .dl-main').forEach(a => a.href = f
+      ? `https://github.com/${REPO}/releases/download/lite-v${lite}/${f}` : `https://github.com/${REPO}/releases`);
+    document.querySelectorAll('#baixar .dl-req').forEach(e => e.textContent = 'Windows 10 / 11 · 64-bit' + (lite ? ` · v${lite} beta` : ''));
   }
   document.querySelectorAll('.os.sys button').forEach(b => b.addEventListener('click', () => { cur = b.dataset.os; render(); }));
   document.querySelectorAll('.os.ed button').forEach(b => b.addEventListener('click', () => { ed = b.dataset.ed; render(); }));
