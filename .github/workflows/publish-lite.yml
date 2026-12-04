@@ -45,16 +45,20 @@ jobs:
       - name: Build
         run: cargo build --release --locked
 
-      - name: Installer (signed for the updater)
-        env:
-          CARGO_PACKAGER_SIGN_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          CARGO_PACKAGER_SIGN_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: Installer
         run: |
           cargo packager --release -f nsis -c Packager.toml
           mkdir -p out
-          SETUP=$(ls target/packages/*-setup.exe | head -1)
-          cp "$SETUP" "out/ytune-lite_${VERSION}_x64-setup.exe"
-          cp "$SETUP.sig" "out/ytune-lite_${VERSION}_x64-setup.exe.sig"
+          cp "$(ls target/packages/*-setup.exe | head -1)" "out/ytune-lite_${VERSION}_x64-setup.exe"
+
+      # signed with Tauri's own signer: it reads YTune's key secrets exactly as publish.yml does
+      # (cargo-packager's signer rejects that key's empty password)
+      - name: Sign for the updater
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          npx --yes @tauri-apps/cli@2 signer sign "out/ytune-lite_${VERSION}_x64-setup.exe"
           ls -l out
 
       - name: latest.json for the in-app updater
