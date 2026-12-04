@@ -186,6 +186,118 @@ component Btn inherits Rectangle {
                  horizontal-alignment: center; vertical-alignment: center; }
 }
 
+// Drawn arrow (round caps) for the arrow keys on keycaps.
+component Arrow inherits Path {
+    in property <int> dir; // 0 left, 1 right, 2 up, 3 down
+    width: 12px; height: 12px;
+    viewbox-width: 12; viewbox-height: 12;
+    stroke-width: 2px;
+    stroke-line-cap: round;
+    commands: dir == 0 ? "M 10.5 6 L 1.5 6 M 5.5 2 L 1.5 6 L 5.5 10"
+        : dir == 1 ? "M 1.5 6 L 10.5 6 M 6.5 2 L 10.5 6 L 6.5 10"
+        : dir == 2 ? "M 6 10.5 L 6 1.5 M 2 5.5 L 6 1.5 L 10 5.5"
+        : "M 6 1.5 L 6 10.5 M 2 6.5 L 6 10.5 L 10 6.5";
+}
+
+// One key as a little paper keycap (thicker bottom edge). "Left"/"Right"/"Up"/"Down" draw an Arrow.
+component KeyCap inherits Rectangle {
+    in property <string> key;
+    property <int> dir: key == "Left" ? 0 : key == "Right" ? 1 : key == "Up" ? 2 : key == "Down" ? 3 : -1;
+    height: 26px; width: dir >= 0 ? 30px : max(30px, kt.preferred-width + 16px);
+    border-radius: 7px; background: Theme.paper;
+    border-width: 2px; border-color: Theme.edge;
+    drop-shadow-offset-y: 2.5px; drop-shadow-blur: 0; drop-shadow-color: Theme.edge;
+    if dir >= 0: Arrow { dir: root.dir; stroke: Theme.ink; }
+    kt := Text { visible: root.dir < 0; text: root.key; color: Theme.ink; font-size: 12px; font-weight: 800; }
+}
+
+// Drawn "+" between keycaps.
+component Plus inherits Path {
+    width: 8px; height: 8px; viewbox-width: 8; viewbox-height: 8;
+    stroke-width: 1.6px; stroke-line-cap: round; stroke: Theme.inkmute;
+    commands: "M 4 1 L 4 7 M 1 4 L 7 4";
+}
+
+export struct HkRow { keys: [string] }
+
+// One global shortcut: action, its keycaps (or the "press the keys" field while recording), Alterar.
+component ShortcutRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <[string]> keys;
+    in property <bool> recording;
+    in property <bool> enabled: true;
+    in property <string> err;
+    callback edit();
+    height: err != "" ? 64px : 48px;
+    opacity: enabled ? 1 : 0.5;
+    HorizontalLayout {
+        padding-left: 4px; spacing: 12px; height: 48px; y: 0;
+        Rectangle {
+            width: 32px; height: 32px; y: 8px; border-radius: 10px; background: Theme.paper2;
+            Icon { text: root.icon; color: Theme.ink; font-size: 14px; }
+        }
+        Text { text: root.label; color: Theme.ink; font-size: 13px; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; }
+        if !root.recording: HorizontalLayout {
+            spacing: 6px; alignment: end;
+            for k[i] in root.keys: HorizontalLayout {
+                spacing: 6px;
+                if i > 0: Plus { y: (48px - 8px) / 2; }
+                KeyCap { key: k; y: 10px; }
+            }
+        }
+        if root.recording: Rectangle {
+            width: 210px; height: 30px; y: 9px; border-radius: 15px; background: Theme.a1.with-alpha(0.12);
+            border-width: 2px; border-color: Theme.a1;
+            Text { text: @tr("Pressione o atalho…"); color: Theme.a1; font-size: 12px; font-weight: 800; }
+        }
+        Rectangle {
+            y: 10px; height: 28px; width: bt.preferred-width + 24px; border-radius: 14px;
+            background: root.recording ? Theme.a1 : (ta.has-hover ? Theme.paper2 : Theme.paper);
+            border-width: 2px; border-color: Theme.edge;
+            drop-shadow-offset-x: 2px; drop-shadow-offset-y: 2px; drop-shadow-blur: 0; drop-shadow-color: #00000059;
+            ta := TouchArea { mouse-cursor: pointer; enabled: root.enabled; clicked => { root.edit(); } }
+            bt := Text { text: root.recording ? @tr("Cancelar") : @tr("Alterar"); color: root.recording ? Theme.onacc : Theme.ink; font-size: 12px; font-weight: 700; }
+        }
+    }
+    if root.err != "": Text { x: 48px; y: 46px; text: root.err; color: Theme.a1; font-size: 11px; font-weight: 700; }
+}
+
+// Section index like the site's: a track with the passed part filled, ring dots, the active one glowing.
+component SecRail inherits Rectangle {
+    in property <[string]> items;
+    in property <int> cur;
+    callback go(int);
+    property <length> step: 40px;
+    property <length> cx: 9px;
+    width: 160px; height: items.length * step;
+    Rectangle { x: root.cx - 1px; y: step / 2; width: 2px; height: (root.items.length - 1) * step; border-radius: 1px; background: Theme.muted.with-alpha(0.28); }
+    Rectangle { x: root.cx - 1px; y: step / 2; width: 2px; height: root.cur * step; border-radius: 1px; background: Theme.a1;
+        animate height { duration: 220ms; easing: ease-out; } }
+    for c[i] in root.items: Rectangle {
+        y: i * root.step; height: root.step;
+        property <bool> on: root.cur == i;
+        property <bool> passed: i < root.cur;
+        ta := TouchArea { mouse-cursor: pointer; clicked => { root.go(i); } }
+        if on: Rectangle { x: root.cx - 12px; y: parent.height / 2 - 12px; width: 24px; height: 24px; border-radius: 12px; background: Theme.a1.with-alpha(0.22); }
+        Rectangle {
+            property <length> d: on ? 14px : 10px;
+            x: root.cx - self.d / 2; y: parent.height / 2 - self.d / 2; width: d; height: d; border-radius: d / 2;
+            background: on || passed ? Theme.a1 : Theme.bg;
+            border-width: on ? 0 : 2px; border-color: passed ? Theme.a1 : (ta.has-hover ? Theme.text : Theme.muted.with-alpha(0.7));
+            animate width, height, x, y { duration: 180ms; easing: ease-out; }
+        }
+        HorizontalLayout {
+            x: 28px; width: parent.width - 28px; spacing: 8px; alignment: start;
+            Text { text: (i < 9 ? "0" : "") + (i + 1); vertical-alignment: center; font-size: 11px; font-weight: 700;
+                color: on || passed ? Theme.a1 : Theme.muted.with-alpha(0.7); }
+            Text { text: c; vertical-alignment: center; font-weight: 700;
+                font-size: on ? 18px : 13px; font-family: on ? Theme.brush : "";
+                color: on ? Theme.text : (ta.has-hover ? Theme.text : Theme.muted); }
+        }
+    }
+}
+
 // Round account photo (or a person glyph when there is none).
 component Avatar inherits Rectangle {
     in property <image> img;
@@ -744,6 +856,10 @@ export component AppWindow inherits Window {
     in property <[color]> badge-c2;
     callback set-badge(int, int);
     in property <bool> autostart;
+    in property <bool> hotkeys;
+    in property <[HkRow]> hk-rows: [{ keys: [] }, { keys: [] }, { keys: [] }, { keys: [] }];
+    in property <int> hk-rec: -1;           // row being recorded
+    in property <string> hk-err;
     in property <bool> prefer-video;        // false = song (ATV), true = clip (OMV)
     in property <bool> gpu-off: true;
     in property <bool> gpu-restart;         // GPU option changed: applies after a restart
@@ -821,6 +937,10 @@ export component AppWindow inherits Window {
     callback set-discord(bool);
     callback set-discord-bar(int);
     callback set-autostart(bool);
+    callback set-hotkeys(bool);
+    callback hk-edit(int);
+    callback hk-key(string, bool, bool, bool);
+    callback hk-reset();
     callback set-prefer-video(bool);
     callback set-gpu-off(bool);
 
@@ -1004,19 +1124,38 @@ export component AppWindow inherits Window {
                             }
                             if root.d-msg != "": Text { text: root.d-msg; color: Theme.muted; font-size: 14px; }
                         }
-                        if root.page == 2: ScrollView {
-                            width: 100%; height: 100%;
+                        if root.page == 2: sp := HorizontalLayout {
+                          spacing: 8px;
+                          // section in view (the last one once the page cannot scroll further)
+                          property <length> top: -root.settings-y + 90px;
+                          property <int> seen: root.settings-y <= sv.visible-height - sv.content-height + 2px ? 5
+                              : top >= s-sys.y ? 4 : top >= s-int.y ? 3 : top >= s-acc.y ? 2 : top >= s-play.y ? 1 : 0;
+                          // a clicked section stays marked while the page sits where the click put it
+                          // (near the end the page cannot bring it to the top, so "seen" would say Sobre)
+                          property <int> picked: -1;
+                          property <length> picked-y;
+                          property <int> cur: picked >= 0 && root.settings-y == picked-y ? picked : seen;
+                          function go(i: int) {
+                              root.settings-y = max(sv.visible-height - sv.content-height,
+                                  -(i == 0 ? s-look.y : i == 1 ? s-play.y : i == 2 ? s-acc.y : i == 3 ? s-int.y : i == 4 ? s-sys.y : s-about.y) + 4px);
+                              picked = i;
+                              picked-y = root.settings-y;
+                          }
+                          sv := ScrollView {
+                            horizontal-stretch: 1; height: 100%;
                             content-y <=> root.settings-y;
                             VerticalLayout {
                                 padding: 4px; padding-right: 16px; spacing: 26px; alignment: start;
                                 Text { text: @tr("Configurações"); color: Theme.text; font-size: 44px; font-family: Theme.brush; }
-                                Section {
+                                s-look := Section {
                                     title: @tr("Aparência");
                                     Text { text: @tr("Tema"); color: Theme.muted; font-size: 12px; font-weight: 700; }
                                     Rectangle {
                                         height: 104px;
+                                        // six cards share the width (up to 130 px each)
+                                        property <length> tw: min(130px, (self.width - 5 * 12px - 6px) / 6);
                                         for t[i] in root.theme-opts: Rectangle {
-                                            x: i * 142px; y: 0; width: 130px; height: 98px; border-radius: 14px;
+                                            x: i * (parent.tw + 12px); y: 0; width: parent.tw; height: 98px; border-radius: 14px;
                                             background: tta.has-hover ? Theme.paper2 : Theme.paper;
                                             border-width: root.theme-index == i ? 3px : 2px; border-color: root.theme-index == i ? Theme.a1 : Theme.edge;
                                             drop-shadow-offset-x: root.theme-index == i ? 5px : 3px; drop-shadow-offset-y: self.drop-shadow-offset-x; drop-shadow-blur: 0; drop-shadow-color: #00000059;
@@ -1034,7 +1173,7 @@ export component AppWindow inherits Window {
                                                     Icon { text: "\u{E73E}"; color: Theme.paper; font-size: 10px; }
                                                 }
                                             }
-                                            Text { x: 12px; y: 64px; text: t.name; color: Theme.ink; font-size: 13px; font-weight: root.theme-index == i ? 800 : 600; }
+                                            Text { x: 12px; y: 64px; width: parent.width - 20px; overflow: elide; text: t.name; color: Theme.ink; font-size: t.name.character-count > 12 && parent.width < 130px ? 11px : 13px; font-weight: root.theme-index == i ? 800 : 600; }
                                         }
                                     }
                                     Text { text: @tr("\"Seguir a música\" troca as cores a cada faixa, a partir da capa."); color: Theme.muted; font-size: 12px; }
@@ -1051,7 +1190,7 @@ export component AppWindow inherits Window {
                                         Bar { width: 200px; value: root.fx-mini-alpha; moved(f) => { root.set-fx-alpha(1, f); } commit(f) => { root.set-fx-alpha(1, f); } }
                                     }
                                 }
-                                Section {
+                                s-play := Section {
                                     title: @tr("Reprodução");
                                     SettingRow { label: @tr("Preferir"); hint: @tr("Música (só áudio) ou clipe oficial, na fila e no rádio"); soon: false;
                                         Seg { options: [@tr("Música"), @tr("Clipe")]; selected: root.prefer-video ? 1 : 0; picked(i) => { root.set-prefer-video(i == 1); } }
@@ -1062,10 +1201,8 @@ export component AppWindow inherits Window {
                                     SettingRow { label: @tr("Pular anúncio automaticamente"); hint: @tr("Assim que o YouTube liberar o Pular (mostra o contador)"); soon: false;
                                         Toggle { on: root.skip-mode == 2; toggled(v) => { root.set-skip-mode(v ? 2 : 0); } }
                                     }
-                                    SettingRow { label: @tr("Qualidade de áudio"); hint: @tr("Automática, alta ou econômica"); }
-                                    SettingRow { label: @tr("Normalizar volume"); hint: @tr("Mesmo volume entre faixas"); }
                                 }
-                                Section {
+                                s-acc := Section {
                                     title: @tr("Conta");
                                     if !root.logged: SettingRow { label: @tr("Entrar com Google"); hint: root.login-open ? @tr("Termine o login na janela do Google") : @tr("Biblioteca, playlists e curtidas"); soon: false;
                                         Btn { label: root.login-open ? @tr("Janela aberta") : @tr("Entrar"); primary: true; clicked => { root.login(); } }
@@ -1084,7 +1221,7 @@ export component AppWindow inherits Window {
                                         }
                                     }
                                 }
-                                Section {
+                                s-int := Section {
                                     title: @tr("Integrações");
                                     SettingRow { label: "Discord"; hint: @tr("Mostrar o que está tocando no seu perfil"); soon: false;
                                         Toggle { on: root.discord-on; toggled(v) => { root.set-discord(v); } }
@@ -1139,7 +1276,7 @@ export component AppWindow inherits Window {
                                         }
                                     }
                                 }
-                                Section {
+                                s-sys := Section {
                                     title: @tr("Sistema");
                                     SettingRow { label: @tr("Iniciar com o Windows"); hint: @tr("Abrir minimizado na bandeja"); soon: false;
                                         Toggle { on: root.autostart; toggled(v) => { root.set-autostart(v); } }
@@ -1148,13 +1285,57 @@ export component AppWindow inherits Window {
                                         hint: root.gpu-restart ? @tr("Vale quando o app for reiniciado") : @tr("Usa bem menos memória; desligue só se o som falhar");
                                         Toggle { on: root.gpu-off; toggled(v) => { root.set-gpu-off(v); } }
                                     }
-                                    SettingRow { label: @tr("Atalhos globais"); hint: @tr("Tocar, pausar e trocar de faixa de qualquer lugar"); }
+                                    // global shortcuts: one row per action; Alterar records the next combination
+                                    Paper {
+                                        height: hk-in.preferred-height; lift: 4px;
+                                        hk-fs := FocusScope {
+                                            enabled: root.hk-rec >= 0;
+                                            key-pressed(e) => {
+                                                if (root.hk-rec < 0) { return reject; }
+                                                root.hk-key(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift);
+                                                accept
+                                            }
+                                        }
+                                        hk-in := VerticalLayout {
+                                            padding: 16px; padding-left: 18px; spacing: 6px;
+                                            HorizontalLayout {
+                                                spacing: 12px;
+                                                VerticalLayout {
+                                                    alignment: center; spacing: 2px; horizontal-stretch: 1;
+                                                    Text { text: @tr("Atalhos globais"); color: Theme.ink; font-size: 14px; font-weight: 700; }
+                                                    Text { text: @tr("Funcionam em qualquer lugar do Windows, até com o app na bandeja"); color: Theme.inkmute; font-size: 12px; overflow: elide; }
+                                                }
+                                                VerticalLayout { alignment: center; Toggle { on: root.hotkeys; toggled(v) => { root.set-hotkeys(v); } } }
+                                            }
+                                            Rectangle { height: 2px; background: Theme.pline; }
+                                            for a[i] in [
+                                                { icon: "\u{E768}", label: @tr("Tocar / pausar") },
+                                                { icon: "\u{E893}", label: @tr("Próxima faixa") },
+                                                { icon: "\u{E892}", label: @tr("Faixa anterior") },
+                                                { icon: "\u{EB51}", label: @tr("Curtir") },
+                                            ]: ShortcutRow {
+                                                icon: a.icon; label: a.label; keys: root.hk-rows[i].keys;
+                                                enabled: root.hotkeys;
+                                                recording: root.hk-rec == i;
+                                                err: root.hk-rec == i ? root.hk-err : "";
+                                                edit => { root.hk-edit(i); hk-fs.focus(); }
+                                            }
+                                            HorizontalLayout {
+                                                alignment: end; padding-top: 2px;
+                                                Text {
+                                                    text: @tr("Restaurar padrão"); font-size: 12px; font-weight: 700;
+                                                    color: hkr.has-hover ? Theme.ink : Theme.inkmute;
+                                                    hkr := TouchArea { mouse-cursor: pointer; clicked => { root.hk-reset(); } }
+                                                }
+                                            }
+                                        }
+                                    }
                                     SettingRow { label: @tr("Idioma"); hint: @tr("Automático segue o idioma do Windows"); soon: false;
                                         Seg { item: 80px; options: [@tr("Automático"), "Português", "English", "Español", "Deutsch", "Français", "Italiano"];
                                               selected: root.lang-index; picked(i) => { root.set-lang(i); } }
                                     }
                                 }
-                                Section {
+                                s-about := Section {
                                     title: @tr("Sobre");
                                     HorizontalLayout {
                                         spacing: 14px; alignment: start;
@@ -1163,15 +1344,24 @@ export component AppWindow inherits Window {
                                         VerticalLayout {
                                             alignment: center; spacing: 2px;
                                             Text { text: "YTune"; color: Theme.text; font-size: 30px; font-family: Theme.brush; }
-                                            Text { text: @tr("Versão {} (teste)", root.app-version); color: Theme.muted; font-size: 12px; }
+                                            Text { text: @tr("Versão {}", root.app-version); color: Theme.muted; font-size: 12px; }
                                         }
                                     }
                                     SettingRow { label: @tr("Atualizações"); soon: false;
-                                        hint: root.upd-text != "" ? root.upd-text : @tr("Procura uma versão nova no GitHub");
+                                        hint: root.upd-text != "" ? root.upd-text : @tr("O app procura sozinho ao abrir e avisa aqui quando houver versão nova");
                                         if root.upd-state == 3: Btn { label: @tr("Instalar e reiniciar"); primary: true; clicked => { root.update-install(); } }
                                         if root.upd-state != 3: Btn { label: root.upd-state == 1 ? @tr("Procurando…") : (root.upd-state == 4 ? @tr("Instalando…") : @tr("Procurar atualizações"));
                                             enabled: root.upd-state != 1 && root.upd-state != 4; clicked => { root.update-check(); } }
                                     }
+                                }
+                            }
+                        }
+                            VerticalLayout {
+                                width: 160px; padding-top: 70px; alignment: start;
+                                SecRail {
+                                    items: [@tr("Aparência"), @tr("Reprodução"), @tr("Conta"), @tr("Integrações"), @tr("Sistema"), @tr("Sobre")];
+                                    cur: sp.cur;
+                                    go(i) => { sp.go(i); }
                                 }
                             }
                         }

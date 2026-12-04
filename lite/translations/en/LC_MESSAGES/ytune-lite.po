@@ -203,8 +203,8 @@ msgstr "Skip in {} s"
 msgid "Preferir"
 msgstr "Prefer"
 
-msgid "Procura uma versão nova no GitHub"
-msgstr "Looks for a new version on GitHub"
+msgid "O app procura sozinho ao abrir e avisa aqui quando houver versão nova"
+msgstr "The app checks on its own at startup and lets you know here when a new version is out"
 
 msgid "Procurando…"
 msgstr "Checking…"
@@ -257,8 +257,8 @@ msgstr "Finish signing in in the Google window"
 msgid "Tocar"
 msgstr "Play"
 
-msgid "Tocar, pausar e trocar de faixa de qualquer lugar"
-msgstr "Play, pause and change tracks from anywhere"
+msgid "Ctrl+Alt+Espaço tocar/pausar · Ctrl+Alt+→/← trocar de faixa · Ctrl+Alt+L curtir"
+msgstr "Ctrl+Alt+Space play/pause · Ctrl+Alt+→/← change track · Ctrl+Alt+L like"
 
 msgid "Transparente"
 msgstr "Transparent"
@@ -272,8 +272,8 @@ msgstr "Uses much less memory; turn off only if audio fails"
 msgid "Vale quando o app for reiniciado"
 msgstr "Applies when the app restarts"
 
-msgid "Versão {} (teste)"
-msgstr "Version {} (test)"
+msgid "Versão {}"
+msgstr "Version {}"
 
 msgid "Vidro do Windows atrás do app"
 msgstr "Windows glass behind the app"
@@ -520,3 +520,48 @@ msgstr "Link copied"
 
 msgid "Não deu para copiar o link"
 msgstr "Couldn’t copy the link"
+
+msgid "Pressione o atalho…"
+msgstr "Press the shortcut…"
+
+msgid "Cancelar"
+msgstr "Cancel"
+
+msgid "Alterar"
+msgstr "Change"
+
+msgid "Funcionam em qualquer lugar do Windows, até com o app na bandeja"
+msgstr "Work anywhere in Windows, even with the app in the tray"
+
+msgid "Tocar / pausar"
+msgstr "Play / pause"
+
+msgid "Próxima faixa"
+msgstr "Next track"
+
+msgid "Faixa anterior"
+msgstr "Previous track"
+
+msgid "Curtir"
+msgstr "Like"
+
+msgid "Restaurar padrão"
+msgstr "Restore defaults"
+
+msgid "Espaço"
+msgstr "Space"
+
+msgid "Essa tecla não pode ser usada; tente uma letra, número, seta ou F1-F12"
+msgstr "That key can't be used; try a letter, number, arrow or F1-F12"
+
+msgid "Use Ctrl ou Alt no atalho"
+msgstr "Use Ctrl or Alt in the shortcut"
+
+msgid "Use duas teclas especiais (como Ctrl+Alt ou Ctrl+Shift) para não tomar atalhos de outros programas"
+msgstr "Use two special keys (like Ctrl+Alt or Ctrl+Shift) so other programs keep their shortcuts"
+
+msgid "Já é o atalho de \"{}\""
+msgstr "Already the shortcut for \"{}\""
+
+msgid "{} já é usado por outro programa ou pelo Windows"
+msgstr "{} is already used by another program or by Windows"

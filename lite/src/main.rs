@@ -6,6 +6,7 @@ mod chrome;
 mod covers;
 mod discord;
 mod fx;
+mod hotkeys;
 mod i18n;
 mod innertube;
 mod log;

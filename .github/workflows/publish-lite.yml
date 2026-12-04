@@ -2,7 +2,7 @@ name: Publish YTune Lite
 
 # YTune Lite (lite/) releases: push a tag like `lite-v0.1.0` (same version as lite/Cargo.toml).
 # Builds the Windows installer, signs it for the in-app updater (minisign, same key as YTune),
-# publishes it as a pre-release and refreshes `lite-updater/latest.json`, which the app checks.
+# publishes it as a release (never "Latest", which stays YTune's) and refreshes `lite-updater/latest.json`, which the app checks.
 on:
   push:
     tags:
@@ -77,13 +77,13 @@ jobs:
             }, null, 2));'
           cat out/latest.json
 
-      - name: Publish the pre-release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" out/ytune-lite_${VERSION}_x64-setup.exe out/ytune-lite_${VERSION}_x64-setup.exe.sig \
-            --prerelease --title "YTune Lite ${VERSION}" \
-            --notes "YTune Lite ${VERSION} (beta, Windows 10/11). Download \`ytune-lite_${VERSION}_x64-setup.exe\` below. Windows SmartScreen may warn because the installer is new and unsigned: More info > Run anyway."
+            --latest=false --title "YTune Lite ${VERSION}" \
+            --notes "YTune Lite ${VERSION} (Windows 10/11). Download \`ytune-lite_${VERSION}_x64-setup.exe\` below. Windows SmartScreen may warn because the installer is new and unsigned: More info > Run anyway."
 
       # fixed tag the app reads: lite-updater/latest.json (a pre-release, so it never becomes "Latest")
       - name: Refresh lite-updater/latest.json

@@ -203,8 +203,8 @@ msgstr "Überspringen in {} s"
 msgid "Preferir"
 msgstr "Bevorzugen"
 
-msgid "Procura uma versão nova no GitHub"
-msgstr "Sucht auf GitHub nach einer neuen Version"
+msgid "O app procura sozinho ao abrir e avisa aqui quando houver versão nova"
+msgstr "Die App sucht beim Start selbst danach und meldet hier, wenn es eine neue Version gibt"
 
 msgid "Procurando…"
 msgstr "Wird gesucht…"
@@ -257,8 +257,8 @@ msgstr "Schließe die Anmeldung im Google-Fenster ab"
 msgid "Tocar"
 msgstr "Abspielen"
 
-msgid "Tocar, pausar e trocar de faixa de qualquer lugar"
-msgstr "Abspielen, pausieren und Titel wechseln von überall"
+msgid "Ctrl+Alt+Espaço tocar/pausar · Ctrl+Alt+→/← trocar de faixa · Ctrl+Alt+L curtir"
+msgstr "Strg+Alt+Leertaste Wiedergabe/Pause · Strg+Alt+→/← Titel wechseln · Strg+Alt+L Gefällt mir"
 
 msgid "Transparente"
 msgstr "Transparent"
@@ -272,8 +272,8 @@ msgstr "Braucht viel weniger Speicher; nur bei Tonproblemen ausschalten"
 msgid "Vale quando o app for reiniciado"
 msgstr "Gilt nach dem Neustart der App"
 
-msgid "Versão {} (teste)"
-msgstr "Version {} (Test)"
+msgid "Versão {}"
+msgstr "Version {}"
 
 msgid "Vidro do Windows atrás do app"
 msgstr "Windows-Glas hinter der App"
@@ -520,3 +520,48 @@ msgstr "Link kopiert"
 
 msgid "Não deu para copiar o link"
 msgstr "Link konnte nicht kopiert werden"
+
+msgid "Pressione o atalho…"
+msgstr "Tastenkombination drücken…"
+
+msgid "Cancelar"
+msgstr "Abbrechen"
+
+msgid "Alterar"
+msgstr "Ändern"
+
+msgid "Funcionam em qualquer lugar do Windows, até com o app na bandeja"
+msgstr "Funktionieren überall in Windows, auch wenn die App im Infobereich ist"
+
+msgid "Tocar / pausar"
+msgstr "Wiedergabe / Pause"
+
+msgid "Próxima faixa"
+msgstr "Nächster Titel"
+
+msgid "Faixa anterior"
+msgstr "Vorheriger Titel"
+
+msgid "Curtir"
+msgstr "Gefällt mir"
+
+msgid "Restaurar padrão"
+msgstr "Standard wiederherstellen"
+
+msgid "Espaço"
+msgstr "Leertaste"
+
+msgid "Essa tecla não pode ser usada; tente uma letra, número, seta ou F1-F12"
+msgstr "Diese Taste geht nicht; nimm einen Buchstaben, eine Zahl, einen Pfeil oder F1-F12"
+
+msgid "Use Ctrl ou Alt no atalho"
+msgstr "Strg oder Alt verwenden"
+
+msgid "Use duas teclas especiais (como Ctrl+Alt ou Ctrl+Shift) para não tomar atalhos de outros programas"
+msgstr "Zwei Sondertasten verwenden (wie Strg+Alt oder Strg+Shift), um andere Programme nicht zu stören"
+
+msgid "Já é o atalho de \"{}\""
+msgstr "Ist schon das Kürzel für \"{}\""
+
+msgid "{} já é usado por outro programa ou pelo Windows"
+msgstr "{} wird schon von einem anderen Programm oder von Windows verwendet"

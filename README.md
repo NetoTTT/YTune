@@ -26,7 +26,7 @@
 - Single instance enforcement — reopening the app brings the existing window to focus
 - Works on Windows and Linux
 
-## YTune Lite (beta)
+## YTune Lite
 
 A second, lighter app in this repository (`lite/`): its own native interface (Rust + Slint) with the official YouTube Music player running hidden behind it, so ads and YouTube Music Premium work as usual. It uses about 150-200 MB less memory than YTune.
 
@@ -36,7 +36,7 @@ A second, lighter app in this repository (`lite/`): its own native interface (Ru
 - Discord Rich Presence, start with Windows, in-app updates
 - Windows 10 / 11 only for now
 
-Lite releases are tagged `lite-v*` and published as pre-releases.
+Lite releases are tagged `lite-v*`.
 
 ## Download
 

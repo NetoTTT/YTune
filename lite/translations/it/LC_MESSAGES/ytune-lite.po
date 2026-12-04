@@ -203,8 +203,8 @@ msgstr "Salta tra {} s"
 msgid "Preferir"
 msgstr "Preferisci"
 
-msgid "Procura uma versão nova no GitHub"
-msgstr "Cerca una nuova versione su GitHub"
+msgid "O app procura sozinho ao abrir e avisa aqui quando houver versão nova"
+msgstr "L'app controlla da sola all'avvio e avvisa qui quando c'è una nuova versione"
 
 msgid "Procurando…"
 msgstr "Ricerca…"
@@ -257,8 +257,8 @@ msgstr "Completa l'accesso nella finestra di Google"
 msgid "Tocar"
 msgstr "Riproduci"
 
-msgid "Tocar, pausar e trocar de faixa de qualquer lugar"
-msgstr "Riproduci, metti in pausa e cambia brano ovunque"
+msgid "Ctrl+Alt+Espaço tocar/pausar · Ctrl+Alt+→/← trocar de faixa · Ctrl+Alt+L curtir"
+msgstr "Ctrl+Alt+Spazio riproduci/pausa · Ctrl+Alt+→/← cambia brano · Ctrl+Alt+L mi piace"
 
 msgid "Transparente"
 msgstr "Trasparente"
@@ -272,8 +272,8 @@ msgstr "Usa molta meno memoria; disattiva solo se l'audio non va"
 msgid "Vale quando o app for reiniciado"
 msgstr "Vale al riavvio dell'app"
 
-msgid "Versão {} (teste)"
-msgstr "Versione {} (test)"
+msgid "Versão {}"
+msgstr "Versione {}"
 
 msgid "Vidro do Windows atrás do app"
 msgstr "Vetro di Windows dietro l'app"
@@ -520,3 +520,48 @@ msgstr "Link copiato"
 
 msgid "Não deu para copiar o link"
 msgstr "Impossibile copiare il link"
+
+msgid "Pressione o atalho…"
+msgstr "Premi la scorciatoia…"
+
+msgid "Cancelar"
+msgstr "Annulla"
+
+msgid "Alterar"
+msgstr "Modifica"
+
+msgid "Funcionam em qualquer lugar do Windows, até com o app na bandeja"
+msgstr "Funzionano ovunque in Windows, anche con l'app nell'area di notifica"
+
+msgid "Tocar / pausar"
+msgstr "Riproduci / pausa"
+
+msgid "Próxima faixa"
+msgstr "Brano successivo"
+
+msgid "Faixa anterior"
+msgstr "Brano precedente"
+
+msgid "Curtir"
+msgstr "Mi piace"
+
+msgid "Restaurar padrão"
+msgstr "Ripristina predefiniti"
+
+msgid "Espaço"
+msgstr "Spazio"
+
+msgid "Essa tecla não pode ser usada; tente uma letra, número, seta ou F1-F12"
+msgstr "Questo tasto non si può usare; prova una lettera, un numero, una freccia o F1-F12"
+
+msgid "Use Ctrl ou Alt no atalho"
+msgstr "Usa Ctrl o Alt nella scorciatoia"
+
+msgid "Use duas teclas especiais (como Ctrl+Alt ou Ctrl+Shift) para não tomar atalhos de outros programas"
+msgstr "Usa due tasti speciali (come Ctrl+Alt o Ctrl+Shift) per non togliere scorciatoie ad altri programmi"
+
+msgid "Já é o atalho de \"{}\""
+msgstr "È già la scorciatoia di \"{}\""
+
+msgid "{} já é usado por outro programa ou pelo Windows"
+msgstr "{} è già usato da un altro programma o da Windows"

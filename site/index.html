@@ -449,6 +449,8 @@
 
   /* app picker (YTune / Lite) above the download button, same look as the OS picker */
   .os.ed { margin: 0 auto 10px; }
+  .cta .os.ed { margin: 0 0 6px; }
+  .cta .ed-note { margin: 0 0 12px; font-size: .85em; max-width: 30em; text-align: center; }
   .os.ed small { font-size: .72em; opacity: .75; text-transform: uppercase; letter-spacing: .06em; }
   .ed-note { margin: 0 auto 16px; max-width: 34em; font-size: .92em; opacity: .85; }
   /* OS picker under the centred download button: detected system preselected, others one click away */
@@ -580,6 +582,8 @@
       <div class="pl-tray" id="plTray">YTune is in the tray · click to open</div>
     </div>
     <div class="cta">
+      <div class="os ed" role="tablist" aria-label="Choose the app"><button data-ed="full">YTune</button><button data-ed="lite">YTune Lite</button></div>
+      <p class="ed-note"></p>
       <a class="btn solid big dl-main" href="https://github.com/NetoTTT/YTune/releases/latest"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span class="dl-lbl">Download for Windows</span></a>
       <div class="os sys" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac">macOS</button><button data-os="linux">Linux</button></div>
       <div class="note"><span class="ver">v0.4.1</span> · free · open source</div>
@@ -661,7 +665,7 @@
     </div>
     <h2 class="brush">Press play.</h2>
     <p class="dl-sub">Free, open source, and light enough to leave running all day.</p>
-    <div class="os ed" role="tablist" aria-label="Choose the app"><button data-ed="full">YTune</button><button data-ed="lite">YTune Lite <small>beta</small></button></div>
+    <div class="os ed" role="tablist" aria-label="Choose the app"><button data-ed="full">YTune</button><button data-ed="lite">YTune Lite</button></div>
     <p class="ed-note"></p>
     <a class="btn solid big dl-btn dl-main" href="https://github.com/NetoTTT/YTune/releases/latest">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span class="dl-lbl">Download for Windows</span></a>
@@ -1128,16 +1132,16 @@ addEventListener('scroll', markIndex, { passive: true }); markIndex();
              alt: v => ['.deb', `ytune_${v}_amd64.deb`] },
   };
   const url = (v, f) => `https://github.com/${REPO}/releases/download/v${v}/${f}`;
-  // YTune Lite: Windows only, pre-releases tagged lite-v*; its newest one is looked up below
+  // YTune Lite: Windows only, releases tagged lite-v*; its newest one is looked up below
   let ed = 'full', lite = null;   // lite = version of the newest lite-v* release
   const NOTE = {
     full: 'The complete YouTube Music website in a light desktop window. Windows, macOS and Linux.',
-    lite: 'Its own native interface with the official player hidden behind it: about 150-200 MB less memory. Windows only, beta.',
+    lite: 'Its own native interface with the official player hidden behind it: about 150-200 MB less memory. Windows only for now.',
   };
   const ua = navigator.userAgent;
   let cur = /Mac/i.test(ua) ? 'mac' : /Linux|X11/i.test(ua) && !/Android/i.test(ua) ? 'linux' : 'win';
   function render() {
-    // YTune (every OS picker on the page), then the download section is overridden when Lite is chosen
+    // YTune (every OS picker on the page), then every download button is overridden when Lite is chosen
     const o = OS[cur];
     document.querySelectorAll('.dl-lbl').forEach(e => e.textContent = o.lbl);
     document.querySelectorAll('.dl-main').forEach(a => a.href = url(ver, o.file(ver)));
@@ -1152,22 +1156,23 @@ addEventListener('scroll', markIndex, { passive: true }); markIndex();
     document.querySelectorAll('.os.ed button').forEach(b => { b.classList.toggle('on', b.dataset.ed === ed); b.setAttribute('aria-selected', b.dataset.ed === ed); });
     document.querySelectorAll('.ed-note').forEach(e => e.textContent = NOTE[ed]);
     if (ed !== 'lite') return;
-    // Lite: Windows only, so the section's picker shows Windows and greys out the others
-    document.querySelectorAll('#baixar .os.sys button').forEach(b => {
+    // Lite: Windows only, so the OS pickers show Windows and grey out the others
+    document.querySelectorAll('.os.sys button').forEach(b => {
       const w = b.dataset.os === 'win';
       b.classList.toggle('on', w); b.setAttribute('aria-selected', w); b.disabled = !w; b.title = w ? '' : 'YTune Lite is Windows only for now';
     });
     const f = lite && `ytune-lite_${lite}_x64-setup.exe`;
-    document.querySelectorAll('#baixar .dl-lbl').forEach(e => e.textContent = 'Download YTune Lite');
-    document.querySelectorAll('#baixar .dl-main').forEach(a => a.href = f
+    document.querySelectorAll('.dl-lbl').forEach(e => e.textContent = 'Download YTune Lite');
+    document.querySelectorAll('.dl-main').forEach(a => a.href = f
       ? `https://github.com/${REPO}/releases/download/lite-v${lite}/${f}` : `https://github.com/${REPO}/releases`);
-    document.querySelectorAll('#baixar .dl-req').forEach(e => e.textContent = 'Windows 10 / 11 · 64-bit' + (lite ? ` · v${lite} beta` : ''));
+    document.querySelectorAll('.dl-req').forEach(e => e.textContent = 'Windows 10 / 11 · 64-bit' + (lite ? ` · v${lite}` : ''));
+    if (lite) document.querySelectorAll('.ver').forEach(e => e.textContent = 'v' + lite);
   }
   document.querySelectorAll('.os.sys button').forEach(b => b.addEventListener('click', () => { cur = b.dataset.os; render(); }));
   document.querySelectorAll('.os.ed button').forEach(b => b.addEventListener('click', () => { ed = b.dataset.ed; render(); }));
   render();
   fetch(`https://api.github.com/repos/${REPO}/releases/latest`).then(r => r.ok ? r.json() : null).then(j => {
-    const v = j && String(j.tag_name || '').replace(/^v/, '');
+    const v = j && /^v\d/.test(j.tag_name || '') && j.tag_name.slice(1);
     if (v && v !== ver) { ver = v; render(); }
   }).catch(() => {});
   fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`).then(r => r.ok ? r.json() : null).then(list => {

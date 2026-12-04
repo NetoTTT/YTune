@@ -3,6 +3,7 @@
 // network work runs on short-lived threads and hops back with `invoke_from_event_loop`.
 use crate::covers::{Buf, Covers};
 use crate::discord::{self, Discord, Presence};
+use crate::hotkeys as hk;
 use crate::innertube::Api;
 use crate::log::{arg, log};
 use crate::player::{self as pl, Login, Player, Probe};
@@ -55,6 +56,8 @@ const LIB_TABS: [(&str, bool); 5] = [
 const LYR_LINE: f32 = 52.0;
 const LYR_GAP: f32 = 18.0;
 const LYR_PAD: f32 = 22.0;
+/// Shortcut rows, in hotkeys::ACTIONS order (for "already the shortcut of ...").
+const HK_LABELS: [&str; 4] = ["Tocar / pausar", "Próxima faixa", "Faixa anterior", "Curtir"];
 const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_NAME: &str = "YTuneLite";
 
@@ -428,6 +431,10 @@ pub struct App {
     /// Persisted settings (settings.json), kept whole so unknown keys survive a save.
     settings: RefCell<Value>,
     account_photo: RefCell<String>,
+    /// Last song of the account history, shown paused at startup until play (or anything else) starts.
+    resume: RefCell<Option<Value>>,
+    /// Global shortcut combinations (toggle, next, prev, like).
+    hk_keys: RefCell<[hk::Combo; 4]>,
     mini: RefCell<Option<Mini>>,
     /// Skip notice in the screen corner (skip mode 1/2), only while an ad plays.
     toast: RefCell<Option<crate::SkipToast>>,
@@ -1427,10 +1434,15 @@ impl App {
                 Ok(info) => {
                     let mut q = info["queue"].as_array().cloned().unwrap_or_default();
                     // Keep the song that is already playing at the top (the radio usually starts with it).
-                    if let Some(p) = q.iter().position(|x| x["videoId"] == song["videoId"]) {
-                        q.remove(p);
-                    }
+                    let same = q.iter().position(|x| x["videoId"] == song["videoId"]).map(|p| q.remove(p));
                     let mut first = song.clone();
+                    // started from a bare id (link / test driver): take title, artist and cover from the radio
+                    let bare = first["title"] == first["videoId"];
+                    if bare {
+                        if let Some(s) = same {
+                            first = s;
+                        }
+                    }
                     if first["thumb"].is_null() {
                         first["thumb"] = q.first().map(|x| x["thumb"].clone()).unwrap_or(Value::Null);
                     }
@@ -1444,6 +1456,14 @@ impl App {
                     }
                     app.set_queue(q, 0, info["continuation"].as_str().map(String::from));
                     app.mark_playing();
+                    if bare {
+                        if let Some(x) = app.st.borrow().queue.first().cloned() {
+                            app.ui.set_now_title(s(&x["title"]));
+                            app.ui.set_now_artist(song_sub(&x).into());
+                        }
+                        app.push_presence();
+                        app.mini_sync();
+                    }
                 }
                 Err(e) => log("error", json!({ "where": "radio", "e": e })),
             }
@@ -1515,6 +1535,7 @@ impl App {
     pub fn play_index(self: &Rc<Self>, i: usize) {
         let Some(x) = self.st.borrow().queue.get(i).cloned() else { return };
         let Some(vid) = x["videoId"].as_str().map(String::from) else { return };
+        self.resume.borrow_mut().take();
         {
             let mut st = self.st.borrow_mut();
             st.idx = Some(i);
@@ -1696,7 +1717,12 @@ impl App {
         }
     }
 
-    pub fn toggle(&self) {
+    pub fn toggle(self: &Rc<Self>) {
+        let resume = self.resume.borrow_mut().take();
+        if let Some(song) = resume {
+            log("resume-play", json!({ "id": song["videoId"] }));
+            return self.start_radio(song);
+        }
         let playing = self.st.borrow().playing;
         log("toggle", json!({ "was_playing": playing }));
         self.cmd(if playing { "{op:'pauseVideo'}" } else { "{op:'playVideo'}" });
@@ -2492,6 +2518,45 @@ impl App {
         self.mark_playing();
     }
 
+    /// Startup: the last song of the account history goes to the player bar, paused (cover, colors,
+    /// like), so play picks up from there. Skipped when something is already playing.
+    fn load_resume(self: &Rc<Self>) {
+        if !self.st.borrow().want.is_empty() {
+            return;
+        }
+        let api = self.api.clone();
+        bg(move || api.page("FEmusic_history"), |app, r| {
+            let pg = match r {
+                Ok(p) => p,
+                Err(e) => return log("error", json!({ "where": "resume", "e": e })),
+            };
+            let first = pg["shelves"].as_array().into_iter().flatten()
+                .flat_map(|sh| sh["items"].as_array().cloned().unwrap_or_default())
+                .find(|x| x["videoId"].is_string());
+            let Some(x) = first else { return };
+            if !app.st.borrow().want.is_empty() {
+                return;
+            }
+            log("resume", json!({ "id": x["videoId"], "title": x["title"] }));
+            let thumb = art_thumb(&x);
+            app.ui.set_has_track(true);
+            app.ui.set_now_title(s(&x["title"]));
+            app.ui.set_now_artist(song_sub(&x).into());
+            app.ui.set_now_artist_link(x["artistId"].is_string());
+            app.ui.set_now_img(app.img(&thumb, BAR));
+            app.ui.set_big_src(0);
+            app.ui.set_big_img(app.img(&thumb, app.big_l.get()));
+            app.ui.set_progress(0.0);
+            app.ui.set_t_text("0:00".into());
+            app.ui.set_d_text(s(&x["duration"]).to_string().into());
+            let rating = x["rating"].as_str().unwrap_or("none").to_string();
+            app.st.borrow_mut().rating = rating.clone();
+            app.ui.set_rating(rating.as_str().into());
+            app.apply_cover_theme(&thumb);
+            *app.resume.borrow_mut() = Some(x);
+        });
+    }
+
     // ---------------- account ----------------
 
     /// Puts the profile's Google cookies into the InnerTube client (empty map = anonymous) and refreshes
@@ -2516,6 +2581,7 @@ impl App {
                 }
                 Err(e) => log("error", json!({ "where": "account", "e": e })),
             });
+            self.load_resume();
         } else {
             self.ui.set_account_name("".into());
             self.ui.set_account_handle("".into());
@@ -2734,6 +2800,108 @@ impl App {
         log("prefer", json!({ "video": v }));
     }
 
+    pub fn set_hotkeys(&self, on: bool) {
+        self.ui.set_hotkeys(on);
+        self.set_setting("hotkeys", json!(on));
+        self.hk_stop();
+    }
+
+    /// Registers the current combinations (or none when the shortcuts are off).
+    fn hk_apply(&self) {
+        hk::apply(self.ui.get_hotkeys(), *self.hk_keys.borrow());
+    }
+
+    fn hk_show(&self) {
+        let rows: Vec<crate::HkRow> = self.hk_keys.borrow().iter().map(|c| crate::HkRow {
+            keys: Rc::new(VecModel::from(c.parts().into_iter().map(SharedString::from).collect::<Vec<_>>())).into(),
+        }).collect();
+        self.ui.set_hk_rows(Rc::new(VecModel::from(rows)).into());
+    }
+
+    /// Alterar: records the next combination for row i (again = cancel). Our keys are released while
+    /// recording, so pressing one of them reaches the field instead of playing/skipping.
+    pub fn hk_edit(&self, i: i32) {
+        if self.ui.get_hk_rec() == i {
+            return self.hk_stop();
+        }
+        hk::apply(false, *self.hk_keys.borrow());
+        self.ui.set_hk_err("".into());
+        self.ui.set_hk_rec(i);
+    }
+
+    fn hk_stop(&self) {
+        self.ui.set_hk_rec(-1);
+        self.ui.set_hk_err("".into());
+        self.hk_apply();
+    }
+
+    /// A key pressed while recording. Rules: Ctrl or Alt is required (Shift alone would steal typed
+    /// capitals), two special keys unless the key is F1-F12 (Ctrl+C, Alt+F4... belong to other programs),
+    /// not used by another action here, and free in Windows (another program may hold it).
+    pub fn hk_key(&self, text: &str, ctrl: bool, alt: bool, shift: bool) {
+        let i = self.ui.get_hk_rec();
+        if i < 0 {
+            return;
+        }
+        let i = i as usize;
+        if text == "\u{1b}" {
+            return self.hk_stop();
+        }
+        // a modifier on its own: keep waiting for the key
+        if matches!(text, "\u{10}" | "\u{11}" | "\u{12}" | "\u{13}" | "\u{17}" | "\u{18}") {
+            return;
+        }
+        let Some(vk) = hk::vk_of(text) else {
+            return self.ui.set_hk_err(tr("Essa tecla não pode ser usada; tente uma letra, número, seta ou F1-F12").into());
+        };
+        let c = hk::Combo { ctrl, alt, shift, vk };
+        let fkey = (0x70..=0x7B).contains(&vk);
+        let mods = ctrl as u8 + alt as u8 + shift as u8;
+        let err = if !ctrl && !alt {
+            tr("Use Ctrl ou Alt no atalho")
+        } else if mods < 2 && !fkey {
+            tr("Use duas teclas especiais (como Ctrl+Alt ou Ctrl+Shift) para não tomar atalhos de outros programas")
+        } else if let Some(j) = self.hk_keys.borrow().iter().position(|k| *k == c).filter(|j| *j != i) {
+            trf("Já é o atalho de \"{}\"", &[&tr(HK_LABELS[j])])
+        } else if !hk::is_free(c, i) {
+            trf("{} já é usado por outro programa ou pelo Windows", &[&c.parts().join("+")])
+        } else {
+            String::new()
+        };
+        log("hotkey-set", json!({ "row": i, "keys": c.parts(), "err": err }));
+        if !err.is_empty() {
+            return self.ui.set_hk_err(err.into());
+        }
+        self.hk_keys.borrow_mut()[i] = c;
+        self.hk_save();
+        self.hk_show();
+        self.hk_stop();
+    }
+
+    pub fn hk_reset(&self) {
+        *self.hk_keys.borrow_mut() = hk::DEFAULTS;
+        self.hk_save();
+        self.hk_show();
+        self.hk_stop();
+    }
+
+    fn hk_save(&self) {
+        let v: Vec<Value> = self.hk_keys.borrow().iter().map(|k| json!([k.ctrl, k.alt, k.shift, k.vk])).collect();
+        self.set_setting("hotkey_keys", json!(v));
+    }
+
+    /// A global shortcut (see hotkeys.rs) arrived.
+    pub fn hotkey(self: &Rc<Self>, name: &str) {
+        log("hotkey", json!({ "k": name }));
+        match name {
+            "toggle" => self.toggle(),
+            "next" => self.step(1),
+            "prev" => self.prev(),
+            "like" => self.like(),
+            _ => {}
+        }
+    }
+
     pub fn set_autostart(&self, on: bool) {
         let ok = set_autostart(on);
         let now = autostart_on();
@@ -2788,6 +2956,7 @@ impl App {
         let cur = {
             let st = self.st.borrow();
             st.idx.and_then(|i| st.queue.get(i)).map(art_thumb)
+                .or_else(|| self.resume.borrow().as_ref().map(art_thumb))
         };
         if cur.as_deref() == Some(url) {
             if px == self.px(BAR) {
@@ -3294,6 +3463,21 @@ fn run_script(app: Rc<App>, steps: Rc<Vec<String>>, i: usize) {
         "discord" => app.set_discord(num(0) != 0.0),
         "dbar" => app.set_discord_bar(num(0) as i32),
         "autostart" => app.set_autostart(num(0) != 0.0),
+        "hotkey" => app.hotkey(a.trim()),
+        // hkedit:row  hkkey:K,ctrl,alt,shift (K: a letter, "space", "right", "left", "esc", "f5")
+        "hkedit" => app.hk_edit(num(0) as i32),
+        "hkkey" => {
+            let k = a.split(',').next().unwrap_or("").trim();
+            let t = match k {
+                "space" => " ".to_string(),
+                "right" => "\u{F703}".into(),
+                "left" => "\u{F702}".into(),
+                "esc" => "\u{1b}".into(),
+                f if f.starts_with('f') && f.len() > 1 => char::from_u32(0xF703 + f[1..].parse::<u32>().unwrap_or(1)).map(String::from).unwrap_or_default(),
+                x => x.to_string(),
+            };
+            app.hk_key(&t, num(1) != 0.0, num(2) != 0.0, num(3) != 0.0);
+        }
         "prefer" => app.set_prefer_video(num(0) != 0.0),
         "gpu" => app.set_gpu_off(num(0) != 0.0),
         "lang" => app.set_lang(num(0) as i32),
@@ -3344,6 +3528,15 @@ fn run_script(app: Rc<App>, steps: Rc<Vec<String>>, i: usize) {
             }
         }
         "miniact" => app.mini_act(&a),
+        "minisize" => {
+            // minisize:W,H (logical) - test driver / screenshots
+            if let Some(m) = app.mini.borrow().as_ref() {
+                m.win.window().set_size(slint::LogicalSize::new(num(0) as f32, num(1) as f32));
+                // fully on screen (a part off the screen is not painted, so screenshots get black edges)
+                m.win.window().set_position(slint::PhysicalPosition::new(120, 80));
+            }
+        }
+        "fxmini" => app.set_fx(1, num(0) as i32),
         "qlast" => {
             let n = app.st.borrow().queue.len();
             if n > 0 {
@@ -3571,9 +3764,11 @@ pub fn run() {
         probe: RefCell::new(None),
         settings: RefCell::new(if settings.is_object() { settings.clone() } else { json!({}) }),
         account_photo: RefCell::new(String::new()),
+        resume: RefCell::new(None),
+        hk_keys: RefCell::new(hk::DEFAULTS),
         mini: RefCell::new(None),
         toast: RefCell::new(None),
-        skip_mode: Cell::new(0),
+        skip_mode: Cell::new(2),
         toast_hidden: Cell::new(false),
         ad_cd_at: Cell::new(Instant::now()),
         toast_watch: Timer::default(),
@@ -3695,6 +3890,10 @@ pub fn run() {
     cb!(on_set_discord, |a, v: bool| a.set_discord(v));
     cb!(on_set_discord_bar, |a, i: i32| a.set_discord_bar(i));
     cb!(on_set_autostart, |a, v: bool| a.set_autostart(v));
+    cb!(on_set_hotkeys, |a, v: bool| a.set_hotkeys(v));
+    cb!(on_hk_edit, |a, i: i32| a.hk_edit(i));
+    cb!(on_hk_key, |a, t: SharedString, c: bool, al: bool, sh: bool| a.hk_key(&t, c, al, sh));
+    cb!(on_hk_reset, |a| a.hk_reset());
     cb!(on_set_prefer_video, |a, v: bool| a.set_prefer_video(v));
     cb!(on_set_gpu_off, |a, v: bool| a.set_gpu_off(v));
     cb!(on_update_check, |a| a.update_check());
@@ -3746,8 +3945,19 @@ pub fn run() {
         std::mem::forget(t);
     }
     app.ui.set_prefer_video(prefer_video);
-    app.skip_mode.set(settings["skip_mode"].as_i64().unwrap_or(0).clamp(0, 2) as i32);
+    app.skip_mode.set(settings["skip_mode"].as_i64().unwrap_or(2).clamp(0, 2) as i32);
     app.ui.set_skip_mode(app.skip_mode.get());
+    app.ui.set_hotkeys(settings["hotkeys"].as_bool().unwrap_or(true));
+    if let Some(a) = settings["hotkey_keys"].as_array() {
+        let mut k = app.hk_keys.borrow_mut();
+        for (i, x) in a.iter().take(4).enumerate() {
+            if let (Some(c), Some(al), Some(sh), Some(vk)) = (x[0].as_bool(), x[1].as_bool(), x[2].as_bool(), x[3].as_u64()) {
+                k[i] = hk::Combo { ctrl: c, alt: al, shift: sh, vk: vk as u32 };
+            }
+        }
+    }
+    app.hk_show();
+    app.hk_apply();
     // window effects: none on the main window, legacy blur on the floating player by default
     app.ui.set_fx_main(settings["fx_main_v2"].as_i64().unwrap_or(0).clamp(0, 5) as i32);
     app.ui.set_fx_main_alpha(settings["fx_main_alpha"].as_f64().unwrap_or(0.85) as f32);

@@ -203,8 +203,8 @@ msgstr "Omitir en {} s"
 msgid "Preferir"
 msgstr "Preferir"
 
-msgid "Procura uma versão nova no GitHub"
-msgstr "Busca una versión nueva en GitHub"
+msgid "O app procura sozinho ao abrir e avisa aqui quando houver versão nova"
+msgstr "La app busca sola al abrirse y avisa aquí cuando hay una versión nueva"
 
 msgid "Procurando…"
 msgstr "Buscando…"
@@ -257,8 +257,8 @@ msgstr "Termina de iniciar sesión en la ventana de Google"
 msgid "Tocar"
 msgstr "Reproducir"
 
-msgid "Tocar, pausar e trocar de faixa de qualquer lugar"
-msgstr "Reproducir, pausar y cambiar de pista desde cualquier lugar"
+msgid "Ctrl+Alt+Espaço tocar/pausar · Ctrl+Alt+→/← trocar de faixa · Ctrl+Alt+L curtir"
+msgstr "Ctrl+Alt+Espacio reproducir/pausar · Ctrl+Alt+→/← cambiar de canción · Ctrl+Alt+L me gusta"
 
 msgid "Transparente"
 msgstr "Transparente"
@@ -272,8 +272,8 @@ msgstr "Usa mucha menos memoria; desactívalo solo si falla el sonido"
 msgid "Vale quando o app for reiniciado"
 msgstr "Se aplica al reiniciar la app"
 
-msgid "Versão {} (teste)"
-msgstr "Versión {} (prueba)"
+msgid "Versão {}"
+msgstr "Versión {}"
 
 msgid "Vidro do Windows atrás do app"
 msgstr "Cristal de Windows detrás de la app"
@@ -520,3 +520,48 @@ msgstr "Enlace copiado"
 
 msgid "Não deu para copiar o link"
 msgstr "No se pudo copiar el enlace"
+
+msgid "Pressione o atalho…"
+msgstr "Pulsa el atajo…"
+
+msgid "Cancelar"
+msgstr "Cancelar"
+
+msgid "Alterar"
+msgstr "Cambiar"
+
+msgid "Funcionam em qualquer lugar do Windows, até com o app na bandeja"
+msgstr "Funcionan en cualquier parte de Windows, incluso con la app en la bandeja"
+
+msgid "Tocar / pausar"
+msgstr "Reproducir / pausar"
+
+msgid "Próxima faixa"
+msgstr "Siguiente canción"
+
+msgid "Faixa anterior"
+msgstr "Canción anterior"
+
+msgid "Curtir"
+msgstr "Me gusta"
+
+msgid "Restaurar padrão"
+msgstr "Restaurar predeterminados"
+
+msgid "Espaço"
+msgstr "Espacio"
+
+msgid "Essa tecla não pode ser usada; tente uma letra, número, seta ou F1-F12"
+msgstr "Esa tecla no se puede usar; prueba una letra, número, flecha o F1-F12"
+
+msgid "Use Ctrl ou Alt no atalho"
+msgstr "Usa Ctrl o Alt en el atajo"
+
+msgid "Use duas teclas especiais (como Ctrl+Alt ou Ctrl+Shift) para não tomar atalhos de outros programas"
+msgstr "Usa dos teclas especiales (como Ctrl+Alt o Ctrl+Shift) para no quitar atajos a otros programas"
+
+msgid "Já é o atalho de \"{}\""
+msgstr "Ya es el atajo de \"{}\""
+
+msgid "{} já é usado por outro programa ou pelo Windows"
+msgstr "{} ya lo usa otro programa o Windows"
