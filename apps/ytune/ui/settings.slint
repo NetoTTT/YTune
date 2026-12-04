@@ -1,0 +1,115 @@
+// Settings widgets: global shortcut editor (keycaps) and the section index rail.
+import { Theme } from "theme.slint";
+import { Icon } from "base.slint";
+
+// Drawn arrow (round caps) for the arrow keys on keycaps.
+export component Arrow inherits Path {
+    in property <int> dir; // 0 left, 1 right, 2 up, 3 down
+    width: 12px; height: 12px;
+    viewbox-width: 12; viewbox-height: 12;
+    stroke-width: 2px;
+    stroke-line-cap: round;
+    commands: dir == 0 ? "M 10.5 6 L 1.5 6 M 5.5 2 L 1.5 6 L 5.5 10"
+        : dir == 1 ? "M 1.5 6 L 10.5 6 M 6.5 2 L 10.5 6 L 6.5 10"
+        : dir == 2 ? "M 6 10.5 L 6 1.5 M 2 5.5 L 6 1.5 L 10 5.5"
+        : "M 6 1.5 L 6 10.5 M 2 6.5 L 6 10.5 L 10 6.5";
+}
+
+// One key as a little paper keycap (thicker bottom edge). "Left"/"Right"/"Up"/"Down" draw an Arrow.
+export component KeyCap inherits Rectangle {
+    in property <string> key;
+    property <int> dir: key == "Left" ? 0 : key == "Right" ? 1 : key == "Up" ? 2 : key == "Down" ? 3 : -1;
+    height: 26px; width: dir >= 0 ? 30px : max(30px, kt.preferred-width + 16px);
+    border-radius: 7px; background: Theme.paper;
+    border-width: 2px; border-color: Theme.edge;
+    drop-shadow-offset-y: 2.5px; drop-shadow-blur: 0; drop-shadow-color: Theme.edge;
+    if dir >= 0: Arrow { dir: root.dir; stroke: Theme.ink; }
+    kt := Text { visible: root.dir < 0; text: root.key; color: Theme.ink; font-size: 12px; font-weight: 800; }
+}
+
+// Drawn "+" between keycaps.
+export component Plus inherits Path {
+    width: 8px; height: 8px; viewbox-width: 8; viewbox-height: 8;
+    stroke-width: 1.6px; stroke-line-cap: round; stroke: Theme.inkmute;
+    commands: "M 4 1 L 4 7 M 1 4 L 7 4";
+}
+
+export struct HkRow { keys: [string] }
+
+// One global shortcut: action, its keycaps (or the "press the keys" field while recording), Alterar.
+export component ShortcutRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <[string]> keys;
+    in property <bool> recording;
+    in property <bool> enabled: true;
+    in property <string> err;
+    callback edit();
+    height: err != "" ? 64px : 48px;
+    opacity: enabled ? 1 : 0.5;
+    HorizontalLayout {
+        padding-left: 4px; spacing: 12px; height: 48px; y: 0;
+        Rectangle {
+            width: 32px; height: 32px; y: 8px; border-radius: 10px; background: Theme.paper2;
+            Icon { text: root.icon; color: Theme.ink; font-size: 14px; }
+        }
+        Text { text: root.label; color: Theme.ink; font-size: 13px; font-weight: 700; vertical-alignment: center; horizontal-stretch: 1; }
+        if !root.recording: HorizontalLayout {
+            spacing: 6px; alignment: end;
+            for k[i] in root.keys: HorizontalLayout {
+                spacing: 6px;
+                if i > 0: Plus { y: (48px - 8px) / 2; }
+                KeyCap { key: k; y: 10px; }
+            }
+        }
+        if root.recording: Rectangle {
+            width: 210px; height: 30px; y: 9px; border-radius: 15px; background: Theme.a1.with-alpha(0.12);
+            border-width: 2px; border-color: Theme.a1;
+            Text { text: @tr("Pressione o atalho…"); color: Theme.a1; font-size: 12px; font-weight: 800; }
+        }
+        Rectangle {
+            y: 10px; height: 28px; width: bt.preferred-width + 24px; border-radius: 14px;
+            background: root.recording ? Theme.a1 : (ta.has-hover ? Theme.paper2 : Theme.paper);
+            border-width: 2px; border-color: Theme.edge;
+            drop-shadow-offset-x: 2px; drop-shadow-offset-y: 2px; drop-shadow-blur: 0; drop-shadow-color: #00000059;
+            ta := TouchArea { mouse-cursor: pointer; enabled: root.enabled; clicked => { root.edit(); } }
+            bt := Text { text: root.recording ? @tr("Cancelar") : @tr("Alterar"); color: root.recording ? Theme.onacc : Theme.ink; font-size: 12px; font-weight: 700; }
+        }
+    }
+    if root.err != "": Text { x: 48px; y: 46px; text: root.err; color: Theme.a1; font-size: 11px; font-weight: 700; }
+}
+
+// Section index like the site's: a track with the passed part filled, ring dots, the active one glowing.
+export component SecRail inherits Rectangle {
+    in property <[string]> items;
+    in property <int> cur;
+    callback go(int);
+    property <length> step: 40px;
+    property <length> cx: 9px;
+    width: 160px; height: items.length * step;
+    Rectangle { x: root.cx - 1px; y: step / 2; width: 2px; height: (root.items.length - 1) * step; border-radius: 1px; background: Theme.muted.with-alpha(0.28); }
+    Rectangle { x: root.cx - 1px; y: step / 2; width: 2px; height: root.cur * step; border-radius: 1px; background: Theme.a1;
+        animate height { duration: 220ms; easing: ease-out; } }
+    for c[i] in root.items: Rectangle {
+        y: i * root.step; height: root.step;
+        property <bool> on: root.cur == i;
+        property <bool> passed: i < root.cur;
+        ta := TouchArea { mouse-cursor: pointer; clicked => { root.go(i); } }
+        if on: Rectangle { x: root.cx - 12px; y: parent.height / 2 - 12px; width: 24px; height: 24px; border-radius: 12px; background: Theme.a1.with-alpha(0.22); }
+        Rectangle {
+            property <length> d: on ? 14px : 10px;
+            x: root.cx - self.d / 2; y: parent.height / 2 - self.d / 2; width: d; height: d; border-radius: d / 2;
+            background: on || passed ? Theme.a1 : Theme.bg;
+            border-width: on ? 0 : 2px; border-color: passed ? Theme.a1 : (ta.has-hover ? Theme.text : Theme.muted.with-alpha(0.7));
+            animate width, height, x, y { duration: 180ms; easing: ease-out; }
+        }
+        HorizontalLayout {
+            x: 28px; width: parent.width - 28px; spacing: 8px; alignment: start;
+            Text { text: (i < 9 ? "0" : "") + (i + 1); vertical-alignment: center; font-size: 11px; font-weight: 700;
+                color: on || passed ? Theme.a1 : Theme.muted.with-alpha(0.7); }
+            Text { text: c; vertical-alignment: center; font-weight: 700;
+                font-size: on ? 18px : 13px; font-family: on ? Theme.brush : "";
+                color: on ? Theme.text : (ta.has-hover ? Theme.text : Theme.muted); }
+        }
+    }
+}

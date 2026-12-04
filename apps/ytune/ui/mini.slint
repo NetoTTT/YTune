@@ -1,0 +1,162 @@
+// Tray mini player window.
+import { Theme } from "theme.slint";
+import { Icon, IconBtn, Bar, Cover } from "base.slint";
+
+// Tray mini player, a paper card: created on demand from the tray, destroyed when it loses focus.
+// Resizable from its edges (Windows does the sizing); the layout follows the size, like the site's
+// preview: small (one row), medium (bigger cover + controls beside it) and large (cover on top).
+export component MiniPlayer inherits Window {
+    title: "YTune mini";
+    icon: @image-url("../assets/icon-64.png");
+    no-frame: true;
+    always-on-top: true;
+    preferred-width: 320px; preferred-height: 112px;
+    min-width: 300px; min-height: 112px;
+    max-width: 520px; max-height: 640px;
+    background: Theme.edge;
+    default-font-family: "Segoe UI";
+    in property <string> track-title;
+    in property <string> artist;
+    in property <image> img;
+    in property <bool> has-track;
+    in property <bool> playing;
+    in property <bool> ad;
+    in property <float> progress;
+    in property <string> rating: "none";
+    in property <string> thumb;
+    in property <bool> can-skip;  // YouTube offers "skip ad" right now
+    in property <float> volume: 1.0;
+    callback set-volume(float);
+    property <bool> vol-open;     // compact volume: an icon that opens a slider over the title
+    callback act(string);       // prev | toggle | next | like | dislike | open | close | skip
+    callback drag();            // press on cover/text: move the window
+    callback resize(int);       // edge grab: 10 left, 11 right, 12 top, 15 bottom, 13/14/16/17 corners; 0 = drag move, -1 = release
+    callback cover-size(length); // cover side on screen (Rust renders the picture at exactly that)
+    // empty areas of the card move the window too (declared first: under every control)
+    TouchArea { pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.drag(); } if (e.kind == PointerEventKind.up) { root.resize(-1); } }
+        moved => { if (self.pressed) { root.resize(0); } } }
+
+    // layout from the size
+    property <int> mode: root.height < 200px ? 0 : (root.height < 330px ? 1 : 2);   // 0 small, 1 medium, 2 large
+    property <length> pad: 16px;
+    out property <length> cover: mode == 0 ? 80px
+        : mode == 1 ? max(96px, min(root.height - 2 * pad, root.width * 0.40))
+        : max(120px, min(root.width - 2 * pad, root.height - 2 * pad - 150px));
+    changed cover => { root.cover-size(self.cover); }
+    init => { root.cover-size(self.cover); }
+    // text / controls block
+    property <length> tx: mode == 2 ? pad : pad + cover + 12px;
+    property <length> tw: root.width - tx - pad;
+    property <length> top: mode == 2 ? max(pad, (root.height - cover - 128px) / 2) : (mode == 0 ? (root.height - 80px) / 2 : pad);   // block centred vertically
+    property <length> ty: mode == 2 ? top + cover + 12px : (mode == 0 ? top - 2px : max(pad, (root.height - 112px) / 2));
+    // medium with a narrow text column: drop the "open app" button so the row fits
+    property <bool> slim: mode == 1 && tw < 230px;
+
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.act("close"); return accept; }
+            if (e.text == " " && root.has-track) { root.act("toggle"); return accept; }
+            reject
+        }
+    }
+    Rectangle { x: 2.5px; y: 2.5px; width: parent.width - 5px; height: parent.height - 5px; background: Theme.paper; }
+    // cover is a drag handle
+    Rectangle {
+        x: mode == 2 ? (root.width - cover) / 2 : pad; y: mode == 1 ? (root.height - cover) / 2 : root.top;
+        width: cover; height: cover;
+        Cover { width: parent.width; height: parent.height; radius: mode == 0 ? 10px : 14px; img: root.img; }
+        TouchArea { pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.drag(); } if (e.kind == PointerEventKind.up) { root.resize(-1); } }
+            moved => { if (self.pressed) { root.resize(0); } } }
+    }
+    // title + artist (also a drag handle)
+    Rectangle {
+        x: root.tx; y: root.ty; width: root.tw; height: mode == 2 ? 50px : 38px;
+        TouchArea { pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.drag(); } if (e.kind == PointerEventKind.up) { root.resize(-1); } }
+            moved => { if (self.pressed) { root.resize(0); } } }
+        VerticalLayout {
+            spacing: 1px;
+            Text { text: root.has-track ? root.track-title : "YTune"; color: Theme.ink; font-size: mode == 2 ? 18px : (mode == 1 ? 16px : 14px);
+                font-weight: 800; overflow: elide; horizontal-alignment: mode == 2 ? center : left; }
+            Text { text: root.has-track ? (root.ad ? @tr("Anúncio") : root.artist) : @tr("Nada tocando"); color: root.ad ? Theme.a1 : Theme.inkmute;
+                font-size: mode == 0 ? 12px : 13px; overflow: elide; horizontal-alignment: mode == 2 ? center : left; }
+        }
+    }
+    // progress
+    Rectangle {
+        x: root.tx; y: root.ty + (mode == 2 ? 56px : (mode == 0 ? 44px : 48px)); width: root.tw; height: mode == 0 ? 4px : 6px;
+        border-radius: self.height / 2; background: Theme.paper2; clip: true;
+        Rectangle { x: 0; width: parent.width * (root.ad ? 1 : clamp(root.progress, 0, 1)); border-radius: parent.height / 2;
+            background: root.ad ? #e8b86b : Theme.ink; }
+    }
+    // controls
+    HorizontalLayout {
+        x: mode == 0 ? root.tx - 4px : root.tx; y: root.ty + (mode == 2 ? 72px : (mode == 0 ? 52px : 62px));
+        width: mode == 0 ? root.tw + 8px : root.tw; height: 40px;
+        alignment: mode == 2 ? center : space-between; spacing: mode == 2 ? 10px : 0;
+        property <length> s: mode == 0 || root.slim ? 28px : 32px;
+        IconBtn { icon: "\u{E892}"; size: parent.s; y: (40px - self.height) / 2; on-paper: true; enabled: root.has-track && !root.ad; clicked => { root.act("prev"); } }
+        IconBtn { icon: root.playing ? "\u{E769}" : "\u{E768}"; primary: true; size: mode == 0 || root.slim ? 32px : 40px; y: (40px - self.height) / 2; enabled: root.has-track; clicked => { root.act("toggle"); } }
+        IconBtn { icon: "\u{E893}"; size: parent.s; y: (40px - self.height) / 2; on-paper: true; enabled: root.has-track && !root.ad; clicked => { root.act("next"); } }
+        Rectangle {
+            width: parent.s; height: parent.s; y: (40px - self.height) / 2; border-radius: self.width / 2; background: mla.has-hover ? Theme.paper2 : transparent;
+            opacity: root.has-track && !root.ad ? 1 : 0.4;
+            mla := TouchArea { mouse-cursor: pointer; clicked => { if (root.has-track && !root.ad) { root.act("like"); } } }
+            Icon { text: "\u{E8E1}"; color: root.rating == "like" ? Theme.a1 : Theme.ink; font-size: 12px; }
+        }
+        IconBtn { icon: "\u{E8E0}"; size: parent.s; y: (40px - self.height) / 2; on-paper: true; enabled: root.has-track && !root.ad; clicked => { root.act("dislike"); } }
+        IconBtn { icon: root.volume <= 0.001 ? "\u{E74F}" : "\u{E767}"; size: parent.s; y: (40px - self.height) / 2; on-paper: !root.vol-open; primary: root.vol-open;
+            clicked => { root.vol-open = !root.vol-open; } }
+        if !root.slim: IconBtn { icon: "\u{E8A7}"; size: parent.s; y: (40px - self.height) / 2; on-paper: true; clicked => { root.act("open"); } }
+    }
+    // volume slider, over the title while open (keeps the small layout compact)
+    if root.vol-open && !root.can-skip: Rectangle {
+        x: root.tx; y: root.ty; width: root.tw; height: 36px; border-radius: 18px; background: Theme.paper2;
+        border-width: 2px; border-color: Theme.edge;
+        HorizontalLayout {
+            padding-left: 12px; padding-right: 12px; spacing: 8px;
+            Icon { text: root.volume <= 0.001 ? "\u{E74F}" : "\u{E767}"; color: Theme.ink; font-size: 13px; width: 16px; }
+            Bar { value: root.volume; y: (parent.height - self.height) / 2; moved(f) => { root.set-volume(f); } commit(f) => { root.set-volume(f); } }
+            Text { text: round(root.volume * 100) + "%"; color: Theme.inkmute; font-size: 11px; font-family: "Consolas"; width: 30px; vertical-alignment: center; }
+        }
+    }
+    // "Pular anúncio" over the title while YouTube offers it (the user clicks it; never automatic)
+    if root.can-skip: Rectangle {
+        x: root.tx; y: root.ty; width: root.tw; height: mode == 0 ? 34px : 38px;
+        border-radius: self.height / 2; background: ska.has-hover ? Theme.a1 : Theme.paper;
+        border-width: 2.5px; border-color: Theme.edge;
+        drop-shadow-offset-x: 3px; drop-shadow-offset-y: 3px; drop-shadow-blur: 0; drop-shadow-color: #00000059;
+        ska := TouchArea { mouse-cursor: pointer; clicked => { root.act("skip"); } }
+        HorizontalLayout {
+            alignment: center; spacing: 8px;
+            Text { text: @tr("Pular anúncio"); color: ska.has-hover ? Theme.onacc : Theme.ink; font-size: 13px; font-weight: 800; vertical-alignment: center; }
+            Icon { text: "\u{E893}"; color: ska.has-hover ? Theme.onacc : Theme.ink; font-size: 12px; }
+        }
+    }
+    // resize grips on every edge and corner
+    property <length> g: 6px;
+    TouchArea { x: g; y: 0; width: parent.width - 2 * g; height: g; mouse-cursor: ns-resize;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize(12); } if (e.kind == PointerEventKind.up) { root.resize(-1); } }
+        moved => { if (self.pressed) { root.resize(0); } } }
+    TouchArea { x: g; y: parent.height - g; width: parent.width - 2 * g; height: g; mouse-cursor: ns-resize;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize(15); } if (e.kind == PointerEventKind.up) { root.resize(-1); } }
+        moved => { if (self.pressed) { root.resize(0); } } }
+    TouchArea { x: 0; y: g; width: g; height: parent.height - 2 * g; mouse-cursor: ew-resize;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize(10); } if (e.kind == PointerEventKind.up) { root.resize(-1); } }
+        moved => { if (self.pressed) { root.resize(0); } } }
+    TouchArea { x: parent.width - g; y: g; width: g; height: parent.height - 2 * g; mouse-cursor: ew-resize;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize(11); } if (e.kind == PointerEventKind.up) { root.resize(-1); } }
+        moved => { if (self.pressed) { root.resize(0); } } }
+    TouchArea { x: 0; y: 0; width: 2 * g; height: 2 * g; mouse-cursor: nwse-resize;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize(13); } if (e.kind == PointerEventKind.up) { root.resize(-1); } }
+        moved => { if (self.pressed) { root.resize(0); } } }
+    TouchArea { x: parent.width - 2 * g; y: 0; width: 2 * g; height: 2 * g; mouse-cursor: nesw-resize;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize(14); } if (e.kind == PointerEventKind.up) { root.resize(-1); } }
+        moved => { if (self.pressed) { root.resize(0); } } }
+    TouchArea { x: 0; y: parent.height - 2 * g; width: 2 * g; height: 2 * g; mouse-cursor: nesw-resize;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize(16); } if (e.kind == PointerEventKind.up) { root.resize(-1); } }
+        moved => { if (self.pressed) { root.resize(0); } } }
+    TouchArea { x: parent.width - 2 * g; y: parent.height - 2 * g; width: 2 * g; height: 2 * g; mouse-cursor: nwse-resize;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.resize(17); } if (e.kind == PointerEventKind.up) { root.resize(-1); } }
+        moved => { if (self.pressed) { root.resize(0); } } }
+}

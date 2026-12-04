@@ -1,0 +1,34 @@
+// Shared data types and the Theme palette (set from Rust, src/theme.rs).
+import "../assets/YTuneBrush.otf";
+
+export struct Item { title: string, subtitle: string, duration: string, thumb: string, img: image, kind: string, playing: bool }
+
+// rows: song list; grid: wrapped cards (library); else a card carousel. more: "Mostrar mais" at the end.
+export struct Shelf { title: string, rows: bool, grid: bool, more: bool, items: [Item] }
+
+// st: 0 sung, 1 current, 2 coming, 3 plain (unsynced) lyrics.
+export struct LyricLine { text: string, st: int }
+
+export struct ThemeOpt { name: string, a1: color, a2: color, a3: color, cover: bool }
+
+// Palette (set from Rust, src/theme.rs): night surfaces + paper cards + ink.
+export global Theme {
+    in-out property <color> a1: #c9674a;      // main accent (play, selection)
+    in-out property <color> a2: #e8b86b;
+    in-out property <color> a3: #7f9c86;
+    in-out property <color> bg: #1b2621;      // night
+    in-out property <color> panel: #1f2b25;
+    in-out property <color> panel2: #2a3a32;
+    in-out property <color> paper: #f3ead4;   // cards
+    in-out property <color> paper2: #e8dcc0;  // card hover / tracks on paper
+    in-out property <color> ink: #1b2621;     // text on paper
+    in-out property <color> inkmute: #5b6a5f;
+    in-out property <color> text: #f3ead4;    // text on night
+    in-out property <color> muted: #b9b39f;
+    in-out property <color> onacc: #f3ead4;   // icon/text on the accent
+    in-out property <color> edge: #1b2621;    // thick card outline
+    out property <color> line: text.with-alpha(0.12);
+    out property <color> pline: ink.with-alpha(0.16);
+    out property <brush> grad: a1;            // alias of a1 (accents are flat)
+    out property <string> brush: "YTune Brush";
+}

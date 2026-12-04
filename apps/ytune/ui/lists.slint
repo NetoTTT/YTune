@@ -1,0 +1,185 @@
+// Lists and pages: song rows, queue rows, cards, shelf pages, page headers.
+import { ScrollView } from "std-widgets.slint";
+import { Item, Shelf, Theme } from "theme.slint";
+import { Icon, Paper, Btn, Cover } from "base.slint";
+
+// Song row, drawn on a paper list.
+export component Row inherits Rectangle {
+    in property <Item> it;
+    in property <int> index: -1;
+    callback clicked();
+    callback copy();
+    property <bool> hot: ta.has-hover || ca.has-hover;
+    height: 60px; border-radius: 10px;
+    background: it.playing ? Theme.a1.with-alpha(0.16) : (hot ? Theme.paper2 : transparent);
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding: 7px; padding-left: 10px; padding-right: 14px; spacing: 12px;
+        Cover { width: 46px; height: 46px; img: it.img; radius: it.kind == "artist" ? 23px : 7px; }
+        VerticalLayout {
+            alignment: center; spacing: 2px;
+            Text { text: it.title; color: it.playing ? Theme.a1 : Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
+            Text { text: it.subtitle; color: Theme.inkmute; font-size: 12px; overflow: elide; }
+        }
+        // copy link (on hover)
+        Rectangle {
+            width: 30px; height: 30px; y: (parent.height - self.height) / 2; border-radius: 15px;
+            background: ca.has-hover ? Theme.paper : transparent; opacity: root.hot ? 1 : 0;
+            ca := TouchArea { mouse-cursor: pointer; clicked => { root.copy(); } }
+            Icon { text: "\u{E71B}"; color: Theme.ink; font-size: 12px; }
+        }
+        Text { text: it.duration; color: Theme.inkmute; font-size: 12px; font-family: "Consolas"; vertical-alignment: center; horizontal-alignment: right; width: 46px; }
+    }
+}
+
+// Queue row ("A seguir"), on paper: click plays; on hover, move up / down and remove (not the playing track).
+export component QueueRow inherits Rectangle {
+    in property <Item> it;
+    in property <int> index;
+    in property <int> count;
+    callback clicked();
+    callback move(int);     // -1 up, +1 down
+    callback remove();
+    callback copy();
+    property <bool> hot: ta.has-hover || ua.has-hover || da.has-hover || ra.has-hover || ka.has-hover;
+    height: 60px; border-radius: 10px;
+    background: it.playing ? Theme.a1.with-alpha(0.16) : (hot ? Theme.paper2 : transparent);
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding: 7px; padding-left: 10px; padding-right: 10px; spacing: 12px;
+        Cover { width: 46px; height: 46px; img: it.img; radius: 7px; }
+        VerticalLayout {
+            alignment: center; spacing: 2px;
+            Text { text: it.title; color: it.playing ? Theme.a1 : Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
+            Text { text: it.subtitle; color: Theme.inkmute; font-size: 12px; overflow: elide; }
+        }
+        Rectangle {
+            width: 129px;
+            Text { visible: !root.hot; text: it.duration; color: Theme.inkmute; font-size: 12px; font-family: "Consolas"; vertical-alignment: center; horizontal-alignment: right; width: 129px; }
+            Rectangle { x: 0; width: 30px; height: 30px; border-radius: 15px; background: ua.has-hover ? Theme.paper : transparent;
+                visible: root.hot; opacity: root.index > 0 ? 1 : 0.3;
+                ua := TouchArea { mouse-cursor: pointer; clicked => { if (root.index > 0) { root.move(-1); } } }
+                Icon { text: "\u{E70E}"; color: Theme.ink; font-size: 12px; } }
+            Rectangle { x: 33px; width: 30px; height: 30px; border-radius: 15px; background: da.has-hover ? Theme.paper : transparent;
+                visible: root.hot; opacity: root.index < root.count - 1 ? 1 : 0.3;
+                da := TouchArea { mouse-cursor: pointer; clicked => { if (root.index < root.count - 1) { root.move(1); } } }
+                Icon { text: "\u{E70D}"; color: Theme.ink; font-size: 12px; } }
+            Rectangle { x: 66px; width: 30px; height: 30px; border-radius: 15px; background: ra.has-hover ? Theme.paper : transparent;
+                visible: root.hot; opacity: it.playing ? 0.3 : 1;
+                ra := TouchArea { mouse-cursor: pointer; clicked => { if (!it.playing) { root.remove(); } } }
+                Icon { text: "\u{E711}"; color: Theme.ink; font-size: 12px; } }
+            Rectangle { x: 99px; width: 30px; height: 30px; border-radius: 15px; background: ka.has-hover ? Theme.paper : transparent;
+                visible: root.hot;
+                ka := TouchArea { mouse-cursor: pointer; clicked => { root.copy(); } }
+                Icon { text: "\u{E71B}"; color: Theme.ink; font-size: 12px; } }
+        }
+    }
+}
+
+// Album / playlist / artist card on the night: framed cover with a hard shadow, title under it.
+export component Card inherits Rectangle {
+    in property <Item> it;
+    in property <length> cs: 144px;     // cover side (card size setting)
+    callback clicked();
+    callback play();
+    width: cs + 12px; height: cs + 74px; border-radius: 12px;
+    // play button area (the round button in the cover's bottom-right corner)
+    property <bool> on-play: ta.has-hover && ta.mouse-x >= cs - 44px && ta.mouse-x <= cs - 2px && ta.mouse-y >= cs - 44px && ta.mouse-y <= cs - 2px;
+    Cover {
+        x: ta.has-hover ? 2px : 4px; y: ta.has-hover ? 2px : 4px; width: root.cs; height: root.cs;
+        img: it.img; radius: it.kind == "artist" ? root.cs / 2 : 12px;
+        drop-shadow-offset-x: ta.has-hover ? 7px : 5px; drop-shadow-offset-y: self.drop-shadow-offset-x;
+        drop-shadow-blur: 0; drop-shadow-color: #00000066;
+        animate x, y, drop-shadow-offset-x { duration: 120ms; easing: ease-out; }
+    }
+    // Play overlay: plays right away (songs: radio; lists: their tracks) without opening the page.
+    Rectangle {
+        x: root.cs - 42px; y: root.cs - 42px; width: 38px; height: 38px; border-radius: 19px;
+        background: root.on-play ? Theme.a2 : Theme.a1;
+        border-width: 2.5px; border-color: Theme.edge;
+        visible: ta.has-hover;
+        Icon { text: "\u{E768}"; color: Theme.onacc; font-size: 15px; }
+    }
+    Text { x: 6px; y: root.cs + 16px; width: root.cs; text: it.title; color: Theme.text; font-size: 13px; font-weight: 700; overflow: elide; }
+    Text { x: 6px; y: root.cs + 36px; width: root.cs; text: it.subtitle; color: Theme.muted; font-size: 12px; overflow: elide; wrap: word-wrap; height: 32px; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { if (root.on-play) { root.play(); } else { root.clicked(); } } }
+}
+
+// Vertical page of shelves: card carousels and song lists (lists sit on a paper sheet).
+export component ShelfPage inherits ScrollView {
+    in property <[Shelf]> shelves;
+    callback activate(int, int);
+    callback play(int, int);
+    callback more(int);
+    callback copy(int, int);
+    in property <length> cs: 144px;
+    property <length> step: cs + 20px;
+    property <int> cols: max(1, floor((self.visible-width - 18px) / step));
+    VerticalLayout {
+        padding: 4px; padding-right: 18px; padding-bottom: 12px; spacing: 26px; alignment: start;
+        @children
+        for sh[si] in root.shelves: VerticalLayout {
+            spacing: 12px;
+            if sh.title != "": Text { text: sh.title; color: Theme.text; font-size: 28px; font-family: Theme.brush; }
+            if sh.rows: Paper {
+                VerticalLayout {
+                    padding: 8px; spacing: 2px;
+                    for it[ii] in sh.items: Row { it: it; clicked => { root.activate(si, ii); } copy => { root.copy(si, ii); } }
+                }
+            }
+            if !sh.rows && !sh.grid: Flickable {
+                height: root.cs + 78px;
+                content-width: sh.items.length * root.step;
+                for it[ii] in sh.items: Card { x: ii * root.step; y: 0; cs: root.cs; it: it; clicked => { root.activate(si, ii); } play => { root.play(si, ii); } }
+            }
+            if sh.grid: Rectangle {
+                height: ceil(sh.items.length / root.cols) * (root.cs + 82px);
+                for it[ii] in sh.items: Card {
+                    x: mod(ii, root.cols) * root.step; y: floor(ii / root.cols) * (root.cs + 82px); cs: root.cs; it: it;
+                    clicked => { root.activate(si, ii); } play => { root.play(si, ii); }
+                }
+            }
+            if sh.more: HorizontalLayout {
+                alignment: center;
+                Btn { label: @tr("Mostrar mais"); clicked => { root.more(si); } }
+            }
+        }
+    }
+}
+
+// Header of an album / playlist / artist page (inside its ShelfPage).
+export component PageHeader inherits HorizontalLayout {
+    in property <image> img;
+    in property <bool> round;
+    in property <string> label;
+    in property <string> title;
+    in property <string> line1;
+    in property <string> line2;
+    in property <string> line3;
+    in property <string> desc;
+    in property <bool> can-play;
+    in property <bool> artist;
+    in property <bool> has-mix;
+    callback play(int);   // 0 play, 1 shuffle, 2 mix
+    spacing: 26px; padding-bottom: 6px; padding-right: 8px;
+    Cover {
+        width: 200px; height: 200px; radius: root.round ? 100px : 14px; img: root.img;
+        drop-shadow-offset-x: 7px; drop-shadow-offset-y: 7px; drop-shadow-blur: 0; drop-shadow-color: #00000066;
+    }
+    VerticalLayout {
+        alignment: end; spacing: 4px;
+        if root.label != "": Text { text: root.label; color: Theme.muted; font-size: 12px; font-weight: 800; letter-spacing: 2px; }
+        Text { text: root.title; color: Theme.text; font-size: 46px; font-family: Theme.brush; overflow: elide; }
+        if root.line1 != "": Text { text: root.line1; color: Theme.text; font-size: 14px; font-weight: 700; overflow: elide; }
+        if root.line2 != "": Text { text: root.line2; color: Theme.muted; font-size: 13px; overflow: elide; }
+        if root.line3 != "": Text { text: root.line3; color: Theme.muted; font-size: 12px; overflow: elide; }
+        if root.desc != "": Text { text: root.desc; color: Theme.muted; font-size: 12px; wrap: word-wrap; overflow: elide; max-height: 34px; }
+        Rectangle { height: 8px; }
+        HorizontalLayout {
+            spacing: 12px; alignment: start;
+            Btn { label: @tr("Tocar"); primary: true; enabled: root.can-play; clicked => { root.play(0); } }
+            Btn { label: @tr("Aleatório"); enabled: root.can-play; clicked => { root.play(1); } }
+            if root.has-mix: Btn { label: @tr("Mix"); clicked => { root.play(2); } }
+        }
+    }
+}

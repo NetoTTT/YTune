@@ -1,0 +1,19 @@
+// Windows that only host a WebView2: the hidden player and the Google sign-in.
+
+// Host for the hidden YouTube Music player WebView2 (kept shown, off-screen).
+export component PlayerHost inherits Window {
+    title: "YTune player";
+    no-frame: true;
+    preferred-width: 480px;
+    preferred-height: 360px;
+    background: black;
+}
+
+// Google sign-in window: the WebView2 fills it (created by Rust on the shared player profile).
+export component LoginHost inherits Window {
+    title: @tr("Entrar com o Google - YTune");
+    icon: @image-url("../assets/icon-64.png");
+    preferred-width: 520px;
+    preferred-height: 720px;
+    background: white;
+}

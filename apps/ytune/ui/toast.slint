@@ -1,0 +1,59 @@
+// Ad skip notice in the screen corner.
+import { Theme } from "theme.slint";
+
+// Skip notice: a small paper card in the screen's bottom corner while an ad plays. Shows YouTube's
+// countdown until "skip" is offered, then the button (or "pulando..." when auto skip is on).
+export component SkipToast inherits Window {
+    title: @tr("YTune anúncio");
+    icon: @image-url("../assets/icon-64.png");
+    no-frame: true;
+    always-on-top: true;
+    width: 300px; height: 64px;
+    background: Theme.edge;
+    default-font-family: "Segoe UI";
+    in property <int> count: -1;   // seconds until skip is offered (-1 unknown)
+    in property <int> left: -1;    // seconds left in the ad
+    in property <bool> can-skip;
+    in property <bool> auto;
+    callback skip();
+    callback dismiss();
+    Rectangle {
+        x: 2px; y: 2px; width: parent.width - 4px; height: parent.height - 4px;
+        border-radius: 14px; background: Theme.paper;
+        HorizontalLayout {
+            padding-left: 14px; padding-right: 10px; spacing: 10px;
+            // countdown ring / skip icon
+            Rectangle {
+                width: 36px; height: 36px; y: (parent.height - self.height) / 2; border-radius: 18px;
+                background: root.can-skip ? Theme.a1 : Theme.paper2; border-width: 2px; border-color: Theme.edge;
+                Text {
+                    text: root.can-skip ? "\u{E893}" : (root.count > 0 ? root.count : (root.left >= 0 ? root.left : "…"));
+                    font-family: root.can-skip ? "Segoe Fluent Icons" : "Segoe UI";
+                    color: root.can-skip ? Theme.onacc : Theme.ink; font-size: root.can-skip ? 13px : 15px; font-weight: 800;
+                }
+            }
+            VerticalLayout {
+                alignment: center; spacing: 1px; horizontal-stretch: 1;
+                Text { text: @tr("Anúncio"); color: Theme.ink; font-size: 14px; font-weight: 800; }
+                Text {
+                    color: Theme.inkmute; font-size: 12px; overflow: elide;
+                    text: root.can-skip ? (root.auto ? @tr("Pulando…") : @tr("Já dá pra pular"))
+                        : root.count > 0 ? (root.auto ? @tr("Pula sozinho em {} s", root.count) : @tr("Pode pular em {} s", root.count))
+                        : root.left >= 0 ? @tr("Não pulável · termina em {} s", root.left) : @tr("Aguarde…");
+                }
+            }
+            if root.can-skip && !root.auto: Rectangle {
+                width: 84px; height: 32px; y: (parent.height - self.height) / 2; border-radius: 16px;
+                background: tsa.has-hover ? Theme.a1 : Theme.paper2; border-width: 2px; border-color: Theme.edge;
+                tsa := TouchArea { mouse-cursor: pointer; clicked => { root.skip(); } }
+                Text { text: @tr("Pular"); color: tsa.has-hover ? Theme.onacc : Theme.ink; font-size: 13px; font-weight: 800; }
+            }
+            Rectangle {
+                width: 22px; height: 22px; y: (parent.height - self.height) / 2; border-radius: 11px;
+                background: tca.has-hover ? Theme.paper2 : transparent;
+                tca := TouchArea { mouse-cursor: pointer; clicked => { root.dismiss(); } }
+                Text { text: "\u{E711}"; font-family: "Segoe Fluent Icons"; color: Theme.inkmute; font-size: 9px; }
+            }
+        }
+    }
+}
