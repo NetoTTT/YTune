@@ -1,4 +1,4 @@
-// Response parsing, copied from YTune Lite (lite/src-tauri/src/innertube.rs). Defensive: renderers are
+// Response parsing. Defensive: renderers are
 // collected recursively and unknown shapes are ignored.
 #![allow(dead_code)]
 use serde_json::{json, Value};
@@ -76,9 +76,12 @@ fn artist_id(v: &Value) -> Option<String> {
 }
 
 /// Type words YouTube Music puts first in a row byline ("Música • Artista • 3:05").
-const TYPE_WORDS: [&str; 20] = [
+/// Covers every `hl` the app sends (pt en es de fr it).
+const TYPE_WORDS: [&str; 41] = [
     "Song", "Video", "Episode", "Album", "Single", "EP", "Artist", "Playlist", "Profile", "Podcast", "Música", "Vídeo",
     "Episódio", "Álbum", "Artista", "Perfil", "Canção", "Audiobook", "Audiolivro", "Station",
+    "Canción", "Sencillo", "Episodio", "Lista de reproducción", "Pódcast", "Titel", "Künstler", "Folge", "Profil", "Hörbuch",
+    "Titre", "Chanson", "Vidéo", "Artiste", "Épisode", "Livre audio", "Brano", "Singolo", "Profilo", "Audiolibro", "Lied",
 ];
 
 fn is_duration(s: &str) -> bool {
@@ -307,7 +310,7 @@ const SHELVES: [(&str, &str); 6] = [
     ("musicPlaylistShelfRenderer", "contents"),
     ("gridRenderer", "items"),
     ("musicCardShelfRenderer", "contents"),
-    // Unfiltered search (late 2026) returns each result in its own itemSectionRenderer.
+    // Unfiltered search returns each result in its own itemSectionRenderer.
     ("itemSectionRenderer", "contents"),
 ];
 
@@ -549,8 +552,6 @@ pub fn lyrics(raw: &Value) -> Value {
     }
     json!({ "text": text, "source": joined(&shelf["footer"]) })
 }
-
-// ---------- MVP additions ----------
 
 /// Shelves of a page or of a section-list continuation page, plus the token for the next sections.
 pub fn sections(raw: &Value) -> (Vec<Value>, Option<String>) {

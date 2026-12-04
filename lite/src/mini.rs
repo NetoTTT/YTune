@@ -1,4 +1,4 @@
-// Tray mini player window (320x112, like YTune Lite's popup). Created on demand and dropped when it
+// Tray mini player window (320x112). Created on demand and dropped when it
 // closes, so it costs nothing while hidden. It closes when it loses focus (after having had it), and
 // its spot is saved bottom-anchored in physical pixels so it stays glued to the taskbar side.
 use crate::log::log;
@@ -166,7 +166,6 @@ impl Mini {
         let Some((e, (cx, cy), (x, y, w, h))) = self.grab.get() else { return };
         let (dx, dy) = (pt.x - cx, pt.y - cy);
         if e == 2 {
-            // move
             self.win.window().set_position(slint::PhysicalPosition::new(x + dx, y + dy));
             return;
         }

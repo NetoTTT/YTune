@@ -8,6 +8,7 @@ use crate::log::{arg, log};
 use crate::player::{self as pl, Login, Player, Probe};
 use crate::theme::{self, PRESETS};
 use crate::mini::Mini;
+use crate::i18n::{tr, trf};
 use crate::tray::{Tray, TrayCmd};
 use crate::{AppWindow, Item, LyricLine, Shelf, Theme, ThemeOpt};
 use serde_json::{json, Value};
@@ -126,7 +127,7 @@ fn group_all(shelves: Vec<Value>) -> Vec<Value> {
         if sh["card"] == true && out.is_empty() {
             let top: Vec<Value> = items.into_iter().filter(|x| fresh(x)).collect();
             if !top.is_empty() {
-                out.push(json!({ "title": "Melhor resultado", "type": "rows", "items": top }));
+                out.push(json!({ "title": tr("Melhor resultado"), "type": "rows", "items": top }));
             }
             continue;
         }
@@ -135,13 +136,14 @@ fn group_all(shelves: Vec<Value>) -> Vec<Value> {
                 continue;
             }
             let g = match x["type"].as_str().unwrap_or("") {
-                "Música" | "Song" | "Canção" => 0,
-                "Vídeo" | "Video" => 1,
-                "Álbum" | "Album" | "Single" | "EP" | "Audiobook" | "Audiolivro" => 2,
-                "Artista" | "Artist" => 3,
-                "Playlist" => 4,
-                "Episódio" | "Episode" | "Podcast" => 5,
-                "Perfil" | "Profile" => 6,
+                "Música" | "Song" | "Canção" | "Canción" | "Titel" | "Lied" | "Titre" | "Chanson" | "Brano" => 0,
+                "Vídeo" | "Video" | "Vidéo" => 1,
+                "Álbum" | "Album" | "Single" | "EP" | "Audiobook" | "Audiolivro" | "Sencillo" | "Singolo" | "Hörbuch"
+                | "Audiolibro" | "Livre audio" => 2,
+                "Artista" | "Artist" | "Künstler" | "Artiste" => 3,
+                "Playlist" | "Lista de reproducción" => 4,
+                "Episódio" | "Episode" | "Podcast" | "Episodio" | "Pódcast" | "Folge" | "Épisode" => 5,
+                "Perfil" | "Profile" | "Profil" | "Profilo" => 6,
                 _ => match x["kind"].as_str().unwrap_or("") {
                     "song" if is_video(&x) => 1,
                     "song" => 0,
@@ -156,7 +158,7 @@ fn group_all(shelves: Vec<Value>) -> Vec<Value> {
     }
     for (g, (title, rows)) in groups.into_iter().zip(SECTIONS) {
         if !g.is_empty() {
-            out.push(json!({ "title": title, "type": if rows { "rows" } else { "cards" }, "items": g }));
+            out.push(json!({ "title": tr(title), "type": if rows { "rows" } else { "cards" }, "items": g }));
         }
     }
     out
@@ -247,26 +249,29 @@ fn art_thumb(x: &Value) -> String {
     x["thumb"].as_str().unwrap_or("").to_string()
 }
 
-/// Short message for a failed like/dislike (401 = not signed in), as in YTune Lite.
-fn rate_error(e: &str, what: &str) -> String {
+/// Short message for a failed like/dislike (401 = not signed in).
+fn rate_error(e: &str, dislike: bool) -> String {
     let l = e.to_lowercase();
-    if l.contains("401") || l.contains("unauthenticated") || l.contains("signed in") {
-        format!("Entre na sua conta do YouTube Music para {what}.")
+    // Whole sentences per action: the verb does not slot in the same way in every language.
+    tr(if l.contains("401") || l.contains("unauthenticated") || l.contains("signed in") {
+        if dislike { "Entre na sua conta do YouTube Music para marcar como não curti." } else { "Entre na sua conta do YouTube Music para curtir." }
     } else if l.contains("403") {
-        format!("O YouTube não permitiu {what} agora. Tente de novo.")
+        if dislike { "O YouTube não permitiu marcar como não curti agora. Tente de novo." } else { "O YouTube não permitiu curtir agora. Tente de novo." }
+    } else if dislike {
+        "Não deu para marcar como não curti. Verifique sua conexão."
     } else {
-        format!("Não deu para {what}. Verifique sua conexão.")
-    }
+        "Não deu para curtir. Verifique sua conexão."
+    })
 }
 
-fn kind_label(kind: &str, artist: bool) -> &'static str {
+fn kind_label(kind: &str, artist: bool) -> String {
     if artist {
-        return "ARTISTA";
+        return tr("ARTISTA");
     }
     match kind {
-        "album" => "ÁLBUM",
-        "playlist" => "PLAYLIST",
-        _ => "",
+        "album" => tr("ÁLBUM"),
+        "playlist" => tr("PLAYLIST"),
+        _ => String::new(),
     }
 }
 
@@ -599,7 +604,7 @@ impl App {
                 }
                 Err(e) => {
                     log("error", json!({ "where": "more-list", "e": e }));
-                    app.toast("Não deu para carregar mais.");
+                    app.toast(&tr("Não deu para carregar mais."));
                 }
             }
         });
@@ -620,7 +625,7 @@ impl App {
                 }
                 Err(e) => {
                     log("error", json!({ "where": "home", "e": e }));
-                    app.ui.set_status(format!("Erro ao carregar o início: {e}").into());
+                    app.ui.set_status(trf("Erro ao carregar o início: {}", &[&e]).into());
                 }
             }
         });
@@ -651,14 +656,14 @@ impl App {
                 Ok(sh) => {
                     let n: usize = sh.iter().map(|x| x["items"].as_array().map(|a| a.len()).unwrap_or(0)).sum();
                     log("search", json!({ "ms": t0.elapsed().as_millis(), "filter": filter, "shelves": sh.len(), "items": n }));
-                    app.ui.set_status(if n == 0 { "Nada encontrado".into() } else { "".into() });
+                    app.ui.set_status(if n == 0 { tr("Nada encontrado").into() } else { "".into() });
                     let sh = if filter == 0 {
                         group_all(sh)
                     } else {
                         // One list for a filter: every item as a row, "Mostrar mais" through the token.
                         let items: Vec<Value> = sh.iter().flat_map(|x| x["items"].as_array().cloned().unwrap_or_default()).collect();
                         let cont = sh.iter().find_map(|x| x["continuation"].as_str().map(String::from));
-                        vec![json!({ "title": SEARCH_FILTERS[filter as usize].1, "type": "rows", "items": items, "continuation": cont, "more": true })]
+                        vec![json!({ "title": tr(SEARCH_FILTERS[filter as usize].1), "type": "rows", "items": items, "continuation": cont, "more": true })]
                     };
                     log("search-sections", json!({ "sections": sh.iter().map(|x| format!("{}:{}", x["title"].as_str().unwrap_or(""),
                         x["items"].as_array().map(|a| a.len()).unwrap_or(0))).collect::<Vec<_>>() }));
@@ -666,7 +671,7 @@ impl App {
                 }
                 Err(e) => {
                     log("error", json!({ "where": "search", "e": e }));
-                    app.ui.set_status(format!("Erro na busca: {e}").into());
+                    app.ui.set_status(trf("Erro na busca: {}", &[&e]).into());
                 }
             }
         });
@@ -680,7 +685,7 @@ impl App {
         self.do_search(q);
     }
 
-    /// Click on a shelf item (as YTune Lite): songs play (with their radio; on an album/playlist page,
+    /// Click on a shelf item: songs play (with their radio; on an album/playlist page,
     /// the page's track list), everything else opens its page.
     pub fn activate(self: &Rc<Self>, which: i32, si: usize, ii: usize) {
         let Some(x) = self.page(which).data.borrow().get(si).and_then(|sh| sh["items"].get(ii).cloned()) else { return };
@@ -757,7 +762,7 @@ impl App {
         for f in [AppWindow::set_d_line1, AppWindow::set_d_line2, AppWindow::set_d_line3, AppWindow::set_d_desc] {
             f(&self.ui, "".into());
         }
-        self.ui.set_d_msg("Carregando…".into());
+        self.ui.set_d_msg(tr("Carregando…").into());
         self.st.borrow_mut().detail_accents = None;
         let t0 = x["thumb"].as_str().unwrap_or("").to_string();
         self.ui.set_d_img(self.img(&t0, HEAD));
@@ -775,7 +780,7 @@ impl App {
                 Ok(pg) => app.show_page(pg, artist, t0),
                 Err(e) => {
                     log("error", json!({ "where": "page", "e": e }));
-                    app.ui.set_d_msg("Não deu para abrir esta página.".into());
+                    app.ui.set_d_msg(tr("Não deu para abrir esta página.").into());
                 }
             }
         });
@@ -845,7 +850,7 @@ impl App {
         }
         self.detail_theme_cached(&thumb);
         self.ui.set_d_can_play(n_songs > 0 || h["playlistId"].is_string() || h["shuffleId"].is_string());
-        self.ui.set_d_msg(if shelves.is_empty() { "Nada por aqui.".into() } else { "".into() });
+        self.ui.set_d_msg(if shelves.is_empty() { tr("Nada por aqui.").into() } else { "".into() });
         log("page", json!({ "ms": t0.elapsed().as_millis(), "kind": self.detail_meta.borrow()["kind"], "title": h["title"],
             "shelves": shelves.iter().map(|x| format!("{}:{}", x["title"].as_str().unwrap_or(""), x["items"].as_array().map(|a| a.len()).unwrap_or(0))).collect::<Vec<_>>(),
             "songs": n_songs, "playlistId": h["playlistId"], "shuffleId": h["shuffleId"], "radioId": h["radioId"] }));
@@ -940,7 +945,7 @@ impl App {
         let tab = self.st.borrow().lib_tab;
         let (id, grid) = LIB_TABS[tab];
         self.fill(LIBRARY, vec![]);
-        self.ui.set_lib_msg("Carregando…".into());
+        self.ui.set_lib_msg(tr("Carregando…").into());
         let api = self.api.clone();
         let t0 = Instant::now();
         bg(move || api.page(id), move |app, r| {
@@ -952,12 +957,12 @@ impl App {
                     let shelves = library_shelves(&pg, grid);
                     let n: usize = shelves.iter().map(|x| x["items"].as_array().map(|a| a.len()).unwrap_or(0)).sum();
                     log("library", json!({ "tab": tab, "ms": t0.elapsed().as_millis(), "shelves": shelves.len(), "items": n, "loggedIn": pg["loggedIn"] }));
-                    app.ui.set_lib_msg(if n == 0 { "Nada salvo aqui ainda.".into() } else { "".into() });
+                    app.ui.set_lib_msg(if n == 0 { tr("Nada salvo aqui ainda.").into() } else { "".into() });
                     app.fill(LIBRARY, shelves);
                 }
                 Err(e) => {
                     log("error", json!({ "where": "library", "e": e }));
-                    app.ui.set_lib_msg("Não deu para carregar a biblioteca.".into());
+                    app.ui.set_lib_msg(tr("Não deu para carregar a biblioteca.").into());
                 }
             }
         });
@@ -974,11 +979,11 @@ impl App {
         self.lyrics_clock();
     }
 
-    /// Fetches the lyrics of the current track (only while the "Letra" tab is open, as in Lite).
+    /// Fetches the lyrics of the current track (only while the "Letra" tab is open).
     fn load_lyrics(self: &Rc<Self>) {
         let vid = self.st.borrow().want.clone();
         if vid.is_empty() {
-            self.ui.set_lyrics_msg("Toque uma música para ver a letra.".into());
+            self.ui.set_lyrics_msg(tr("Toque uma música para ver a letra.").into());
             return;
         }
         if self.lyr.borrow().vid == vid {
@@ -988,7 +993,7 @@ impl App {
         self.lyrics_model.set_vec(vec![]);
         self.ui.set_lyrics_source("".into());
         self.ui.set_lyrics_synced(false);
-        self.ui.set_lyrics_msg("Carregando letra…".into());
+        self.ui.set_lyrics_msg(tr("Carregando letra…").into());
         let api = self.api.clone();
         let t0 = Instant::now();
         let v2 = vid.clone();
@@ -1024,12 +1029,12 @@ impl App {
                     }
                     Ok(_) => {
                         log("lyrics", json!({ "id": vid, "ms": t0.elapsed().as_millis(), "none": true }));
-                        app.ui.set_lyrics_msg("Esta música não tem letra no YouTube Music.".into());
+                        app.ui.set_lyrics_msg(tr("Esta música não tem letra no YouTube Music.").into());
                     }
                     Err(e) => {
                         log("error", json!({ "where": "lyrics", "e": e }));
                         app.lyr.borrow_mut().vid.clear();
-                        app.ui.set_lyrics_msg("Não deu para carregar a letra.".into());
+                        app.ui.set_lyrics_msg(tr("Não deu para carregar a letra.").into());
                     }
                 }
             },
@@ -1203,7 +1208,7 @@ impl App {
 
     /// Tells the bridge which track comes next, so it can switch right at the end of the current one
     /// (before YouTube Music's own autoplay starts its pick).
-    /// At the very end of the queue the app restarts the last track with a fresh radio (as Lite), so
+    /// At the very end of the queue the app restarts the last track with a fresh radio, so
     /// that track is the "next" one.
     fn sync_next(&self) {
         let j = self.next_index(true).or(self.st.borrow().idx);
@@ -1386,7 +1391,7 @@ impl App {
             st.gen += 1;
             st.gen
         };
-        self.ui.set_status(format!("Abrindo {}…", x["title"].as_str().unwrap_or("")).into());
+        self.ui.set_status(trf("Abrindo {}…", &[x["title"].as_str().unwrap_or("")]).into());
         let api = self.api.clone();
         let x2 = x.clone();
         bg(
@@ -1423,7 +1428,7 @@ impl App {
                         }
                         let q = app.prep_queue(q, &[]);
                         if q.is_empty() {
-                            app.ui.set_status("Nada para tocar aqui".into());
+                            app.ui.set_status(tr("Nada para tocar aqui").into());
                             return;
                         }
                         log("list", json!({ "title": x["title"], "len": q.len() }));
@@ -1433,7 +1438,7 @@ impl App {
                     }
                     Err(e) => {
                         log("error", json!({ "where": "list", "e": e }));
-                        app.ui.set_status(format!("Não deu para abrir: {e}").into());
+                        app.ui.set_status(trf("Não deu para abrir: {}", &[&e]).into());
                     }
                 }
             },
@@ -1549,7 +1554,7 @@ impl App {
         match j {
             Some(j) => self.play_index(j),
             None if d > 0 => {
-                // End of the queue (as YTune Lite): a fresh radio from the last track.
+                // End of the queue: a fresh radio from the last track.
                 log("queue-end", json!({ "i": i, "n": n, "radio": true }));
                 let cur = self.st.borrow().queue.get(i).cloned();
                 if let Some(x) = cur {
@@ -1749,7 +1754,7 @@ impl App {
                 if !ad {
                     self.push_presence();
                     // The ad flag only changes on "yt-ad" edges: a missed edge must not leave the
-                    // app (and the queue) in "ad" mode while the track is back (as Lite does).
+                    // app (and the queue) in "ad" mode while the track is back.
                     if self.st.borrow().ad {
                         log("ad-clear", json!({ "via": "yt-time" }));
                         self.apply_ad(false, false);
@@ -1848,7 +1853,7 @@ impl App {
                     // The player sometimes reports an error and then plays fine: only skip if the track
                     // really did not move, and never leave the notice on screen.
                     let t0 = self.st.borrow().t;
-                    self.ui.set_status("Faixa indisponível, pulando…".into());
+                    self.ui.set_status(tr("Faixa indisponível, pulando…").into());
                     let w = Rc::downgrade(self);
                     Timer::single_shot(Duration::from_millis(1500), move || {
                         if let Some(a) = w.upgrade() {
@@ -1883,6 +1888,34 @@ impl App {
         }
         self.mini_sync();
         self.toast_sync();
+    }
+
+    /// Settings language picker: 0 = Windows language, then crate::i18n::LANGS.
+    pub fn set_lang(self: &Rc<Self>, i: i32) {
+        let i = i.clamp(0, crate::i18n::LANGS.len() as i32);
+        let setting = if i == 0 { "auto" } else { crate::i18n::LANGS[i as usize - 1] };
+        let code = crate::i18n::resolve(setting);
+        let changed = code != crate::i18n::current();
+        crate::i18n::set(code);
+        self.ui.set_lang_index(i);
+        self.set_setting("lang", json!(setting));
+        log("lang", json!({ "setting": setting, "code": code }));
+        if !changed {
+            return;
+        }
+        if let Some(t) = self.tray.borrow().as_ref() {
+            t.relabel();
+        }
+        let opts = self.ui.get_theme_opts();
+        for (r, name) in theme_names().into_iter().enumerate() {
+            if let Some(mut o) = opts.row_data(r) {
+                o.name = name.into();
+                opts.set_row_data(r, o);
+            }
+        }
+        // Texts computed in Rust are not re-rendered; YouTube's own shelf titles follow `hl` on reload.
+        self.ui.set_status("".into());
+        self.load_home();
     }
 
     pub fn set_skip_mode(self: &Rc<Self>, m: i32) {
@@ -2279,7 +2312,7 @@ impl App {
             Err(e) => {
                 log("rate-error", json!({ "action": action, "e": e }));
                 app.set_rating(&was);
-                app.toast(&rate_error(&e, "curtir"));
+                app.toast(&rate_error(&e, false));
             }
         });
     }
@@ -2300,14 +2333,14 @@ impl App {
             Ok(id) => {
                 log("rate-ok", json!({ "id": id, "action": "dislike" }));
                 app.ban(&id);
-                app.toast("Não vamos recomendar mais essa música. Pulando…");
+                app.toast(&tr("Não vamos recomendar mais essa música. Pulando…"));
                 if app.st.borrow().want == id {
                     app.step(1);
                 }
             }
             Err(e) => {
                 log("rate-error", json!({ "action": "dislike", "e": e }));
-                app.toast(&rate_error(&e, "marcar como não curti"));
+                app.toast(&rate_error(&e, true));
             }
         });
     }
@@ -2451,7 +2484,7 @@ impl App {
                             a.close_login();
                             a.apply_cookies(c, true);
                             a.reload_player();
-                            a.toast("Conectado à sua conta.");
+                            a.toast(&tr("Conectado à sua conta."));
                         }
                         Ok(_) => log("login", json!({ "on_ytm_without_session": true })),
                         Err(e) => log("error", json!({ "where": "login-cookies", "e": e })),
@@ -2470,7 +2503,7 @@ impl App {
             }
             Err(e) => {
                 log("error", json!({ "where": "login", "e": e }));
-                self.toast("Não deu para abrir a janela de login.");
+                self.toast(&tr("Não deu para abrir a janela de login."));
             }
         }
     }
@@ -2560,7 +2593,7 @@ impl App {
         self.api.cfg.lock().unwrap().visitor_data = None;
         self.apply_cookies(HashMap::new(), true);
         self.reload_player();
-        self.toast("Você saiu da conta.");
+        self.toast(&tr("Você saiu da conta."));
     }
 
     /// Refreshes the cookies from the player (Google rotates some of them) while signed in.
@@ -2597,7 +2630,7 @@ impl App {
         self.set_setting("autostart", json!(now));
         log("autostart", json!({ "want": on, "ok": ok, "now": now }));
         if now != on {
-            self.toast("Não deu para mudar o início com o Windows.");
+            self.toast(&tr("Não deu para mudar o início com o Windows."));
         }
     }
 
@@ -2899,7 +2932,7 @@ impl App {
     }
 }
 
-// ---------------- updates (same flow as Lite: check on click, install on click) ----------------
+// ---------------- updates (check on click, install on click) ----------------
 
 thread_local! {
     static PENDING_UPDATE: RefCell<Option<crate::updater::Update>> = const { RefCell::new(None) };
@@ -2921,7 +2954,7 @@ impl App {
 
     pub fn update_check(&self) {
         self.ui.set_upd_state(1);
-        self.ui.set_upd_text("Procurando…".into());
+        self.ui.set_upd_text(tr("Procurando…").into());
         let url = self.update_url();
         log("update-check", json!({ "url": url, "local": crate::updater::VERSION, "pubkey": !crate::updater::pubkey().is_empty() }));
         std::thread::spawn(move || {
@@ -2935,18 +2968,18 @@ impl App {
             Ok(Some(u)) => {
                 log("update-found", json!({ "version": u.version, "url": u.url, "signed": !u.signature.is_empty() }));
                 let notes = u.notes.lines().next().unwrap_or("").trim().to_string();
-                self.ui.set_upd_text(if notes.is_empty() { format!("Versão {} disponível", u.version) } else { format!("Versão {} disponível: {notes}", u.version) }.into());
+                self.ui.set_upd_text(if notes.is_empty() { trf("Versão {} disponível", &[&u.version]) } else { trf("Versão {} disponível: {}", &[&u.version, &notes]) }.into());
                 self.ui.set_upd_state(3);
                 PENDING_UPDATE.with(|p| *p.borrow_mut() = Some(u));
             }
             Ok(None) => {
                 log("update-none", json!({}));
-                self.ui.set_upd_text(format!("Você já está na versão mais recente ({})", crate::updater::VERSION).into());
+                self.ui.set_upd_text(trf("Você já está na versão mais recente ({})", &[crate::updater::VERSION]).into());
                 self.ui.set_upd_state(2);
             }
             Err(e) => {
                 log("update-error", json!({ "stage": "check", "e": e }));
-                self.ui.set_upd_text(format!("Não deu para procurar: {e}").into());
+                self.ui.set_upd_text(trf("Não deu para procurar: {}", &[&e]).into());
                 self.ui.set_upd_state(5);
             }
         }
@@ -2955,7 +2988,7 @@ impl App {
     pub fn update_install(&self) {
         let Some(u) = PENDING_UPDATE.with(|p| p.borrow_mut().take()) else { return };
         self.ui.set_upd_state(4);
-        self.ui.set_upd_text(format!("Baixando a versão {} e conferindo a assinatura…", u.version).into());
+        self.ui.set_upd_text(trf("Baixando a versão {} e conferindo a assinatura…", &[&u.version]).into());
         log("update-install", json!({ "version": u.version }));
         std::thread::spawn(move || {
             let r = crate::updater::download(&Self::upd_agent(), &u, crate::updater::pubkey());
@@ -2972,7 +3005,7 @@ impl App {
                 }
                 Err(e) => {
                     log("update-error", json!({ "stage": "install", "e": e }));
-                    a.ui.set_upd_text(format!("Atualização recusada: {e}").into());
+                    a.ui.set_upd_text(trf("Atualização recusada: {}", &[&e]).into());
                     a.ui.set_upd_state(5);
                 }
             }));
@@ -3111,6 +3144,7 @@ fn run_script(app: Rc<App>, steps: Rc<Vec<String>>, i: usize) {
         "autostart" => app.set_autostart(num(0) != 0.0),
         "prefer" => app.set_prefer_video(num(0) != 0.0),
         "gpu" => app.set_gpu_off(num(0) != 0.0),
+        "lang" => app.set_lang(num(0) as i32),
         "prepmock" => {
             // Fictional tracks: an ATV/OMV pair given as primary+counterpart, a duplicate by title+artist
             // in the other version, an exact duplicate id and a banned id.
@@ -3323,6 +3357,11 @@ fn scroll_test(app: &Rc<App>, secs: f64, done: Box<dyn FnOnce()>) {
 
 // ---------------- startup ----------------
 
+/// Theme card names in the current language (presets, then "follow the cover").
+fn theme_names() -> Vec<String> {
+    PRESETS.iter().map(|p| tr(p.0)).chain([tr("Seguir a música")]).collect()
+}
+
 pub fn run() {
     let ui = AppWindow::new().unwrap();
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).build().into();
@@ -3333,6 +3372,11 @@ pub fn run() {
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
+    // Language first: Rust texts made from here on (tray, themes) and the Slint @tr ones follow it.
+    let lang = settings["lang"].as_str().unwrap_or("auto").to_string();
+    let lang = arg("lang", &lang);
+    crate::i18n::set(crate::i18n::resolve(&lang));
+    ui.set_lang_index(crate::i18n::LANGS.iter().position(|l| *l == lang).map(|i| i as i32 + 1).unwrap_or(0));
     pl::GPU_OFF.store(settings["player_gpu_off"].as_bool().unwrap_or(true), std::sync::atomic::Ordering::Relaxed);
     let discord = Discord::start(settings["discord"].as_bool().unwrap_or(true), discord::Bar::from_str(settings["discord_bar"].as_str().unwrap_or("full")));
     let banned: HashSet<String> = settings["banned"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
@@ -3447,6 +3491,7 @@ pub fn run() {
     cb!(on_seek, |a, f: f32| a.seek(f));
     cb!(on_set_volume, |a, f: f32| a.set_volume(f));
     cb!(on_set_skip_mode, |a, m: i32| a.set_skip_mode(m));
+    cb!(on_set_lang, |a, i: i32| a.set_lang(i));
     cb!(on_win_drag, |a| {
         log("win-drag", json!({}));
         if let Some(h) = crate::player::hwnd_of(a.ui.window()) {
@@ -3471,7 +3516,6 @@ pub fn run() {
             "min" => w.set_minimized(true),
             "max" => w.set_maximized(!w.is_maximized()),
             "close" => {
-                // same as the old title bar X: to the tray, music keeps playing
                 log("window", json!({ "visible": false, "via": "close" }));
                 let _ = a.ui.hide();
             }
@@ -3578,15 +3622,16 @@ pub fn run() {
     };
     let mut opts: Vec<ThemeOpt> = PRESETS
         .iter()
-        .map(|p| ThemeOpt {
-            name: p.0.into(),
+        .zip(theme_names())
+        .map(|(p, name)| ThemeOpt {
+            name: name.into(),
             a1: theme::color(theme::rgb(p.1[0])),
             a2: theme::color(theme::rgb(p.1[1])),
             a3: theme::color(theme::rgb(p.1[2])),
             cover: false,
         })
         .collect();
-    opts.push(ThemeOpt { name: "Seguir a música".into(), cover: true, ..Default::default() });
+    opts.push(ThemeOpt { name: theme_names()[theme::COVER].clone().into(), cover: true, ..Default::default() });
     app.ui.set_theme_opts(ModelRc::from(Rc::new(VecModel::from(opts))));
     app.set_theme(theme_i);
     if settings["logged"].as_bool() == Some(true) {

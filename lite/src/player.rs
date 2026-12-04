@@ -57,10 +57,8 @@ thread_local! {
     static ENV: RefCell<Option<webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Environment>> = const { RefCell::new(None) };
 }
 
-/// Every WebView2 (player, login, probe) is built on ONE CoreWebView2Environment. wry creates a new
-/// environment per WebView by default; several environment objects on the same profile share one browser
-/// process, and closing a controller of a second environment crashed that browser (msedge.dll access
-/// violation ~2 s after the login window closed), taking the player down with it.
+/// Every WebView2 (player, login, probe) is built on ONE CoreWebView2Environment: with several
+/// environments on the same profile, closing one controller crashes the shared browser (and the player).
 fn with_shared_env(b: WebViewBuilder<'_>) -> WebViewBuilder<'_> {
     match ENV.with(|e| e.borrow().clone()) {
         Some(env) => b.with_environment(env),
@@ -254,6 +252,20 @@ impl Drop for Login {
     }
 }
 
+/// A plain window that is never shown, used as owner of the hidden player (no taskbar entry).
+fn hidden_owner() -> Option<windows::Win32::Foundation::HWND> {
+    use windows::core::w;
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    thread_local!(static OWNER: Cell<isize> = Cell::new(0));
+    let cur = OWNER.with(|o| o.get());
+    if cur != 0 {
+        return Some(windows::Win32::Foundation::HWND(cur as _));
+    }
+    let h = unsafe { CreateWindowExW(WS_EX_TOOLWINDOW, w!("STATIC"), w!("YTune player owner"), WS_POPUP, 0, 0, 0, 0, None, None, None, None) }.ok()?;
+    OWNER.with(|o| o.set(h.0 as isize));
+    Some(h)
+}
+
 pub fn hwnd_of(w: &slint::Window) -> Option<windows::Win32::Foundation::HWND> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     let h = w.window_handle();
@@ -311,6 +323,11 @@ impl Player {
             use windows::Win32::UI::WindowsAndMessaging::*;
             let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) as isize);
+            // owned by a never-shown window: Windows gives owned windows no taskbar button / thumbnail
+            // (winit may rewrite the extended style later, the owner stays)
+            if let Some(o) = hidden_owner() {
+                SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, o.0 as isize);
+            }
             let _ = ShowWindow(hwnd, SW_HIDE);
             let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
         }

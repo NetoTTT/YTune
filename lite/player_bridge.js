@@ -1,5 +1,5 @@
 // Runs inside the hidden player window (music.youtube.com/watch). Exposes window.__ytl.cmd() for
-// Rust and reports state to the UI through Tauri events. Never skips ads on its own (the app's
+// Rust and reports state back through the WebView2 IPC (window.ipc.postMessage). Never skips ads on its own (the app's
 // opt-in auto skip clicks YouTube's own button from Rust, only once YouTube offers it).
 (function () {
   if (window.top !== window) return;
@@ -118,7 +118,7 @@
 
   // Ad detection. Each source is reported separately so a stale one can be told apart: the player's
   // own "ad-showing" class, the player API ad state, and (fallback) YouTube's ad overlay, which only
-  // counts while it is really visible (a hidden leftover overlay used to keep the app in "ad" forever).
+  // counts while it is really visible (a hidden leftover overlay must not keep the app in "ad").
   function visible(el) {
     if (!el) return false;
     if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
@@ -133,9 +133,6 @@
     const ov = visible(document.querySelector('.ytp-ad-player-overlay, .ytp-ad-player-overlay-layout'));
     return { cls, api, ov };
   }
-  // Watchdog: an "ad" whose own video time has not moved for STALE_MS while nothing is paused or
-  // buffering is considered stale and released (ad state dropped so the queue can go on). It never
-  // clicks or skips anything: a real ad keeps advancing and is left alone.
   const STALE_MS = 12000;
   let adWatch = { t: -1, since: 0, ovSince: 0, cSince: 0, released: false, moved: false };
   function adInfo() {

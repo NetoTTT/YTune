@@ -1,4 +1,4 @@
-// Discord Rich Presence, ported from YTune Lite's discord.rs (same client id). Native "Listening" card
+// Discord Rich Presence (same client id as YTune Lite). Native "Listening" card
 // with the cover, start/end timestamps and a "liked" badge. A worker thread owns the IPC connection,
 // reconnects every 15 s while enabled and replays the last presence after a reconnect.
 use crate::log::log;
@@ -88,12 +88,11 @@ fn send(client: &mut DiscordIpcClient, p: &Presence, bar: Bar) -> Result<(), Str
     if !p.playing {
         assets = assets.large_text("\u{23f8} Pausado");
     }
-    // "liked" is an Art Asset of the YTune app in the Discord Developer Portal.
     if p.liked {
-        assets = assets.small_image("liked").small_text("Curtida");
+        assets = assets.small_image("liked").small_text(crate::i18n::tr("Curtida"));
     }
     let details = field(&p.title, "\u{266a}");
-    let state = field(&p.artist, "Artista desconhecido");
+    let state = field(&p.artist, &crate::i18n::tr("Artista desconhecido"));
     let url = format!("https://music.youtube.com/watch?v={}", p.video_id);
     let mut act = activity::Activity::new()
         .activity_type(activity::ActivityType::Listening)
@@ -108,8 +107,9 @@ fn send(client: &mut DiscordIpcClient, p: &Presence, bar: Bar) -> Result<(), Str
         }
         act = act.timestamps(ts);
     }
+    let open = crate::i18n::tr("Abrir no YouTube Music");
     if valid_id(&p.video_id) {
-        act = act.buttons(vec![activity::Button::new("Abrir no YouTube Music", &url)]);
+        act = act.buttons(vec![activity::Button::new(&open, &url)]);
     }
     client.set_activity(act).map_err(|e| format!("{e:?}"))
 }

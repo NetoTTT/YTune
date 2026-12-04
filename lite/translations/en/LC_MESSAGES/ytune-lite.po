@@ -1,0 +1,501 @@
+# YTune Lite: Portuguese (pt-BR) source -> en
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "A seguir"
+msgstr "Up next"
+
+msgid "Abrir minimizado na bandeja"
+msgstr "Open minimized in the tray"
+
+msgid "Aguarde…"
+msgstr "Please wait…"
+
+msgid "Aleatório"
+msgstr "Shuffle"
+
+msgid "Anúncio"
+msgstr "Ad"
+
+msgid "Aparência"
+msgstr "Appearance"
+
+msgid "Artistas"
+msgstr "Artists"
+
+msgid "Assim que o YouTube liberar o Pular (mostra o contador)"
+msgstr "As soon as YouTube allows skipping (shows the countdown)"
+
+msgid "Atalhos globais"
+msgstr "Global shortcuts"
+
+msgid "Atualizações"
+msgstr "Updates"
+
+msgid "Automática, alta ou econômica"
+msgstr "Automatic, high or data saver"
+
+msgid "Automático segue o idioma do Windows"
+msgstr "Automatic follows the Windows language"
+
+msgid "Automático"
+msgstr "Automatic"
+
+msgid "Aviso de pular anúncio"
+msgstr "Skip ad notice"
+
+msgid "Barra de tempo no Discord"
+msgstr "Time bar on Discord"
+
+msgid "Biblioteca"
+msgstr "Library"
+
+msgid "Biblioteca, playlists e curtidas"
+msgstr "Library, playlists and likes"
+
+msgid "Buscar músicas, álbuns, artistas"
+msgstr "Search songs, albums, artists"
+
+msgid "Buscar"
+msgstr "Search"
+
+msgid "Carregando…"
+msgstr "Loading…"
+
+msgid "Cartão no canto da tela com o contador e o botão Pular"
+msgstr "Corner card with the countdown and the Skip button"
+
+msgid "Clipe"
+msgstr "Music video"
+
+msgid "Completa mostra quanto falta"
+msgstr "Full shows the time left"
+
+msgid "Completa"
+msgstr "Full"
+
+msgid "Conectado"
+msgstr "Signed in"
+
+msgid "Configurações"
+msgstr "Settings"
+
+msgid "Conta Google"
+msgstr "Google account"
+
+msgid "Conta"
+msgstr "Account"
+
+msgid "Desligado"
+msgstr "Off"
+
+msgid "Efeito da janela"
+msgstr "Window effect"
+
+msgid "Efeito do flutuante"
+msgstr "Floating player effect"
+
+msgid "Em breve"
+msgstr "Soon"
+
+msgid "Entrar com Google"
+msgstr "Sign in with Google"
+
+msgid "Entrar com o Google - YTune"
+msgstr "Sign in with Google - YTune"
+
+msgid "Entrar com o Google"
+msgstr "Sign in with Google"
+
+msgid "Entrar"
+msgstr "Sign in"
+
+msgid "Entre com o Google para ver suas playlists, músicas curtidas, álbuns, artistas inscritos e o histórico."
+msgstr "Sign in with Google to see your playlists, liked songs, albums, subscribed artists and history."
+
+msgid "Histórico"
+msgstr "History"
+
+msgid "Idioma"
+msgstr "Language"
+
+msgid "Iniciar com o Windows"
+msgstr "Start with Windows"
+
+msgid "Instalando…"
+msgstr "Installing…"
+
+msgid "Instalar e reiniciar"
+msgstr "Install and restart"
+
+msgid "Integrações"
+msgstr "Integrations"
+
+msgid "Início"
+msgstr "Home"
+
+msgid "Janela aberta"
+msgstr "Window open"
+
+msgid "Janela de login aberta"
+msgstr "Sign-in window open"
+
+msgid "Já dá pra pular"
+msgstr "You can skip now"
+
+msgid "Letra"
+msgstr "Lyrics"
+
+msgid "Mesmo volume entre faixas"
+msgstr "Same volume across tracks"
+
+msgid "Mini player da bandeja"
+msgstr "Tray mini player"
+
+msgid "Mix"
+msgstr "Mix"
+
+msgid "Mostrar mais"
+msgstr "Show more"
+
+msgid "Mostrar o que está tocando no seu perfil"
+msgstr "Show what's playing on your profile"
+
+msgid "Música (só áudio) ou clipe oficial, na fila e no rádio"
+msgstr "Song (audio only) or official video, in the queue and radio"
+
+msgid "Música"
+msgstr "Song"
+
+msgid "Músicas curtidas"
+msgstr "Liked songs"
+
+msgid "Músicas"
+msgstr "Songs"
+
+msgid "Nada tocando"
+msgstr "Nothing playing"
+
+msgid "Nenhuma"
+msgstr "None"
+
+msgid "Normalizar volume"
+msgstr "Normalize volume"
+
+msgid "Não pulável · termina em {} s"
+msgstr "Can't skip · ends in {} s"
+
+msgid "Opacidade da janela"
+msgstr "Window opacity"
+
+msgid "Opacidade do flutuante"
+msgstr "Floating player opacity"
+
+msgid "Player sem GPU"
+msgstr "Player without GPU"
+
+msgid "Pode pular em {} s"
+msgstr "Skip in {} s"
+
+msgid "Preferir"
+msgstr "Prefer"
+
+msgid "Procura uma versão nova no GitHub"
+msgstr "Looks for a new version on GitHub"
+
+msgid "Procurando…"
+msgstr "Checking…"
+
+msgid "Procurar atualizações"
+msgstr "Check for updates"
+
+msgid "Pula sozinho em {} s"
+msgstr "Skipping in {} s"
+
+msgid "Pulando…"
+msgstr "Skipping…"
+
+msgid "Pular anúncio automaticamente"
+msgstr "Skip ads automatically"
+
+msgid "Pular anúncio"
+msgstr "Skip ad"
+
+msgid "Pular"
+msgstr "Skip"
+
+msgid "Qualidade de áudio"
+msgstr "Audio quality"
+
+msgid "Reprodução"
+msgstr "Playback"
+
+msgid "Sair"
+msgstr "Sign out"
+
+msgid "Sistema"
+msgstr "System"
+
+msgid "Sobre"
+msgstr "About"
+
+msgid "Sua biblioteca fica na sua conta"
+msgstr "Your library lives in your account"
+
+msgid "Só decorrido"
+msgstr "Elapsed only"
+
+msgid "Tema"
+msgstr "Theme"
+
+msgid "Termine o login na janela do Google"
+msgstr "Finish signing in in the Google window"
+
+msgid "Tocar"
+msgstr "Play"
+
+msgid "Tocar, pausar e trocar de faixa de qualquer lugar"
+msgstr "Play, pause and change tracks from anywhere"
+
+msgid "Transparente"
+msgstr "Transparent"
+
+msgid "Tudo"
+msgstr "All"
+
+msgid "Usa bem menos memória; desligue só se o som falhar"
+msgstr "Uses much less memory; turn off only if audio fails"
+
+msgid "Vale quando o app for reiniciado"
+msgstr "Applies when the app restarts"
+
+msgid "Versão {} (teste)"
+msgstr "Version {} (test)"
+
+msgid "Vidro do Windows atrás do app"
+msgstr "Windows glass behind the app"
+
+msgid "Vídeos"
+msgstr "Videos"
+
+msgid "YTune anúncio"
+msgstr "YTune ad"
+
+msgid "com sua conta Google"
+msgstr "with your Google account"
+
+msgid "Álbuns"
+msgstr "Albums"
+
+msgid "\"Seguir a música\" troca as cores a cada faixa, a partir da capa."
+msgstr "\"Follow the song\" changes the colors with every track, from its cover."
+
+msgid "Resultados"
+msgstr "Results"
+
+msgid "Playlists"
+msgstr "Playlists"
+
+msgid "Episódios e podcasts"
+msgstr "Episodes and podcasts"
+
+msgid "Perfis"
+msgstr "Profiles"
+
+msgid "Melhor resultado"
+msgstr "Top result"
+
+msgid "Entre na sua conta do YouTube Music para curtir."
+msgstr "Sign in to YouTube Music to like songs."
+
+msgid "Entre na sua conta do YouTube Music para marcar como não curti."
+msgstr "Sign in to YouTube Music to dislike songs."
+
+msgid "O YouTube não permitiu curtir agora. Tente de novo."
+msgstr "YouTube didn't allow the like right now. Try again."
+
+msgid "O YouTube não permitiu marcar como não curti agora. Tente de novo."
+msgstr "YouTube didn't allow the dislike right now. Try again."
+
+msgid "Não deu para curtir. Verifique sua conexão."
+msgstr "Couldn't like this. Check your connection."
+
+msgid "Não deu para marcar como não curti. Verifique sua conexão."
+msgstr "Couldn't dislike this. Check your connection."
+
+msgid "ARTISTA"
+msgstr "ARTIST"
+
+msgid "ÁLBUM"
+msgstr "ALBUM"
+
+msgid "PLAYLIST"
+msgstr "PLAYLIST"
+
+msgid "Não deu para carregar mais."
+msgstr "Couldn't load more."
+
+msgid "Erro ao carregar o início: {}"
+msgstr "Error loading home: {}"
+
+msgid "Nada encontrado"
+msgstr "Nothing found"
+
+msgid "Erro na busca: {}"
+msgstr "Search error: {}"
+
+msgid "Não deu para abrir esta página."
+msgstr "Couldn't open this page."
+
+msgid "Nada por aqui."
+msgstr "Nothing here."
+
+msgid "Nada salvo aqui ainda."
+msgstr "Nothing saved here yet."
+
+msgid "Não deu para carregar a biblioteca."
+msgstr "Couldn't load the library."
+
+msgid "Toque uma música para ver a letra."
+msgstr "Play a song to see its lyrics."
+
+msgid "Carregando letra…"
+msgstr "Loading lyrics…"
+
+msgid "Esta música não tem letra no YouTube Music."
+msgstr "This song has no lyrics on YouTube Music."
+
+msgid "Não deu para carregar a letra."
+msgstr "Couldn't load the lyrics."
+
+msgid "Abrindo {}…"
+msgstr "Opening {}…"
+
+msgid "Nada para tocar aqui"
+msgstr "Nothing to play here"
+
+msgid "Não deu para abrir: {}"
+msgstr "Couldn't open: {}"
+
+msgid "Faixa indisponível, pulando…"
+msgstr "Track unavailable, skipping…"
+
+msgid "Não vamos recomendar mais essa música. Pulando…"
+msgstr "We won't recommend this song again. Skipping…"
+
+msgid "Conectado à sua conta."
+msgstr "Signed in to your account."
+
+msgid "Não deu para abrir a janela de login."
+msgstr "Couldn't open the sign-in window."
+
+msgid "Você saiu da conta."
+msgstr "You signed out."
+
+msgid "Não deu para mudar o início com o Windows."
+msgstr "Couldn't change start with Windows."
+
+msgid "Versão {} disponível"
+msgstr "Version {} available"
+
+msgid "Versão {} disponível: {}"
+msgstr "Version {} available: {}"
+
+msgid "Você já está na versão mais recente ({})"
+msgstr "You're on the latest version ({})"
+
+msgid "Não deu para procurar: {}"
+msgstr "Couldn't check: {}"
+
+msgid "Baixando a versão {} e conferindo a assinatura…"
+msgstr "Downloading version {} and checking the signature…"
+
+msgid "Atualização recusada: {}"
+msgstr "Update refused: {}"
+
+msgid "Seguir a música"
+msgstr "Follow the song"
+
+msgid "Noite"
+msgstr "Night"
+
+msgid "Pôr do sol"
+msgstr "Sunset"
+
+msgid "Oceano"
+msgstr "Ocean"
+
+msgid "Lavanda"
+msgstr "Lavender"
+
+msgid "Grafite"
+msgstr "Graphite"
+
+msgid "Curtida"
+msgstr "Liked"
+
+msgid "Artista desconhecido"
+msgstr "Unknown artist"
+
+msgid "Abrir no YouTube Music"
+msgstr "Open in YouTube Music"
+
+msgid "Mostrar YTune"
+msgstr "Show YTune"
+
+msgid "Mini player"
+msgstr "Mini player"
+
+msgid "Pausar"
+msgstr "Pause"
+
+msgid "Próxima"
+msgstr "Next"
+
+msgid "Anterior"
+msgstr "Previous"
+
+msgid "latest.json sem \"version\""
+msgstr "latest.json has no \"version\""
+
+msgid "latest.json sem build para Windows x64"
+msgstr "latest.json has no Windows x64 build"
+
+msgid "URL do instalador ausente ou insegura"
+msgstr "Installer URL missing or unsafe"
+
+msgid "falha ao buscar {}: {}"
+msgstr "failed to fetch {}: {}"
+
+msgid "latest.json inválido: {}"
+msgstr "invalid latest.json: {}"
+
+msgid "base64 inválido: {}"
+msgstr "invalid base64: {}"
+
+msgid "texto inválido"
+msgstr "invalid text"
+
+msgid "chave pública do atualizador não configurada neste build"
+msgstr "updater public key not set in this build"
+
+msgid "atualização sem assinatura"
+msgstr "unsigned update"
+
+msgid "chave pública inválida: {}"
+msgstr "invalid public key: {}"
+
+msgid "assinatura inválida: {}"
+msgstr "invalid signature: {}"
+
+msgid "a assinatura do instalador não confere"
+msgstr "the installer signature doesn't match"
+
+msgid "falha no download: {}"
+msgstr "download failed: {}"
+
+msgid "não foi possível iniciar o instalador: {}"
+msgstr "couldn't start the installer: {}"

@@ -11,6 +11,7 @@
 // The public key is NOT in the source: set YTUNE_UPDATER_PUBKEY at build time (base64 text of the
 // minisign .pub file, exactly what goes into Tauri's "pubkey"). Without it, checking works but
 // installing is refused. Private keys never live in this repo.
+use crate::i18n::{tr, trf};
 use serde_json::Value;
 use std::io::Read;
 use std::path::PathBuf;
@@ -48,21 +49,21 @@ pub fn is_newer(remote: &str, local: &str) -> bool {
 
 /// Parses a latest.json body; Some only when it is newer than `local` and has a Windows build.
 pub fn parse_latest(j: &Value, local: &str) -> Result<Option<Update>, String> {
-    let version = j["version"].as_str().ok_or("latest.json sem \"version\"")?.to_string();
+    let version = j["version"].as_str().ok_or_else(|| tr("latest.json sem \"version\""))?.to_string();
     if !is_newer(&version, local) {
         return Ok(None);
     }
     let p = ["windows-x86_64-nsis", "windows-x86_64"].iter().map(|k| &j["platforms"][*k]).find(|p| p.is_object())
-        .ok_or("latest.json sem build para Windows x64")?;
+        .ok_or_else(|| tr("latest.json sem build para Windows x64"))?;
     let url = p["url"].as_str().filter(|u| u.starts_with("https://") || u.starts_with("http://127.0.0.1"))
-        .ok_or("URL do instalador ausente ou insegura")?.to_string();
+        .ok_or_else(|| tr("URL do instalador ausente ou insegura"))?.to_string();
     let signature = p["signature"].as_str().unwrap_or("").to_string();
     Ok(Some(Update { version, notes: j["notes"].as_str().unwrap_or("").to_string(), url, signature }))
 }
 
 pub fn check(agent: &ureq::Agent, url: &str) -> Result<Option<Update>, String> {
-    let mut r = agent.get(url).call().map_err(|e| format!("falha ao buscar {url}: {e}"))?;
-    let j: Value = r.body_mut().read_json().map_err(|e| format!("latest.json inválido: {e}"))?;
+    let mut r = agent.get(url).call().map_err(|e| trf("falha ao buscar {}: {}", &[url, &e.to_string()]))?;
+    let j: Value = r.body_mut().read_json().map_err(|e| trf("latest.json inválido: {}", &[&e.to_string()]))?;
     parse_latest(&j, VERSION)
 }
 
@@ -73,33 +74,33 @@ fn unwrap_b64(s: &str) -> Result<String, String> {
     if s.starts_with("untrusted comment:") {
         return Ok(s.to_string());
     }
-    let raw = base64::engine::general_purpose::STANDARD.decode(s).map_err(|e| format!("base64 inválido: {e}"))?;
-    String::from_utf8(raw).map_err(|_| "texto inválido".to_string())
+    let raw = base64::engine::general_purpose::STANDARD.decode(s).map_err(|e| trf("base64 inválido: {}", &[&e.to_string()]))?;
+    String::from_utf8(raw).map_err(|_| tr("texto inválido"))
 }
 
 pub fn verify(data: &[u8], signature: &str, pubkey: &str) -> Result<(), String> {
     if pubkey.trim().is_empty() {
-        return Err("chave pública do atualizador não configurada neste build".into());
+        return Err(tr("chave pública do atualizador não configurada neste build"));
     }
     if signature.trim().is_empty() {
-        return Err("atualização sem assinatura".into());
+        return Err(tr("atualização sem assinatura"));
     }
     let pk_txt = unwrap_b64(pubkey).unwrap_or_else(|_| pubkey.trim().to_string());
     let pk = minisign_verify::PublicKey::decode(&pk_txt)
         .or_else(|_| minisign_verify::PublicKey::from_base64(pk_txt.trim()))
-        .map_err(|e| format!("chave pública inválida: {e}"))?;
-    let sig = minisign_verify::Signature::decode(&unwrap_b64(signature)?).map_err(|e| format!("assinatura inválida: {e}"))?;
-    pk.verify(data, &sig, true).map_err(|_| "a assinatura do instalador não confere".to_string())
+        .map_err(|e| trf("chave pública inválida: {}", &[&e.to_string()]))?;
+    let sig = minisign_verify::Signature::decode(&unwrap_b64(signature)?).map_err(|e| trf("assinatura inválida: {}", &[&e.to_string()]))?;
+    pk.verify(data, &sig, true).map_err(|_| tr("a assinatura do instalador não confere"))
 }
 
 /// Downloads and verifies the installer; returns its path in %TEMP%. Nothing runs on failure.
 pub fn download(agent: &ureq::Agent, up: &Update, pubkey: &str) -> Result<PathBuf, String> {
     if pubkey.trim().is_empty() {
-        return Err("chave pública do atualizador não configurada neste build".into());
+        return Err(tr("chave pública do atualizador não configurada neste build"));
     }
-    let mut r = agent.get(&up.url).call().map_err(|e| format!("falha no download: {e}"))?;
+    let mut r = agent.get(&up.url).call().map_err(|e| trf("falha no download: {}", &[&e.to_string()]))?;
     let mut data = Vec::new();
-    r.body_mut().with_config().limit(300 << 20).reader().read_to_end(&mut data).map_err(|e| format!("falha no download: {e}"))?;
+    r.body_mut().with_config().limit(300 << 20).reader().read_to_end(&mut data).map_err(|e| trf("falha no download: {}", &[&e.to_string()]))?;
     verify(&data, &up.signature, pubkey)?;
     let name = up.url.rsplit('/').next().filter(|n| n.ends_with(".exe") || n.ends_with(".msi")).unwrap_or("ytune-lite-setup.exe");
     let path = std::env::temp_dir().join(format!("ytune-lite-update-{}", up.version)).join(name);
@@ -117,7 +118,7 @@ pub fn launch(path: &std::path::Path) -> Result<(), String> {
     } else {
         c.arg("/P");
     }
-    c.spawn().map(|_| ()).map_err(|e| format!("não foi possível iniciar o instalador: {e}"))
+    c.spawn().map(|_| ()).map_err(|e| trf("não foi possível iniciar o instalador: {}", &[&e.to_string()]))
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 // System tray icon (tray-icon/muda on the winit thread). Menu and click events are forwarded to the
 // Slint event loop as `TrayCmd`s by the caller-provided `send`; no polling timer. As in YTune Lite, a
 // left click toggles the mini player (anchored at the icon) and a double click shows the main window.
+use crate::i18n::tr;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
@@ -18,6 +19,9 @@ pub enum TrayCmd {
 pub struct Tray {
     icon: TrayIcon,
     toggle: MenuItem,
+    /// show, mini, next, prev, quit: relabeled on a language change.
+    items: [MenuItem; 5],
+    playing: std::cell::Cell<bool>,
 }
 
 /// Simplified YTune mark (ring + play) in the current theme accents.
@@ -27,12 +31,12 @@ fn make_icon(acc: [u32; 3]) -> Icon {
 
 impl Tray {
     pub fn new(send: impl Fn(TrayCmd) + Send + Sync + Clone + 'static) -> Result<Tray, String> {
-        let show = MenuItem::with_id("show", "Mostrar YTune", true, None);
-        let mini = MenuItem::with_id("mini", "Mini player", true, None);
-        let toggle = MenuItem::with_id("toggle", "Tocar", true, None);
-        let next = MenuItem::with_id("next", "Próxima", true, None);
-        let prev = MenuItem::with_id("prev", "Anterior", true, None);
-        let quit = MenuItem::with_id("quit", "Sair", true, None);
+        let show = MenuItem::with_id("show", tr("Mostrar YTune"), true, None);
+        let mini = MenuItem::with_id("mini", tr("Mini player"), true, None);
+        let toggle = MenuItem::with_id("toggle", tr("Tocar"), true, None);
+        let next = MenuItem::with_id("next", tr("Próxima"), true, None);
+        let prev = MenuItem::with_id("prev", tr("Anterior"), true, None);
+        let quit = MenuItem::with_id("quit", tr("Sair"), true, None);
         let menu = Menu::new();
         menu.append_items(&[&show, &mini, &PredefinedMenuItem::separator(), &toggle, &next, &prev, &PredefinedMenuItem::separator(), &quit])
             .map_err(|e| e.to_string())?;
@@ -66,7 +70,7 @@ impl Tray {
             .with_icon(make_icon(crate::theme::PRESETS[0].1))
             .build()
             .map_err(|e| e.to_string())?;
-        Ok(Tray { icon, toggle })
+        Ok(Tray { icon, toggle, items: [show, mini, next, prev, quit], playing: std::cell::Cell::new(false) })
     }
 
     pub fn set_accents(&self, acc: [u32; 3]) {
@@ -74,7 +78,16 @@ impl Tray {
     }
 
     pub fn set_playing(&self, playing: bool) {
-        self.toggle.set_text(if playing { "Pausar" } else { "Tocar" });
+        self.playing.set(playing);
+        self.toggle.set_text(tr(if playing { "Pausar" } else { "Tocar" }));
+    }
+
+    /// Menu labels again in the current language.
+    pub fn relabel(&self) {
+        for (it, t) in self.items.iter().zip(["Mostrar YTune", "Mini player", "Próxima", "Anterior", "Sair"]) {
+            it.set_text(tr(t));
+        }
+        self.set_playing(self.playing.get());
     }
 
     pub fn set_tooltip(&self, text: &str) {

@@ -1,5 +1,5 @@
-// Blocking InnerTube client (music.youtube.com/youtubei/v1, WEB_REMIX). Anonymous in the MVP, but the
-// request path already carries a cookie jar + SAPISIDHASH so login can be plugged in later.
+// Blocking InnerTube client (music.youtube.com/youtubei/v1, WEB_REMIX). Requests carry the cookie
+// jar + SAPISIDHASH when signed in.
 pub mod parse;
 
 use serde_json::{json, Value};
@@ -26,7 +26,7 @@ pub struct YtCfg {
 pub struct Api {
     agent: ureq::Agent,
     pub cfg: Arc<Mutex<YtCfg>>,
-    /// Google cookies (name -> value). Empty = anonymous. Filled by a future login module.
+    /// Google cookies (name -> value). Empty = anonymous.
     pub cookies: Arc<Mutex<HashMap<String, String>>>,
 }
 
@@ -87,7 +87,7 @@ impl Api {
         let mut client = json!({
             "clientName": "WEB_REMIX",
             "clientVersion": cfg.client_version.clone().unwrap_or_else(|| format!("1.{}.01.00", today())),
-            "hl": cfg.hl.clone().unwrap_or_else(|| "pt".into()),
+            "hl": cfg.hl.clone().unwrap_or_else(|| crate::i18n::current().into()),
             "gl": cfg.gl.clone().unwrap_or_else(|| "BR".into()),
         });
         if let Some(v) = &cfg.visitor_data {
@@ -204,7 +204,7 @@ impl Api {
     fn call_mobile(&self, endpoint: &str, mut body: Value) -> Result<Value, String> {
         let (hl, gl) = {
             let c = self.cfg.lock().unwrap();
-            (c.hl.clone().unwrap_or_else(|| "pt".into()), c.gl.clone().unwrap_or_else(|| "BR".into()))
+            (c.hl.clone().unwrap_or_else(|| crate::i18n::current().into()), c.gl.clone().unwrap_or_else(|| "BR".into()))
         };
         body["context"] = json!({ "client": { "clientName": "ANDROID_MUSIC", "clientVersion": MOBILE_VERSION,
             "androidSdkVersion": 34, "hl": hl, "gl": gl }, "user": {} });

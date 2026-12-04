@@ -1,0 +1,501 @@
+# YTune Lite: Portuguese (pt-BR) source -> it
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: it\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "A seguir"
+msgstr "In coda"
+
+msgid "Abrir minimizado na bandeja"
+msgstr "Apri ridotto nell'area di notifica"
+
+msgid "Aguarde…"
+msgstr "Attendi…"
+
+msgid "Aleatório"
+msgstr "Casuale"
+
+msgid "Anúncio"
+msgstr "Annuncio"
+
+msgid "Aparência"
+msgstr "Aspetto"
+
+msgid "Artistas"
+msgstr "Artisti"
+
+msgid "Assim que o YouTube liberar o Pular (mostra o contador)"
+msgstr "Appena YouTube consente di saltare (mostra il conto alla rovescia)"
+
+msgid "Atalhos globais"
+msgstr "Scorciatoie globali"
+
+msgid "Atualizações"
+msgstr "Aggiornamenti"
+
+msgid "Automática, alta ou econômica"
+msgstr "Automatica, alta o risparmio"
+
+msgid "Automático segue o idioma do Windows"
+msgstr "Automatico segue la lingua di Windows"
+
+msgid "Automático"
+msgstr "Automatico"
+
+msgid "Aviso de pular anúncio"
+msgstr "Avviso salta annuncio"
+
+msgid "Barra de tempo no Discord"
+msgstr "Barra del tempo su Discord"
+
+msgid "Biblioteca"
+msgstr "Raccolta"
+
+msgid "Biblioteca, playlists e curtidas"
+msgstr "Raccolta, playlist e Mi piace"
+
+msgid "Buscar músicas, álbuns, artistas"
+msgstr "Cerca brani, album, artisti"
+
+msgid "Buscar"
+msgstr "Cerca"
+
+msgid "Carregando…"
+msgstr "Caricamento…"
+
+msgid "Cartão no canto da tela com o contador e o botão Pular"
+msgstr "Scheda nell'angolo con conto alla rovescia e Salta"
+
+msgid "Clipe"
+msgstr "Video"
+
+msgid "Completa mostra quanto falta"
+msgstr "Completa mostra il tempo rimanente"
+
+msgid "Completa"
+msgstr "Completa"
+
+msgid "Conectado"
+msgstr "Connesso"
+
+msgid "Configurações"
+msgstr "Impostazioni"
+
+msgid "Conta Google"
+msgstr "Account Google"
+
+msgid "Conta"
+msgstr "Account"
+
+msgid "Desligado"
+msgstr "Disattivato"
+
+msgid "Efeito da janela"
+msgstr "Effetto finestra"
+
+msgid "Efeito do flutuante"
+msgstr "Effetto del player flottante"
+
+msgid "Em breve"
+msgstr "Presto"
+
+msgid "Entrar com Google"
+msgstr "Accedi con Google"
+
+msgid "Entrar com o Google - YTune"
+msgstr "Accedi con Google - YTune"
+
+msgid "Entrar com o Google"
+msgstr "Accedi con Google"
+
+msgid "Entrar"
+msgstr "Accedi"
+
+msgid "Entre com o Google para ver suas playlists, músicas curtidas, álbuns, artistas inscritos e o histórico."
+msgstr "Accedi con Google per vedere le tue playlist, i brani piaciuti, gli album, gli artisti seguiti e la cronologia."
+
+msgid "Histórico"
+msgstr "Cronologia"
+
+msgid "Idioma"
+msgstr "Lingua"
+
+msgid "Iniciar com o Windows"
+msgstr "Avvia con Windows"
+
+msgid "Instalando…"
+msgstr "Installazione…"
+
+msgid "Instalar e reiniciar"
+msgstr "Installa e riavvia"
+
+msgid "Integrações"
+msgstr "Integrazioni"
+
+msgid "Início"
+msgstr "Home"
+
+msgid "Janela aberta"
+msgstr "Finestra aperta"
+
+msgid "Janela de login aberta"
+msgstr "Finestra di accesso aperta"
+
+msgid "Já dá pra pular"
+msgstr "Ora puoi saltare"
+
+msgid "Letra"
+msgstr "Testo"
+
+msgid "Mesmo volume entre faixas"
+msgstr "Stesso volume tra i brani"
+
+msgid "Mini player da bandeja"
+msgstr "Mini player dell'area di notifica"
+
+msgid "Mix"
+msgstr "Mix"
+
+msgid "Mostrar mais"
+msgstr "Mostra altro"
+
+msgid "Mostrar o que está tocando no seu perfil"
+msgstr "Mostra cosa ascolti sul tuo profilo"
+
+msgid "Música (só áudio) ou clipe oficial, na fila e no rádio"
+msgstr "Brano (solo audio) o video ufficiale, in coda e nella radio"
+
+msgid "Música"
+msgstr "Brano"
+
+msgid "Músicas curtidas"
+msgstr "Brani piaciuti"
+
+msgid "Músicas"
+msgstr "Brani"
+
+msgid "Nada tocando"
+msgstr "Niente in riproduzione"
+
+msgid "Nenhuma"
+msgstr "Nessuna"
+
+msgid "Normalizar volume"
+msgstr "Normalizza volume"
+
+msgid "Não pulável · termina em {} s"
+msgstr "Non saltabile · finisce tra {} s"
+
+msgid "Opacidade da janela"
+msgstr "Opacità della finestra"
+
+msgid "Opacidade do flutuante"
+msgstr "Opacità del player flottante"
+
+msgid "Player sem GPU"
+msgstr "Player senza GPU"
+
+msgid "Pode pular em {} s"
+msgstr "Salta tra {} s"
+
+msgid "Preferir"
+msgstr "Preferisci"
+
+msgid "Procura uma versão nova no GitHub"
+msgstr "Cerca una nuova versione su GitHub"
+
+msgid "Procurando…"
+msgstr "Ricerca…"
+
+msgid "Procurar atualizações"
+msgstr "Cerca aggiornamenti"
+
+msgid "Pula sozinho em {} s"
+msgstr "Salta da solo tra {} s"
+
+msgid "Pulando…"
+msgstr "Salto in corso…"
+
+msgid "Pular anúncio automaticamente"
+msgstr "Salta gli annunci automaticamente"
+
+msgid "Pular anúncio"
+msgstr "Salta annuncio"
+
+msgid "Pular"
+msgstr "Salta"
+
+msgid "Qualidade de áudio"
+msgstr "Qualità audio"
+
+msgid "Reprodução"
+msgstr "Riproduzione"
+
+msgid "Sair"
+msgstr "Esci"
+
+msgid "Sistema"
+msgstr "Sistema"
+
+msgid "Sobre"
+msgstr "Info"
+
+msgid "Sua biblioteca fica na sua conta"
+msgstr "La tua raccolta è nel tuo account"
+
+msgid "Só decorrido"
+msgstr "Solo trascorso"
+
+msgid "Tema"
+msgstr "Tema"
+
+msgid "Termine o login na janela do Google"
+msgstr "Completa l'accesso nella finestra di Google"
+
+msgid "Tocar"
+msgstr "Riproduci"
+
+msgid "Tocar, pausar e trocar de faixa de qualquer lugar"
+msgstr "Riproduci, metti in pausa e cambia brano ovunque"
+
+msgid "Transparente"
+msgstr "Trasparente"
+
+msgid "Tudo"
+msgstr "Tutto"
+
+msgid "Usa bem menos memória; desligue só se o som falhar"
+msgstr "Usa molta meno memoria; disattiva solo se l'audio non va"
+
+msgid "Vale quando o app for reiniciado"
+msgstr "Vale al riavvio dell'app"
+
+msgid "Versão {} (teste)"
+msgstr "Versione {} (test)"
+
+msgid "Vidro do Windows atrás do app"
+msgstr "Vetro di Windows dietro l'app"
+
+msgid "Vídeos"
+msgstr "Video"
+
+msgid "YTune anúncio"
+msgstr "YTune annuncio"
+
+msgid "com sua conta Google"
+msgstr "con il tuo account Google"
+
+msgid "Álbuns"
+msgstr "Album"
+
+msgid "\"Seguir a música\" troca as cores a cada faixa, a partir da capa."
+msgstr "\"Segui il brano\" cambia i colori a ogni brano, in base alla copertina."
+
+msgid "Resultados"
+msgstr "Risultati"
+
+msgid "Playlists"
+msgstr "Playlist"
+
+msgid "Episódios e podcasts"
+msgstr "Episodi e podcast"
+
+msgid "Perfis"
+msgstr "Profili"
+
+msgid "Melhor resultado"
+msgstr "Risultato migliore"
+
+msgid "Entre na sua conta do YouTube Music para curtir."
+msgstr "Accedi a YouTube Music per mettere Mi piace."
+
+msgid "Entre na sua conta do YouTube Music para marcar como não curti."
+msgstr "Accedi a YouTube Music per mettere Non mi piace."
+
+msgid "O YouTube não permitiu curtir agora. Tente de novo."
+msgstr "YouTube non ha consentito il Mi piace ora. Riprova."
+
+msgid "O YouTube não permitiu marcar como não curti agora. Tente de novo."
+msgstr "YouTube non ha consentito il Non mi piace ora. Riprova."
+
+msgid "Não deu para curtir. Verifique sua conexão."
+msgstr "Impossibile mettere Mi piace. Controlla la connessione."
+
+msgid "Não deu para marcar como não curti. Verifique sua conexão."
+msgstr "Impossibile mettere Non mi piace. Controlla la connessione."
+
+msgid "ARTISTA"
+msgstr "ARTISTA"
+
+msgid "ÁLBUM"
+msgstr "ALBUM"
+
+msgid "PLAYLIST"
+msgstr "PLAYLIST"
+
+msgid "Não deu para carregar mais."
+msgstr "Impossibile caricare altro."
+
+msgid "Erro ao carregar o início: {}"
+msgstr "Errore nel caricare la home: {}"
+
+msgid "Nada encontrado"
+msgstr "Nessun risultato"
+
+msgid "Erro na busca: {}"
+msgstr "Errore di ricerca: {}"
+
+msgid "Não deu para abrir esta página."
+msgstr "Impossibile aprire questa pagina."
+
+msgid "Nada por aqui."
+msgstr "Niente qui."
+
+msgid "Nada salvo aqui ainda."
+msgstr "Ancora niente di salvato qui."
+
+msgid "Não deu para carregar a biblioteca."
+msgstr "Impossibile caricare la raccolta."
+
+msgid "Toque uma música para ver a letra."
+msgstr "Riproduci un brano per vederne il testo."
+
+msgid "Carregando letra…"
+msgstr "Caricamento testo…"
+
+msgid "Esta música não tem letra no YouTube Music."
+msgstr "Questo brano non ha testo su YouTube Music."
+
+msgid "Não deu para carregar a letra."
+msgstr "Impossibile caricare il testo."
+
+msgid "Abrindo {}…"
+msgstr "Apertura di {}…"
+
+msgid "Nada para tocar aqui"
+msgstr "Niente da riprodurre qui"
+
+msgid "Não deu para abrir: {}"
+msgstr "Impossibile aprire: {}"
+
+msgid "Faixa indisponível, pulando…"
+msgstr "Brano non disponibile, salto…"
+
+msgid "Não vamos recomendar mais essa música. Pulando…"
+msgstr "Non consiglieremo più questo brano. Salto…"
+
+msgid "Conectado à sua conta."
+msgstr "Accesso effettuato."
+
+msgid "Não deu para abrir a janela de login."
+msgstr "Impossibile aprire la finestra di accesso."
+
+msgid "Você saiu da conta."
+msgstr "Sei uscito dall'account."
+
+msgid "Não deu para mudar o início com o Windows."
+msgstr "Impossibile modificare l'avvio con Windows."
+
+msgid "Versão {} disponível"
+msgstr "Versione {} disponibile"
+
+msgid "Versão {} disponível: {}"
+msgstr "Versione {} disponibile: {}"
+
+msgid "Você já está na versão mais recente ({})"
+msgstr "Hai già l'ultima versione ({})"
+
+msgid "Não deu para procurar: {}"
+msgstr "Impossibile cercare: {}"
+
+msgid "Baixando a versão {} e conferindo a assinatura…"
+msgstr "Download della versione {} e verifica della firma…"
+
+msgid "Atualização recusada: {}"
+msgstr "Aggiornamento rifiutato: {}"
+
+msgid "Seguir a música"
+msgstr "Segui il brano"
+
+msgid "Noite"
+msgstr "Notte"
+
+msgid "Pôr do sol"
+msgstr "Tramonto"
+
+msgid "Oceano"
+msgstr "Oceano"
+
+msgid "Lavanda"
+msgstr "Lavanda"
+
+msgid "Grafite"
+msgstr "Grafite"
+
+msgid "Curtida"
+msgstr "Piace"
+
+msgid "Artista desconhecido"
+msgstr "Artista sconosciuto"
+
+msgid "Abrir no YouTube Music"
+msgstr "Apri in YouTube Music"
+
+msgid "Mostrar YTune"
+msgstr "Mostra YTune"
+
+msgid "Mini player"
+msgstr "Mini player"
+
+msgid "Pausar"
+msgstr "Pausa"
+
+msgid "Próxima"
+msgstr "Successivo"
+
+msgid "Anterior"
+msgstr "Precedente"
+
+msgid "latest.json sem \"version\""
+msgstr "latest.json senza \"version\""
+
+msgid "latest.json sem build para Windows x64"
+msgstr "latest.json senza build per Windows x64"
+
+msgid "URL do instalador ausente ou insegura"
+msgstr "URL del programma di installazione assente o non sicuro"
+
+msgid "falha ao buscar {}: {}"
+msgstr "impossibile scaricare {}: {}"
+
+msgid "latest.json inválido: {}"
+msgstr "latest.json non valido: {}"
+
+msgid "base64 inválido: {}"
+msgstr "base64 non valido: {}"
+
+msgid "texto inválido"
+msgstr "testo non valido"
+
+msgid "chave pública do atualizador não configurada neste build"
+msgstr "chiave pubblica dell'aggiornamento non impostata in questa build"
+
+msgid "atualização sem assinatura"
+msgstr "aggiornamento senza firma"
+
+msgid "chave pública inválida: {}"
+msgstr "chiave pubblica non valida: {}"
+
+msgid "assinatura inválida: {}"
+msgstr "firma non valida: {}"
+
+msgid "a assinatura do instalador não confere"
+msgstr "la firma del programma di installazione non corrisponde"
+
+msgid "falha no download: {}"
+msgstr "download non riuscito: {}"
+
+msgid "não foi possível iniciar o instalador: {}"
+msgstr "impossibile avviare il programma di installazione: {}"
