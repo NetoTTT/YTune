@@ -27,6 +27,7 @@ export component MiniPlayer inherits Window {
     in property <bool> can-skip;  // YouTube offers "skip ad" right now
     in property <float> volume: 1.0;
     callback set-volume(float);
+    callback seek(float);        // 0..1 of the track
     property <bool> vol-open;     // compact volume: an icon that opens a slider over the title
     callback act(string);       // prev | toggle | next | like | dislike | open | close | skip
     callback drag();            // press on cover/text: move the window
@@ -82,12 +83,17 @@ export component MiniPlayer inherits Window {
                 font-size: mode == 0 ? 12px : 13px; overflow: elide; horizontal-alignment: mode == 2 ? center : left; }
         }
     }
-    // progress
-    Rectangle {
-        x: root.tx; y: root.ty + (mode == 2 ? 56px : (mode == 0 ? 44px : 48px)); width: root.tw; height: mode == 0 ? 4px : 6px;
-        border-radius: self.height / 2; background: Theme.paper2; clip: true;
-        Rectangle { x: 0; width: parent.width * (root.ad ? 1 : clamp(root.progress, 0, 1)); border-radius: parent.height / 2;
-            background: root.ad ? #e8b86b : Theme.ink; }
+    // progress: click or drag to seek (an ad shows a full amber bar instead, not seekable)
+    property <length> bar-y: root.ty + (mode == 2 ? 56px : (mode == 0 ? 44px : 48px));
+    property <length> bar-h: mode == 0 ? 4px : 6px;
+    if root.ad: Rectangle {
+        x: root.tx; y: root.bar-y; width: root.tw; height: root.bar-h;
+        border-radius: self.height / 2; background: #e8b86b;
+    }
+    if !root.ad: Bar {
+        x: root.tx; y: root.bar-y + root.bar-h / 2 - self.height / 2; width: root.tw; thickness: root.bar-h;
+        value: root.progress; enabled: root.has-track;
+        commit(f) => { root.seek(f); }
     }
     // controls
     HorizontalLayout {

@@ -32,6 +32,12 @@ impl App {
                     }
                 });
                 let w = Rc::downgrade(self);
+                m.win.on_seek(move |f| {
+                    if let Some(a) = w.upgrade() {
+                        a.seek(f);
+                    }
+                });
+                let w = Rc::downgrade(self);
                 m.win.on_drag(move || {
                     if let Some(a) = w.upgrade() {
                         if let Some(m) = a.mini.borrow().as_ref() {
