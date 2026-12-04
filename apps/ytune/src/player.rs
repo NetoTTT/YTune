@@ -79,9 +79,7 @@ pub fn reset_env() {
     ENV.with(|e| *e.borrow_mut() = None);
 }
 
-pub fn is_logged(c: &HashMap<String, String>) -> bool {
-    c.contains_key("SAPISID") || c.contains_key("__Secure-3PAPISID")
-}
+pub use ytune_core::player::is_logged;
 
 /// Async cookie read (CookieManager.GetCookies); `done` runs later on the UI thread.
 pub fn get_cookies(wv: &WebView, done: impl FnOnce(Result<HashMap<String, String>, String>) + 'static) {
@@ -505,4 +503,32 @@ unsafe fn tune_webview(wv: &WebView) {
     }));
     let mut tok = Default::default();
     let _ = core.add_WebResourceRequested(&handler, &mut tok);
+}
+
+/// The WebView2 player behind the app-wide player interface.
+impl ytune_core::player::PlayerBackend for Player {
+    fn load(&self, id: &str) {
+        Player::load(self, id)
+    }
+    fn cmd(&self, c: &str) {
+        Player::cmd(self, c)
+    }
+    fn eval(&self, js: &str) {
+        Player::eval(self, js)
+    }
+    fn reload(&self, id: &str) {
+        Player::reload(self, id)
+    }
+    fn set_ad(&self, ad: bool) {
+        Player::set_ad(self, ad)
+    }
+    fn skip_ad(&self) {
+        Player::skip_ad(self)
+    }
+    fn cookies(&self, done: Box<dyn FnOnce(Result<ytune_core::player::Cookies, String>)>) {
+        Player::cookies(self, done)
+    }
+    fn delete_cookies(&self) -> Result<(), String> {
+        Player::delete_cookies(self)
+    }
 }

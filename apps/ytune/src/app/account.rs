@@ -224,7 +224,7 @@ impl App {
             return;
         }
         if let Some(p) = self.player.borrow().as_ref() {
-            p.cookies(|r| {
+            p.cookies(Box::new(|r| {
                 if let Ok(c) = r {
                     with_app(|a| {
                         if pl::is_logged(&c) {
@@ -232,7 +232,7 @@ impl App {
                         }
                     })
                 }
-            });
+            }));
         }
     }
 }

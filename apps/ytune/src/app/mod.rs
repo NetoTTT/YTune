@@ -7,6 +7,7 @@ use crate::hotkeys as hk;
 use crate::innertube::Api;
 use crate::log::{arg, log};
 use crate::player::{self as pl, Login, Player, Probe};
+use ytune_core::player::PlayerBackend;
 use crate::theme::{self, PRESETS};
 use crate::mini::Mini;
 use crate::i18n::{tr, trf};
@@ -418,7 +419,7 @@ pub struct App {
     pub ui: AppWindow,
     api: Api,
     covers: Covers,
-    player: RefCell<Option<Rc<Player>>>,
+    player: RefCell<Option<Rc<dyn PlayerBackend>>>,
     tray: RefCell<Option<Tray>>,
     home: Page,
     search: Page,

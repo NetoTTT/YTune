@@ -1,0 +1,29 @@
+// The hidden official YouTube Music player, as the app sees it. Each platform implements it with its own
+// web view (WebView2 on Windows; WebKitGTK on Linux next) running player_bridge.js on the watch page.
+// Ads are never blocked: `skip_ad` only presses YouTube's own Skip button once it is offered.
+use std::collections::HashMap;
+
+pub type Cookies = HashMap<String, String>;
+
+pub trait PlayerBackend {
+    /// Plays a video id in the official player.
+    fn load(&self, id: &str);
+    /// Bridge command, e.g. `{op:'pauseVideo'}` (queued by the bridge until the player exists).
+    fn cmd(&self, c: &str);
+    /// Runs script in the page (queued until the page exists).
+    fn eval(&self, js: &str);
+    /// Reloads the watch page (after login/logout, so the player picks up the new session).
+    fn reload(&self, id: &str);
+    /// An ad is on screen: the platform may show/place the player differently.
+    fn set_ad(&self, ad: bool);
+    /// User-initiated skip: presses YouTube's own Skip button once, only if it is shown and enabled.
+    fn skip_ad(&self);
+    /// music.youtube.com cookies of the player's profile (async; `done` runs later on the UI thread).
+    fn cookies(&self, done: Box<dyn FnOnce(Result<Cookies, String>)>);
+    fn delete_cookies(&self) -> Result<(), String>;
+}
+
+/// Signed in when the Google session cookies are present.
+pub fn is_logged(c: &Cookies) -> bool {
+    c.contains_key("SAPISID") || c.contains_key("__Secure-3PAPISID")
+}
