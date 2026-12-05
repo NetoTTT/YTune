@@ -565,3 +565,30 @@ msgstr "Déjà le raccourci de \"{}\""
 
 msgid "{} já é usado por outro programa ou pelo Windows"
 msgstr "{} est déjà utilisé par un autre programme ou par Windows"
+
+msgid "Iniciar com o sistema"
+msgstr "Lancer au démarrage du système"
+
+msgid "Funcionam em qualquer lugar do sistema, até com o app na bandeja"
+msgstr "Ils fonctionnent partout dans le système, même avec l'app dans la zone de notification"
+
+msgid "Indisponíveis no Wayland: entre numa sessão X11 para usá-los"
+msgstr "Indisponibles sous Wayland : ouvrez une session X11 pour les utiliser"
+
+msgid "Automático segue o idioma do sistema"
+msgstr "Automatique suit la langue du système"
+
+msgid "Não deu para mudar o início com o sistema."
+msgstr "Impossible de modifier le lancement au démarrage."
+
+msgid "{} já é um atalho da área de trabalho"
+msgstr "{} est déjà un raccourci du bureau"
+
+msgid "{} já é usado por outro programa"
+msgstr "{} est déjà utilisé par un autre programme"
+
+msgid "Abrir página de download"
+msgstr "Ouvrir la page de téléchargement"
+
+msgid "Não deu para abrir o navegador"
+msgstr "Impossible d'ouvrir le navigateur"

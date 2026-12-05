@@ -1,5 +1,6 @@
 // Shared data types and the Theme palette (set from Rust, src/theme.rs).
 import "../assets/YTuneBrush.otf";
+import "../assets/fonts/ytune-icons.ttf";
 
 export struct Item { title: string, subtitle: string, duration: string, thumb: string, img: image, kind: string, playing: bool }
 
@@ -31,4 +32,6 @@ export global Theme {
     out property <color> pline: ink.with-alpha(0.16);
     out property <brush> grad: a1;            // alias of a1 (accents are flat)
     out property <string> brush: "YTune Brush";
+    // icon glyphs: Segoe Fluent Icons on Windows, the bundled look-alike (same codepoints) elsewhere
+    out property <string> icons: Platform.os == OperatingSystemType.windows ? "Segoe Fluent Icons" : "YTune Icons";
 }

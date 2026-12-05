@@ -565,3 +565,30 @@ msgstr "Ya es el atajo de \"{}\""
 
 msgid "{} já é usado por outro programa ou pelo Windows"
 msgstr "{} ya lo usa otro programa o Windows"
+
+msgid "Iniciar com o sistema"
+msgstr "Iniciar con el sistema"
+
+msgid "Funcionam em qualquer lugar do sistema, até com o app na bandeja"
+msgstr "Funcionan en cualquier parte del sistema, incluso con la app en la bandeja"
+
+msgid "Indisponíveis no Wayland: entre numa sessão X11 para usá-los"
+msgstr "No disponibles en Wayland: inicia una sesión X11 para usarlos"
+
+msgid "Automático segue o idioma do sistema"
+msgstr "Automático sigue el idioma del sistema"
+
+msgid "Não deu para mudar o início com o sistema."
+msgstr "No se pudo cambiar el inicio con el sistema."
+
+msgid "{} já é um atalho da área de trabalho"
+msgstr "{} ya es un atajo del escritorio"
+
+msgid "{} já é usado por outro programa"
+msgstr "{} ya lo usa otro programa"
+
+msgid "Abrir página de download"
+msgstr "Abrir página de descarga"
+
+msgid "Não deu para abrir o navegador"
+msgstr "No se pudo abrir el navegador"

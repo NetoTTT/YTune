@@ -67,6 +67,19 @@ impl App {
         }
     }
 
+    /// Linux: no installer; the download page opens in the browser and the update stays offered.
+    #[cfg(not(windows))]
+    pub fn update_install(&self) {
+        let Some(url) = PENDING_UPDATE.with(|p| p.borrow().as_ref().map(|u| u.url.clone())) else { return };
+        let ok = std::process::Command::new("xdg-open").arg(&url).stdin(std::process::Stdio::null()).spawn()
+            .map(|mut c| std::thread::spawn(move || c.wait())).is_ok();
+        log("update-open", json!({ "url": url, "ok": ok }));
+        if !ok {
+            self.toast(&tr("Não deu para abrir o navegador"));
+        }
+    }
+
+    #[cfg(windows)]
     pub fn update_install(&self) {
         let Some(u) = PENDING_UPDATE.with(|p| p.borrow_mut().take()) else { return };
         self.ui.set_upd_state(4);

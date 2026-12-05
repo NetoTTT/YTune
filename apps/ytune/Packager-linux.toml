@@ -1,0 +1,28 @@
+# Linux packages (cargo-packager 0.11): a .deb and an AppImage. Build the release binary first, then,
+# in apps/ytune/:
+#   cargo packager --release -c Packager-linux.toml
+# Output: <repo>/target/packages/ (CARGO_TARGET_DIR moves both the binary and this folder: then pass
+# --binaries-dir <target>/release --out-dir <target>/packages). See LINUX.md.
+# Not published anywhere yet; the updater only points Linux users at the release page.
+name = "ytune-lite"
+product-name = "YTune"
+version = "0.1.5"
+identifier = "io.github.netottt.ytune-lite"
+publisher = "netottt"
+description = "Player leve do YouTube Music"
+homepage = "https://github.com/NetoTTT/YTune"
+formats = ["deb", "appimage"]
+out-dir = "../../target/packages"
+binaries-dir = "../../target/release"
+icons = ["assets/icon-32.png", "assets/icon-128.png", "assets/icon-256.png"]
+category = "Music"
+
+[[binaries]]
+path = "ytune-lite"
+main = true
+
+[deb]
+# runtime libraries: WebKitGTK (player), D-Bus (tray, MPRIS) and the GStreamer audio pipeline
+depends = ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libdbus-1-3", "gstreamer1.0-plugins-good", "gstreamer1.0-plugins-bad", "gstreamer1.0-libav"]
+section = "sound"
+priority = "optional"

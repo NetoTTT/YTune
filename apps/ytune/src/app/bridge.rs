@@ -237,6 +237,8 @@ impl App {
             }
         }
         if self.toast.borrow().is_none() {
+            #[cfg(not(windows))]
+            crate::player::NEXT_WINDOW.store(2, std::sync::atomic::Ordering::Relaxed);
             match crate::SkipToast::new() {
                 Ok(t) => {
                     let w = Rc::downgrade(self);
@@ -262,6 +264,12 @@ impl App {
                     let (x, y) = (wx + ww - pw - 16, wy + wh - ph - 16);
                     t.window().set_position(slint::PhysicalPosition::new(x, y));
                     if t.show().is_ok() {
+                        #[cfg(not(windows))]
+                        {
+                            let weak = t.as_weak();
+                            crate::player::popup_hints_soon(false, move || weak.upgrade().and_then(|w| crate::player::xid_of(w.window())));
+                        }
+                        #[cfg(windows)]
                         if let Some(h) = crate::player::hwnd_of(t.window()) {
                             unsafe {
                                 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -314,6 +322,7 @@ impl App {
     pub(super) fn toast_hide(self: &Rc<Self>) {
         self.toast_hidden.set(true);
         self.toast_watch.stop();
+        #[cfg(windows)]
         if let Some(t) = self.toast.borrow().as_ref() {
             if let Some(h) = crate::player::hwnd_of(t.window()) {
                 unsafe {

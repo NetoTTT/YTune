@@ -1,0 +1,62 @@
+# YTune on Linux
+
+The Linux build uses WebKitGTK for the official YouTube Music player (same `player_bridge.js` as the
+WebView2 build), GTK only for that hidden web view, X11 for focus, pointer and global shortcuts, D-Bus
+for the tray (StatusNotifierItem) and the media controls (MPRIS).
+
+## Build
+
+Packages (Debian, Ubuntu, Mint):
+
+    sudo apt install build-essential libwebkit2gtk-4.1-dev libgtk-3-dev \
+        gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
+
+Then, from the repository root:
+
+    cargo build --release -p ytune-lite
+
+The binary is `target/release/ytune-lite`. Data (settings, WebKit profile, cover cache) lives in
+`$XDG_DATA_HOME/io.github.netottt.ytune-lite`.
+
+## Packages (not published)
+
+[cargo-packager](https://github.com/crabnebula-dev/cargo-packager) 0.11 builds a `.deb` and an
+AppImage from `Packager-linux.toml`:
+
+    cargo install cargo-packager --version 0.11.8 --locked
+    cargo build --release -p ytune-lite
+    cd apps/ytune
+    cargo packager --release -c Packager-linux.toml            # both formats
+    cargo packager --release -c Packager-linux.toml -f deb     # only the .deb
+
+Output goes to `target/packages/`. `binaries-dir` and `out-dir` in the config are relative to
+`apps/ytune`; with a custom `CARGO_TARGET_DIR`, point them at that folder in a copy of the file (the
+command-line flags do not override them). The `.deb` installs `/usr/bin/ytune-lite`, a desktop entry
+and the icons, and depends on WebKitGTK 4.1 and the GStreamer plugins YouTube's audio needs. cargo-packager
+names the Debian package after `product-name` (`y-tune`).
+
+The AppImage format downloads linuxdeploy and bundles WebKitGTK; it has not been tried yet.
+
+## Differences from Windows
+
+- **Title bar**: the desktop's own window decorations; Mica/Acrylic/Tabbed effects are Windows-only and
+  their settings rows are hidden. "Player sem GPU" is hidden too (WebKitGTK has no safe equivalent:
+  turning hardware acceleration off alone kills its web process).
+- **Global shortcuts**: X11 key grabs. Defaults are Ctrl+Alt+Space / PgDn / PgUp / K, because desktops
+  use Ctrl+Alt+arrows for workspaces and Ctrl+Alt+L to lock the screen. A combination is refused when
+  another program holds the grab or when the desktop binds it (Cinnamon, GNOME and MATE through
+  gsettings, KDE through `kglobalshortcutsrc`). In a Wayland session they are off, with a hint in
+  Settings.
+- **Start with the system**: `$XDG_CONFIG_HOME/autostart/io.github.netottt.ytune-lite.desktop`, started
+  with `--minimized` (an AppImage entry points at the AppImage file).
+- **Copy link**: GTK clipboard.
+- **Updates**: the app checks the same `latest.json` and, when a newer version exists, offers to open
+  the release page in the browser. There is no self-install on Linux.
+
+## Known limitations
+
+- WebKitGTK publishes its own MPRIS player for the hidden page
+  (`org.mpris.MediaPlayer2.org.webkit.app-….Sandboxed.instance-N`) next to YTune's
+  (`org.mpris.MediaPlayer2.ytune`). WebKitGTK has no public switch for it; turning the page's
+  MediaSession feature off does not remove it. Sound applets may list two players.
+- Wayland: no global shortcuts; window placement of the floating player depends on the compositor.

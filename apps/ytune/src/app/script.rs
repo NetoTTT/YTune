@@ -137,12 +137,16 @@ pub(super) fn run_script(app: Rc<App>, steps: Rc<Vec<String>>, i: usize) {
         "hotkey" => app.hotkey(a.trim()),
         // hkedit:row  hkkey:K,ctrl,alt,shift (K: a letter, "space", "right", "left", "esc", "f5")
         "hkedit" => app.hk_edit(num(0) as i32),
+        "hkreset" => app.hk_reset(),
+        "copylink" => app.copy_link(-2, 0, 0),
         "hkkey" => {
             let k = a.split(',').next().unwrap_or("").trim();
             let t = match k {
                 "space" => " ".to_string(),
                 "right" => "\u{F703}".into(),
                 "left" => "\u{F702}".into(),
+                "pgup" => "\u{F72C}".into(),
+                "pgdn" => "\u{F72D}".into(),
                 "esc" => "\u{1b}".into(),
                 f if f.starts_with('f') && f.len() > 1 => char::from_u32(0xF703 + f[1..].parse::<u32>().unwrap_or(1)).map(String::from).unwrap_or_default(),
                 x => x.to_string(),

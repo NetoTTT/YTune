@@ -47,3 +47,4 @@ apps/ytune/tools/results/
 
 # Cargo workspace build output (root)
 /target/
+/docs/

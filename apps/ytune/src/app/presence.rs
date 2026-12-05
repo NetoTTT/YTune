@@ -30,6 +30,8 @@ impl App {
             return;
         }
         self.st.borrow_mut().presence = Some(p.clone());
+        #[cfg(not(windows))]
+        mpris::update(&p);
         self.discord.update(p);
     }
 

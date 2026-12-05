@@ -8,8 +8,11 @@ use slint::{ComponentHandle, Timer, TimerMode};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::time::Duration;
+#[cfg(windows)]
 use windows::Win32::Foundation::POINT;
+#[cfg(windows)]
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+#[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub const W: f32 = 320.0;
@@ -43,6 +46,7 @@ fn load_size(dir: &std::path::Path) -> Option<(i32, i32)> {
 }
 
 /// Work area (physical) of the monitor that contains the point (or the primary one).
+#[cfg(windows)]
 pub fn work_area(x: i32, y: i32) -> (i32, i32, i32, i32) {
     unsafe {
         let m = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTOPRIMARY);
@@ -54,6 +58,30 @@ pub fn work_area(x: i32, y: i32) -> (i32, i32, i32, i32) {
             (0, 0, 1920, 1040)
         }
     }
+}
+
+/// Work area (physical) of the monitor that contains the point (or the primary one), through GDK.
+#[cfg(not(windows))]
+pub fn work_area(x: i32, y: i32) -> (i32, i32, i32, i32) {
+    use gtk::prelude::MonitorExt;
+    let d = gtk::is_initialized_main_thread().then(gtk::gdk::Display::default).flatten();
+    let m = d.as_ref().and_then(|d| {
+        let k = d.monitor(0).map(|m| m.scale_factor()).unwrap_or(1).max(1);
+        d.monitor_at_point(x / k, y / k).or_else(|| d.primary_monitor())
+    });
+    match m {
+        Some(m) => {
+            let (r, k) = (m.workarea(), m.scale_factor().max(1));
+            (r.x() * k, r.y() * k, r.width() * k, r.height() * k)
+        }
+        None => (0, 0, 1920, 1040),
+    }
+}
+
+/// Cursor position (physical) on the root window, through X11.
+#[cfg(not(windows))]
+fn cursor_pos() -> (i32, i32) {
+    crate::x11::pointer().map(|(x, y, _)| (x, y)).unwrap_or((0, 0))
 }
 
 /// Top-left for a popup of physical size (w, h): the saved spot (clamped to its monitor), or just
@@ -82,6 +110,8 @@ fn place(dir: &std::path::Path, anchor: Option<(i32, i32)>, w: i32, h: i32) -> (
 
 impl Mini {
     pub fn open(dir: &std::path::Path, anchor: Option<(i32, i32)>, on_lost_focus: impl Fn() + 'static) -> Result<Mini, String> {
+        #[cfg(not(windows))]
+        crate::player::NEXT_WINDOW.store(1, std::sync::atomic::Ordering::Relaxed);
         let win = MiniPlayer::new().map_err(|e| e.to_string())?;
         let scale = win.window().scale_factor();
         // last size the user gave it (clamped to the window's own min/max), else the small player
@@ -92,6 +122,16 @@ impl Mini {
         let (x, y) = place(dir, anchor, pw, ph);
         win.window().set_position(slint::PhysicalPosition::new(x, y));
         win.show().map_err(|e| e.to_string())?;
+        // X11: no taskbar entry, kept above, and ask the window manager for the focus
+        #[cfg(not(windows))]
+        {
+            if let Some(id) = crate::player::xid_of(win.window()) {
+                crate::x11::activate(id);
+            }
+            let weak = win.as_weak();
+            crate::player::popup_hints_soon(true, move || weak.upgrade().and_then(|w| crate::player::xid_of(w.window())));
+        }
+        #[cfg(windows)]
         if let Some(h) = crate::player::hwnd_of(win.window()) {
             unsafe {
                 // No taskbar button (tool window), then bring it to the front with the focus.
@@ -104,35 +144,65 @@ impl Mini {
         let m = Mini { win, timer: Timer::default(), grab: Cell::new(None) };
         log("mini", json!({ "open": true, "x": x, "y": y, "w": pw, "h": ph, "anchor": anchor, "saved": load_pos(dir).is_some() }));
         // Focus watch (200 ms, only while open): closes once another window takes the focus.
-        let weak = m.win.as_weak();
-        let had2 = Cell::new(false);
-        let was_down = Cell::new(true);   // a press already held when it opens (the tray click) does not count
-        m.timer.start(TimerMode::Repeated, Duration::from_millis(200), move || {
-            let Some(w) = weak.upgrade() else { return };
-            let Some(h) = crate::player::hwnd_of(w.window()) else { return };
-            let fg = unsafe { GetForegroundWindow() };
-            if fg == h {
-                had2.set(true);
-            } else if had2.get() {
-                on_lost_focus();
-                return;
-            }
-            // a mouse press outside the popup also closes it (it may never have had the focus)
-            let (down, inside) = unsafe {
-                use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
-                let down = (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 || (GetAsyncKeyState(VK_RBUTTON.0 as i32) as u16 & 0x8000) != 0;
-                let mut pt = POINT::default();
-                let _ = GetCursorPos(&mut pt);
-                let mut r = windows::Win32::Foundation::RECT::default();
-                let _ = GetWindowRect(h, &mut r);
-                (down, pt.x >= r.left && pt.x < r.right && pt.y >= r.top && pt.y < r.bottom)
-            };
-            let pressed_now = down && !was_down.get();
-            was_down.set(down);
-            if pressed_now && !inside {
-                on_lost_focus();
-            }
-        });
+        // Linux: the same watch through X11 (input focus, pointer and button state on the root window).
+        #[cfg(not(windows))]
+        {
+            let weak = m.win.as_weak();
+            let had2 = Cell::new(false);
+            let was_down = Cell::new(true);
+            m.timer.start(TimerMode::Repeated, Duration::from_millis(200), move || {
+                let Some(w) = weak.upgrade() else { return };
+                let Some(h) = crate::player::xid_of(w.window()) else { return };
+                let fg = crate::x11::focus();
+                if fg == Some(h) {
+                    had2.set(true);
+                } else if had2.get() {
+                    log("mini-focus", json!({ "lost_to": fg, "me": h }));
+                    on_lost_focus();
+                    return;
+                }
+                let Some((px, py, down)) = crate::x11::pointer() else { return };
+                let inside = crate::x11::rect(h).is_some_and(|(x, y, w, h)| px >= x && px < x + w && py >= y && py < y + h);
+                let pressed_now = down && !was_down.get();
+                was_down.set(down);
+                if pressed_now && !inside {
+                    log("mini-focus", json!({ "press_outside": [px, py] }));
+                    on_lost_focus();
+                }
+            });
+        }
+        #[cfg(windows)]
+        {
+            let weak = m.win.as_weak();
+            let had2 = Cell::new(false);
+            let was_down = Cell::new(true);   // a press already held when it opens (the tray click) does not count
+            m.timer.start(TimerMode::Repeated, Duration::from_millis(200), move || {
+                let Some(w) = weak.upgrade() else { return };
+                let Some(h) = crate::player::hwnd_of(w.window()) else { return };
+                let fg = unsafe { GetForegroundWindow() };
+                if fg == h {
+                    had2.set(true);
+                } else if had2.get() {
+                    on_lost_focus();
+                    return;
+                }
+                // a mouse press outside the popup also closes it (it may never have had the focus)
+                let (down, inside) = unsafe {
+                    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+                    let down = (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 || (GetAsyncKeyState(VK_RBUTTON.0 as i32) as u16 & 0x8000) != 0;
+                    let mut pt = POINT::default();
+                    let _ = GetCursorPos(&mut pt);
+                    let mut r = windows::Win32::Foundation::RECT::default();
+                    let _ = GetWindowRect(h, &mut r);
+                    (down, pt.x >= r.left && pt.x < r.right && pt.y >= r.top && pt.y < r.bottom)
+                };
+                let pressed_now = down && !was_down.get();
+                was_down.set(down);
+                if pressed_now && !inside {
+                    on_lost_focus();
+                }
+            });
+        }
         Ok(m)
     }
 
@@ -144,10 +214,20 @@ impl Mini {
     /// Edge resize done by hand (a frameless window does not size well through the native loop):
     /// `edge` > 0 starts (HTLEFT..HTBOTTOMRIGHT codes), 0 follows the cursor, -1 ends.
     pub fn resize(&self, edge: i32) {
-        let mut pt = POINT::default();
-        unsafe {
-            let _ = GetCursorPos(&mut pt);
-        }
+        #[cfg(windows)]
+        let pt = {
+            let mut pt = POINT::default();
+            unsafe {
+                let _ = GetCursorPos(&mut pt);
+            }
+            pt
+        };
+        #[cfg(not(windows))]
+        let pt = {
+            struct P { x: i32, y: i32 }
+            let (x, y) = cursor_pos();
+            P { x, y }
+        };
         if edge > 0 {
             let p = self.win.window().position();
             let sz = self.win.window().size();

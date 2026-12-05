@@ -2,11 +2,17 @@
 // not hand WM_HOTKEY to us. Keys must be registered and released by the thread that owns them, so every
 // change is a command sent to that thread (and a new key is tried there, which is how a combination
 // taken by another program or by Windows is found).
+#[cfg(windows)]
 use std::sync::mpsc::{channel, Sender};
+#[cfg(windows)]
 use std::sync::Mutex;
+#[cfg(windows)]
 use windows::Win32::Foundation::{LPARAM, WPARAM};
+#[cfg(windows)]
 use windows::Win32::System::Threading::GetCurrentThreadId;
+#[cfg(windows)]
 use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT};
+#[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, PostThreadMessageW, MSG, WM_APP, WM_HOTKEY};
 
 pub const ACTIONS: [&str; 4] = ["toggle", "next", "prev", "like"];
@@ -23,6 +29,7 @@ impl Combo {
     const fn ca(vk: u32) -> Self {
         Combo { ctrl: true, alt: true, shift: false, vk }
     }
+    #[cfg(windows)]
     fn mods(&self) -> HOT_KEY_MODIFIERS {
         let mut m = MOD_NOREPEAT;
         if self.ctrl { m |= MOD_CONTROL; }
@@ -42,7 +49,12 @@ impl Combo {
 }
 
 /// Ctrl+Alt+Space, Ctrl+Alt+Right, Ctrl+Alt+Left, Ctrl+Alt+L
+#[cfg(windows)]
 pub const DEFAULTS: [Combo; 4] = [Combo::ca(0x20), Combo::ca(0x27), Combo::ca(0x25), Combo::ca(b'L' as u32)];
+/// Ctrl+Alt+Space, Ctrl+Alt+PgDn, Ctrl+Alt+PgUp, Ctrl+Alt+K: Linux desktops use Ctrl+Alt+arrows for
+/// workspaces and Ctrl+Alt+L to lock the screen.
+#[cfg(not(windows))]
+pub const DEFAULTS: [Combo; 4] = [Combo::ca(0x20), Combo::ca(0x22), Combo::ca(0x21), Combo::ca(b'K' as u32)];
 
 /// Windows virtual key from a Slint key event text (letters, digits, space, arrows, F1-F12, nav keys).
 pub fn vk_of(text: &str) -> Option<u32> {
@@ -88,6 +100,7 @@ pub fn key_name(vk: u32) -> String {
     }
 }
 
+#[cfg(windows)]
 enum Cmd {
     /// on/off with the four combinations
     Apply(bool, [Combo; 4]),
@@ -95,17 +108,22 @@ enum Cmd {
     Probe(Combo, usize, Sender<bool>),
 }
 
+#[cfg(windows)]
 static TX: Mutex<Option<(Sender<Cmd>, u32)>> = Mutex::new(None);
+#[cfg(windows)]
 /// Called with the action name when a shortcut is pressed, on the shortcut thread (see `on_press`).
 static HANDLER: std::sync::OnceLock<Box<dyn Fn(&'static str) + Send + Sync>> = std::sync::OnceLock::new();
 
+#[cfg(windows)]
 /// What to do when a shortcut is pressed (set once, before `apply`). It runs on the shortcut thread,
 /// so a UI has to hop to its own thread from there.
 pub fn on_press(f: impl Fn(&'static str) + Send + Sync + 'static) {
     let _ = HANDLER.set(Box::new(f));
 }
+#[cfg(windows)]
 const WM_WAKE: u32 = WM_APP + 1;
 
+#[cfg(windows)]
 fn send(c: Cmd) {
     let mut g = TX.lock().unwrap();
     if g.is_none() {
@@ -122,11 +140,13 @@ fn send(c: Cmd) {
     }
 }
 
+#[cfg(windows)]
 /// Turns the shortcuts on (with these combinations) or off.
 pub fn apply(on: bool, keys: [Combo; 4]) {
     send(Cmd::Apply(on, keys));
 }
 
+#[cfg(windows)]
 /// True when RegisterHotKey accepts the combination (nothing else in the system holds it).
 /// Our own slot `skip` does not count as taken.
 pub fn is_free(c: Combo, skip: usize) -> bool {
@@ -135,6 +155,7 @@ pub fn is_free(c: Combo, skip: usize) -> bool {
     rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or(false)
 }
 
+#[cfg(windows)]
 fn run(rx: std::sync::mpsc::Receiver<Cmd>, ready: Sender<u32>) {
     unsafe {
         let mut msg = MSG::default();
@@ -188,4 +209,17 @@ fn run(rx: std::sync::mpsc::Receiver<Cmd>, ready: Sender<u32>) {
             }
         }
     }
+}
+
+// Linux: X11 key grabs (linux/x11.rs); without an X server nothing is registered and every
+// combination reads as free.
+#[cfg(not(windows))]
+pub use crate::x11::{apply, is_free, on_press, supported};
+#[cfg(not(windows))]
+pub use crate::desktop_keys::taken_by_desktop;
+
+/// False where global shortcuts cannot work at all (on Linux, a Wayland session).
+#[cfg(windows)]
+pub fn supported() -> bool {
+    true
 }

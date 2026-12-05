@@ -1,6 +1,13 @@
 // Other settings.
 use super::*;
 
+#[cfg(windows)]
+fn hk_desktop_taken(_: hk::Combo) -> bool {
+    false
+}
+#[cfg(not(windows))]
+use hk::taken_by_desktop as hk_desktop_taken;
+
 impl App {
     // ---------------- other settings ----------------
 
@@ -78,8 +85,14 @@ impl App {
             tr("Use duas teclas especiais (como Ctrl+Alt ou Ctrl+Shift) para não tomar atalhos de outros programas")
         } else if let Some(j) = self.hk_keys.borrow().iter().position(|k| *k == c).filter(|j| *j != i) {
             trf("Já é o atalho de \"{}\"", &[&tr(HK_LABELS[j])])
+        } else if cfg!(not(windows)) && hk_desktop_taken(c) {
+            trf("{} já é um atalho da área de trabalho", &[&c.parts().join("+")])
         } else if !hk::is_free(c, i) {
-            trf("{} já é usado por outro programa ou pelo Windows", &[&c.parts().join("+")])
+            if cfg!(windows) {
+                trf("{} já é usado por outro programa ou pelo Windows", &[&c.parts().join("+")])
+            } else {
+                trf("{} já é usado por outro programa", &[&c.parts().join("+")])
+            }
         } else {
             String::new()
         };
@@ -124,7 +137,7 @@ impl App {
         self.set_setting("autostart", json!(now));
         log("autostart", json!({ "want": on, "ok": ok, "now": now }));
         if now != on {
-            self.toast(&tr("Não deu para mudar o início com o Windows."));
+            self.toast(&tr(if cfg!(windows) { "Não deu para mudar o início com o Windows." } else { "Não deu para mudar o início com o sistema." }));
         }
     }
 

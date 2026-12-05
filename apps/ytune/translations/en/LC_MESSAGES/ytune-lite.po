@@ -565,3 +565,30 @@ msgstr "Already the shortcut for \"{}\""
 
 msgid "{} já é usado por outro programa ou pelo Windows"
 msgstr "{} is already used by another program or by Windows"
+
+msgid "Iniciar com o sistema"
+msgstr "Start with the system"
+
+msgid "Funcionam em qualquer lugar do sistema, até com o app na bandeja"
+msgstr "They work anywhere in the system, even with the app in the tray"
+
+msgid "Indisponíveis no Wayland: entre numa sessão X11 para usá-los"
+msgstr "Not available on Wayland: log in to an X11 session to use them"
+
+msgid "Automático segue o idioma do sistema"
+msgstr "Automatic follows the system language"
+
+msgid "Não deu para mudar o início com o sistema."
+msgstr "Couldn't change starting with the system."
+
+msgid "{} já é um atalho da área de trabalho"
+msgstr "{} is already a desktop shortcut"
+
+msgid "{} já é usado por outro programa"
+msgstr "{} is already used by another program"
+
+msgid "Abrir página de download"
+msgstr "Open download page"
+
+msgid "Não deu para abrir o navegador"
+msgstr "Couldn't open the browser"

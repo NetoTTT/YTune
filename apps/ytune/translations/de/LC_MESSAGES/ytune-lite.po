@@ -565,3 +565,30 @@ msgstr "Ist schon das Kürzel für \"{}\""
 
 msgid "{} já é usado por outro programa ou pelo Windows"
 msgstr "{} wird schon von einem anderen Programm oder von Windows verwendet"
+
+msgid "Iniciar com o sistema"
+msgstr "Mit dem System starten"
+
+msgid "Funcionam em qualquer lugar do sistema, até com o app na bandeja"
+msgstr "Sie funktionieren überall im System, auch wenn die App im Infobereich ist"
+
+msgid "Indisponíveis no Wayland: entre numa sessão X11 para usá-los"
+msgstr "Unter Wayland nicht verfügbar: melde dich in einer X11-Sitzung an, um sie zu nutzen"
+
+msgid "Automático segue o idioma do sistema"
+msgstr "Automatisch folgt der Systemsprache"
+
+msgid "Não deu para mudar o início com o sistema."
+msgstr "Der Systemstart konnte nicht geändert werden."
+
+msgid "{} já é um atalho da área de trabalho"
+msgstr "{} ist bereits ein Tastenkürzel der Arbeitsumgebung"
+
+msgid "{} já é usado por outro programa"
+msgstr "{} wird bereits von einem anderen Programm verwendet"
+
+msgid "Abrir página de download"
+msgstr "Downloadseite öffnen"
+
+msgid "Não deu para abrir o navegador"
+msgstr "Der Browser konnte nicht geöffnet werden"

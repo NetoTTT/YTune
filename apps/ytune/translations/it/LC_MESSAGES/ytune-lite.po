@@ -565,3 +565,30 @@ msgstr "È già la scorciatoia di \"{}\""
 
 msgid "{} já é usado por outro programa ou pelo Windows"
 msgstr "{} è già usato da un altro programma o da Windows"
+
+msgid "Iniciar com o sistema"
+msgstr "Avvia con il sistema"
+
+msgid "Funcionam em qualquer lugar do sistema, até com o app na bandeja"
+msgstr "Funzionano ovunque nel sistema, anche con l'app nell'area di notifica"
+
+msgid "Indisponíveis no Wayland: entre numa sessão X11 para usá-los"
+msgstr "Non disponibili su Wayland: accedi a una sessione X11 per usarle"
+
+msgid "Automático segue o idioma do sistema"
+msgstr "Automatico segue la lingua del sistema"
+
+msgid "Não deu para mudar o início com o sistema."
+msgstr "Impossibile modificare l'avvio con il sistema."
+
+msgid "{} já é um atalho da área de trabalho"
+msgstr "{} è già una scorciatoia del desktop"
+
+msgid "{} já é usado por outro programa"
+msgstr "{} è già usato da un altro programma"
+
+msgid "Abrir página de download"
+msgstr "Apri la pagina di download"
+
+msgid "Não deu para abrir o navegador"
+msgstr "Impossibile aprire il browser"

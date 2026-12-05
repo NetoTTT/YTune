@@ -28,7 +28,7 @@ export component SkipToast inherits Window {
                 background: root.can-skip ? Theme.a1 : Theme.paper2; border-width: 2px; border-color: Theme.edge;
                 Text {
                     text: root.can-skip ? "\u{E893}" : (root.count > 0 ? root.count : (root.left >= 0 ? root.left : "…"));
-                    font-family: root.can-skip ? "Segoe Fluent Icons" : "Segoe UI";
+                    font-family: root.can-skip ? Theme.icons : "Segoe UI";
                     color: root.can-skip ? Theme.onacc : Theme.ink; font-size: root.can-skip ? 13px : 15px; font-weight: 800;
                 }
             }
@@ -52,7 +52,7 @@ export component SkipToast inherits Window {
                 width: 22px; height: 22px; y: (parent.height - self.height) / 2; border-radius: 11px;
                 background: tca.has-hover ? Theme.paper2 : transparent;
                 tca := TouchArea { mouse-cursor: pointer; clicked => { root.dismiss(); } }
-                Text { text: "\u{E711}"; font-family: "Segoe Fluent Icons"; color: Theme.inkmute; font-size: 9px; }
+                Text { text: "\u{E711}"; font-family: Theme.icons; color: Theme.inkmute; font-size: 9px; }
             }
         }
     }
