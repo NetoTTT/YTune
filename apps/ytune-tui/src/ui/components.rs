@@ -1,0 +1,242 @@
+// Component library: small pieces built from glyphs (glyphs.rs) and theme colours, returned as spans
+// plus their width so callers can place them in titles and record click areas. With the YTune icon
+// font, pills get real rounded ends (CAP_LEFT/CAP_RIGHT fill the whole cell); Unicode falls back to
+// half blocks, ASCII to padding.
+#![allow(dead_code)] // examples/components.rs includes this file without using every piece
+use super::glyphs::{self, Tier};
+use super::theme::Theme;
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::Span;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+
+pub struct Piece {
+    pub spans: Vec<Span<'static>>,
+    pub width: u16,
+}
+
+impl Piece {
+    fn new() -> Piece {
+        Piece { spans: vec![], width: 0 }
+    }
+
+    fn push(&mut self, s: impl Into<String>, style: Style) {
+        let s = s.into();
+        self.width += s.width() as u16;
+        self.spans.push(Span::styled(s, style));
+    }
+
+    fn append(&mut self, p: Piece) {
+        self.width += p.width;
+        self.spans.extend(p.spans);
+    }
+}
+
+/// `label` on a `fill` background with rounded ends, drawn over `base` (the panel/border background).
+pub fn pill(label: &str, fg: Color, fill: Color, base: Color, t: Tier, bold: bool) -> Piece {
+    let mut p = Piece::new();
+    let cap = Style::default().fg(fill).bg(base);
+    let mut body = Style::default().fg(fg).bg(fill);
+    if bold {
+        body = body.add_modifier(Modifier::BOLD);
+    }
+    // no fill (an unselected option over the terminal's own background): plain padding, no caps
+    // (a cap in Reset would be drawn in the terminal's default foreground)
+    let (l, r) = if fill == Color::Reset { (" ", " ") } else { (glyphs::CAP_LEFT.get(t), glyphs::CAP_RIGHT.get(t)) };
+    p.push(l, if t == Tier::Ascii || fill == Color::Reset { body } else { cap });
+    p.push(label.to_string(), body);
+    p.push(r, if t == Tier::Ascii || fill == Color::Reset { body } else { cap });
+    p
+}
+
+/// Tab strip: the active tab is a filled pill (accent when the strip has focus), the others plain
+/// dimmed labels of the same width, so tabs do not shift when switching. Returns the piece and each
+/// tab's (offset, width) inside it for click areas.
+pub fn tabs(names: &[String], active: usize, focused: bool, th: &Theme, t: Tier) -> (Piece, Vec<(u16, u16)>) {
+    let mut p = Piece::new();
+    let mut areas = vec![];
+    for (i, n) in names.iter().enumerate() {
+        if i > 0 {
+            p.push(" ", Style::default().bg(th.bg));
+        }
+        let start = p.width;
+        if i == active {
+            let fill = if focused { th.accent } else { th.fg };
+            p.append(pill(n, th.bg, fill, th.bg, t, true));
+        } else {
+            p.push(format!(" {n} "), Style::default().fg(th.dim).bg(th.bg));
+        }
+        areas.push((start, p.width - start));
+    }
+    (p, areas)
+}
+
+/// Back button: a quiet pill with the back arrow and where it goes, then its key in dim text.
+pub fn back_button(label: &str, key: &str, th: &Theme, t: Tier) -> Piece {
+    let mut p = pill(&format!("{} {label}", glyphs::BACK.get(t)), th.fg, th.panel, th.bg, t, false);
+    if !key.is_empty() {
+        p.push(format!(" {key}"), Style::default().fg(th.dim).bg(th.bg));
+    }
+    p
+}
+
+/// Small status chip ("synced", "AD 0:12", "E"): a pill in a role colour.
+pub fn chip(text: &str, fg: Color, fill: Color, th: &Theme, t: Tier) -> Piece {
+    pill(text, fg, fill, th.bg, t, false)
+}
+
+/// Text in the desktop app's "YTune Brush" letters (from the icon font); characters the font lacks
+/// stay as they are. Only with the font (Lite tier). One letter per cell, so widths do not change.
+pub fn brush(text: &str, t: Tier) -> String {
+    if t != Tier::Lite {
+        return text.to_string();
+    }
+    text.chars()
+        .map(|c| if super::icons_gen::BRUSH_CHARS.contains(c) { char::from_u32(super::icons_gen::BRUSH_BASE + c as u32).unwrap_or(c) } else { c })
+        .collect()
+}
+
+/// Big two-row section title in the YTune Brush letters (Lite tier only): each letter is 2 cells
+/// (the glyph + a blank it spills into), top half on the first row, bottom half on the second, same
+/// columns; a space is 2 blank cells. Characters the font lacks stay on the top row. Width = 2*chars.
+pub fn big_title(text: &str, color: Color, t: Tier) -> Option<(Piece, Piece)> {
+    if t != Tier::Lite {
+        return None;
+    }
+    use super::icons_gen::{BIG_BOTTOM, BIG_TOP, BRUSH_CHARS};
+    let (mut top, mut bot) = (String::new(), String::new());
+    for c in text.chars() {
+        if BRUSH_CHARS.contains(c) {
+            top.push(char::from_u32(BIG_TOP + c as u32).unwrap_or(c));
+            bot.push(char::from_u32(BIG_BOTTOM + c as u32).unwrap_or(' '));
+        } else if c.width().unwrap_or(1) == 1 {
+            top.push(c);
+            bot.push(' ');
+        } else {
+            top.push('?');
+            bot.push(' ');
+        }
+        top.push(' ');
+        bot.push(' ');
+    }
+    let st = Style::default().fg(color).add_modifier(Modifier::BOLD);
+    let (mut a, mut b) = (Piece::new(), Piece::new());
+    a.push(top, st);
+    b.push(bot, st);
+    Some((a, b))
+}
+
+/// Panel title: a bold label, accent when the panel has focus.
+pub fn title(text: &str, focused: bool, th: &Theme) -> Piece {
+    let mut p = Piece::new();
+    let st = Style::default().fg(if focused { th.accent } else { th.fg }).add_modifier(Modifier::BOLD);
+    p.push(format!(" {text} "), st);
+    p
+}
+
+/// Slider (progress or volume) in the YTune style: lit part in `color`, the rest in the panel tone.
+pub fn slider(w: u16, f: f64, color: Color, th: &Theme, t: Tier) -> Piece {
+    let mut p = Piece::new();
+    for (s, lit) in glyphs::slider(w as usize, f, t) {
+        p.push(s, Style::default().fg(if lit { color } else { th.panel }));
+    }
+    p
+}
+
+/// Volume: speaker icon for the level, a short slider and the percentage.
+pub fn volume(w: u16, v: u8, muted: bool, th: &Theme, t: Tier) -> Piece {
+    let mut p = Piece::new();
+    p.push(format!("{}  ", glyphs::volume_icon(v, muted).get(t)), Style::default().fg(th.fg));
+    p.append(slider(w, v as f64 / 100.0, if muted { th.dim } else { th.accent }, th, t));
+    p.push(format!(" {v:>3}%"), Style::default().fg(th.dim));
+    p
+}
+
+/// An item's title in a list row: its kind icon (note, screen, record, list, person) in the kind's
+/// colour, 2 spaces (font icons spill into the next cell), the title.
+pub fn item(kind: &str, title: &str, th: &Theme, t: Tier) -> Piece {
+    item_on(kind, title, th.bg, th, t)
+}
+
+/// `item` drawn over a row background `base` (the selection highlight), so pill ends blend into it.
+pub fn item_on(kind: &str, title: &str, base: Color, th: &Theme, t: Tier) -> Piece {
+    let (ic, _) = glyphs::kind_icon(kind);
+    let icon = ic.get(t);
+    // pills are kept for tabs, chips and buttons; a list row is the kind icon + the title
+    let _ = base;
+    // icons are neutral (accent is for the selection and the playing item only)
+    let fg = th.dim;
+    let mut p = Piece::new();
+    p.push(format!(" {icon}  "), Style::default().fg(fg));
+    p.push(title.to_string(), Style::default().fg(th.fg));
+    p
+}
+
+/// Colour `k` (0..=1) of the way from `a` to `b`; non-RGB colours do not mix (a at the start, b after).
+pub fn mix(a: Color, b: Color, k: f32) -> Color {
+    match (a, b) {
+        (Color::Rgb(r1, g1, b1), Color::Rgb(r2, g2, b2)) => {
+            let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * k.clamp(0.0, 1.0)).round() as u8;
+            Color::Rgb(m(r1, r2), m(g1, g2), m(b1, b2))
+        }
+        _ if k < 0.5 => a,
+        _ => b,
+    }
+}
+
+/// Section divider: a fine dashed line that fades from the accent (dimmed) into the background
+/// across `w` cells. Over the terminal's own background it fades into the panel tone.
+pub fn divider(w: usize, th: &Theme, t: Tier) -> Piece {
+    let mut p = Piece::new();
+    let ch = if t == Tier::Ascii { "-" } else { "┄" };
+    let end = if th.bg == Color::Reset { th.panel } else { th.bg };
+    // dim overall: start a third of the way into the background already
+    let start = mix(th.accent, end, 0.3);
+    for i in 0..w {
+        let k = if w <= 1 { 0.0 } else { i as f32 / (w - 1) as f32 };
+        p.push(ch, Style::default().fg(mix(start, end, k)));
+    }
+    p
+}
+
+/// A key as a small dark keycap: " j ".
+pub fn keycap(key: &str, th: &Theme) -> Piece {
+    let mut p = Piece::new();
+    p.push(format!(" {key} "), Style::default().fg(th.fg).bg(th.panel));
+    p
+}
+
+/// Joins pieces with a gap, tracking each one's offset.
+pub fn row(pieces: Vec<Piece>, gap: u16, th: &Theme) -> (Piece, Vec<u16>) {
+    let mut out = Piece::new();
+    let mut offs = vec![];
+    for (i, p) in pieces.into_iter().enumerate() {
+        if i > 0 && gap > 0 {
+            out.push(" ".repeat(gap as usize), Style::default().bg(th.bg));
+        }
+        offs.push(out.width);
+        out.append(p);
+    }
+    (out, offs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn th() -> Theme {
+        Theme { accent: Color::Red, accent2: Color::Blue, fg: Color::White, dim: Color::Gray, bg: Color::Black, panel: Color::DarkGray, sel_bg: Color::DarkGray }
+    }
+
+    #[test]
+    fn widths_add_up() {
+        for t in [Tier::Lite, Tier::Unicode, Tier::Ascii] {
+            let p = pill("Fila", Color::Black, Color::Red, Color::Black, t, true);
+            assert_eq!(p.width, 6);
+            let (tb, areas) = tabs(&["Fila".into(), "Letra".into()], 1, true, &th(), t);
+            assert_eq!(areas, vec![(0, 6), (7, 7)]);
+            assert_eq!(tb.width, 14);
+            let b = back_button("Início", "b", &th(), t);
+            assert_eq!(b.width, "← Início".width() as u16 + 2 + 2);
+        }
+    }
+}

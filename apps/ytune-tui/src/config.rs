@@ -1,0 +1,223 @@
+// tui.toml: theme, covers, language, ad notice, key overrides. Created with commented defaults.
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Config {
+    /// "cover" (follow the cover art) or "fixed"
+    pub theme: String,
+    /// dark | light | mono
+    pub preset: String,
+    /// Optional custom colours for theme = "fixed" ("#rrggbb"): accent, fg, dim, bg.
+    pub colors: BTreeMap<String, String>,
+    /// "terminal" keeps the terminal's own background
+    pub background: String,
+    /// auto | halfblocks | off
+    pub covers: String,
+    /// auto | pt | en | es | de | fr | it
+    pub language: String,
+    /// auto | lite | unicode | ascii (auto = unicode for now)
+    pub icons: String,
+    /// Opt-in, like the desktop app: presses YouTube's own Skip button once YouTube offers it.
+    pub auto_skip_ads: bool,
+    pub discord_presence: bool,
+    /// Discord time bar: full (progress) | elapsed | none
+    pub discord_bar: String,
+    /// Prefer the music (audio) version over the music video when YouTube has both.
+    pub prefer_video: bool,
+    /// Show the ad chip (countdown / Pular) in the progress line.
+    pub ad_notice: bool,
+    /// Discord liked badge, as the desktop app: [style (0 heart, 1 star), colour (0 = follow the
+    /// music, n = discord::BADGE_GRADIENTS[n - 1])].
+    pub discord_badge: [usize; 2],
+    /// 0..100
+    pub volume: u8,
+    pub shuffle: bool,
+    pub repeat: u8,
+    pub sidebar: bool,
+    pub keys: BTreeMap<String, String>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            theme: "cover".into(),
+            preset: "dark".into(),
+            colors: BTreeMap::new(),
+            background: "theme".into(),
+            covers: "auto".into(),
+            language: "auto".into(),
+            icons: "auto".into(),
+            auto_skip_ads: true,
+            discord_presence: true,
+            discord_bar: "full".into(),
+            prefer_video: false,
+            ad_notice: false,
+            discord_badge: [0, 0],
+            volume: 80,
+            shuffle: false,
+            repeat: 0,
+            sidebar: true,
+            keys: BTreeMap::new(),
+        }
+    }
+}
+
+const TEMPLATE: &str = r##"# YTune terminal edition settings. Delete this file to get the defaults back.
+theme = "cover"          # "cover" follows the cover art; "fixed" uses `preset` / [colors]
+preset = "dark"          # dark | light | mono
+background = "theme"     # "terminal" keeps your terminal background (transparency)
+covers = "auto"          # auto | halfblocks | off
+language = "auto"        # auto | pt | en | es | de | fr | it
+icons = "auto"           # auto | lite | unicode | ascii. lite = YTune TUI Icons font (ytune-tui --install-icons).
+                         # auto picks lite when the font is installed and the terminal uses it (Windows:
+                         # only inside the "YTune" Windows Terminal profile; Linux: font installed), else unicode
+auto_skip_ads = true     # presses YouTube's own Skip button once YouTube offers it (never blocks ads)
+discord_presence = true  # the song on your Discord profile (Discord desktop app)
+discord_bar = "full"     # full | elapsed | none
+prefer_video = false     # play the music video instead of the song when both exist
+ad_notice = false        # show the ad chip instead of skipping (auto_skip_ads and ad_notice exclude each other)
+discord_badge = [0, 0]   # Discord liked badge: [0 heart | 1 star, 0 = colour of the music | 1..75 a gradient]
+volume = 80
+shuffle = false
+repeat = 0               # 0 off, 1 all, 2 one
+sidebar = true
+
+[colors]                 # used with theme = "fixed"
+# accent = "#c9674a"
+# fg = "#f3ead4"
+# dim = "#b9b39f"
+# bg = "#1b2621"
+
+[keys]                   # key = "action" | "command:<palette command>" | "none"
+# "ctrl+n" = "next"
+# "x" = "command:vol 50"
+# "q" = "none"
+"##;
+
+pub fn path() -> PathBuf {
+    if let Ok(p) = std::env::var("YTUNE_TUI_CONFIG") {
+        return PathBuf::from(p);
+    }
+    #[cfg(windows)]
+    let base = dirs::config_dir().map(|d| d.join(ytune_core::paths::APP_ID));
+    #[cfg(not(windows))]
+    let base = dirs::config_dir().map(|d| d.join("ytune"));
+    base.unwrap_or_else(|| PathBuf::from(".")).join("tui.toml")
+}
+
+pub fn parse(s: &str) -> Result<Config, String> {
+    let mut c: Config = toml::from_str(s).map_err(|e| e.to_string())?;
+    // skipping ads and the ad notice exclude each other (older files may have both on): skip wins
+    if c.auto_skip_ads && c.ad_notice {
+        c.ad_notice = false;
+    }
+    Ok(c)
+}
+
+/// Loads (creating the commented template on first run). A broken file gives the defaults plus the
+/// error text for a toast.
+pub fn load() -> (Config, Option<String>) {
+    let p = path();
+    match std::fs::read_to_string(&p) {
+        Ok(s) => match parse(&s) {
+            Ok(c) => (c, None),
+            Err(e) => (Config::default(), Some(format!("tui.toml: {}", e.lines().next().unwrap_or("")))),
+        },
+        Err(_) => {
+            if let Some(d) = p.parent() {
+                let _ = std::fs::create_dir_all(d);
+            }
+            let _ = std::fs::write(&p, TEMPLATE);
+            (Config::default(), None)
+        }
+    }
+}
+
+/// Writes the values the app changes at runtime (volume, shuffle, repeat, theme...), keeping the
+/// rest of the file (comments included) where possible: only top-level `key = value` lines are
+/// replaced or appended.
+pub fn save(c: &Config) -> Result<(), String> {
+    let p = path();
+    let old = std::fs::read_to_string(&p).unwrap_or_else(|_| TEMPLATE.to_string());
+    let out = merge(&old, c)?;
+    std::fs::write(&p, out).map_err(|e| e.to_string())
+}
+
+/// `old` (a tui.toml) with the app's values written in.
+pub fn merge(old: &str, c: &Config) -> Result<String, String> {
+    let vals: Vec<(&str, String)> = vec![
+        ("theme", format!("{:?}", c.theme)),
+        ("preset", format!("{:?}", c.preset)),
+        ("covers", format!("{:?}", c.covers)),
+        ("language", format!("{:?}", c.language)),
+        ("volume", c.volume.to_string()),
+        ("shuffle", c.shuffle.to_string()),
+        ("repeat", c.repeat.to_string()),
+        ("sidebar", c.sidebar.to_string()),
+        // everything Configurações changes
+        ("background", format!("{:?}", c.background)),
+        ("icons", format!("{:?}", c.icons)),
+        ("auto_skip_ads", c.auto_skip_ads.to_string()),
+        ("ad_notice", c.ad_notice.to_string()),
+        ("prefer_video", c.prefer_video.to_string()),
+        ("discord_presence", c.discord_presence.to_string()),
+        ("discord_bar", format!("{:?}", c.discord_bar)),
+        ("discord_badge", format!("[{}, {}]", c.discord_badge[0], c.discord_badge[1])),
+    ];
+    let mut lines: Vec<String> = old.lines().map(String::from).collect();
+    let first_table = lines.iter().position(|l| l.trim_start().starts_with('[')).unwrap_or(lines.len());
+    for (k, v) in vals {
+        let found = lines[..first_table].iter().position(|l| l.split('=').next().map(|x| x.trim() == k).unwrap_or(false) && !l.trim_start().starts_with('#'));
+        match found {
+            Some(i) => {
+                let comment = lines[i].find(" #").map(|p| lines[i][p..].to_string()).unwrap_or_default();
+                lines[i] = format!("{k} = {v}{}", if comment.is_empty() { String::new() } else { format!("    {}", comment.trim_start()) });
+            }
+            None => lines.insert(first_table.min(lines.len()), format!("{k} = {v}")),
+        }
+    }
+    let out = lines.join("\n") + "\n";
+    parse(&out)?;
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_round_trip_through_the_file() {
+        let c = Config {
+            icons: "lite".into(),
+            background: "terminal".into(),
+            auto_skip_ads: false,
+            ad_notice: true,
+            prefer_video: true,
+            discord_presence: false,
+            discord_bar: "elapsed".into(),
+            discord_badge: [1, 7],
+            volume: 33,
+            ..Config::default()
+        };
+        let back = parse(&merge(TEMPLATE, &c).unwrap()).unwrap();
+        assert_eq!(back, c);
+        // both ad options on (an older file): skipping wins
+        let both = parse("auto_skip_ads = true\nad_notice = true\n").unwrap();
+        assert!(both.auto_skip_ads && !both.ad_notice);
+    }
+
+    #[test]
+    fn template_parses_to_defaults() {
+        assert_eq!(parse(TEMPLATE).unwrap(), Config::default());
+    }
+
+    #[test]
+    fn keys_table() {
+        let c = parse("[keys]\n\"ctrl+n\" = \"next\"\n\"x\" = \"command:vol 50\"\n").unwrap();
+        assert_eq!(c.keys["x"], "command:vol 50");
+        assert_eq!(c.theme, "cover");
+    }
+}

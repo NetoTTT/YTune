@@ -102,8 +102,19 @@ pub fn current() -> &'static str {
     LANGS[CUR.load(Ordering::Relaxed)]
 }
 
+thread_local! {
+    /// Per-thread language (tests render several languages side by side); None = the global one.
+    static THREAD: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Sets (or clears) a language for the calling thread only. For tests.
+pub fn set_thread(code: Option<&str>) {
+    let i = code.map(|c| LANGS.iter().position(|l| *l == c).unwrap_or(1));
+    THREAD.with(|t| t.set(i));
+}
+
 pub fn tr(pt: &str) -> String {
-    let i = CUR.load(Ordering::Relaxed);
+    let i = THREAD.with(|t| t.get()).unwrap_or_else(|| CUR.load(Ordering::Relaxed));
     if i == 0 {
         return pt.to_string();
     }

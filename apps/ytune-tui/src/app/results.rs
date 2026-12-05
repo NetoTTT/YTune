@@ -1,0 +1,311 @@
+// Answers of background InnerTube requests.
+use super::*;
+use crate::model::{flat_filter, group_all, library_shelves, SEARCH_FILTERS};
+use ytune_core::i18n::{tr, trf};
+
+/// Page actions shown as the first rows of an album / playlist / artist page.
+fn page_actions(h: &Value, artist: bool) -> Value {
+    let mut items = vec![json!({ "kind": "action", "action": "play", "title": format!("▶ {}", tr("Tocar")) })];
+    if !artist || h["shuffleId"].is_string() {
+        items.push(json!({ "kind": "action", "action": "shuffle", "title": format!("⤮ {}", tr("Aleatório")) }));
+    }
+    if h["radioId"].is_string() {
+        items.push(json!({ "kind": "action", "action": "radio", "title": "◉ Mix" }));
+    }
+    json!({ "title": "", "items": items })
+}
+
+impl State {
+    pub fn on_loaded(&mut self, req: Req, r: Result<Value, String>) -> Vec<Effect> {
+        let mut fx = vec![];
+        match req {
+            Req::Home => match r {
+                Ok(v) => {
+                    let shelves = v.as_array().cloned().unwrap_or_default();
+                    self.home.set(shelves);
+                    self.home.msg.clear();
+                }
+                Err(e) => {
+                    self.home.loading = false;
+                    self.home.msg = trf("Erro ao carregar o início: {}", &[&e]);
+                }
+            },
+            Req::Search { seq, filter, .. } => {
+                if seq != self.search.seq {
+                    return fx;
+                }
+                match r {
+                    Ok(v) => {
+                        let sh = v.as_array().cloned().unwrap_or_default();
+                        let sh = if filter == 0 { group_all(sh) } else { flat_filter(sh, &tr(SEARCH_FILTERS[filter].1)) };
+                        self.search.list.set(sh);
+                        self.search.list.msg = if self.search.list.is_empty() { tr("Nada encontrado") } else { String::new() };
+                    }
+                    Err(e) => {
+                        self.search.list.loading = false;
+                        self.search.list.msg = trf("Erro na busca: {}", &[&e]);
+                    }
+                }
+            }
+            Req::Suggest { seq, .. } => {
+                if seq == self.search.sugg_seq && self.search.editing {
+                    self.search.suggestions = r.ok().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+                    self.search.sugg_sel = None;
+                }
+            }
+            Req::Page { seq, .. } => {
+                let Some(pv) = self.pages.iter_mut().find(|p| p.seq == seq) else { return fx };
+                match r {
+                    Ok(pg) => {
+                        let artist = pv.x["kind"] == "artist";
+                        let mut shelves = vec![page_actions(&pg["header"], artist)];
+                        shelves.extend(pg["shelves"].as_array().cloned().unwrap_or_default());
+                        pv.tracks = shelves.iter().position(|sh| sh["type"] == "rows" && sh["items"].as_array().map(|a| a.iter().any(|x| x["kind"] == "song")).unwrap_or(false));
+                        pv.header = pg["header"].clone();
+                        pv.list.set(shelves);
+                        // the header's big cover (also the page's theme)
+                        let thumb = pv.header["thumb"].as_str().unwrap_or("").to_string();
+                        if !thumb.is_empty() && !self.covers.contains_key(&thumb) {
+                            self.covers.insert(thumb.clone(), CoverSlot::Loading);
+                            fx.push(Effect::Cover(thumb));
+                        }
+                    }
+                    Err(e) => {
+                        pv.list.loading = false;
+                        pv.list.msg = trf("Não deu para abrir: {}", &[&e]);
+                    }
+                }
+            }
+            Req::ListMore { target, .. } => {
+                let list = match &target {
+                    MoreTarget::Search(seq) if *seq == self.search.seq => Some(&mut self.search.list),
+                    MoreTarget::Library(tab) if *tab == self.library.tab => Some(&mut self.library.list),
+                    MoreTarget::Page(seq) => self.pages.iter_mut().find(|p| p.seq == *seq).map(|p| &mut p.list),
+                    _ => None,
+                };
+                if let Some(l) = list {
+                    match r {
+                        Ok(v) => {
+                            let items = v["items"].as_array().cloned().unwrap_or_default();
+                            l.append(items, v["continuation"].as_str().map(String::from));
+                        }
+                        // a failed page: stop asking
+                        Err(_) => {
+                            l.more_loading = false;
+                            l.more = None;
+                        }
+                    }
+                }
+            }
+            Req::Library { tab } => {
+                if tab != self.library.tab {
+                    return fx;
+                }
+                match r {
+                    Ok(pg) => {
+                        self.library.list.set(library_shelves(&pg));
+                        self.library.list.msg = if self.library.list.is_empty() { tr("Nada salvo aqui ainda.") } else { String::new() };
+                    }
+                    Err(_) => {
+                        self.library.list.loading = false;
+                        self.library.loaded_for = None;
+                        self.library.list.msg = tr("Não deu para carregar a biblioteca.");
+                    }
+                }
+            }
+            Req::Radio { gen, song } => {
+                if gen != self.queue.gen {
+                    return fx;
+                }
+                let Ok(info) = r else { return fx };
+                let mut q = info["queue"].as_array().cloned().unwrap_or_default();
+                let same = q.iter().position(|x| x["videoId"] == song["videoId"]).map(|p| q.remove(p));
+                let mut first = song.clone();
+                let bare = first["title"] == first["videoId"];
+                if bare {
+                    if let Some(s) = same {
+                        first = s;
+                    }
+                }
+                if first["thumb"].is_null() {
+                    first["thumb"] = q.first().map(|x| x["thumb"].clone()).unwrap_or(Value::Null);
+                }
+                let mut q = self.queue.prep(q, std::slice::from_ref(&first));
+                q.insert(0, first.clone());
+                if let Some(r) = info["rating"].as_str() {
+                    if self.now.want == song["videoId"].as_str().unwrap_or("") {
+                        self.now.rating = r.into();
+                    }
+                }
+                // the playing track keeps playing; only the queue around it changes
+                self.queue.set(q, 0, info["continuation"].as_str().map(String::from));
+                if bare {
+                    let thumb = crate::model::art_thumb(&first);
+                    if !thumb.is_empty() && thumb != self.cover_url {
+                        self.cover_url = thumb.clone();
+                        self.covers.insert(thumb.clone(), CoverSlot::Loading);
+                        fx.push(Effect::Cover(thumb));
+                    }
+                    if self.now.dur == 0.0 {
+                        self.now.dur = crate::model::parse_t(first["duration"].as_str().unwrap_or("")).unwrap_or(0.0);
+                    }
+                }
+                fx.extend(self.sync_next());
+            }
+            Req::List { gen, x } => {
+                if gen != self.queue.gen {
+                    return fx;
+                }
+                match r {
+                    Ok(v) => {
+                        let mut q = v["queue"].as_array().cloned().unwrap_or_default();
+                        for t in q.iter_mut() {
+                            if t["thumb"].is_null() {
+                                t["thumb"] = x["thumb"].clone();
+                            }
+                        }
+                        let q = self.queue.prep(q, &[]);
+                        if q.is_empty() {
+                            self.toast(tr("Nada para tocar aqui"));
+                            return fx;
+                        }
+                        self.toast = None;
+                        self.queue.set(q, 0, v["cont"].as_str().map(String::from));
+                        fx.extend(self.play_index(0));
+                    }
+                    Err(e) => self.toast(trf("Não deu para abrir: {}", &[&e])),
+                }
+            }
+            Req::More { gen, .. } => {
+                if gen != self.queue.gen {
+                    return fx;
+                }
+                match r {
+                    Ok(info) => {
+                        let q = info["queue"].as_array().cloned().unwrap_or_default();
+                        self.queue.append(q, info["continuation"].as_str().map(String::from));
+                        fx.extend(self.sync_next());
+                    }
+                    Err(_) => self.queue.loading_more = false,
+                }
+            }
+            Req::Lyrics { vid } => {
+                if self.lyrics.vid != vid {
+                    return fx;
+                }
+                match r {
+                    Ok(l) if !l.is_null() => {
+                        self.lyrics.lines = l["lines"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .map(|x| (x["t"].as_str().unwrap_or("").trim().to_string(), x["ms"].as_u64()))
+                            .collect();
+                        self.lyrics.synced = l["synced"] == true;
+                        self.lyrics.source = l["source"].as_str().unwrap_or("").to_string();
+                        self.lyrics.msg.clear();
+                        self.lyrics.scroll.set(0);
+                        self.lyrics.manual = false;
+                    }
+                    Ok(_) => self.lyrics.msg = tr("Esta música não tem letra no YouTube Music."),
+                    Err(_) => {
+                        self.lyrics.vid.clear();
+                        self.lyrics.msg = tr("Não deu para carregar a letra.");
+                    }
+                }
+            }
+            Req::Rating { vid } => {
+                if let Ok(info) = r {
+                    let keep_row = info["rating"] == "none" && self.now.rating != "none";
+                    if let (Some(rt), false) = (info["rating"].as_str(), keep_row) {
+                        if self.now.want == vid {
+                            self.now.rating = rt.into();
+                        }
+                    }
+                }
+            }
+            Req::Rate { vid, action, undo } => {
+                if let Err(e) = r {
+                    if self.now.want == vid {
+                        self.now.rating = undo;
+                    }
+                    self.toast(rate_error(&e, action == "dislike"));
+                } else if action == "dislike" {
+                    self.toast(ytune_core::i18n::tr("Não curti: removida das suas recomendações"));
+                }
+            }
+            Req::NavPlaylists => {
+                if let Ok(pg) = r {
+                    self.nav_playlists = library_shelves(&pg)
+                        .iter()
+                        .flat_map(|sh| sh["items"].as_array().cloned().unwrap_or_default())
+                        .filter(|x| x["browseId"].is_string())
+                        .collect();
+                }
+            }
+            Req::Account => {
+                if let Ok(a) = r {
+                    self.account = a["name"].as_str().unwrap_or("").to_string();
+                }
+            }
+            Req::PlayQuery { gen, q } => {
+                if gen != self.queue.gen {
+                    return fx;
+                }
+                match r {
+                    Ok(song) if song.is_object() => fx.extend(self.start_radio(song)),
+                    _ => self.toast(format!("{}: {q}", tr("Nada encontrado"))),
+                }
+            }
+        }
+        fx
+    }
+
+    pub fn load_library(&mut self) -> Vec<Effect> {
+        if !self.logged {
+            self.library.list = ListView::default();
+            return vec![];
+        }
+        if self.library.loaded_for == Some(self.library.tab) {
+            return vec![];
+        }
+        self.library.loaded_for = Some(self.library.tab);
+        self.library.list = ListView { loading: true, msg: tr("Carregando…"), ..Default::default() };
+        vec![Effect::Fetch(Req::Library { tab: self.library.tab })]
+    }
+
+    pub fn do_search(&mut self) -> Vec<Effect> {
+        let q = self.search.input.text.trim().to_string();
+        if q.is_empty() {
+            return vec![];
+        }
+        self.search.query = q.clone();
+        self.search.seq += 1;
+        self.search.editing = false;
+        self.search.suggestions.clear();
+        self.search.sugg_due = None;
+        self.search.list = ListView { loading: true, msg: tr("Carregando…"), ..Default::default() };
+        vec![Effect::Fetch(Req::Search { seq: self.search.seq, q, filter: self.search.filter })]
+    }
+
+    pub fn open_page(&mut self, x: Value) -> Vec<Effect> {
+        let Some(_) = x["browseId"].as_str() else { return vec![] };
+        let seq = self.next_seq();
+        self.pages.push(PageView { seq, x: x.clone(), header: json!({ "title": x["title"] }), list: ListView { loading: true, msg: tr("Carregando…"), ..Default::default() }, tracks: None });
+        vec![Effect::Fetch(Req::Page { seq, x })]
+    }
+}
+
+/// Short message for a failed like/dislike (401 = not signed in), as the desktop app words it.
+fn rate_error(e: &str, dislike: bool) -> String {
+    let l = e.to_lowercase();
+    tr(if l.contains("401") || l.contains("unauthenticated") || l.contains("signed in") {
+        if dislike { "Entre na sua conta do YouTube Music para marcar como não curti." } else { "Entre na sua conta do YouTube Music para curtir." }
+    } else if l.contains("403") {
+        if dislike { "O YouTube não permitiu marcar como não curti agora. Tente de novo." } else { "O YouTube não permitiu curtir agora. Tente de novo." }
+    } else if dislike {
+        "Não deu para marcar como não curti. Verifique sua conexão."
+    } else {
+        "Não deu para curtir. Verifique sua conexão."
+    })
+}

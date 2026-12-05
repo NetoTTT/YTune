@@ -6,5 +6,6 @@ pub mod discord;
 pub mod i18n;
 pub mod innertube;
 pub mod log;
+pub mod paths;
 pub mod player;
 pub mod updater;

@@ -1,0 +1,1101 @@
+// The panels: nav (YTune + Playlists), center content (home, search, library, pages), Fila, Letra,
+// Tocando (cover, transport, progress, volume) and the narrow-layout now-playing strip.
+use super::components;
+use super::theme::Theme;
+use super::glyphs::Tier;
+use super::{cover, fit, glyphs, pad, panel, put, role, tier, title_style};
+use ratatui::style::Color;
+
+/// Animation frame for a period in ms (wall clock: the loop ticks while playing).
+fn anim_frame(period_ms: u128) -> usize {
+    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    (ms / period_ms) as usize
+}
+use crate::app::{CoverSlot, Focus, Overlay, Screen, State, SCREENS};
+use crate::input::keymap::Action;
+use crate::model::{kind_tag, row_sub, ListView, Row, LIB_TABS, SEARCH_FILTERS};
+use ratatui::layout::Rect;
+use ratatui::style::{Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Clear, Paragraph};
+use ratatui::Frame;
+use unicode_width::UnicodeWidthStr;
+use ytune_core::i18n::tr;
+
+/// Panel title from a piece; `lead` puts a space after the border corner (pills need it, titles
+/// already carry their own padding).
+fn title_line(p: components::Piece, lead: bool) -> Line<'static> {
+    let mut spans = if lead { vec![Span::raw(" ")] } else { vec![] };
+    spans.extend(p.spans);
+    if lead {
+        spans.push(Span::raw(" "));
+    }
+    Line::from(spans)
+}
+
+/// A panel/section title: bold, accent when focused, in the YTune Brush letters with the font.
+fn ptitle(text: &str, focused: bool, st: &State, th: &Theme) -> components::Piece {
+    components::title(&components::brush(text, tier(st)), focused, th)
+}
+
+/// Spans of a piece with the row style under them (pieces keep their own colours).
+fn on_row(p: components::Piece, base: Style) -> Vec<Span<'static>> {
+    p.spans.into_iter().map(|sp| Span::styled(sp.content, base.patch(sp.style))).collect()
+}
+
+/// An icon followed by its spacing: font icons are ~1.6 cells wide and spill into the next cell, so
+/// they always get a blank after them; `sfx` (the "1" of repeat-one) only without the font, whose
+/// own glyph already shows it.
+fn icon_text(ic: glyphs::Icon, sfx: &str, t: Tier) -> String {
+    if t == Tier::Lite {
+        format!("{} ", ic.get(t))
+    } else {
+        format!("{}{sfx}", ic.get(t))
+    }
+}
+
+/// Pixel size of a terminal cell (cards and covers are sized from it).
+fn cell_px(st: &State) -> (u16, u16) {
+    st.gfx.as_ref().map(|g| g.font_size()).filter(|f| f.0 > 0 && f.1 > 0).unwrap_or(crate::model::DEFAULT_CELL)
+}
+
+fn row(r: Rect, i: u16) -> Rect {
+    Rect { y: r.y + i, height: 1, ..r }
+}
+
+fn below(r: Rect, n: u16) -> Rect {
+    Rect { y: r.y + n.min(r.height), height: r.height.saturating_sub(n), ..r }
+}
+
+/// "k/n" of the selected item among a list's items, for a list drawn in panel `r`. A pill in a flow
+/// line shows no subtitle of its own, so the selected one's goes here: "Daft Punk · 2013  3/12".
+fn counter(r: Rect, st: &State, l: &ListView) -> Option<String> {
+    // the list is as wide as the panel's inside; the card layout needs it before the list is drawn
+    l.width.set(r.width.saturating_sub(2) as usize);
+    l.font.set(cell_px(st));
+    let n = l.rows.iter().filter(|r| matches!(r, Row::Item { .. })).count();
+    if n == 0 {
+        return None;
+    }
+    let k = l.rows.iter().take(l.sel + 1).filter(|r| matches!(r, Row::Item { .. })).count().max(1);
+    let mut sub = if l.sel_carousel().is_some() { l.selected().map(row_sub).unwrap_or_default() } else { String::new() };
+    // the next page on its way (also as a row under the last item when there is room)
+    if l.more_loading {
+        sub = tr("carregando mais…");
+    }
+    if sub.is_empty() {
+        Some(format!("{k}/{n}"))
+    } else {
+        Some(format!("{}  {k}/{n}", fit(&sub, (r.width as usize / 2).saturating_sub(4))))
+    }
+}
+
+// ---------------- nav ----------------
+
+pub fn nav(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    let n = SCREENS.len() + st.nav_playlists.len();
+    let count = if st.focus == Focus::Nav && n > SCREENS.len() { Some(format!("{}/{}", st.nav_sel + 1, n)) } else { None };
+    let t = tier(st);
+    let inner = panel(f, r, st, th, Focus::Nav, title_line(ptitle("YTune", st.focus == Focus::Nav, st, th), false), count);
+    if inner.width == 0 || inner.height == 0 {
+        return;
+    }
+    let w = inner.width as usize;
+    let item = |f: &mut Frame, rr: Rect, icon: glyphs::Icon, label: &str, i: usize, active: bool| {
+        let cursor = st.focus == Focus::Nav && st.nav_sel == i;
+        let mark = if cursor || (st.focus != Focus::Nav && active) { "▸" } else { " " };
+        let mut style = if active { Style::default().fg(th.accent).add_modifier(Modifier::BOLD) } else { Style::default().fg(th.fg) };
+        if cursor {
+            style = style.bg(th.sel_bg);
+        }
+        put(f, rr, Paragraph::new(pad(&format!("{mark} {}  {label}", icon.get(t)), w)).style(style));
+        st.hits.borrow_mut().nav.push((rr.intersection(f.area()), i));
+    };
+    for (i, s) in SCREENS.iter().enumerate() {
+        if i as u16 >= inner.height {
+            return;
+        }
+        let active = st.screen == *s && st.pages.is_empty();
+        let icon = match s {
+            Screen::Home => glyphs::HOME,
+            Screen::Search => glyphs::SEARCH,
+            Screen::Library => glyphs::LIBRARY,
+            Screen::Settings => glyphs::SETTINGS,
+        };
+        item(f, row(inner, i as u16), icon, &s.label(), i, active);
+    }
+    // the account, under Configurações: the name (click: settings) or "Entrar"
+    let acc_y = inner.y + SCREENS.len() as u16;
+    if acc_y < inner.bottom() {
+        let rr = Rect { y: acc_y, height: 1, ..inner };
+        let (text, style) = if st.logged {
+            let name = if st.account.is_empty() { tr("Conta") } else { st.account.clone() };
+            (format!("  {}  {name}", glyphs::ACCOUNT.get(t)), Style::default().fg(th.dim))
+        } else {
+            (format!("  {}  {}", glyphs::SIGN_IN.get(t), tr("Entrar")), Style::default().fg(th.accent))
+        };
+        put(f, rr, Paragraph::new(Span::styled(pad(&text, w), style)));
+        let a = if st.logged { Action::Command("settings".into()) } else { Action::Command("login".into()) };
+        st.hits.borrow_mut().buttons.push((rr.intersection(f.area()), a));
+    }
+    // "├ Playlists ───┤" across the panel's borders
+    let sep_y = inner.y + SCREENS.len() as u16 + 1;
+    if sep_y >= inner.bottom() {
+        return;
+    }
+    let border = if st.focus == Focus::Nav { Style::default().fg(th.accent) } else { Style::default().fg(th.dim) };
+    let label = format!(" {} ", components::brush(&tr("Playlists"), t));
+    let fill = (r.width as usize).saturating_sub(2 + 1 + label.width());
+    put(
+        f,
+        Rect { x: r.x, y: sep_y, width: r.width, height: 1 },
+        Paragraph::new(Line::from(vec![
+            Span::styled("├─", border),
+            Span::styled(fit(&label, (r.width as usize).saturating_sub(3)), title_style(st, th, Focus::Nav)),
+            Span::styled(format!("{}┤", "─".repeat(fill)), border),
+        ])),
+    );
+    let list_r = Rect { y: sep_y + 1, height: inner.bottom().saturating_sub(sep_y + 1), ..inner };
+    if list_r.height == 0 {
+        return;
+    }
+    if !st.logged {
+        put(f, row(list_r, 0), Paragraph::new(Span::styled(fit(" :login", w), Style::default().fg(th.dim))));
+        return;
+    }
+    if st.nav_playlists.is_empty() {
+        put(f, row(list_r, 0), Paragraph::new(Span::styled(fit(&format!(" {}", tr("Carregando…")), w), Style::default().fg(th.dim))));
+        return;
+    }
+    let h = list_r.height as usize;
+    let mut off = st.nav_off.get();
+    let cur = st.nav_sel.saturating_sub(SCREENS.len());
+    if st.nav_sel >= SCREENS.len() {
+        if cur < off {
+            off = cur;
+        }
+        if cur >= off + h {
+            off = cur + 1 - h;
+        }
+    }
+    off = off.min(st.nav_playlists.len().saturating_sub(h));
+    st.nav_off.set(off);
+    let open_id = st.pages.first().and_then(|p| p.x["browseId"].as_str()).unwrap_or("");
+    for (k, p) in st.nav_playlists.iter().enumerate().skip(off).take(h) {
+        let active = !open_id.is_empty() && p["browseId"].as_str() == Some(open_id);
+        item(f, row(list_r, (k - off) as u16), glyphs::PLAYLIST, p["title"].as_str().unwrap_or(""), SCREENS.len() + k, active);
+    }
+}
+
+// ---------------- center ----------------
+
+pub fn main_panel(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    let focused = st.focus == Focus::Main;
+    if let Some(p) = st.pages.last() {
+        let h = &p.header;
+        let title = h["title"].as_str().filter(|t| !t.is_empty()).or(p.x["title"].as_str()).unwrap_or("");
+        let tag = kind_tag(&p.x);
+        let head = if tag.is_empty() { title.to_string() } else { format!("{tag}: {title}") };
+        // back button "← Album: X  Esc": pill + key, cut to the panel
+        let room = (r.width as usize).saturating_sub(4 + 4 + 4);
+        let b = components::back_button(&fit(&head, room), "Esc", th, tier(st));
+        let bw = b.width;
+        // album / playlist: a header block (cover, big title, details, buttons) when there is room
+        let kind = p.x["kind"].as_str().unwrap_or("");
+        let show_header = matches!(kind, "album" | "single" | "ep" | "playlist" | "mix") && r.height >= 22 && !p.list.rows.is_empty();
+        p.list.header_actions.set(show_header);
+        p.list.numbered.set(p.tracks);
+        let inner = panel(f, r, st, th, Focus::Main, title_line(b, true), counter(r, st, &p.list));
+        if r.width > 4 && r.x + 2 + bw < r.right() {
+            st.hits.borrow_mut().buttons.push((Rect { x: r.x + 2, y: r.y, width: bw.saturating_sub(4), height: 1 }, Action::Back));
+        }
+        if show_header {
+            let used = page_header(f, inner, p, st, th);
+            list(f, below(inner, used + 1), &p.list, st, th);
+            return;
+        }
+        let sub: Vec<&str> = ["strapline", "subtitle", "second"].iter().filter_map(|k| h[*k].as_str()).filter(|s| !s.is_empty()).collect();
+        let skip = if sub.is_empty() {
+            0
+        } else {
+            put(f, row(inner, 0), Paragraph::new(Span::styled(fit(&sub.join(" • "), inner.width as usize), Style::default().fg(th.dim))));
+            2
+        };
+        list(f, below(inner, skip), &p.list, st, th);
+        return;
+    }
+    match st.screen {
+        Screen::Home => {
+            let inner = panel(f, r, st, th, Focus::Main, title_line(ptitle(&tr("Início"), focused, st, th), false), counter(r, st, &st.home));
+            list(f, inner, &st.home, st, th);
+        }
+        Screen::Search => search(f, r, st, th),
+        Screen::Library => library(f, r, st, th),
+        Screen::Settings => super::settings_view::settings(f, r, st, th),
+    }
+}
+
+/// Album / playlist page header: the cover on the left (square in pixels), and beside it the title
+/// in big brush letters, the artist, the details and the actions as pill buttons. Returns its height.
+fn page_header(f: &mut Frame, r: Rect, p: &crate::app::PageView, st: &State, th: &Theme) -> u16 {
+    let t = tier(st);
+    let h = &p.header;
+    let rows = (r.height * 40 / 100).clamp(8, 16);
+    let (fw, fh) = cell_px(st);
+    let cols = ((rows as f64 * fh as f64) / fw as f64).round() as u16;
+    let cols = cols.min(r.width / 2);
+    let cr = Rect { x: r.x + 1, y: r.y, width: cols, height: rows };
+    let url = h["thumb"].as_str().unwrap_or("");
+    match st.covers.get(url) {
+        Some(CoverSlot::Ready(pic)) => match (&st.gfx, &st.overlay) {
+            (Some(g), Overlay::None) => g.draw_fill(f, cr, url, "page", pic),
+            _ => cover::draw_fill(f.buffer_mut(), cr, pic, st.theme.truecolor),
+        },
+        Some(CoverSlot::Loading) => {
+            let sp = glyphs::spinner(anim_frame(80), t);
+            put(f, Rect { x: cr.x + cols / 2, y: cr.y + rows / 2, width: 1, height: 1 }, Paragraph::new(Span::styled(sp, Style::default().fg(th.dim))));
+        }
+        _ => {}
+    }
+    let tx = cr.right() + 3;
+    let tw = r.right().saturating_sub(tx + 1);
+    if tw < 8 {
+        return rows;
+    }
+    let w = tw as usize;
+    let title = crate::model::clean_text(h["title"].as_str().filter(|s| !s.is_empty()).or(p.x["title"].as_str()).unwrap_or(""));
+    // the text block (title 2-3, artist, details, gap, buttons) centred beside the cover
+    let block = 7u16.min(rows);
+    let text = Rect { x: tx, y: r.y + (rows - block) / 2, width: tw, height: block };
+    let mut y = 0u16;
+    let big = if 2 * title.chars().count() <= w { components::big_title(&title, th.fg, t) } else { None };
+    match big {
+        Some((a, b)) => {
+            put(f, row(text, 0), Paragraph::new(Line::from(a.spans)));
+            put(f, row(text, 1), Paragraph::new(Line::from(b.spans)));
+            y += 3;
+        }
+        None => {
+            put(f, row(text, 0), Paragraph::new(Span::styled(fit(&title, w), Style::default().fg(th.fg).add_modifier(Modifier::BOLD))));
+            y += 2;
+        }
+    }
+    let artist = h["strapline"].as_str().unwrap_or("");
+    if !artist.is_empty() {
+        put(f, row(text, y), Paragraph::new(Span::styled(fit(artist, w), Style::default().fg(th.fg))));
+        y += 1;
+    }
+    let meta: Vec<&str> = ["subtitle", "second"].iter().filter_map(|k| h[*k].as_str()).filter(|s| !s.is_empty()).collect();
+    if !meta.is_empty() {
+        put(f, row(text, y), Paragraph::new(Span::styled(fit(&meta.join(" · "), w), Style::default().fg(th.dim))));
+        y += 1;
+    }
+    // buttons: the page's action rows, selectable (←/→) and clickable
+    if let Some((first, count)) = p.list.action_group() {
+        let by = (y + 1).min(block.saturating_sub(1));
+        let mut bx = 0u16;
+        let mut spans = vec![];
+        for row_i in first..first + count {
+            let x = p.list.item_at(row_i).unwrap();
+            let icon = match x["action"].as_str().unwrap_or("") {
+                "play" => glyphs::PLAY,
+                "shuffle" => glyphs::SHUFFLE,
+                _ => glyphs::RADIO,
+            };
+            let label = x["title"].as_str().unwrap_or("");
+            let label = label.split_once(' ').map(|(_, l)| l).unwrap_or(label);
+            let on = row_i == p.list.sel && st.focus == Focus::Main;
+            let (fg, fill) = if on { (th.bg, th.accent) } else { (th.fg, th.panel) };
+            let pill = components::pill(&format!(" {}  {label} ", icon.get(t)), fg, fill, th.bg, t, on);
+            if bx + pill.width > tw {
+                break;
+            }
+            st.hits.borrow_mut().page_actions.push((Rect { x: tx + bx, y: text.y + by, width: pill.width, height: 1 }, row_i));
+            bx += pill.width + 2;
+            spans.extend(pill.spans);
+            spans.push(Span::raw("  "));
+        }
+        put(f, row(text, by), Paragraph::new(Line::from(spans)));
+    }
+    rows
+}
+
+/// Shelves as rows: dim section headers, then items "title  sub  duration".
+pub fn list(f: &mut Frame, r: Rect, l: &ListView, st: &State, th: &Theme) {
+    let r = r.intersection(f.area());
+    if r.height == 0 || r.width == 0 {
+        return;
+    }
+    if l.rows.is_empty() {
+        let msg = if !l.msg.is_empty() { l.msg.clone() } else if l.loading { tr("Carregando…") } else { String::new() };
+        put(f, row(r, 0), Paragraph::new(Span::styled(fit(&format!(" {msg}"), r.width as usize), Style::default().fg(th.dim))));
+        return;
+    }
+    let h = r.height as usize;
+    l.width.set(r.width as usize);
+    l.font.set(cell_px(st));
+    let off = l.scroll_for(h);
+    st.hits.borrow_mut().list = Some((r, off));
+    let focused = st.focus == Focus::Main;
+    let w = r.width as usize;
+    let t_ = tier(st);
+    let eq = if st.now.playing { glyphs::equalizer(anim_frame(150), t_).to_string() } else { format!(" {} ", glyphs::PAUSE.get(t_)) };
+    let big = |t: &str| if 1 + 2 * t.chars().count() + 3 <= w { components::big_title(t, th.fg, t_) } else { None };
+    // k: the line's row on screen. A big (2-row) header needs both rows inside the list and not on
+    // its first row (the glyphs reach above their cells, into the panel border): else the small one
+    let row_line = |i: usize, k: usize| match &l.rows[i] {
+            Row::Gap => Line::from(""),
+            // two-row header: big brush letters when the font is there and the title fits, else the
+            // bold one-row title; the second row ends with a thin rule so each section reads as a block
+            Row::Header(t) => match big(t).filter(|_| k >= 1) {
+                Some((top, _)) => Line::from(std::iter::once(Span::raw(" ")).chain(top.spans).collect::<Vec<_>>()),
+                None => Line::from(Span::styled(fit(&format!(" {}", components::brush(t, t_)), w), Style::default().fg(th.fg).add_modifier(Modifier::BOLD))),
+            },
+            Row::Rule(t) => {
+                let mut spans = vec![Span::raw(" ")];
+                if let Some((_, bot)) = big(t).filter(|_| k >= 2) {
+                    spans.extend(bot.spans);
+                }
+                let used: usize = spans.iter().map(|s| s.content.width()).sum();
+                spans.extend(components::divider(w.saturating_sub(used + 1), th, t_).spans);
+                Line::from(spans)
+            }
+            Row::Item { .. } => {
+                let x = l.item_at(i).unwrap();
+                let sel = i == l.sel;
+                let playing = !st.now.want.is_empty() && x["videoId"].as_str() == Some(st.now.want.as_str());
+                let num = match (l.numbered.get(), &l.rows[i]) {
+                    (Some(sh), Row::Item { shelf, idx }) if *shelf == sh => Some(format!("{:>2} ", idx + 1)),
+                    _ => None,
+                };
+                let mark = if playing { eq.clone() } else if let Some(n) = num { n } else if sel { " ▸ ".to_string() } else { "   ".to_string() };
+                let title = x["title"].as_str().unwrap_or("").to_string();
+                let kind = if crate::model::is_video(x) { "video" } else { x["kind"].as_str().unwrap_or("") };
+                let explicit = x["explicit"] == true;
+                let hl = sel && focused;
+                let base = if hl {
+                    Style::default().bg(th.sel_bg).fg(th.fg)
+                } else if sel {
+                    Style::default().fg(th.fg).add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default().fg(th.fg)
+                };
+                let _ = (&title, kind, explicit);
+                let mut spans = vec![Span::styled(mark, base.fg(th.accent))];
+                spans.extend(item_cols(x, w, base, if hl { th.sel_bg } else { th.bg }, playing, th, t_));
+                Line::from(spans)
+            }
+        };
+    // carousels: one line of cards per call, covers drawn over the boxes afterwards
+    let geom = l.geom();
+    let card_line = |first: usize, count: usize, line: usize, start: Option<usize>| {
+        let Some(g) = geom else { return Line::from("") };
+        // a grid row shows its own cards and has no ‹ › markers
+        let coff = start.unwrap_or_else(|| l.card_off(first));
+        let markers = start.is_none();
+        let mut spans = vec![];
+        let mid = g.box_h / 2;
+        let more_left = markers && coff > 0 && line == mid;
+        spans.push(Span::styled(if more_left { "‹" } else { " " }, Style::default().fg(th.accent)));
+        for j in 0..g.n {
+            let k = coff + j;
+            if j > 0 {
+                spans.push(Span::raw(" ".repeat(g.gap)));
+            }
+            if k >= count {
+                spans.push(Span::raw(" ".repeat(g.w)));
+                continue;
+            }
+            let row = first + k;
+            let x = l.item_at(row).unwrap();
+            let on = row == l.sel;
+            let border = if on && focused { Style::default().fg(th.accent) } else if on { Style::default().fg(th.fg) } else { Style::default().fg(th.dim) };
+            let inner = g.w - 2;
+            // no frame around the cover: blank margins; the selected card gets a ▔ bar under it
+            let _ = border;
+            let text = if line == 0 {
+                Span::raw(" ".repeat(g.w))
+            } else if line + 1 < g.box_h {
+                // the cover goes inside (drawn after the text); a spinner while it loads
+                let url = crate::model::art_thumb(x);
+                let loading = matches!(st.covers.get(&url), Some(CoverSlot::Loading)) || (!url.is_empty() && !st.covers.contains_key(&url));
+                // no cover to wait for (no thumbnail, or it failed): the kind icon in the middle
+                let none = url.is_empty() || matches!(st.covers.get(&url), Some(CoverSlot::Failed));
+                let centre = |g: &str| format!("{}{g} {}", " ".repeat((inner - 2) / 2), " ".repeat(inner - 2 - (inner - 2) / 2));
+                let body = if loading && line == mid {
+                    centre(glyphs::spinner(anim_frame(80), t_))
+                } else if none && line == mid {
+                    let kind = x["kind"].as_str().unwrap_or("");
+                    centre(glyphs::kind_icon(kind).0.get(t_))
+                } else {
+                    " ".repeat(inner)
+                };
+                spans.push(Span::raw(" "));
+                spans.push(Span::styled(body, Style::default().fg(th.dim)));
+                Span::raw(" ")
+            } else if line + 1 == g.box_h {
+                if on {
+                    let c = if focused { th.accent } else { th.fg };
+                    spans.push(Span::raw(" "));
+                    spans.push(Span::styled("▔".repeat(inner), Style::default().fg(c)));
+                    Span::raw(" ")
+                } else {
+                    Span::raw(" ".repeat(g.w))
+                }
+            } else {
+                // two title rows under the box
+                let tl = wrap(&crate::model::clean_text(x["title"].as_str().unwrap_or("")), g.w);
+                let n = line - g.box_h;
+                let mut s = tl.get(n).cloned().unwrap_or_default();
+                if n == 1 && tl.len() > 2 {
+                    s = fit(&format!("{s} {}", tl[2..].join(" ")), g.w);
+                }
+                let ts = if on && focused { Style::default().fg(th.accent).add_modifier(Modifier::BOLD) } else if on { Style::default().fg(th.fg).add_modifier(Modifier::BOLD) } else { Style::default().fg(th.dim) };
+                Span::styled(pad(&s, g.w), ts)
+            };
+            spans.push(text);
+        }
+        let more_right = markers && coff + g.n < count && line == mid;
+        spans.push(Span::styled(if more_right { "›" } else { " " }, Style::default().fg(th.accent)));
+        Line::from(spans)
+    };
+    let vlines = l.lines();
+    let lines: Vec<Line> = vlines
+        .iter()
+        .skip(off)
+        .take(h)
+        .enumerate()
+        .map(|(k, vl)| match vl {
+            crate::model::VLine::Row(i) => row_line(*i, k),
+            crate::model::VLine::Cards { first, count, line, start } => card_line(*first, *count, *line, *start),
+            crate::model::VLine::Blank => Line::from(""),
+        })
+        .collect();
+    f.render_widget(Paragraph::new(lines), r);
+    // the next page on its way: a spinner row under the last item
+    if l.more_loading && off + h > vlines.len() {
+        let y = r.y + (vlines.len() - off) as u16;
+        let text = format!("    {} {}", glyphs::spinner(anim_frame(80), t_), tr("carregando mais…"));
+        put(f, Rect { y, height: 1, ..r }, Paragraph::new(Span::styled(fit(&text, w), Style::default().fg(th.dim))));
+    }
+    // covers: every card with any row on screen (a box cut by the panel edge gets the visible part
+    // of its image)
+    if let Some(g) = geom {
+        let mut done = std::collections::HashSet::new();
+        for (li, vl) in vlines.iter().enumerate().skip(off).take(h) {
+            let crate::model::VLine::Cards { first, count, line, start } = vl else { continue };
+            let top = li - line; // the block's first line, maybe above the view
+            if !done.insert(top) {
+                continue;
+            }
+            let coff = start.unwrap_or_else(|| l.card_off(*first));
+            // the box's inner rows start one line under its top border
+            let y = r.y as i32 + top as i32 - off as i32 + 1;
+            for j in 0..g.n.min(count.saturating_sub(coff)) {
+                let k = coff + j;
+                let x = l.item_at(first + k).unwrap();
+                let url = crate::model::art_thumb(x);
+                if url.is_empty() {
+                    continue;
+                }
+                let cut = crate::ui::gfx::Cut { x: r.x + (crate::model::card_x(&g, j) + 1) as u16, y, w: (g.w - 2) as u16, h: (g.box_h - 2) as u16 };
+                // one place per card (the same cover can be on two cards)
+                card_cover(f, cut, r, &url, &format!("card:{first}:{k}:{url}"), st);
+            }
+        }
+    }
+}
+
+/// A row's columns after its 3-cell mark, on the proportional grid (model::col_widths): the title
+/// cell (kind icon, neutral, + title: L2, bold when selected via `base`, accent when playing), the
+/// artist (L2), the info (album / views: L3) and the duration (L3, right-aligned).
+#[allow(clippy::too_many_arguments)]
+fn item_cols(x: &serde_json::Value, w: usize, base: Style, row_bg: Color, playing: bool, th: &Theme, t: Tier) -> Vec<Span<'static>> {
+    let cols = crate::model::col_widths(w);
+    let (tw, aw, iw, dw) = (cols.title, cols.artist, cols.info, cols.dur);
+    let title = x["title"].as_str().unwrap_or("").to_string();
+    let kind = if crate::model::is_video(x) { "video" } else { x["kind"].as_str().unwrap_or("") };
+    let explicit = x["explicit"] == true;
+    let mut spans = vec![];
+    // the title cell keeps one blank before the next column
+    let room = tw.saturating_sub(1 + if explicit { 4 } else { 0 });
+    if x["kind"] == "action" {
+        spans.push(Span::styled(pad(&format!("    {title}"), room), base.fg(th.accent)));
+    } else {
+        let over = components::item_on(kind, "", row_bg, th, t).width as usize;
+        let mut p = components::item_on(kind, &fit(&title, room.saturating_sub(over)), row_bg, th, t);
+        if playing && p.spans.len() == 2 {
+            p.spans[1].style = p.spans[1].style.fg(th.accent).add_modifier(Modifier::BOLD);
+        } else if kind == "artist" && p.spans.len() == 2 {
+            // an artist row reads as a header item
+            p.spans[1].style = p.spans[1].style.add_modifier(Modifier::BOLD);
+        }
+        let used = p.width as usize;
+        spans.extend(on_row(p, base));
+        spans.push(Span::styled(" ".repeat(room.saturating_sub(used)), base));
+    }
+    if explicit {
+        spans.push(Span::styled(" ", base));
+        spans.extend(on_row(components::chip(&glyphs::explicit_badge().text, th.bg, th.dim, th, t), base));
+    }
+    spans.push(Span::styled(" ", base));
+    let (artist, info) = crate::model::row_cols(x);
+    spans.push(Span::styled(pad(&artist, aw.saturating_sub(1)) + " ", base));
+    spans.push(Span::styled(pad(&info, iw), base.fg(th.dim).remove_modifier(Modifier::BOLD)));
+    if dw > 0 {
+        spans.push(Span::styled(" ".repeat(cols.pre_dur), base));
+        spans.push(Span::styled(format!("{:>w$}", x["duration"].as_str().unwrap_or(""), w = dw), base.fg(th.dim).remove_modifier(Modifier::BOLD)));
+    }
+    spans.push(Span::styled(" ".repeat(cols.tail), base));
+    spans
+}
+
+/// A card's cover inside its box (only the rows inside `clip`): the real image or half blocks;
+/// asks for the thumbnail when it is not cached yet.
+fn card_cover(f: &mut Frame, cut: crate::ui::gfx::Cut, clip: Rect, url: &str, place: &str, st: &State) {
+    let state = match st.covers.get(url) {
+        Some(CoverSlot::Ready(p)) => {
+            match (&st.gfx, &st.overlay) {
+                (Some(g), Overlay::None) => g.draw_clipped(f, cut, clip, url, place, p, true),
+                _ => halfblocks_clipped(f, cut, clip, p, st.theme.truecolor),
+            }
+            "ready"
+        }
+        Some(CoverSlot::Loading) => "loading",
+        Some(CoverSlot::Failed) => "failed",
+        None => {
+            st.hits.borrow_mut().card_covers.push(url.to_string());
+            "wanted"
+        }
+    };
+    if let Some(g) = &st.gfx {
+        g.note(place, state);
+    }
+}
+
+/// Half-block cover of the whole box `cut`, copied only where it is inside `clip`.
+fn halfblocks_clipped(f: &mut Frame, cut: crate::ui::gfx::Cut, clip: Rect, p: &ytune_core::covers::Picture, truecolor: bool) {
+    let mut b = ratatui::buffer::Buffer::empty(Rect::new(0, 0, cut.w, cut.h));
+    let area = b.area;
+    cover::draw_fill(&mut b, area, p, truecolor);
+    let clip = clip.intersection(f.area());
+    for dy in 0..cut.h {
+        let y = cut.y + dy as i32;
+        if y < clip.y as i32 || y >= clip.bottom() as i32 {
+            continue;
+        }
+        for dx in 0..cut.w {
+            let x = cut.x + dx;
+            if x >= clip.x && x < clip.right() {
+                if let Some(c) = f.buffer_mut().cell_mut((x, y as u16)) {
+                    *c = b[(dx, dy)].clone();
+                }
+            }
+        }
+    }
+}
+
+fn search(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    let s = &st.search;
+    let ts = title_style(st, th, Focus::Main);
+    let t_ = tier(st);
+    let label = format!(" {}: ", components::brush(&tr("Busca"), t_));
+    let editing = s.editing && st.focus == Focus::Main;
+    let shown = if s.input.text.is_empty() && !editing { tr("/ para buscar") } else { s.input.text.clone() };
+    let room = (r.width as usize).saturating_sub(label.width() + 6);
+    let title = Line::from(vec![
+        Span::styled(label.clone(), ts),
+        Span::styled(format!("{} ", fit(&shown, room)), if editing { Style::default().fg(th.fg).bg(th.panel) } else { Style::default().fg(th.dim) }),
+    ]);
+    let inner = panel(f, r, st, th, Focus::Main, title, counter(r, st, &s.list));
+    if r.width > 2 && r.height > 0 {
+        let input_r = Rect { x: r.x + 1, y: r.y, width: r.width - 2, height: 1 }.intersection(f.area());
+        st.hits.borrow_mut().search_input = Some(input_r);
+        if editing && r.width > 4 {
+            let cx = r.x + 1 + label.width() as u16 + s.input.text.chars().take(s.input.cursor).collect::<String>().width() as u16;
+            f.set_cursor_position((cx.min(r.right().saturating_sub(2)), r.y));
+        }
+    }
+    if inner.height == 0 {
+        return;
+    }
+    // filters as tab pills
+    let names: Vec<String> = SEARCH_FILTERS.iter().map(|(_, l)| tr(l)).collect();
+    for (cr, i) in tab_strip(f, row(Rect { x: inner.x + 1, width: inner.width.saturating_sub(1), ..inner }, 0), &names, s.filter, st.focus == Focus::Main, th, t_) {
+        st.hits.borrow_mut().filters.push((cr, i));
+    }
+    list(f, below(inner, 1), &s.list, st, th);
+    // suggestions dropdown over the results, inside the panel
+    if editing && !s.suggestions.is_empty() && inner.height > 1 {
+        let n = s.suggestions.len().min(8) as u16;
+        let dr = Rect { x: inner.x + 1, y: inner.y, width: inner.width.saturating_sub(2).min(60), height: n.min(inner.height) };
+        put(f, dr, Clear);
+        for (i, sg) in s.suggestions.iter().take(dr.height as usize).enumerate() {
+            let rr = row(dr, i as u16);
+            let style = if s.sugg_sel == Some(i) { Style::default().fg(th.bg).bg(th.accent) } else { Style::default().fg(th.fg).bg(th.panel) };
+            put(f, rr, Paragraph::new(pad(&format!(" {sg}"), dr.width as usize)).style(style));
+            st.hits.borrow_mut().suggestions.push((rr, i));
+        }
+    }
+}
+
+/// A row of tab pills (search filters, library tabs); returns the click rect of each tab that fits.
+fn tab_strip(f: &mut Frame, r: Rect, names: &[String], active: usize, focused: bool, th: &Theme, t: Tier) -> Vec<(Rect, usize)> {
+    let (p, areas) = components::tabs(names, active, focused, th, t);
+    put(f, r, Paragraph::new(Line::from(p.spans)));
+    areas.iter().enumerate().filter(|(_, (o, w))| o + w <= r.width).map(|(i, (o, w))| (Rect { x: r.x + o, y: r.y, width: *w, height: 1 }, i)).collect()
+}
+
+fn library(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    let inner = panel(f, r, st, th, Focus::Main, title_line(ptitle(&tr("Biblioteca"), st.focus == Focus::Main, st, th), false), counter(r, st, &st.library.list));
+    if inner.height == 0 {
+        return;
+    }
+    if !st.logged {
+        let msg = vec![
+            Line::from(Span::styled(tr("Sua biblioteca precisa de uma conta do YouTube Music."), Style::default().fg(th.fg))),
+            Line::from(Span::styled(tr("Use :login para entrar (a sessão do app de desktop é compartilhada)."), Style::default().fg(th.dim))),
+        ];
+        put(f, inner, Paragraph::new(msg));
+        return;
+    }
+    let names: Vec<String> = LIB_TABS.iter().map(|(_, l)| tr(l)).collect();
+    for (cr, i) in tab_strip(f, row(Rect { x: inner.x + 1, width: inner.width.saturating_sub(1), ..inner }, 0), &names, st.library.tab, st.focus == Focus::Main, th, tier(st)) {
+        st.hits.borrow_mut().lib_tabs.push((cr, i));
+    }
+    list(f, below(inner, 1), &st.library.list, st, th);
+}
+
+// ---------------- Fila ----------------
+
+/// The Now Playing side panel: tabs "Fila | Letra" in the title (clickable), one body below.
+pub fn side(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    let tab = st.now_tab;
+    let focused = matches!(st.focus, Focus::Queue | Focus::Lyrics);
+    let t = tier(st);
+    let order = [Focus::Queue, Focus::Lyrics];
+    let names = vec![tr("Fila"), tr("Letra")];
+    let (strip, areas) = components::tabs(&names, if tab == Focus::Queue { 0 } else { 1 }, focused, th, t);
+    let mut title = vec![Span::raw(" ")];
+    let x0 = r.x + 2;
+    for (i, (o, w)) in areas.iter().enumerate() {
+        if x0 + o + w < r.right() {
+            st.hits.borrow_mut().tabs.push((Rect { x: x0 + o, y: r.y, width: *w, height: 1 }, order[i]));
+        }
+    }
+    title.extend(strip.spans);
+    let q = &st.queue;
+    let count = if tab == Focus::Queue {
+        // queue modes as chips
+        let (rep, sfx, _) = glyphs::repeat_label(q.repeat.min(2));
+        let mut modes = vec![];
+        if q.shuffle {
+            modes.push(icon_text(glyphs::SHUFFLE, "", t));
+        }
+        if q.repeat > 0 {
+            modes.push(icon_text(rep, sfx, t));
+        }
+        for m in modes {
+            title.push(Span::raw(" "));
+            title.extend(components::chip(&m, th.bg, th.accent2, th, t).spans);
+        }
+        if q.items.is_empty() { None } else { Some(format!("{}/{}", st.qsel.min(q.items.len() - 1) + 1, q.items.len())) }
+    } else {
+        let l = &st.lyrics;
+        if l.synced && !l.lines.is_empty() {
+            title.push(Span::raw(" "));
+            title.extend(components::chip(if l.manual { "manual" } else { "sincronizada" }, th.fg, th.panel, th, t).spans);
+        }
+        if l.source.is_empty() { None } else { Some(l.source.clone()) }
+    };
+    let body = panel(f, r, st, th, tab, Line::from(title), count);
+    if tab == Focus::Queue {
+        queue(f, body, st, th);
+    } else {
+        lyrics(f, body, st, th);
+    }
+}
+
+fn queue(f: &mut Frame, lr: Rect, st: &State, th: &Theme) {
+    let q = &st.queue;
+    if lr.height == 0 || lr.width == 0 {
+        return;
+    }
+    if q.items.is_empty() {
+        put(f, row(lr, 0), Paragraph::new(Span::styled(fit(&format!(" {}", tr("Vazia. Toque uma música (Enter) ou adicione com a / N.")), lr.width as usize), Style::default().fg(th.dim))));
+        return;
+    }
+    let h = lr.height as usize;
+    let mut off = st.qoff.get();
+    // keep the cursor visible; when not focused follow the playing track
+    let anchor = if st.focus == Focus::Queue { st.qsel } else { q.idx.unwrap_or(st.qsel) };
+    if !st.queue_free.get() {
+        if anchor < off {
+            off = anchor;
+        }
+        if anchor >= off + h {
+            off = anchor + 1 - h;
+        }
+    }
+    off = off.min(q.items.len().saturating_sub(h));
+    st.qoff.set(off);
+    st.hits.borrow_mut().queue = Some((lr, off));
+    let w = lr.width as usize;
+    let focused = st.focus == Focus::Queue;
+    let t_ = tier(st);
+    let eq = if st.now.playing { glyphs::equalizer(anim_frame(150), t_).to_string() } else { format!(" {} ", glyphs::PAUSE.get(t_)) };
+    let lines: Vec<Line> = q
+        .items
+        .iter()
+        .enumerate()
+        .skip(off)
+        .take(h)
+        .map(|(i, x)| {
+            let sel = i == st.qsel && focused;
+            let cur = Some(i) == q.idx;
+            let base = if sel { Style::default().bg(th.sel_bg).fg(th.fg) } else { Style::default().fg(th.fg) };
+            let mark = if cur { eq.clone() } else if sel { " ▸ ".to_string() } else { "   ".to_string() };
+            let mut spans = vec![Span::styled(mark, base.fg(th.accent))];
+            spans.extend(item_cols(x, w, base, if sel { th.sel_bg } else { th.bg }, cur, th, t_));
+            Line::from(spans)
+        })
+        .collect();
+    f.render_widget(Paragraph::new(lines), lr);
+}
+
+// ---------------- Letra ----------------
+
+fn lyrics(f: &mut Frame, body: Rect, st: &State, th: &Theme) {
+    let l = &st.lyrics;
+    if body.height == 0 || body.width == 0 {
+        return;
+    }
+    let tw = (body.width as usize).saturating_sub(2).max(1);
+    if !l.msg.is_empty() || l.lines.is_empty() {
+        let msg = if l.msg.is_empty() { tr("Toque uma música para ver a letra.") } else { l.msg.clone() };
+        let lines: Vec<Line> = wrap(&msg, tw).into_iter().map(|t| Line::from(Span::styled(format!(" {t}"), Style::default().fg(th.dim)))).collect();
+        f.render_widget(Paragraph::new(lines), body);
+        return;
+    }
+    let cur = st.lyric_line();
+    let h = body.height as usize;
+    // long lines wrap: (line index, piece) rows; scrolling counts lines, drawing counts rows
+    let mut rows: Vec<(usize, String)> = vec![];
+    let mut first_row = vec![];
+    for (i, (t, _)) in l.lines.iter().enumerate() {
+        first_row.push(rows.len());
+        for piece in wrap(t, tw) {
+            rows.push((i, piece));
+        }
+    }
+    // synced: keep the sung line at about a third of the panel unless the user scrolled
+    let off = match (cur, l.manual) {
+        (Some(c), false) => {
+            let o = first_row[c].saturating_sub(h / 3);
+            let li = rows.get(o).map(|r| r.0).unwrap_or(0);
+            l.scroll.set(li);
+            o
+        }
+        _ => first_row.get(l.scroll.get().min(l.lines.len().saturating_sub(1))).copied().unwrap_or(0),
+    };
+    let lines: Vec<Line> = rows
+        .iter()
+        .enumerate()
+        .skip(off)
+        .take(h)
+        .map(|(ri, (i, t))| {
+            let (style, head) = match cur {
+                Some(c) if c == *i => (Style::default().fg(th.accent).add_modifier(Modifier::BOLD), first_row[c] == ri),
+                Some(c) if *i < c => (Style::default().fg(th.dim), false),
+                _ => (Style::default().fg(th.fg), false),
+            };
+            Line::from(vec![Span::styled(if head { "▸ " } else { "  " }, style), Span::styled(t.clone(), style)])
+        })
+        .collect();
+    f.render_widget(Paragraph::new(lines), body);
+}
+
+/// Word wrap to `w` columns (words longer than a row are cut into pieces). Empty text: one empty row.
+pub fn wrap(s: &str, w: usize) -> Vec<String> {
+    let w = w.max(1);
+    let mut out = vec![];
+    let mut cur = String::new();
+    for word in s.split_whitespace() {
+        let mut word = word.to_string();
+        loop {
+            let need = if cur.is_empty() { word.width() } else { cur.width() + 1 + word.width() };
+            if need <= w {
+                if !cur.is_empty() {
+                    cur.push(' ');
+                }
+                cur.push_str(&word);
+                break;
+            }
+            if !cur.is_empty() {
+                out.push(std::mem::take(&mut cur));
+                continue;
+            }
+            // a single word wider than the row
+            let mut piece = String::new();
+            let mut rest = String::new();
+            for c in word.chars() {
+                if rest.is_empty() && piece.width() + unicode_width::UnicodeWidthChar::width(c).unwrap_or(0) <= w {
+                    piece.push(c);
+                } else {
+                    rest.push(c);
+                }
+            }
+            if piece.is_empty() {
+                break;
+            }
+            out.push(piece);
+            if rest.is_empty() {
+                break;
+            }
+            word = rest;
+        }
+    }
+    if !cur.is_empty() || out.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+// ---------------- Tocando ----------------
+
+fn transport(st: &State) -> Vec<(String, Action, Color)> {
+    let t = tier(st);
+    let th = st.theme.theme();
+    let play = if st.now.playing { glyphs::PAUSE } else { glyphs::PLAY };
+    let like = match st.now.rating.as_str() {
+        "like" => glyphs::LIKE,
+        "dislike" => glyphs::DISLIKE,
+        _ => glyphs::LIKE_OFF,
+    };
+    let (rep, rep_sfx, rep_role) = glyphs::repeat_label(st.queue.repeat);
+    let shuf = if st.queue.shuffle { glyphs::Role::Accent } else { glyphs::Role::Dim };
+    vec![
+        (glyphs::PREV.get(t).into(), Action::Prev, th.accent),
+        (play.get(t).into(), Action::Toggle, th.accent),
+        (glyphs::NEXT.get(t).into(), Action::Next, th.accent),
+        (like.get(t).into(), Action::Like, if st.now.rating == "like" { th.accent } else { th.dim }),
+        (icon_text(rep, rep_sfx, t).trim_end().to_string(), Action::Repeat, role(&th, rep_role)),
+        (glyphs::SHUFFLE.get(t).into(), Action::Shuffle, role(&th, shuf)),
+    ]
+}
+
+/// Draws the cover in `area` (real image, or half blocks) and returns the cells it used.
+fn draw_cover(f: &mut Frame, area: Rect, st: &State, th: &Theme, place: &'static str) -> Rect {
+    let area = area.intersection(f.area());
+    let none = Rect { width: 0, height: 0, ..area };
+    if st.cfg.covers == "off" || area.width < 2 || area.height < 1 {
+        return none;
+    }
+    match st.covers.get(&st.cover_url) {
+        // the real image only when nothing is drawn over it (an overlay hides it)
+        Some(CoverSlot::Ready(p)) => match (&st.gfx, &st.overlay) {
+            (Some(g), Overlay::None) => {
+                g.draw(f, area, &st.cover_url, place, p);
+                g.fit(area)
+            }
+            _ => {
+                cover::draw(f.buffer_mut(), area, p, st.theme.truecolor);
+                cover::fit(area)
+            }
+        },
+        Some(CoverSlot::Loading) if area.height >= 3 => {
+            put(f, row(area, 0), Paragraph::new(Span::styled(fit("…", area.width as usize), Style::default().fg(th.dim))));
+            Rect { height: 1, ..area }
+        }
+        _ => none,
+    }
+}
+
+fn buttons(f: &mut Frame, r: Rect, st: &State, _th: &Theme) -> u16 {
+    let mut bx = r.x;
+    for (i, (b, a, c)) in transport(st).into_iter().enumerate() {
+        // icon + 2 spaces (font icons spill into the next cell)
+        let label = format!("{b}  ");
+        let lw = label.width() as u16;
+        if bx + lw > r.right() {
+            break;
+        }
+        let rr = Rect { x: bx, y: r.y, width: lw, height: 1 };
+        put(f, rr, Paragraph::new(label).style(Style::default().fg(c)));
+        st.hits.borrow_mut().buttons.push((rr, a));
+        bx += lw + if i == 2 { 1 } else { 0 };
+    }
+    bx - r.x
+}
+
+/// Now Playing (state C), left side: big cover (top, padded), then title, artist, album, transport,
+/// progress and volume right under it. "← Início (b)" in the title goes back to browsing.
+pub fn now_panel(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    let t = tier(st);
+    let (head, offs) = components::row(
+        vec![ptitle(&tr("Tocando"), st.focus == Focus::Now, st, th), components::back_button(&tr("Início"), "b", th, t)],
+        1,
+        th,
+    );
+    let back_w = head.width - offs[1];
+    let mut spans = head.spans;
+    spans.push(Span::raw(" "));
+    let inner = panel(f, r, st, th, Focus::Now, Line::from(spans), None);
+    let bx = r.x + 1 + offs[1];
+    if bx + back_w + 1 < r.right() {
+        st.hits.borrow_mut().buttons.push((Rect { x: bx, y: r.y, width: back_w, height: 1 }, Action::Browse));
+    }
+    if inner.width < 3 || inner.height == 0 {
+        return;
+    }
+    let tx = Rect { x: inner.x + 1, width: inner.width - 2, ..inner };
+    let w = tx.width as usize;
+    let Some(x) = st.queue.current() else {
+        put(f, tx, Paragraph::new(Span::styled(fit(&tr("Carregando…"), w), Style::default().fg(th.dim))));
+        return;
+    };
+    // explicit layout: the text block (title, artist, album, a gap, transport, progress + volume)
+    // sits at the bottom; the cover takes all the height above it (square, centred). Sixel pixels
+    // are not cells, so the two rects never share a row.
+    let text_h = 6u16;
+    let cover_h = inner.height.saturating_sub(text_h + 1);
+    let mut y = inner.y;
+    if st.cfg.covers != "off" && cover_h >= 4 {
+        let cr = Rect { x: tx.x, y: inner.y + 1, width: tx.width, height: cover_h - 1 };
+        draw_cover(f, cr, st, th, "now");
+        st.hits.borrow_mut().cover = Some(cr);
+        y = inner.y + cover_h + 1;
+    }
+    st.hits.borrow_mut().now_text = Some(Rect { y, height: inner.bottom().saturating_sub(y), ..tx });
+    let at = |i: u16| Rect { y: y + i, height: 1, ..tx };
+    let fits = |i: u16| y + i < inner.bottom();
+    let album = x["album"].as_str().unwrap_or("");
+    let lines: [(String, Style); 3] = [
+        (x["title"].as_str().unwrap_or("").to_string(), Style::default().fg(th.accent).add_modifier(Modifier::BOLD)),
+        (crate::model::song_sub(x), Style::default().fg(th.fg)),
+        (album.to_string(), Style::default().fg(th.dim)),
+    ];
+    for (i, (t, s)) in lines.iter().enumerate() {
+        if fits(i as u16) {
+            put(f, at(i as u16), Paragraph::new(Span::styled(fit(t, w), *s)));
+        }
+    }
+    if fits(4) {
+        buttons(f, at(4), st, th);
+    }
+    if fits(5) {
+        // progress with the volume at its right end (compact), when there is room for both
+        let row = at(5);
+        let vw = 17u16;
+        if row.width >= 40 {
+            progress_line(f, Rect { width: row.width - vw - 2, ..row }, st, th);
+            volume_line(f, Rect { x: row.right() - vw, width: vw, ..row }, st, th);
+        } else {
+            progress_line(f, row, st, th);
+        }
+    }
+}
+
+/// Compact Tocando strip (state B, and the narrow Now Playing header): small cover, title — artist,
+/// progress, transport + volume. Enter / click opens Now Playing.
+pub fn now_compact(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    let hint = if st.view == crate::app::View::Browse { Some(format!("o {}", tr("abrir"))) } else { None };
+    let inner = panel(f, r, st, th, Focus::Now, title_line(ptitle(&tr("Tocando"), st.focus == Focus::Now, st, th), false), hint);
+    if inner.width < 8 || inner.height == 0 {
+        return;
+    }
+    let Some(x) = st.queue.current() else {
+        put(f, row(inner, 0), Paragraph::new(Span::styled(fit(&format!(" {}", tr("Carregando…")), inner.width as usize), Style::default().fg(th.dim))));
+        return;
+    };
+    let cw = (inner.height * 2).min(inner.width / 4);
+    let c = draw_cover(f, Rect { x: inner.x + 1, width: cw, ..inner }, st, th, "strip");
+    let tx0 = if c.width > 0 { c.right() + 2 } else { inner.x + 1 };
+    let tx = Rect { x: tx0, width: inner.right().saturating_sub(tx0 + 1), height: 1, ..inner };
+    let w = tx.width as usize;
+    let t = x["title"].as_str().unwrap_or("");
+    let a = crate::model::song_sub(x);
+    let mut spans = vec![Span::styled(fit(t, w), Style::default().fg(th.accent).add_modifier(Modifier::BOLD))];
+    if t.width() + 3 < w && !a.is_empty() {
+        spans.push(Span::styled(format!(" — {}", fit(&a, w - t.width() - 3)), Style::default().fg(th.fg)));
+    }
+    put(f, tx, Paragraph::new(Line::from(spans)));
+    if inner.height >= 2 {
+        progress_line(f, Rect { y: tx.y + 1, ..tx }, st, th);
+    }
+    if inner.height >= 3 {
+        let br = Rect { y: tx.y + 2, ..tx };
+        let used = buttons(f, br, st, th);
+        let vw = 15u16;
+        if used + vw + 2 <= br.width {
+            volume_line(f, Rect { x: br.right() - vw, width: vw, ..br }, st, th);
+        }
+    }
+}
+
+/// "1:12 ━━━●──── 3:41" (click/drag seeks), or the ad state with YouTube's Skip button.
+fn progress_line(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    let t_ = tier(st);
+    if st.now.ad && st.cfg.ad_notice {
+        let (_, left) = st.now.ad_cd;
+        let b = glyphs::ad_badge(t_, (left >= 0).then_some(left as u32), st.now.can_skip);
+        let chip = components::pill(&b.text, th.bg, role(th, b.role), th.bg, t_, true);
+        let cw = chip.width;
+        let mut spans = chip.spans;
+        if st.now.can_skip {
+            // the chip itself is the Skip button (S)
+            st.hits.borrow_mut().buttons.push((Rect { width: cw, ..r }.intersection(r), Action::SkipAd));
+            spans.push(Span::styled(" S", Style::default().fg(th.dim)));
+        } else if st.now.ad_cd.0 > 0 {
+            spans.push(Span::styled(format!(" skip {}s", st.now.ad_cd.0), Style::default().fg(th.dim)));
+        }
+        put(f, r, Paragraph::new(Line::from(spans)));
+        return;
+    }
+    let (t, d) = st.time_text();
+    let tw = (t.width() + d.width() + 2) as u16;
+    let bar_w = r.width.saturating_sub(tw);
+    let frac = if st.now.dur > 0.0 { (st.now.pos() / st.now.dur).clamp(0.0, 1.0) } else { 0.0 };
+    let mut spans = vec![Span::styled(format!("{t} "), Style::default().fg(th.fg))];
+    if bar_w > 0 {
+        spans.extend(components::slider(bar_w, frac, th.accent, th, t_).spans);
+        st.hits.borrow_mut().progress = Some(Rect { x: r.x + t.width() as u16 + 1, y: r.y, width: bar_w, height: 1 }.intersection(r));
+    }
+    spans.push(Span::styled(format!(" {d}"), Style::default().fg(th.fg)));
+    put(f, r, Paragraph::new(Line::from(spans)));
+}
+
+/// Speaker, slider and "75%" (click/drag/wheel on the slider sets it).
+fn volume_line(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    // components::volume = icon + 2 spaces, the slider, " NNN%"
+    let slots = r.width.saturating_sub(8).clamp(3, 12);
+    let p = components::volume(slots, st.now.volume, st.now.muted, th, tier(st));
+    put(f, r, Paragraph::new(Line::from(p.spans)));
+    st.hits.borrow_mut().volume = Some(Rect { x: r.x + 3, width: slots, ..r }.intersection(r));
+}
+
+/// Narrow browse: 2 lines, "▶ Title — Artist" and the progress bar. Click opens Now Playing.
+pub fn now_strip(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    let r = r.intersection(f.area());
+    if r.width < 8 || r.height == 0 {
+        return;
+    }
+    st.hits.borrow_mut().panels.push((r, Focus::Now));
+    let Some(x) = st.queue.current() else { return };
+    let play = if st.now.playing { glyphs::PAUSE.get(tier(st)) } else { glyphs::PLAY.get(tier(st)) };
+    let btn = Rect { x: r.x, width: 3, height: 1, ..r };
+    let style = if st.focus == Focus::Now { Style::default().fg(th.bg).bg(th.accent) } else { Style::default().fg(th.accent) };
+    put(f, btn, Paragraph::new(format!(" {play} ")).style(style));
+    st.hits.borrow_mut().buttons.push((btn, Action::Toggle));
+    let text_w = r.width.saturating_sub(4) as usize;
+    let t = x["title"].as_str().unwrap_or("");
+    let a = crate::model::song_sub(x);
+    let mut spans = vec![Span::styled(fit(t, text_w), Style::default().fg(th.fg).add_modifier(Modifier::BOLD))];
+    if t.width() + 3 < text_w && !a.is_empty() {
+        spans.push(Span::styled(format!(" — {}", fit(&a, text_w - t.width() - 3)), Style::default().fg(th.dim)));
+    }
+    put(f, Rect { x: r.x + 4, width: text_w as u16, height: 1, ..r }, Paragraph::new(Line::from(spans)));
+    if r.height >= 2 {
+        progress_line(f, Rect { x: r.x + 1, y: r.y + 1, width: r.width - 2, height: 1 }, st, th);
+    }
+}

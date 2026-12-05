@@ -1,0 +1,470 @@
+// YTune terminal edition. Same core and same hidden official YouTube Music web player as the desktop
+// app: ads play normally and only YouTube's own Skip button is ever pressed (on user action or the
+// opt-in auto skip).
+mod app;
+mod config;
+mod effects;
+mod icons_install;
+mod input;
+mod model;
+mod player;
+mod ui;
+
+use app::{Msg, State};
+use ratatui::crossterm::event::{self, DisableMouseCapture, EnableBracketedPaste, DisableBracketedPaste, EnableMouseCapture, Event, KeyEventKind};
+use ratatui::crossterm::execute;
+use serde_json::{json, Value};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+const USAGE: &str = "ytune-tui [--log=path] [--smoke] [--play-test VIDEO_ID [seconds]] [--help]
+  --install-icons    install the desktop app's icons (font + Windows Terminal \"YTune\" profile)
+  --uninstall-icons  remove them
+  --smoke            load home + search through InnerTube and print a summary (no terminal UI)
+  --play-test ID     start the hidden web player on ID and print its bridge events (default 20 s)";
+
+fn init_i18n(lang: &str) {
+    ytune_core::i18n::load(&ui::CATALOGS);
+    ytune_core::i18n::set(ytune_core::i18n::resolve(lang));
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    ytune_core::log::init(&ytune_core::log::arg("log", ""));
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{USAGE}");
+        return;
+    }
+    let (cfg, cfg_err) = config::load();
+    init_i18n(&cfg.language);
+    for (flag, f) in [("--install-icons", icons_install::install as fn() -> Result<String, String>), ("--uninstall-icons", icons_install::uninstall)] {
+        if args.iter().any(|a| a == flag) {
+            match f() {
+                Ok(m) => println!("{m}"),
+                Err(e) => {
+                    eprintln!("ytune-tui: {e}");
+                    std::process::exit(1);
+                }
+            }
+            return;
+        }
+    }
+    if args.iter().any(|a| a == "--discord-test") {
+        // a fake "listening" card for 15 s: checks the Discord connection without the web player
+        let p = ytune_core::discord::Presence {
+            video_id: "dQw4w9WgXcQ".into(),
+            title: "YTune TUI - Discord test".into(),
+            artist: "YTune".into(),
+            thumb: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg".into(),
+            playing: true,
+            start: ytune_core::discord::now_secs() - 30,
+            d: 212.0,
+            liked: true,
+            badge: ytune_core::discord::badge_url(cfg.discord_badge[0], cfg.discord_badge[1].saturating_sub(1)),
+        };
+        let bar = ytune_core::discord::Bar::from_str(&cfg.discord_bar);
+        let ok = ytune_core::discord::probe(&p, bar, std::time::Duration::from_secs(15), &mut |s| println!("[discord] {s}"));
+        std::process::exit(if ok { 0 } else { 1 });
+    }
+    if args.iter().any(|a| a == "--smoke") {
+        std::process::exit(smoke());
+    }
+    if let Some(i) = args.iter().position(|a| a == "--play-test") {
+        let id = args.get(i + 1).cloned().unwrap_or_default();
+        let secs = args.get(i + 2).and_then(|s| s.parse().ok()).unwrap_or(20);
+        std::process::exit(play_test(&id, secs));
+    }
+    if let Err(e) = run(cfg, cfg_err) {
+        eprintln!("ytune-tui: {e}");
+        std::process::exit(1);
+    }
+}
+
+fn summary(shelves: &[Value]) -> String {
+    shelves
+        .iter()
+        .map(|s| format!("{} ({})", s["title"].as_str().unwrap_or("-"), s["items"].as_array().map(|a| a.len()).unwrap_or(0)))
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+/// Headless check of the InnerTube path the UI uses: home, search (+filter), suggestions, a page, lyrics.
+fn smoke() -> i32 {
+    let api = ytune_core::innertube::Api::new(effects::agent());
+    let mut fails = 0;
+    let mut step = |name: &str, r: Result<String, String>| match r {
+        Ok(s) => println!("ok   {name}: {s}"),
+        Err(e) => {
+            fails += 1;
+            println!("FAIL {name}: {e}");
+        }
+    };
+    let t0 = Instant::now();
+    let home = api.home(1);
+    step("home", home.as_ref().map(|h| format!("{} shelves: {}", h.len(), summary(h))).map_err(|e| e.clone()));
+    let all = api.search("daft punk", None).map(model::group_all);
+    step("search all", all.as_ref().map(|h| summary(h)).map_err(|e| e.clone()));
+    let songs = api.search("daft punk", Some("songs"));
+    let first_song = songs.as_ref().ok().and_then(|s| s.iter().flat_map(|x| x["items"].as_array().cloned().unwrap_or_default()).find(|x| x["kind"] == "song"));
+    step(
+        "search songs",
+        songs.as_ref().map(|_| first_song.as_ref().map(|x| format!("first: {} — {} [{}]", x["title"], model::song_sub(x), x["videoId"])).unwrap_or("no songs".into())).map_err(|e| e.clone()),
+    );
+    step("suggest", api.suggest("daft p").map(|v| v.join(", ")));
+    let album = api.search("discovery daft punk", Some("albums")).ok().and_then(|s| s.iter().flat_map(|x| x["items"].as_array().cloned().unwrap_or_default()).find(|x| x["browseId"].is_string()));
+    match album {
+        Some(a) => step(
+            "page",
+            api.page(a["browseId"].as_str().unwrap()).map(|p| format!("{} — shelves: {}", p["header"]["title"], summary(p["shelves"].as_array().map(|v| v.as_slice()).unwrap_or(&[])))),
+        ),
+        None => step("page", Err("no album found".into())),
+    }
+    if let Some(s) = &first_song {
+        let vid = s["videoId"].as_str().unwrap_or("");
+        step("radio", api.next(Some(vid), None, None).map(|i| format!("{} tracks, continuation: {}", i["queue"].as_array().map(|a| a.len()).unwrap_or(0), i["continuation"].is_string())));
+        step(
+            "lyrics",
+            api.lyrics_id(vid).and_then(|id| match id {
+                Some(id) => api.lyrics(&id).map(|l| format!("synced={} lines={} source={}", l["synced"], l["lines"].as_array().map(|a| a.len()).unwrap_or(0), l["source"])),
+                None => Ok("track has no lyrics".into()),
+            }),
+        );
+    }
+    // the Home screen as the UI draws it, from the real answer
+    if let Ok(h) = &home {
+        let (mut st, _) = State::new(config::Config::default(), Some("smoke".into()));
+        st.update(Msg::Loaded(app::Req::Home, Ok(Value::from(h.clone()))));
+        st.toast = None;
+        let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 24)).unwrap();
+        let _ = t.draw(|f| ui::draw(f, &st));
+        let buf = t.backend().buffer().clone();
+        println!("--- home screen (100x24) ---");
+        for y in 0..24 {
+            let line: String = (0..100).map(|x| buf[(x, y)].symbol().to_string()).collect();
+            println!("{}", line.trim_end());
+        }
+    }
+    println!("{} in {:.1} s", if fails == 0 { "SMOKE OK" } else { "SMOKE FAILED" }, t0.elapsed().as_secs_f32());
+    if fails == 0 { 0 } else { 1 }
+}
+
+/// Starts the hidden player on `id` and prints what the bridge reports. Nothing is skipped or muted.
+fn play_test(id: &str, secs: u64) -> i32 {
+    if id.len() != 11 {
+        eprintln!("--play-test needs an 11-character video id");
+        return 2;
+    }
+    let (tx, rx) = mpsc::channel::<Value>();
+    let emit: player::Emit = std::sync::Arc::new(move |v| {
+        let _ = tx.send(v);
+    });
+    let gpu_off = player::gpu_off_setting();
+    println!("data dir: {}  gpu_off={gpu_off}  gui_running={}", ytune_core::paths::webview_dir().display(), player::gui_running());
+    let h = match player::start(ytune_core::paths::webview_dir(), gpu_off, emit) {
+        Ok(h) => h,
+        Err(e) => {
+            println!("player failed: {e}");
+            return 1;
+        }
+    };
+    let t0 = Instant::now();
+    let (mut ready, mut times, mut playing_seen, mut last_t) = (false, 0, false, 0.0f64);
+    while t0.elapsed() < Duration::from_secs(secs) {
+        let Ok(v) = rx.recv_timeout(Duration::from_millis(200)) else { continue };
+        let ev = v["ev"].as_str().unwrap_or("?");
+        let p = &v["p"];
+        let el = t0.elapsed().as_secs_f32();
+        match ev {
+            "tui-ready" if !ready => {
+                ready = true;
+                println!("[{el:5.1}] tui-ready {} -> load {id}", p["url"]);
+                h.send(player::PCmd::Load(id.to_string()));
+                h.send(player::PCmd::Cookies);
+            }
+            "tui-cookies" => println!(
+                "[{el:5.1}] cookies ok={} count={} logged={}",
+                p["ok"],
+                p["cookies"].as_object().map(|o| o.len()).unwrap_or(0),
+                p["cookies"].as_object().map(|o| o.contains_key("SAPISID") || o.contains_key("__Secure-3PAPISID")).unwrap_or(false)
+            ),
+            "yt-time" => {
+                times += 1;
+                let t = p["t"].as_f64().unwrap_or(0.0);
+                if p["s"].as_i64() == Some(1) && !p["ad"].as_bool().unwrap_or(false) && t > last_t {
+                    playing_seen = true;
+                }
+                last_t = t;
+                println!("[{el:5.1}] yt-time t={:.1} d={:.1} s={} ad={} id={} vol={}", t, p["d"].as_f64().unwrap_or(0.0), p["s"], p["ad"], p["id"], p["v"]);
+            }
+            "yt-log" => println!("[{el:5.1}] yt-log {}", p.as_str().unwrap_or("")),
+            _ => println!("[{el:5.1}] {ev} {}", serde_json::to_string(p).unwrap_or_default().chars().take(200).collect::<String>()),
+        }
+    }
+    h.send(player::PCmd::Cmd(app::cmd_str("pauseVideo", "")));
+    std::thread::sleep(Duration::from_millis(300));
+    drop(h);
+    println!("{} (yt-time events: {times})", if playing_seen { "PLAY-TEST OK: playback advanced" } else { "PLAY-TEST: no advancing playback seen" });
+    if playing_seen { 0 } else { 1 }
+}
+
+fn run(cfg: config::Config, cfg_err: Option<String>) -> Result<(), String> {
+    let (tx, rx) = mpsc::channel::<Msg>();
+    let (mut st, key_errors) = State::new(cfg, None);
+    if let Some(e) = cfg_err.or_else(|| key_errors.first().cloned()) {
+        st.toast(e);
+    } else if player::gui_running() {
+        // both can play on the shared profile; only warn
+        st.toast("The YTune desktop app is open too: pause it there to avoid two songs at once".to_string());
+    }
+    // like the desktop app: the worker always runs; the setting turns it on / off (and it keeps
+    // reconnecting every 15 s while on, so Discord may start later)
+    let discord = Some(ytune_core::discord::Discord::start(st.cfg.discord_presence, ytune_core::discord::Bar::from_str(&st.cfg.discord_bar)));
+    let agent = effects::agent();
+    let mut runner = effects::Runner { api: ytune_core::innertube::Api::new(agent.clone()), agent, tx: tx.clone(), player: None, discord };
+
+    let mut terminal = ratatui::init();
+    let _ = execute!(std::io::stdout(), EnableMouseCapture, EnableBracketedPaste);
+    let size = terminal.size().map_err(|e| e.to_string())?;
+    st.width = size.width;
+    // before the input thread starts: the query reads the terminal's answer from stdin
+    if st.cfg.covers == "auto" {
+        st.gfx = ui::gfx::Gfx::detect();
+        let gfx_info = json!({ "proto": st.gfx.as_ref().map(|g| g.name()), "font": st.gfx.as_ref().map(|g| g.font_size()), "size": [size.width, size.height] });
+        ytune_core::log::log("gfx", gfx_info.clone());
+        // always kept next to tui.toml when images are on, so a run without --log can be checked
+        if st.gfx.is_some() {
+            if let Some(dir) = config::path().parent() {
+                let line = format!("{} {}
+", ytune_core::discord::now_secs(), gfx_info);
+                let _ = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("tui-gfx.log")).and_then(|mut f| std::io::Write::write_all(&mut f, line.as_bytes()));
+            }
+        }
+    }
+    st.height = size.height;
+
+    // input thread: blocking reads, forwarded to the loop
+    let itx = tx.clone();
+    std::thread::spawn(move || loop {
+        let m = match event::read() {
+            Ok(Event::Key(k)) if k.kind != KeyEventKind::Release => Msg::Key(k),
+            Ok(Event::Mouse(m)) => Msg::Mouse(m),
+            Ok(Event::Resize(w, h)) => Msg::Resize(w, h),
+            Ok(Event::Paste(s)) => Msg::Paste(s),
+            Ok(_) => continue,
+            Err(_) => break,
+        };
+        if itx.send(m).is_err() {
+            break;
+        }
+    });
+
+    // test driver: --keys="wait:5;/;type:daft punk;enter;wait:3;enter" feeds keystrokes to the loop
+    let keys = ytune_core::log::arg("keys", "");
+    if !keys.is_empty() {
+        let ktx = tx.clone();
+        std::thread::spawn(move || feed_keys(&keys, &ktx));
+    }
+
+    let logging = !ytune_core::log::arg("log", "").is_empty();
+    let mut last_frame_log = Instant::now();
+    let fx = st.init();
+    runner.run(fx, &st.cfg);
+    let result = (|| -> Result<(), String> {
+        let mut pending_msg: Option<Msg> = None;
+        let mut last_gfx_stats = Instant::now();
+        loop {
+            // a size change (event, or one the terminal never reported): re-layout from scratch,
+            // wiping old cells and image pixels
+            if let Ok(sz) = terminal.size() {
+                if (sz.width, sz.height) != (st.width, st.height) || st.resized {
+                    st.width = sz.width;
+                    st.height = sz.height;
+                    st.resized = false;
+                    let _ = terminal.autoresize();
+                    // everything goes: text, image pixels (also the scrollback), every image place
+                    {
+                        use std::io::Write;
+                        let mut out = std::io::stdout();
+                        let _ = write!(out, "[2J[3J");
+                        let _ = out.flush();
+                    }
+                    terminal.clear().map_err(|e| e.to_string())?;
+                    if let Some(g) = &st.gfx {
+                        g.reset();
+                    }
+                    st.resize_at = Some(Instant::now());
+                    st.dirty = true;
+                }
+            }
+            if st.dirty || st.theme.animating() {
+                // images wait while the window is resized or the list is scrolling; frames drawn then
+                // reserve nothing, so their cells are plain text (which also wipes old pixels)
+                if let Some(g) = &st.gfx {
+                    g.set_hold(st.images_held());
+                }
+                let bg = match st.theme.theme().bg {
+                    ratatui::style::Color::Rgb(r, g, b) => Some((r, g, b)),
+                    _ => None,
+                };
+                // one synchronized update: the text (ratatui's diff), then the images, nothing after
+                let mut sync_out = std::io::stdout();
+                let mut drawn = Ok(());
+                let _ = ui::gfx::synced(&mut sync_out, |o| {
+                    match terminal.draw(|f| ui::draw(f, &st)) {
+                        Ok(frame) => {
+                            // test driver: what the player rows actually show (every 3 s)
+                            if logging && last_frame_log.elapsed() >= Duration::from_secs(3) {
+                                last_frame_log = Instant::now();
+                                let b = frame.buffer;
+                                let rows: Vec<String> = (0..b.area.height)
+                                    .map(|y| (0..b.area.width).map(|x| b[(x, y)].symbol()).collect::<String>())
+                                    .filter(|l| l.contains('●') || l.contains('⏮'))
+                                    .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+                                    .collect();
+                                ytune_core::log::log("frame", json!({ "view": format!("{:?}", st.view), "rows": rows }));
+                            }
+                        }
+                        Err(e) => drawn = Err(e.to_string()),
+                    }
+                    if let Some(g) = &st.gfx {
+                        g.emit(o, bg)?;
+                    }
+                    Ok(())
+                });
+                drawn?;
+                st.dirty = false;
+                st.wheel_used = false;
+                // the list moved: hold the images until it rests (one more frame without them now)
+                if st.view_moved() {
+                    st.dirty = true;
+                }
+                // encodes finished (or more to do): another frame
+                if st.gfx.as_ref().map(|g| g.take_more()).unwrap_or(false) {
+                    st.dirty = true;
+                }
+                // cover pipeline stats to tui-gfx.log every 3 s while covers are on their way
+                let busy = !st.thumbs_pending.is_empty() || st.gfx.as_ref().map(|g| g.busy()).unwrap_or(false);
+                if busy && last_gfx_stats.elapsed() >= Duration::from_secs(3) {
+                    last_gfx_stats = Instant::now();
+                    ui::gfx::gfx_log(&st.gfx_stats());
+                }
+                // covers for the cards the frame showed
+                let fx = st.card_cover_fx();
+                if !fx.is_empty() {
+                    runner.run(fx, &st.cfg);
+                }
+            }
+            if st.quit {
+                return Ok(());
+            }
+            // a frame asked for another one (images over the encode budget): draw it before waiting
+            if st.dirty && st.gfx.is_some() && !st.images_held() {
+                match rx.try_recv() {
+                    Ok(m) => pending_msg = Some(m),
+                    Err(mpsc::TryRecvError::Empty) => continue,
+                    Err(e) => return Err(e.to_string()),
+                }
+            }
+            let msg = match pending_msg.take() {
+                Some(m) => m,
+                None => match st.tick_rate() {
+                    Some(d) => match rx.recv_timeout(d) {
+                        Ok(m) => m,
+                        Err(mpsc::RecvTimeoutError::Timeout) => Msg::Tick,
+                        Err(e) => return Err(e.to_string()),
+                    },
+                    None => rx.recv().map_err(|e| e.to_string())?,
+                },
+            };
+            let mut fx = Vec::new();
+            let mut next = Some(msg);
+            // one wheel step per batch of queued events (a notch arrives as a burst)
+            st.begin_batch();
+            // drain what is already queued before drawing again
+            while let Some(m) = next.take().or_else(|| rx.try_recv().ok()) {
+                if let Msg::Player(v) = &m {
+                    if v["ev"] == "tui-cookies" {
+                        ytune_core::log::log("p:tui-cookies", json!({ "ok": v["p"]["ok"] }));
+                    } else if v["ev"] != "yt-time" || v["p"]["t"].as_f64().map_or(false, |t| t.fract() < 0.26) {
+                        ytune_core::log::log(&format!("p:{}", v["ev"].as_str().unwrap_or("?")), v["p"].clone());
+                    }
+                }
+                if let (Msg::Player(v), Some(p)) = (&m, &runner.player) {
+                    if v["ev"] == "tui-cookies" {
+                        let c = serde_json::from_value(v["p"]["cookies"].clone()).map_err(|e| e.to_string());
+                        p.deliver_cookies(if v["p"]["ok"] == true { c } else { Err(v["p"]["e"].as_str().unwrap_or("?").into()) });
+                    }
+                }
+                let is_key = matches!(m, Msg::Key(_));
+                let player_ev = match &m {
+                    Msg::Player(v) if v["ev"] == "yt-time" || v["ev"] == "yt-state" => Some(v["ev"].as_str().unwrap_or("").to_string()),
+                    _ => None,
+                };
+                fx.extend(st.update(m));
+                // what the Tocando view will show after each player event
+                if let Some(ev) = player_ev {
+                    let (t, d) = st.time_text();
+                    ytune_core::log::log(
+                        "now",
+                        json!({ "after": ev, "t": t, "d": d, "playing": st.now.playing, "want": st.now.want, "prev": st.now.prev, "queue": st.queue.items.len() }),
+                    );
+                }
+                if is_key {
+                    ytune_core::log::log("ui", json!({ "focus": format!("{:?}", st.focus), "screen": format!("{:?}", st.screen), "pages": st.pages.len() }));
+                }
+            }
+            if runner.run(fx, &st.cfg) {
+                terminal.clear().map_err(|e| e.to_string())?;
+                if let Some(g) = &st.gfx {
+                    g.reset();
+                }
+                st.dirty = true;
+            }
+        }
+    })();
+    let _ = execute!(std::io::stdout(), DisableMouseCapture, DisableBracketedPaste);
+    ratatui::restore();
+    if let Some(p) = runner.player.take() {
+        p.send(player::PCmd::Cmd(app::cmd_str("pauseVideo", "")));
+        drop(p);
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    ytune_core::log::log("quit", json!({}));
+    result
+}
+
+fn feed_keys(script: &str, tx: &mpsc::Sender<Msg>) {
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let key = |c: KeyCode| Msg::Key(KeyEvent::new(c, KeyModifiers::NONE));
+    for step in script.split(';').filter(|s| !s.is_empty()) {
+        let msgs: Vec<Msg> = if let Some(n) = step.strip_prefix("wait:") {
+            std::thread::sleep(Duration::from_secs_f64(n.parse().unwrap_or(1.0)));
+            continue;
+        } else if let Some(t) = step.strip_prefix("type:") {
+            t.chars().map(|c| key(KeyCode::Char(c))).collect()
+        } else {
+            vec![key(match step {
+                "enter" => KeyCode::Enter,
+                "esc" => KeyCode::Esc,
+                "space" => KeyCode::Char(' '),
+                "tab" => KeyCode::Tab,
+                "backtab" => KeyCode::BackTab,
+                "up" => KeyCode::Up,
+                "down" => KeyCode::Down,
+                "left" => KeyCode::Left,
+                "right" => KeyCode::Right,
+                s => KeyCode::Char(s.chars().next().unwrap_or(' ')),
+            })]
+        };
+        ytune_core::log::log("key", json!({ "step": step }));
+        for m in msgs {
+            if tx.send(m).is_err() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(30));
+        }
+    }
+}
+
+#[cfg(test)]
+mod snapshots;

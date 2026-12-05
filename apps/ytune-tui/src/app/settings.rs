@@ -1,0 +1,236 @@
+// Configurações: the settings page in the center panel. Each row is a choice (pills), a toggle, a
+// button or a note; ←/→ (or a click) change it, Enter toggles / presses, j/k move. Every change is
+// applied live where the app can and saved to tui.toml.
+use super::*;
+use crate::input::commands::Command;
+use ytune_core::i18n::tr;
+
+#[derive(Debug, Default)]
+pub struct SettingsState {
+    /// cursor: index into the selectable rows
+    pub sel: usize,
+    pub update_note: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Kind {
+    /// (value, label) options; the current one is highlighted
+    Choice(Vec<(String, String)>),
+    Toggle(bool),
+    Button(String),
+    /// colour swatches: the first is "follow the music", then the badge gradients
+    Swatch(Vec<[u32; 2]>),
+}
+
+#[derive(Clone, Debug)]
+pub struct Row {
+    pub id: &'static str,
+    pub section: String,
+    pub label: String,
+    pub kind: Kind,
+    /// greyed out (not available yet)
+    pub enabled: bool,
+    pub note: String,
+}
+
+fn opts(v: &[(&str, &str)]) -> Vec<(String, String)> {
+    v.iter().map(|(a, b)| (a.to_string(), tr(b))).collect()
+}
+
+/// The page's rows, in order (section headers come from `section`).
+pub fn rows(st: &State) -> Vec<Row> {
+    let mut v = all_rows(st);
+    if !st.cfg.discord_presence {
+        v.retain(|r| !r.id.starts_with("badge_") && r.id != "discord_bar");
+    }
+    v
+}
+
+fn all_rows(st: &State) -> Vec<Row> {
+    let c = &st.cfg;
+    let row = |id, section: &str, label: &str, kind, enabled, note: String| Row { id, section: tr(section), label: tr(label), kind, enabled, note };
+    let mut langs = vec![("auto".to_string(), tr("Automático"))];
+    langs.extend(ytune_core::i18n::LANGS.iter().map(|l| (l.to_string(), l.to_uppercase())));
+    let theme_value = if c.theme == "cover" { "cover".to_string() } else { c.preset.clone() };
+    let _ = theme_value;
+    vec![
+        row("theme", "Aparência", "Tema", Kind::Choice(opts(&[("cover", "Da capa"), ("dark", "Escuro"), ("light", "Claro"), ("mono", "Mono")])), true, String::new()),
+        row("background", "Aparência", "Fundo", Kind::Choice(opts(&[("theme", "Do tema"), ("terminal", "Do terminal")])), true, String::new()),
+        // ascii stays available through tui.toml only
+        row("icons", "Aparência", "Ícones", Kind::Choice(opts(&[("auto", "Automático"), ("lite", "YTune"), ("unicode", "Unicode")])), true, String::new()),
+        row("covers", "Aparência", "Capas", Kind::Choice(opts(&[("auto", "Automático"), ("halfblocks", "Meio-bloco"), ("off", "Desligadas")])), true, String::new()),
+        row("prefer_video", "Reprodução", "Tocar como", Kind::Choice(opts(&[("music", "Música"), ("video", "Vídeo")])), true, String::new()),
+        row("auto_skip_ads", "Reprodução", "Pular anúncios", Kind::Toggle(c.auto_skip_ads), true, tr("aperta o Pular do YouTube quando ele aparece")),
+        row("ad_notice", "Reprodução", "Aviso de anúncio", Kind::Toggle(c.ad_notice), true, String::new()),
+        row("discord_presence", "Integrações", "Discord", Kind::Toggle(c.discord_presence), true, tr("mostra a música no seu perfil")),
+        // the Discord liked badge (only with Discord on), as the desktop app
+        row("discord_bar", "Integrações", "Barra de tempo no Discord", Kind::Choice(opts(&[("full", "Completa"), ("elapsed", "Tempo decorrido"), ("none", "Nenhuma")])), true, String::new()),
+        row("badge_style", "Integrações", "Estilo do curtido", Kind::Choice(opts(&[("0", "♥ Coração"), ("1", "★ Estrela")])), true, String::new()),
+        row("badge_color", "Integrações", "Cor do curtido", Kind::Swatch(ytune_core::discord::BADGE_GRADIENTS.to_vec()), true, String::new()),
+        row("autostart", "Integrações", "Iniciar com o sistema", Kind::Toggle(false), false, tr("em breve")),
+        row("language", "Idioma", "Idioma", Kind::Choice(langs), true, String::new()),
+        row("update", "Atualizações", "Atualizações", Kind::Button(tr("Verificar")), true, st.settings.update_note.clone()),
+        row(
+            "account",
+            "Conta",
+            if st.logged { "Conectado" } else { "Não conectado" },
+            Kind::Button(if st.logged { tr("Sair") } else { tr("Entrar") }),
+            st.player == PlayerState::Ready,
+            if st.player == PlayerState::Ready { String::new() } else { tr("precisa do player") },
+        ),
+    ]
+}
+
+/// Index of the current option of a choice row.
+pub fn current(st: &State, id: &str) -> usize {
+    let c = &st.cfg;
+    let v = match id {
+        "theme" => {
+            if c.theme == "cover" {
+                "cover".to_string()
+            } else {
+                c.preset.clone()
+            }
+        }
+        "background" => c.background.clone(),
+        "icons" => c.icons.clone(),
+        "covers" => c.covers.clone(),
+        "badge_style" => c.discord_badge[0].to_string(),
+        "discord_bar" => c.discord_bar.clone(),
+        "badge_color" => return c.discord_badge[1].min(ytune_core::discord::BADGE_GRADIENTS.len()),
+        "language" => c.language.clone(),
+        "prefer_video" => (if c.prefer_video { "video" } else { "music" }).to_string(),
+        _ => return 0,
+    };
+    match rows(st).into_iter().find(|r| r.id == id).map(|r| r.kind) {
+        Some(Kind::Choice(o)) => o.iter().position(|(k, _)| *k == v).unwrap_or(0),
+        _ => 0,
+    }
+}
+
+impl State {
+    /// Sets a choice row to option `i` (or toggles / presses the row), applies and saves.
+    pub fn settings_set(&mut self, row: usize, i: Option<usize>) -> Vec<Effect> {
+        let Some(r) = rows(self).into_iter().nth(row) else { return vec![] };
+        if !r.enabled {
+            return vec![];
+        }
+        self.settings.sel = row;
+        match r.kind {
+            Kind::Choice(o) => {
+                let Some((v, _)) = o.get(i.unwrap_or(0).min(o.len() - 1)).cloned() else { return vec![] };
+                match r.id {
+                    "theme" => return self.run_command(Command::Theme(v)),
+                    "background" => {
+                        self.cfg.background = v;
+                        self.apply_theme();
+                    }
+                    "icons" => self.cfg.icons = v,
+                    "covers" => self.cfg.covers = v,
+                    "discord_bar" => {
+                        self.cfg.discord_bar = v.clone();
+                        return vec![self.save_cfg(), Effect::DiscordConfig(self.cfg.discord_presence, v)];
+                    }
+                    "badge_style" => {
+                        self.cfg.discord_badge[0] = v.parse().unwrap_or(0);
+                        let mut fx = vec![self.save_cfg()];
+                        fx.extend(self.presence_fx(None));
+                        return fx;
+                    }
+                    "language" => return self.run_command(Command::Lang(v)),
+                    "prefer_video" => {
+                        self.cfg.prefer_video = v == "video";
+                        self.queue.prefer_video = self.cfg.prefer_video;
+                    }
+                    _ => {}
+                }
+                vec![self.save_cfg()]
+            }
+            Kind::Toggle(on) => {
+                let on = i.map(|i| i == 0).unwrap_or(!on);
+                match r.id {
+                    // skipping and the ad notice exclude each other
+                    "auto_skip_ads" => {
+                        self.cfg.auto_skip_ads = on;
+                        if on {
+                            self.cfg.ad_notice = false;
+                        }
+                    }
+                    "ad_notice" => {
+                        self.cfg.ad_notice = on;
+                        if on {
+                            self.cfg.auto_skip_ads = false;
+                        }
+                    }
+                    "discord_presence" => {
+                        self.cfg.discord_presence = on;
+                        let mut fx = vec![self.save_cfg(), Effect::DiscordConfig(on, self.cfg.discord_bar.clone())];
+                        self.now.presence = None;
+                        if on {
+                            fx.extend(self.presence_fx(None));
+                        }
+                        return fx;
+                    }
+                    _ => return vec![],
+                }
+                vec![self.save_cfg()]
+            }
+            Kind::Swatch(g) => {
+                self.cfg.discord_badge[1] = i.unwrap_or(0).min(g.len());
+                let mut fx = vec![self.save_cfg()];
+                fx.extend(self.presence_fx(None));
+                fx
+            }
+            Kind::Button(_) => match r.id {
+                "update" => {
+                    self.settings.update_note = tr("Verificando…");
+                    vec![Effect::CheckUpdate]
+                }
+                "account" => self.run_command(if self.logged { Command::Logout } else { Command::Login }),
+                _ => vec![],
+            },
+        }
+    }
+
+    /// Keys on the settings page; None leaves the key to the usual handling (Tab, screens, …).
+    pub fn settings_key(&mut self, a: &Action) -> Option<Vec<Effect>> {
+        let rs = rows(self);
+        let n = rs.len();
+        let sel = self.settings.sel.min(n - 1);
+        let step = |d: isize| ((sel as isize + d).clamp(0, n as isize - 1)) as usize;
+        match a {
+            Action::Up | Action::HalfUp | Action::PageUp => self.settings.sel = step(-1),
+            Action::Down | Action::HalfDown | Action::PageDown => self.settings.sel = step(1),
+            Action::Top => self.settings.sel = 0,
+            Action::Bottom => self.settings.sel = n - 1,
+            Action::Left | Action::Right => {
+                let d: isize = if *a == Action::Left { -1 } else { 1 };
+                return Some(match &rs[sel].kind {
+                    Kind::Choice(o) => {
+                        let cur = current(self, rs[sel].id) as isize;
+                        let i = (cur + d).clamp(0, o.len() as isize - 1) as usize;
+                        self.settings_set(sel, Some(i))
+                    }
+                    Kind::Toggle(_) => self.settings_set(sel, Some(if d < 0 { 0 } else { 1 })),
+                    Kind::Swatch(g) => {
+                        let i = (current(self, rs[sel].id) as isize + d).clamp(0, g.len() as isize) as usize;
+                        self.settings_set(sel, Some(i))
+                    }
+                    Kind::Button(_) => vec![],
+                });
+            }
+            Action::Open => {
+                return Some(match &rs[sel].kind {
+                    Kind::Choice(o) => {
+                        let i = (current(self, rs[sel].id) + 1) % o.len();
+                        self.settings_set(sel, Some(i))
+                    }
+                    Kind::Swatch(_) => vec![],
+                    _ => self.settings_set(sel, None),
+                })
+            }
+            _ => return None,
+        }
+        Some(vec![])
+    }
+}

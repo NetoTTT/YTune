@@ -1,0 +1,29 @@
+[package]
+name = "ytune-tui"
+version = "0.1.0"
+edition = "2021"
+description = "YTune for the terminal: YouTube Music through the official web player"
+
+[dependencies]
+ytune-core = { path = "../../crates/ytune-core" }
+ratatui = "0.30"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+dirs = "6"
+ureq = { version = "3", features = ["json"] }
+unicode-width = "0.2"
+unicode-segmentation = "1"
+ratatui-image = { version = "10", default-features = false, features = ["crossterm"] }
+image = { version = "0.25", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+tao = "0.38"
+wry = "=0.58.2"
+webview2-com = "=0.39.1"
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+windows-core = "=0.62.2"
+
+[[bin]]
+name = "ytune-tui"
+path = "src/main.rs"

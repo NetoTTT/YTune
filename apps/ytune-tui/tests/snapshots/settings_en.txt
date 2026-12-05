@@ -1,0 +1,40 @@
+╭ YTune ───────────────╮╭ Settings ────────────────────────────────────────────────────────────────────────────────────╮
+│  ⌂  Home             ││ Appearance ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │
+│  ⌕  Search           ││ ▸ Theme                      ▐From cover▌ ▐Dark▌ ▐Light▌ ▐Mono▌                              │
+│  ▤  Library          ││   Background                 ▐Theme▌ ▐Terminal▌                                              │
+│▸ ✱  Settings         ││   Icons                      ▐Automatic▌ ▐YTune▌ ▐Unicode▌                                   │
+│  →  Sign in          ││   Covers                     ▐Automatic▌ ▐Half blocks▌ ▐Off▌                                 │
+├─ Playlists ──────────┤│                                                                                              │
+│ :login               ││ Playback ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │
+│                      ││   Play as                    ▐Music▌ ▐Video▌                                                 │
+│                      ││   Skip ads                   ▐On▌ ▐Off▌                                                      │
+│                      ││   Ad notice                  ▐On▌ ▐Off▌                                                      │
+│                      ││                                                                                              │
+│                      ││ Integrations ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │
+│                      ││   Discord                    ▐On▌ ▐Off▌                                                      │
+│                      ││   Time bar on Discord        ▐Full▌ ▐Elapsed time▌ ▐None▌                                    │
+│                      ││   Liked badge style          ▐♥ Heart▌ ▐★ Star▌                                              │
+│                      ││   Liked badge colour         ▐From the music▌                                                │
+│                      ││   Start with the system       On   Off                                                       │
+│                      ││                                                                                              │
+│                      ││ Language ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │
+│                      ││   Language                   ▐Automatic▌ ▐PT▌ ▐EN▌ ▐ES▌ ▐DE▌ ▐FR▌ ▐IT▌                       │
+│                      ││                                                                                              │
+│                      ││ Updates ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │
+│                      ││   Updates                    ▐Check▌                                                         │
+│                      ││                                                                                              │
+│                      ││ Account ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │
+│                      ││   Not signed in              ▐Sign in▌                                                       │
+│                      ││                                                                                              │
+│                      ││ Shortcuts ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │
+│                      ││   to change them, edit [keys] in tui.toml                                                    │
+│                      ││                                                                                              │
+│                      ││   Navigation                                                                                 │
+│                      ││    j   Down                  move down (a row of cards is one step)                          │
+│                      ││    k   Up                    move up                                                         │
+│                      ││    h   Esc   Backspace       back                                                            │
+│                      ││    Left                      previous card (row of cards), else back                         │
+│                      ││                                                                                              │
+│                      ││                                                                                              │
+╰──────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────── 1/15 ╯
+ NORMAL  Settings · Enter play · / search · Tab panel · ? help

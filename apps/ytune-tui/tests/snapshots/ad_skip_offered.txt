@@ -1,0 +1,20 @@
+╭ Tocando  ▐← Início▌ b ─────────────────────────╮╭ ▐Fila▌  Letra ─────────────────────────────────╮
+│                                                ││ ‖  ♪  Song A     Artist One  Album X       3:41│
+│                                                ││    ♪  Next Song  Other       Album X       2:59│
+│                                                ││                                                │
+│                                                ││                                                │
+│                                                ││                                                │
+│                                                ││                                                │
+│                                                ││                                                │
+│                                                ││                                                │
+│                                                ││                                                │
+│                                                ││                                                │
+│                                                ││                                                │
+│ Song A                                         ││                                                │
+│ Artist One                                     ││                                                │
+│ Album X                                        ││                                                │
+│                                                ││                                                │
+│ ⇤  ▶  ⇥   ♡  ↻  ⤮                              ││                                                │
+│ ▐» Pular▌ S                  ◀  ━━━━━━●──  80% ││                                                │
+╰────────────────────────────────────────────────╯╰─────────────────────────────────────────── 1/2 ╯
+ NORMAL  Tocando · Espaço pausar · Tab Fila/Letra · b voltar · ? ajuda

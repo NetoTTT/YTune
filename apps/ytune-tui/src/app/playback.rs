@@ -1,0 +1,487 @@
+// Playback: player events (port of the GUI's bridge.rs), playing tracks, transport, ads, likes.
+use super::queue::Step;
+use super::*;
+use crate::model::{art_thumb, fmt_t};
+use ytune_core::i18n::tr;
+
+fn load_cmd(id: &str) -> PCmd {
+    PCmd::Cmd(format!("{{op:'load',id:{}}}", serde_json::to_string(id).unwrap()))
+}
+
+impl State {
+    pub fn on_player(&mut self, v: Value) -> Vec<Effect> {
+        let ev = v["ev"].as_str().unwrap_or("?").to_string();
+        let p = &v["p"];
+        let mut fx = vec![];
+        match ev.as_str() {
+            "tui-ready" => {
+                if self.player == PlayerState::Starting {
+                    self.player = PlayerState::Ready;
+                    fx.push(Effect::Player(PCmd::Cookies));
+                    // a track picked while the player was starting
+                    if !self.now.want.is_empty() {
+                        fx.push(Effect::Player(PCmd::Load(self.now.want.clone())));
+                    }
+                }
+            }
+            "tui-error" | "tui-player-error" => {
+                let e = p["e"].as_str().or(p.as_str()).unwrap_or("?").to_string();
+                self.player = PlayerState::BrowseOnly(e.clone());
+                self.toast(ytune_core::i18n::trf("Player indisponível: {}", &[&e]));
+            }
+            "tui-cookies" => {
+                if p["ok"] == true {
+                    let c: ytune_core::player::Cookies = serde_json::from_value(p["cookies"].clone()).unwrap_or_default();
+                    fx.extend(self.apply_cookies(c));
+                }
+            }
+            "tui-logout" => {
+                self.logged = false;
+                self.account.clear();
+                fx.push(Effect::SetCookies(Default::default()));
+                fx.push(Effect::Fetch(Req::Home));
+                self.library = LibState::default();
+                if !self.now.want.is_empty() {
+                    fx.push(Effect::Player(PCmd::Reload(self.now.want.clone())));
+                }
+                self.toast(if p["ok"] == true { "Signed out".to_string() } else { format!("Sign out failed: {}", p["e"].as_str().unwrap_or("?")) });
+            }
+            "tui-login" => match p["state"].as_str() {
+                Some("open") => {
+                    self.login_open = true;
+                    self.toast(ytune_core::i18n::tr("Entre na janela que abriu"));
+                }
+                Some("closed") => {
+                    self.login_open = false;
+                    fx.push(Effect::Player(PCmd::Cookies));
+                    if !self.now.want.is_empty() {
+                        fx.push(Effect::Player(PCmd::Reload(self.now.want.clone())));
+                    }
+                }
+                _ => self.toast(format!("Sign in: {}", p["e"].as_str().unwrap_or("error"))),
+            },
+            "tui-skip" => {
+                if p["found"] != true {
+                    self.toast(ytune_core::i18n::tr("O botão Pular do YouTube não está disponível"));
+                }
+            }
+            "process-failed" => {
+                // the new web view opens the track from 0: seek back to where it was
+                if !self.now.want.is_empty() {
+                    self.now.resume = Some((self.now.want.clone(), self.now.pos()));
+                }
+                self.toast(ytune_core::i18n::tr("Player reiniciado"));
+                fx.push(Effect::Player(PCmd::Recreate(self.now.want.clone())));
+            }
+            "yt-time" => fx.extend(self.on_time(p)),
+            "yt-state" => {
+                let state = p["s"].as_i64().unwrap_or(-1);
+                let id = p["id"].as_str().unwrap_or("");
+                if self.is_current(id) || id.is_empty() {
+                    self.now.playing = state == 1;
+                }
+                if state == 0 && !self.now.ad && self.is_current(id) && self.now.ended_for != self.now.want && !self.fresh() {
+                    self.now.ended_for = self.now.want.clone();
+                    fx.extend(self.go(1, true));
+                }
+            }
+            "yt-ad" => {
+                let ad = p["ad"].as_bool().unwrap_or(false);
+                self.now.ad_cd = (p["cd"].as_i64().unwrap_or(-1) as i32, p["left"].as_i64().unwrap_or(-1) as i32);
+                fx.extend(self.apply_ad(ad, ad && p["skip"].as_bool().unwrap_or(false)));
+            }
+            "yt-ad-stale" => {
+                fx.extend(self.apply_ad(false, false));
+                let near_end = self.now.dur > 0.0 && self.now.t >= self.now.dur - 3.0;
+                if near_end && self.now.ended_for != self.now.want {
+                    self.now.ended_for = self.now.want.clone();
+                    fx.extend(self.go(1, true));
+                } else if !self.now.want.is_empty() {
+                    self.now.stale_check = Some((Instant::now(), self.now.want.clone(), self.now.t));
+                }
+            }
+            "yt-foreign" => {
+                if !self.now.want.is_empty() && p["id"].as_str() != Some(&self.now.want) {
+                    fx.push(Effect::Player(load_cmd(&self.now.want)));
+                }
+            }
+            "yt-ready" => {
+                fx.push(Effect::Player(PCmd::Cookies));
+                fx.push(self.volume_fx());
+                if !self.now.want.is_empty() && p["id"].as_str() != Some(&self.now.want) {
+                    fx.push(Effect::Player(load_cmd(&self.now.want)));
+                }
+                fx.extend(self.sync_next());
+            }
+            "yt-cfg" => fx.push(Effect::YtCfg(p.clone())),
+            "yt-error" => {
+                let id = p["id"].as_str().unwrap_or("").to_string();
+                if id == self.now.want {
+                    self.toast(ytune_core::i18n::tr("Música indisponível, pulando…"));
+                    self.now.err_check = Some((Instant::now(), id, self.now.t));
+                }
+            }
+            "yt-media" => match p.as_str() {
+                Some("next") => fx.extend(self.go(1, false)),
+                Some("prev") => fx.extend(self.prev()),
+                _ => {}
+            },
+            _ => self.dirty = false,
+        }
+        fx
+    }
+
+    /// Whether a player event's id is the track being played (see `Now::prev`).
+    pub fn is_current(&self, id: &str) -> bool {
+        !self.now.want.is_empty() && (id == self.now.want || (!id.is_empty() && id != self.now.prev))
+    }
+
+    fn fresh(&self) -> bool {
+        self.now.started.map(|t| t.elapsed() < Duration::from_secs(3)).unwrap_or(false)
+    }
+
+    fn on_time(&mut self, p: &Value) -> Vec<Effect> {
+        let mut fx = vec![];
+        let (t, d) = (p["t"].as_f64().unwrap_or(0.0), p["d"].as_f64().unwrap_or(0.0));
+        let ad = p["ad"].as_bool().unwrap_or(false);
+        let stale = match self.now.seek_hold {
+            Some((to, at)) => at.elapsed() < Duration::from_millis(2000) && (t - to).abs() > 2.5,
+            None => false,
+        };
+        if !stale {
+            self.now.seek_hold = None;
+        }
+        let cur = self.is_current(p["id"].as_str().unwrap_or(""));
+        if let Some((id, at)) = self.now.resume.clone() {
+            if id != self.now.want {
+                self.now.resume = None;
+            } else if cur && !ad && d > 0.0 {
+                self.now.resume = None;
+                if at > 2.0 && t + 2.0 < at {
+                    fx.extend(self.seek_to(at));
+                    return fx;
+                }
+            }
+        }
+        if !ad && !stale && cur {
+            self.now.dur = d;
+            self.now.t = t;
+            self.now.t_at = Some(Instant::now());
+        }
+        if cur || p["id"].as_str().unwrap_or("").is_empty() {
+            self.now.playing = p["s"].as_i64() == Some(1);
+        }
+        if let Some(v) = p["m"].as_bool() {
+            self.now.muted = v;
+        }
+        if !ad {
+            if self.now.ad {
+                fx.extend(self.apply_ad(false, false));
+            }
+            if p["s"].as_i64() == Some(0) && cur && self.now.ended_for != self.now.want && !self.fresh() {
+                self.now.ended_for = self.now.want.clone();
+                fx.extend(self.go(1, true));
+            }
+            fx.extend(self.presence_fx(None));
+        }
+        fx
+    }
+
+    /// Ad state from the bridge. With the opt-in auto skip (same rule as the desktop app) YouTube's own
+    /// Skip button is pressed once it is offered: at most 3 tries per ad, 1.5 s apart.
+    pub fn apply_ad(&mut self, ad: bool, skip: bool) -> Vec<Effect> {
+        let mut fx = vec![];
+        if ad != self.now.ad {
+            fx.push(Effect::Player(PCmd::SetAd(ad)));
+        }
+        self.now.ad = ad;
+        self.now.can_skip = skip;
+        if !ad {
+            self.now.auto_skip = (0, None);
+            self.now.ad_cd = (-1, -1);
+            return fx;
+        }
+        if self.cfg.auto_skip_ads && skip {
+            let (n, last) = self.now.auto_skip;
+            if n < 3 && last.map(|t| t.elapsed() > Duration::from_millis(1500)).unwrap_or(true) {
+                self.now.auto_skip = (n + 1, Some(Instant::now()));
+                fx.push(Effect::Player(PCmd::SkipAd));
+            }
+        }
+        fx
+    }
+
+    /// Delayed checks of the GUI's timers (stale ad, track error), run on ticks.
+    pub fn playback_checks(&mut self) -> Vec<Effect> {
+        let mut fx = vec![];
+        if let Some((at, want, t)) = self.now.stale_check.clone() {
+            if at.elapsed() >= Duration::from_secs(4) {
+                self.now.stale_check = None;
+                let moving = self.now.playing && !self.now.ad && (self.now.t - t).abs() > 1.0;
+                if self.now.want == want && !moving {
+                    fx.push(Effect::Player(load_cmd(&want)));
+                }
+            }
+        }
+        if let Some((at, id, t0)) = self.now.err_check.clone() {
+            if at.elapsed() >= Duration::from_millis(1500) {
+                self.now.err_check = None;
+                let moving = self.now.playing && self.now.t > t0 + 0.4;
+                if self.now.want == id && !moving {
+                    fx.extend(self.go(1, false));
+                }
+            }
+        }
+        fx
+    }
+
+    pub fn volume_fx(&self) -> Effect {
+        let f = self.now.volume as f32 / 100.0;
+        Effect::Player(PCmd::Cmd(format!("{{op:'setVolume',args:[{}]}}", (f * f * 100.0).round())))
+    }
+
+    pub fn set_volume(&mut self, v: i32) -> Vec<Effect> {
+        self.now.volume = v.clamp(0, 100) as u8;
+        vec![self.volume_fx(), self.save_cfg()]
+    }
+
+    pub fn sync_next(&self) -> Vec<Effect> {
+        if self.player != PlayerState::Ready {
+            return vec![];
+        }
+        let id = self.queue.next_id();
+        vec![Effect::Player(PCmd::Cmd(format!("{{op:'setNext',id:{}}}", serde_json::to_string(&id).unwrap())))]
+    }
+
+    pub fn apply_cookies(&mut self, c: ytune_core::player::Cookies) -> Vec<Effect> {
+        let logged = ytune_core::player::is_logged(&c);
+        let was = self.logged;
+        self.logged = logged;
+        let mut fx = vec![Effect::SetCookies(if logged { c } else { Default::default() })];
+        if logged {
+            fx.push(Effect::Fetch(Req::Account));
+            fx.push(Effect::Fetch(Req::NavPlaylists));
+        } else {
+            self.account.clear();
+            self.nav_playlists.clear();
+        }
+        if logged != was {
+            fx.push(Effect::Fetch(Req::Home));
+            self.library.loaded_for = None;
+            if self.screen == Screen::Library {
+                fx.extend(self.load_library());
+            }
+        }
+        fx
+    }
+
+    /// Plays queue[i]: now-playing state, cover, and the hidden player.
+    pub fn play_index(&mut self, i: usize) -> Vec<Effect> {
+        let Some(x) = self.queue.items.get(i).cloned() else { return vec![] };
+        let Some(vid) = x["videoId"].as_str().map(String::from) else { return vec![] };
+        let mut fx = vec![];
+        self.queue.idx = Some(i);
+        self.qsel = i;
+        // late events of the previous track carry its id; anything else is this track (YouTube
+        // may swap a song for its audio/video twin and report the other id)
+        self.now.prev = std::mem::replace(&mut self.now.want, vid.clone());
+        self.now.ended_for.clear();
+        self.now.started = Some(Instant::now());
+        self.now.dur = crate::model::parse_t(x["duration"].as_str().unwrap_or("")).unwrap_or(0.0);
+        self.now.t = 0.0;
+        self.now.t_at = None;
+        self.now.rating = x["rating"].as_str().unwrap_or("none").to_string();
+        let thumb = art_thumb(&x);
+        self.cover_url = thumb.clone();
+        if !thumb.is_empty() {
+            match self.covers.get(&thumb) {
+                Some(CoverSlot::Ready(p)) => {
+                    if self.cfg.theme == "cover" {
+                        let pal = theme::from_cover(&p.rgba);
+                        self.theme.go(pal, true);
+                    }
+                }
+                Some(_) => {}
+                None => {
+                    self.covers.insert(thumb.clone(), CoverSlot::Loading);
+                    fx.push(Effect::Cover(thumb));
+                }
+            }
+        }
+        if self.logged {
+            fx.push(Effect::Fetch(Req::Rating { vid: vid.clone() }));
+        }
+        match &self.player {
+            PlayerState::Ready => fx.push(Effect::Player(PCmd::Load(vid))),
+            PlayerState::Starting => {}
+            PlayerState::Off => {
+                self.player = PlayerState::Starting;
+                fx.push(Effect::StartPlayer);
+            }
+            PlayerState::BrowseOnly(r) => {
+                let r = r.clone();
+                self.toast(ytune_core::i18n::trf("Só navegação: {}", &[&r]));
+            }
+        }
+        fx.extend(self.maybe_more());
+        fx.extend(self.sync_next());
+        fx.extend(self.presence_fx(None));
+        // Letra is a panel now: load it with every track
+        fx.extend(self.load_lyrics());
+        fx
+    }
+
+    /// Plays a song now; its radio replaces the queue when `next` answers.
+    pub fn start_radio(&mut self, song: Value) -> Vec<Effect> {
+        if !song["videoId"].is_string() {
+            return vec![];
+        }
+        self.queue.gen += 1;
+        let gen = self.queue.gen;
+        self.queue.set(vec![song.clone()], 0, None);
+        let mut fx = self.play_index(0);
+        fx.push(Effect::Fetch(Req::Radio { gen, song }));
+        fx
+    }
+
+    pub fn play_list(&mut self, x: Value) -> Vec<Effect> {
+        self.queue.gen += 1;
+        self.toast(ytune_core::i18n::trf("Abrindo {}…", &[x["title"].as_str().unwrap_or("")]));
+        vec![Effect::Fetch(Req::List { gen: self.queue.gen, x })]
+    }
+
+    /// Queue = a page's tracks starting at `i`.
+    pub fn play_tracks(&mut self, tracks: Vec<Value>, i: usize, shuffled: bool) -> Vec<Effect> {
+        let mut q: Vec<Value> = tracks.into_iter().filter(|t| t["kind"] == "song").collect();
+        if q.is_empty() {
+            return vec![];
+        }
+        let first = q.get(i).cloned();
+        if shuffled {
+            super::queue::shuffle(&mut q);
+        }
+        let q = self.queue.prep(q, &[]);
+        let start = if shuffled { 0 } else { first.and_then(|f| q.iter().position(|x| x["videoId"] == f["videoId"])).unwrap_or(0) };
+        self.queue.gen += 1;
+        self.queue.set(q, start, None);
+        self.play_index(start)
+    }
+
+    pub fn maybe_more(&mut self) -> Vec<Effect> {
+        match self.queue.wants_more() {
+            Some(cont) => {
+                self.queue.loading_more = true;
+                vec![Effect::Fetch(Req::More { gen: self.queue.gen, vid: self.now.want.clone(), cont })]
+            }
+            None => vec![],
+        }
+    }
+
+    /// Next (+1) / previous (-1); `auto` = the track ended by itself.
+    pub fn go(&mut self, d: isize, auto: bool) -> Vec<Effect> {
+        match self.queue.step(d, auto) {
+            Step::Play(j) => self.play_index(j),
+            Step::Radio(x) => self.start_radio(x),
+            Step::Nothing => vec![],
+        }
+    }
+
+    pub fn prev(&mut self) -> Vec<Effect> {
+        if self.now.pos() > 3.0 {
+            self.seek_to(0.0)
+        } else {
+            self.go(-1, false)
+        }
+    }
+
+    pub fn toggle(&mut self) -> Vec<Effect> {
+        if self.now.want.is_empty() {
+            // nothing loaded yet: play the selection
+            return self.activate_selection(true);
+        }
+        let op = if self.now.playing { "pauseVideo" } else { "playVideo" };
+        self.now.playing = !self.now.playing;
+        self.now.t = self.now.pos();
+        self.now.t_at = Some(Instant::now());
+        vec![Effect::Player(PCmd::Cmd(cmd_str(op, "")))]
+    }
+
+    pub fn seek_to(&mut self, t: f64) -> Vec<Effect> {
+        if self.now.ad || self.now.want.is_empty() {
+            return vec![];
+        }
+        let t = if self.now.dur > 0.0 { t.clamp(0.0, (self.now.dur - 1.0).max(0.0)) } else { t.max(0.0) }.floor();
+        self.now.t = t;
+        self.now.t_at = Some(Instant::now());
+        self.now.seek_hold = Some((t, Instant::now()));
+        vec![Effect::Player(PCmd::Cmd(format!("{{op:'seek',t:{t}}}")))]
+    }
+
+    /// `S` / `:skip`: only presses YouTube's own Skip button, and only once YouTube offers it.
+    pub fn skip_ad(&mut self) -> Vec<Effect> {
+        if self.now.ad && self.now.can_skip {
+            vec![Effect::Player(PCmd::SkipAd)]
+        } else if self.now.ad {
+            self.toast(ytune_core::i18n::tr("O YouTube ainda não ofereceu o Pular"));
+            vec![]
+        } else {
+            self.toast(ytune_core::i18n::tr("Nenhum anúncio tocando"));
+            vec![]
+        }
+    }
+
+    pub fn rate(&mut self, action: &str) -> Vec<Effect> {
+        if self.now.want.is_empty() {
+            return vec![];
+        }
+        if !self.logged {
+            self.toast(tr(if action == "dislike" {
+                "Entre na sua conta do YouTube Music para marcar como não curti."
+            } else {
+                "Entre na sua conta do YouTube Music para curtir."
+            }));
+            return vec![];
+        }
+        let undo = self.now.rating.clone();
+        self.now.rating = match action {
+            "like" => "like",
+            "dislike" => "dislike",
+            _ => "none",
+        }
+        .into();
+        let mut fx = vec![Effect::Fetch(Req::Rate { vid: self.now.want.clone(), action: action.into(), undo })];
+        if action == "dislike" {
+            self.queue.banned.insert(self.now.want.clone());
+            fx.extend(self.go(1, false));
+        }
+        fx.extend(self.presence_fx(None));
+        fx
+    }
+
+    pub fn load_lyrics(&mut self) -> Vec<Effect> {
+        let vid = self.now.want.clone();
+        if vid.is_empty() {
+            self.lyrics.msg = tr("Toque uma música para ver a letra.");
+            return vec![];
+        }
+        if self.lyrics.vid == vid {
+            return vec![];
+        }
+        self.lyrics = Lyrics { vid: vid.clone(), msg: tr("Carregando letra…"), ..Default::default() };
+        vec![Effect::Fetch(Req::Lyrics { vid })]
+    }
+
+    /// Index of the synced line being sung.
+    pub fn lyric_line(&self) -> Option<usize> {
+        if !self.lyrics.synced || self.lyrics.vid != self.now.want {
+            return None;
+        }
+        let ms = (self.now.pos() * 1000.0) as u64;
+        self.lyrics.lines.iter().rposition(|(_, at)| at.map(|a| a <= ms).unwrap_or(false))
+    }
+
+    pub fn time_text(&self) -> (String, String) {
+        let d = if self.now.dur > 0.0 { fmt_t(self.now.dur) } else { "-:--".into() };
+        (fmt_t(self.now.pos()), d)
+    }
+}

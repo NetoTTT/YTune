@@ -1,0 +1,597 @@
+# Builds "YTune TUI Icons" (ytune-tui-icons.ttf): the TUI's own icon font, drawn here as geometry on a
+# 24x24 grid (filled, rounded), plus src/ui/icons_gen.rs with the codepoints. Metrics match Cascadia
+# Mono (UPM 2048, 1200 wide cell, ascent 1900 / descent -480) so icons sit centred in a terminal cell.
+# Codepoints start at U+F2000 (Supplementary PUA-A, after the Nerd Fonts v3 range) to avoid clashes.
+#   python build_icons.py            -> font + icons_gen.rs + preview.png
+import json
+import math
+import os
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+UPM, CELL, ASC, DESC = 2048, 1200, 1900, -480
+WIN_ASC, WIN_DESC = 2226, 480
+BOX = 1950                      # icon size in font units: ~1.6 cells, spilling into the blank cell
+S = BOX / 24                    # grid unit                  the TUI always leaves after an icon
+X0 = 40
+YC = (ASC + DESC) / 2           # vertical centre of the cell
+BASE = 0xF2000
+BRUSH_BASE = 0xF2100            # "YTune Brush" letters (the desktop app's title font) at BRUSH_BASE + char
+BRUSH = os.path.join(HERE, '..', '..', '..', 'ytune', 'assets', 'YTuneBrush.otf')
+BIG_TOP = 0xF2300               # big brush headers: top row at BIG_TOP + char, bottom row at BIG_BOTTOM + char
+BIG_BOTTOM = 0xF2500
+BIG_BASELINE = 1000             # baseline inside the bottom row: centres the letters over the two rows
+BRUSH_SCALE = 2.55              # caps fill the cell; accents on capitals spill a little above
+BASE_BMP = 0xE400               # same glyphs in a free BMP PUA gap (U+E400-E5F9), for terminals that only fall back there
+
+# ---------- geometry (grid units, y down like SVG) ----------
+
+def rounded(points, r):
+    """Closed polygon with every corner rounded by radius r (quadratic arcs). Returns a contour:
+    list of ('L', p) / ('Q', ctrl, p)."""
+    n = len(points)
+    out = []
+    for i in range(n):
+        p0, p1, p2 = points[i - 1], points[i], points[(i + 1) % n]
+        def toward(a, b, d):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            L = math.hypot(dx, dy) or 1
+            d = min(d, L / 2)
+            return (a[0] + dx * d / L, a[1] + dy * d / L)
+        a = toward(p1, p0, r)
+        b = toward(p1, p2, r)
+        out.append(('L', a))
+        out.append(('Q', p1, b))
+    return out
+
+
+def poly(points):
+    return [('L', p) for p in points]
+
+
+def capsule(x0, y0, x1, y1):
+    r = min(x1 - x0, y1 - y0) / 2
+    return rounded([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], r)
+
+
+def circle(cx, cy, r, n=24):
+    return poly([(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)])
+
+
+def thick(a, b, w):
+    """Rectangle of width w along segment a-b (square ends)."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L = math.hypot(dx, dy)
+    nx, ny = -dy / L * w / 2, dx / L * w / 2
+    return [(a[0] + nx, a[1] + ny), (b[0] + nx, b[1] + ny), (b[0] - nx, b[1] - ny), (a[0] - nx, a[1] - ny)]
+
+
+def arrow_head(tip, direction, size):
+    """Triangle pointing along `direction` (unit vector) with its tip at `tip`; returns (points, base_centre)."""
+    dx, dy = direction
+    bx, by = tip[0] - dx * size, tip[1] - dy * size
+    nx, ny = -dy * size * 0.75, dx * size * 0.75
+    return [tip, (bx + nx, by + ny), (bx - nx, by - ny)], (bx, by)
+
+# ---------- icons ----------
+
+def play():
+    # soft triangle, nudged right so it looks centred
+    return [rounded([(6.8, 3.4), (21, 12), (6.8, 20.6)], 2.8)]
+
+
+def pause():
+    return [capsule(5.5, 4, 10, 20), capsule(14, 4, 18.5, 20)]
+
+
+def prev_():
+    return [capsule(3.5, 4.5, 7, 19.5), rounded([(20.5, 4), (20.5, 20), (8.6, 12)], 2.0)]
+
+
+def next_():
+    return [rounded([(3.5, 4), (3.5, 20), (15.4, 12)], 2.0), capsule(17, 4.5, 20.5, 19.5)]
+
+
+def like():
+    # filled heart from the classic parametric curve, sampled
+    pts = []
+    for k in range(48):
+        t = 2 * math.pi * k / 48
+        x = 16 * math.sin(t) ** 3
+        y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
+        pts.append((12 + x * 0.56, 11.2 - y * 0.56))
+    return [poly(pts)]
+
+
+def bezier(p0, p1, p2, p3, n=20):
+    pts = []
+    for k in range(n + 1):
+        t = k / n
+        u = 1 - t
+        pts.append((u ** 3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t ** 3 * p3[0],
+                    u ** 3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t ** 3 * p3[1]))
+    return pts
+
+
+def stroke(pts, w):
+    """Outline of a polyline with width w (flat ends)."""
+    left, right = [], []
+    for i, p in enumerate(pts):
+        a = pts[max(i - 1, 0)]
+        b = pts[min(i + 1, len(pts) - 1)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        L = math.hypot(dx, dy) or 1
+        nx, ny = -dy / L * w / 2, dx / L * w / 2
+        left.append((p[0] + nx, p[1] + ny))
+        right.append((p[0] - nx, p[1] - ny))
+    return poly(left + right[::-1])
+
+
+def shuffle():
+    w = 2.5
+    out = []
+    # rising curve, continuous
+    head, base = arrow_head((21.5, 6.5), (1, 0), 4.2)
+    out.append(rounded(head, 0.7))
+    c1 = bezier((2.5, 17.5), (9.5, 17.5), (10.5, 6.5), (base[0], 6.5))
+    out.append(stroke(c1, w))
+    # falling curve, with a gap where it passes under the rising one
+    head, base = arrow_head((21.5, 17.5), (1, 0), 4.2)
+    out.append(rounded(head, 0.7))
+    c2 = bezier((2.5, 6.5), (9.5, 6.5), (10.5, 17.5), (base[0], 17.5), 40)
+    out.append(stroke(c2[:15], w))
+    out.append(stroke(c2[25:], w))
+    return out
+
+
+def repeat_(one=False):
+    w = 2.6
+    out = []
+    # top run: from the left side going right, ending in a head
+    head, base = arrow_head((20.5, 6.5), (1, 0), 4.0)
+    out.append(rounded(head, 0.8))
+    out.append(rounded([(3.5, 13), (3.5, 6.5 - w / 2), (base[0], 6.5 - w / 2), (base[0], 6.5 + w / 2),
+                        (3.5 + w, 6.5 + w / 2), (3.5 + w, 13)], 1.0))
+    # bottom run: from the right side going left, ending in a head
+    head, base = arrow_head((3.5, 17.5), (-1, 0), 4.0)
+    out.append(rounded(head, 0.8))
+    out.append(rounded([(20.5, 11), (20.5, 17.5 + w / 2), (base[0], 17.5 + w / 2), (base[0], 17.5 - w / 2),
+                        (20.5 - w, 17.5 - w / 2), (20.5 - w, 11)], 1.0))
+    if one:
+        out.append(capsule(11, 9.6, 13.2, 14.4))
+    return out
+
+
+class Hole(list):
+    """A contour cut out of the shapes it sits in."""
+
+
+def song():
+    # eighth note: tilted head, stem, soft flag
+    head = [(7.4 + 3.9 * math.cos(t) * math.cos(-0.45) - 2.9 * math.sin(t) * math.sin(-0.45),
+             17.2 + 3.9 * math.cos(t) * math.sin(-0.45) + 2.9 * math.sin(t) * math.cos(-0.45))
+            for t in (2 * math.pi * k / 28 for k in range(28))]
+    flag = bezier((11.2, 3.2), (13.5, 7.5), (19.5, 7.2), (17.5, 13.6), 16)
+    return [poly(head), capsule(9.0, 2.6, 11.6, 17.6), stroke(flag, 2.4)]
+
+
+def artist():
+    return [circle(12, 7.6, 4.6, 28),
+            rounded([(3.2, 21.2), (3.2, 18.4), (6.4, 14.0), (17.6, 14.0), (20.8, 18.4), (20.8, 21.2)], 2.6)]
+
+
+def album():
+    # record: outer disc, groove ring, label, spindle hole
+    return [circle(12, 12, 10, 40), Hole(circle(12, 12, 6.7, 36)), circle(12, 12, 5.0, 32), Hole(circle(12, 12, 1.5, 16))]
+
+
+def playlist():
+    return [capsule(2.8, 4.4, 16.2, 7.0), capsule(2.8, 10.2, 16.2, 12.8), capsule(2.8, 16.0, 10.8, 18.6),
+            rounded([(13.6, 14.0), (21.6, 17.6), (13.6, 21.2)], 1.3)]
+
+
+def video():
+    return [rounded([(2.2, 5), (21.8, 5), (21.8, 19), (2.2, 19)], 3.2), Hole(rounded([(9.6, 8.4), (15.8, 12), (9.6, 15.6)], 1.2))]
+
+
+class Raw(list):
+    """A contour already in font units (y up): cell-edge pieces like pill caps."""
+
+
+class RawHole(list):
+    pass
+
+
+H = ASC - DESC
+MID = (ASC + DESC) / 2
+
+
+def cap(side):
+    # half of a pill: flat edge on the text side (overlapping it a little so no seam shows), round
+    # end facing outwards, filling the whole cell height
+    rx, ry, n = CELL * 0.92, H / 2, 32
+    if side == 'right':
+        cx, sweep, flat = -1, range(-n // 2, n // 2 + 1), -40
+    else:
+        cx, sweep, flat = CELL + 1, range(n // 2, 3 * n // 2 + 1), CELL + 40
+    pts = [(cx + rx * math.cos(math.pi * k / n), MID + ry * math.sin(math.pi * k / n)) for k in sweep]
+    pts += [(flat, pts[-1][1]), (flat, pts[0][1])]
+    return [Raw(poly(pts))]
+
+
+def back():
+    head = rounded([(2.6, 12), (11.4, 4.2), (11.4, 19.8)], 1.6)
+    return [head, capsule(9.5, 10.3, 21.4, 13.7)]
+
+
+TRACK_H = 230                   # slider track thickness (font units), centred in the cell
+
+
+def track(kind):
+    # slim slider pieces that join across cells: body, rounded left/right ends, and the knob
+    y0, y1 = MID - TRACK_H / 2, MID + TRACK_H / 2
+    r = TRACK_H / 2
+    if kind == 'body':
+        return [Raw(poly([(-20, y0), (CELL + 20, y0), (CELL + 20, y1), (-20, y1)]))]
+    if kind == 'left':
+        return [Raw(rounded([(CELL * 0.35, y0), (CELL + 20, y0), (CELL + 20, y1), (CELL * 0.35, y1)], r * 0.999))]
+    if kind == 'right':
+        return [Raw(rounded([(-20, y0), (CELL * 0.65, y0), (CELL * 0.65, y1), (-20, y1)], r * 0.999))]
+    # knob: a dot sitting on the track
+    return [Raw(poly([(-20, y0), (CELL + 20, y0), (CELL + 20, y1), (-20, y1)])),
+            Raw(circle(CELL / 2, MID, 330, 28))]
+
+
+def speaker(level):
+    # body + cone, then 0-2 sound waves (or a cross for mute)
+    out = [rounded([(2.6, 9), (6.6, 9), (12, 4.2), (12, 19.8), (6.6, 15), (2.6, 15)], 1.2)]
+    if level < 0:
+        out += [stroke([(15, 9), (21, 15)], 2.3), stroke([(21, 9), (15, 15)], 2.3)]
+    for i in range(level):
+        rad = 4.2 + 3.6 * i
+        pts = [(11.2 + rad * math.cos(a), 12 + rad * math.sin(a)) for a in (math.radians(d) for d in range(-48, 49, 8))]
+        out.append(stroke(pts, 2.2))
+    return out
+
+
+def dot():
+    return [circle(12, 12, 2.4, 20)]
+
+
+ICONS = [
+    ('play', play), ('pause', pause), ('prev', prev_), ('next', next_), ('like', like),
+    ('shuffle', shuffle), ('repeat', repeat_), ('repeat_one', lambda: repeat_(True)),
+    ('song', song), ('artist', artist), ('album', album), ('playlist', playlist), ('video', video),
+    ('cap_left', lambda: cap('left')), ('cap_right', lambda: cap('right')), ('back', back), ('dot', dot),
+    ('track', lambda: track('body')), ('track_left', lambda: track('left')), ('track_right', lambda: track('right')),
+    ('knob', lambda: track('knob')),
+    ('vol_mute', lambda: speaker(-1)), ('vol_low', lambda: speaker(1)), ('vol_high', lambda: speaker(2)),
+]
+
+# ---------- font ----------
+
+def to_font(p):
+    return (round(X0 + p[0] * S), round(YC + (12 - p[1]) * S))
+
+
+def raw_font(p):
+    return (round(p[0]), round(p[1]))
+
+
+def area(c, tf=to_font):
+    pts = [tf(seg[-1]) for seg in c]
+    return sum(pts[i - 1][0] * pts[i][1] - pts[i][0] * pts[i - 1][1] for i in range(len(pts))) / 2
+
+
+def draw(contours):
+    pen = TTGlyphPen(None)
+    for c in contours:
+        # TrueType (non-zero fill): shapes clockwise (negative area in y-up), holes counter-clockwise
+        hole = isinstance(c, (Hole, RawHole))
+        tf = raw_font if isinstance(c, (Raw, RawHole)) else to_font
+        c = list(c)
+        if (area(c, tf) > 0) != hole:
+            c = reverse(c)
+        first = c[-1][-1]
+        pen.moveTo(tf(first))
+        for seg in c:
+            if seg[0] == 'L':
+                pen.lineTo(tf(seg[1]))
+            else:
+                pen.qCurveTo(tf(seg[1]), tf(seg[2]))
+        pen.closePath()
+    return pen.glyph()
+
+
+def reverse(c):
+    # rebuild the segment list walking backwards
+    pts = []
+    for seg in c:
+        pts.append(seg)
+    out = []
+    n = len(pts)
+    for i in range(n - 1, -1, -1):
+        seg = pts[i]
+        prev_end = pts[i - 1][-1]
+        if seg[0] == 'L':
+            out.append(('L', prev_end))
+        else:
+            out.append(('Q', seg[1], prev_end))
+    return out
+
+
+# accented letters are rebuilt: the brush font's own accents sit off to the left and its "í" keeps
+# the dot, so the mark is cut out of the original glyph and centred over the bare base letter
+ACCENTED = {'À': 'A', 'Á': 'A', 'Â': 'A', 'Ã': 'A', 'É': 'E', 'Ê': 'E', 'Í': 'I', 'Ó': 'O', 'Ô': 'O', 'Õ': 'O',
+            'Ú': 'U', 'à': 'a', 'á': 'a', 'â': 'a', 'ã': 'a', 'é': 'e', 'ê': 'e', 'í': 'i', 'ó': 'o', 'ô': 'o',
+            'õ': 'o', 'ú': 'u'}
+
+
+def contours(glyph):
+    """Splits a glyph into contours of recorded pen operations, each with its bounds."""
+    from fontTools.pens.recordingPen import RecordingPen
+    from fontTools.pens.boundsPen import BoundsPen
+    rec = RecordingPen()
+    glyph.draw(rec)
+    out, cur = [], []
+    for op in rec.value:
+        cur.append(op)
+        if op[0] in ('closePath', 'endPath'):
+            rp = RecordingPen()
+            rp.value = cur
+            bp = BoundsPen(None)
+            rp.replay(bp)
+            out.append((cur, bp.bounds))
+            cur = []
+    return out
+
+
+def replay(parts, pen, dx=0, dy=0):
+    from fontTools.pens.transformPen import TransformPen
+    from fontTools.pens.recordingPen import RecordingPen
+    t = TransformPen(pen, (1, 0, 0, 1, dx, dy))
+    for ops, _ in parts:
+        rp = RecordingPen()
+        rp.value = ops
+        rp.replay(t)
+
+
+# per-letter optical corrections (brush units, + = right)
+NUDGE = {'Á': 30}
+
+
+def points(parts):
+    return [pt for ops, _ in parts for _, args in ops for pt in args if isinstance(pt, tuple)]
+
+
+def compose(gs, cm, ch):
+    """Base letter plus the accent of `ch`: centred over the top of the base (the real outline
+    points of its top band, so it follows the brush slant); on "i" the accent takes the dot's place."""
+    from fontTools.pens.recordingPen import RecordingPen
+    from fontTools.pens.transformPen import TransformPen
+    base = contours(gs[cm[ord(ACCENTED[ch])]])
+    full_top = max(b[3] for _, b in base)
+    accent = [c for c in contours(gs[cm[ord(ch)]]) if c[1][1] > full_top - 40]
+    if not accent:
+        return None
+    ax0, ay0 = min(b[0] for _, b in accent), min(b[1] for _, b in accent)
+    acx = (ax0 + max(b[2] for _, b in accent)) / 2
+    if ACCENTED[ch] == 'i':
+        stem_top = min(b[3] for _, b in base)
+        dot = [c for c in base if c[1][1] >= stem_top - 20]
+        base = [c for c in base if c[1][1] < stem_top - 20]
+        cx = (min(b[0] for _, b in dot) + max(b[2] for _, b in dot)) / 2
+        k, y = 1.0, min(b[1] for _, b in dot)
+    else:
+        lo = min(b[1] for _, b in base)
+        band = full_top - (full_top - lo) * 0.3
+        xs = [p[0] for p in points(base) if p[1] >= band] or [b[0] for _, b in base]
+        cx = (min(xs) + max(xs)) / 2 + (35 if ch.isupper() else 0) + NUDGE.get(ch, 0)   # optical: the slant pulls the eye right
+        # capitals: a smaller mark tucked closer, so it stays (almost) inside the terminal cell
+        k, gap = (0.72, 25) if ch.isupper() else (1.0, 70)
+        y = full_top + gap
+    rec = RecordingPen()
+    replay(base, rec)
+    t = TransformPen(rec, (k, 0, 0, k, cx - acx * k, y - ay0 * k))
+    for ops, _ in accent:
+        r = RecordingPen()
+        r.value = ops
+        r.replay(t)
+    return rec
+
+
+BRUSH_THIN = 0                 # brush units the outline moves inwards: a lighter stroke than the app font
+
+
+def thin(src, d=BRUSH_THIN):
+    """Flattens the outline and moves every point `d` units towards the filled side (this font: fill on the right of
+    the path), so the strokes get thinner while the letter keeps its shape."""
+    from fontTools.pens.basePen import BasePen
+    from fontTools.pens.recordingPen import RecordingPen
+
+    class Flat(BasePen):
+        def __init__(self):
+            super().__init__(None)
+            self.contours, self.cur = [], []
+
+        def _moveTo(self, p):
+            self.cur = [p]
+
+        def _lineTo(self, p):
+            self.cur.append(p)
+
+        def _curveToOne(self, a, b, c):
+            p0 = self.cur[-1]
+            for k in range(1, 9):
+                t = k / 8
+                u = 1 - t
+                self.cur.append((u**3 * p0[0] + 3 * u * u * t * a[0] + 3 * u * t * t * b[0] + t**3 * c[0],
+                                 u**3 * p0[1] + 3 * u * u * t * a[1] + 3 * u * t * t * b[1] + t**3 * c[1]))
+
+        def _qCurveToOne(self, a, b):
+            p0 = self.cur[-1]
+            for k in range(1, 7):
+                t = k / 6
+                u = 1 - t
+                self.cur.append((u * u * p0[0] + 2 * u * t * a[0] + t * t * b[0], u * u * p0[1] + 2 * u * t * a[1] + t * t * b[1]))
+
+        def _closePath(self):
+            if len(self.cur) > 2:
+                self.contours.append(self.cur)
+            self.cur = []
+
+        _endPath = _closePath
+
+    fp = Flat()
+    src.replay(fp) if hasattr(src, 'replay') else src.draw(fp)
+    rec = RecordingPen()
+    for pts in fp.contours:
+        if pts[0] == pts[-1]:
+            pts = pts[:-1]
+        n = len(pts)
+        out = []
+        for i in range(n):
+            a, p, b = pts[i - 1], pts[i], pts[(i + 1) % n]
+            def left(u, v):
+                dx, dy = v[0] - u[0], v[1] - u[1]
+                L = math.hypot(dx, dy) or 1
+                return (-dy / L, dx / L)
+            n1, n2 = left(a, p), left(p, b)
+            mx, my = n1[0] + n2[0], n1[1] + n2[1]
+            ml = math.hypot(mx, my)
+            if ml < 1e-6:
+                mx, my, ml = n2[0], n2[1], 1
+            mx, my = mx / ml, my / ml
+            cos = max(0.35, mx * n2[0] + my * n2[1])        # miter, capped on sharp corners
+            out.append((p[0] - mx * d / cos, p[1] - my * d / cos))   # this font fills on the right
+        rec.moveTo(out[0])
+        for q in out[1:]:
+            rec.lineTo(q)
+        rec.closePath()
+    return rec
+
+
+def add_brush(order, glyphs, cmap):
+    """Copies the desktop app's brush letters, one per cell, centred, so titles can use them."""
+    from fontTools.ttLib import TTFont
+    from fontTools.pens.cu2quPen import Cu2QuPen
+    from fontTools.pens.transformPen import TransformPen
+    f = TTFont(BRUSH)
+    gs, cm, hm = f.getGlyphSet(), f.getBestCmap(), f['hmtx']
+    chars = []
+    for cp in sorted(cm):
+        if cp <= 0x20:
+            continue
+        ch = chr(cp)
+        src = gs[cm[cp]]
+        adv = hm[cm[cp]][0]
+        if ch in ACCENTED:
+            src = compose(gs, cm, ch) or src
+            adv = hm[cm[ord(ACCENTED[ch])]][0]
+        src = thin(src)
+
+        def emit(name, code, scale, cells, dy):
+            a = adv * scale
+            sx = min(1.0, CELL * (cells + 0.5) / a) if a else 1.0      # squeeze the widest letters a little
+            dx = (CELL * cells - a * sx) / 2
+            pen = TTGlyphPen(None)
+            tp = TransformPen(Cu2QuPen(pen, 1.0, reverse_direction=True), (scale * sx, 0, 0, scale, dx, dy))
+            src.replay(tp) if hasattr(src, 'replay') else src.draw(tp)
+            order.append(name)
+            glyphs[name] = pen.glyph()
+            cmap[code] = name
+
+        emit(f'brush{cp:04X}', BRUSH_BASE + cp, BRUSH_SCALE, 1, 0)
+        # big headers: the letter at double size over two rows and two cells; the top-row glyph and the
+        # bottom-row glyph are the same outline shifted by one row, so it reads right whether or not the
+        # terminal clips glyphs to their row
+        big = BRUSH_SCALE * 1.6
+        emit(f'bigtop{cp:04X}', BIG_TOP + cp, big, 2, BIG_BASELINE - (ASC - DESC))
+        emit(f'bigbot{cp:04X}', BIG_BOTTOM + cp, big, 2, BIG_BASELINE)
+        chars.append(ch)
+    return chars
+
+
+def build():
+    order = ['.notdef', 'space']
+    glyphs = {'.notdef': TTGlyphPen(None).glyph(), 'space': TTGlyphPen(None).glyph()}
+    cmap = {0x20: 'space'}
+    for i, (name, fn) in enumerate(ICONS):
+        order.append(name)
+        glyphs[name] = draw(fn())
+        cmap[BASE + i] = name
+        cmap[BASE_BMP + i] = name
+    brush_chars = add_brush(order, glyphs, cmap)
+    fb = FontBuilder(UPM, isTTF=True)
+    fb.setupGlyphOrder(order)
+    fb.setupCharacterMap(cmap)
+    fb.setupGlyf(glyphs)
+    metrics = {}
+    for g in order:
+        gl = glyphs[g]
+        gl.recalcBounds(fb.font['glyf']) if hasattr(gl, 'recalcBounds') else None
+        metrics[g] = (CELL, getattr(gl, 'xMin', 0))
+    fb.setupHorizontalMetrics(metrics)
+    fb.setupHorizontalHeader(ascent=ASC, descent=DESC, lineGap=0)
+    fb.setupNameTable({'familyName': 'YTune TUI Icons', 'styleName': 'Regular', 'fullName': 'YTune TUI Icons',
+                       'psName': 'YTuneTUIIcons-Regular', 'uniqueFontIdentifier': 'YTune TUI Icons 1.0', 'version': 'Version 1.000',
+                       'copyright': 'YTune contributors', 'licenseDescription': 'SIL Open Font License 1.1'})
+    fb.setupOS2(sTypoAscender=ASC, sTypoDescender=DESC, sTypoLineGap=0, usWinAscent=WIN_ASC, usWinDescent=WIN_DESC,
+                xAvgCharWidth=CELL, fsSelection=0x40,
+                panose={'bFamilyType': 2, 'bSerifStyle': 0, 'bWeight': 5, 'bProportion': 9, 'bContrast': 0,
+                        'bStrokeVariation': 0, 'bArmStyle': 0, 'bLetterForm': 0, 'bMidline': 0, 'bXHeight': 0})
+    fb.setupPost(isFixedPitch=1)
+    fb.font['hhea'].advanceWidthMax = CELL
+    out = os.path.join(HERE, 'ytune-tui-icons.ttf')
+    fb.save(out)
+    # Rust constants
+    rs = ['// Generated by assets/icons/build_icons.py: codepoints of the "YTune TUI Icons" font.', '#![allow(dead_code)]', '']
+    for i, (name, _) in enumerate(ICONS):
+        rs.append(f"pub const {name.upper()}: &str = \"\\u{{{BASE + i:X}}}\";")
+    rs.append('')
+    rs.append(f'/// "YTune Brush" title letters live at BRUSH_BASE + the character.')
+    rs.append(f'pub const BRUSH_BASE: u32 = 0x{BRUSH_BASE:X};')
+    rs.append('/// Big two-row brush headers: each letter is 2 cells wide (char + blank), top row then bottom row.')
+    rs.append(f'pub const BIG_TOP: u32 = 0x{BIG_TOP:X};')
+    rs.append(f'pub const BIG_BOTTOM: u32 = 0x{BIG_BOTTOM:X};')
+    rs.append('pub const BRUSH_CHARS: &str = ' + json.dumps(''.join(brush_chars), ensure_ascii=False) + ';')
+    with open(os.path.join(HERE, '..', '..', 'src', 'ui', 'icons_gen.rs'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(rs) + '\n')
+    return out
+
+
+def preview(ttf):
+    from PIL import Image, ImageDraw, ImageFont
+    mono = r'C:\Windows\Fonts\CascadiaMono.ttf'
+    img = Image.new('RGB', (1100, 520), (24, 24, 28))
+    d = ImageDraw.Draw(img)
+    y = 12
+    for sz in (16, 22, 34):
+        icon, text = ImageFont.truetype(ttf, sz), ImageFont.truetype(mono, sz)
+        x = 12
+        d.text((x, y), f'{sz}px', font=ImageFont.truetype(mono, 12), fill=(130, 130, 130))
+        x = 70
+        for i in range(len(ICONS)):
+            d.text((x, y), chr(BASE + i), font=icon, fill=(232, 120, 98))
+            x += int(sz * 1.3)
+        d.text((x + 20, y), 'Get Lucky  Daft Punk  1:21', font=text, fill=(225, 225, 225))
+        y += int(sz * 1.7)
+    big = ImageFont.truetype(ttf, 150)
+    lab = ImageFont.truetype(mono, 14)
+    x = 10
+    for i, (name, _) in enumerate(ICONS):
+        d.text((x, y), chr(BASE + i), font=big, fill=(232, 120, 98))
+        d.text((x + 10, y + 150), name, font=lab, fill=(160, 160, 160))
+        x += 120
+        if x > 1000:
+            x, y = 10, y + 180
+    p = os.path.join(HERE, 'preview.png')
+    img.save(p)
+    return p
+
+
+if __name__ == '__main__':
+    t = build()
+    print('font:', t)
+    print('preview:', preview(t))

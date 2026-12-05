@@ -1,0 +1,24 @@
+╭ YTune ─────────╮╭ ▐← Album: Discovery▌ Esc ──────────────────────────────────────────────────────╮
+│  ⌂  Início     ││                    Discovery                                                   │
+│  ⌕  Buscar     ││                                                                                │
+│  ▤  Biblioteca ││                                                                                │
+│  ✱  Configuraç…││                    ▐ ▶  Tocar ▌  ▐ ⤮  Aleatório ▌                              │
+│  →  Entrar     ││                                                                                │
+├─ Playlists ────┤│                                                                                │
+│ :login         ││                                                                                │
+│                ││                                                                                │
+│                ││                                                                                │
+│                ││ 1  ♪  One More Time            Daft Punk             Album X               5:20│
+│                ││ 2  ♪  Aerodynamic              Daft Punk             Album X               3:27│
+│                ││                                                                                │
+│                ││                                                                                │
+│                ││                                                                                │
+│                ││                                                                                │
+│                ││                                                                                │
+│                ││                                                                                │
+│                ││                                                                                │
+│                ││                                                                                │
+│                ││                                                                                │
+│                ││                                                                                │
+╰────────────────╯╰─────────────────────────────────────────────────────────────────────────── 1/4 ╯
+ NORMAL  Início · Enter tocar · / buscar · Tab painel · ? ajuda

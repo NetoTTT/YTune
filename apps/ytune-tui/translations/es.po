@@ -1,0 +1,544 @@
+# YTune TUI strings (es). Loaded after the desktop app's catalog; entries here win.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Início"
+msgstr "Inicio"
+
+msgid "Buscar"
+msgstr "Buscar"
+
+msgid "Biblioteca"
+msgstr "Biblioteca"
+
+msgid "Configurações"
+msgstr "Ajustes"
+
+msgid "Tocando"
+msgstr "Reproduciendo"
+
+msgid "Fila"
+msgstr "Cola"
+
+msgid "Letra"
+msgstr "Letra"
+
+msgid "Busca"
+msgstr "Búsqueda"
+
+msgid "/ para buscar"
+msgstr "/ para buscar"
+
+msgid "Conta"
+msgstr "Cuenta"
+
+msgid "Entrar"
+msgstr "Iniciar sesión"
+
+msgid "Sair"
+msgstr "Cerrar sesión"
+
+msgid "abrir"
+msgstr "abrir"
+
+msgid "Carregando…"
+msgstr "Cargando…"
+
+msgid "Comando"
+msgstr "Comando"
+
+msgid "AJUDA"
+msgstr "AYUDA"
+
+msgid "BUSCA"
+msgstr "BÚSQUEDA"
+
+msgid "COMANDO"
+msgstr "COMANDO"
+
+msgid "Tocar"
+msgstr "Reproducir"
+
+msgid "Aleatório"
+msgstr "Aleatorio"
+
+msgid "Automático"
+msgstr "Automático"
+
+msgid "Enter abrir Tocando · Espaço pausar · ↑↓ volume · ? ajuda"
+msgstr "Enter abrir Reproduciendo · Espacio pausar · ↑↓ volumen · ? ayuda"
+
+msgid "Espaço pausar · Tab Fila/Letra · b voltar · ? ajuda"
+msgstr "Espacio pausar · Tab Cola/Letra · b volver · ? ayuda"
+
+msgid "Enter tocar · d remover · J/K mover · L letra · b voltar"
+msgstr "Enter reproducir · d quitar · J/K mover · L letra · b volver"
+
+msgid "j/k rolar · Enter seguir · L fila · b voltar"
+msgstr "j/k desplazar · Enter seguir · L cola · b volver"
+
+msgid "Enter buscar · Tab filtro · Esc sair"
+msgstr "Enter buscar · Tab filtro · Esc salir"
+
+msgid "Enter tocar · o Tocando · / buscar · Tab painel · ? ajuda"
+msgstr "Enter reproducir · o Reproduciendo · / buscar · Tab panel · ? ayuda"
+
+msgid "Enter abrir · Tab painel · ? ajuda"
+msgstr "Enter abrir · Tab panel · ? ayuda"
+
+msgid "Enter tocar · / buscar · Tab painel · ? ajuda"
+msgstr "Enter reproducir · / buscar · Tab panel · ? ayuda"
+
+msgid "player iniciando…"
+msgstr "reproductor iniciando…"
+
+msgid "player desligado"
+msgstr "reproductor apagado"
+
+msgid "só navegação"
+msgstr "solo navegación"
+
+msgid "Teclas  (qualquer tecla fecha, j/k rolam)"
+msgstr "Teclas  (cualquier tecla cierra, j/k desplazan)"
+
+msgid "próximo / anterior painel (Tocando: player, Fila, Letra)"
+msgstr "panel siguiente / anterior (Reproduciendo: reproductor, Cola, Letra)"
+
+msgid "clique"
+msgstr "clic"
+
+msgid "foca um painel; clique duplo toca; a faixa Tocando abre o Tocando"
+msgstr "enfoca un panel; doble clic reproduce; la barra Reproduciendo abre Reproduciendo"
+
+msgid "Tocando: volta a navegar"
+msgstr "Reproduciendo: volver a navegar"
+
+msgid "Há música tocando. Sair? (y/n)"
+msgstr "Hay música sonando. ¿Salir? (y/n)"
+
+msgid "Sair do YouTube Music? Isso também sai do app de desktop. (y/n)"
+msgstr "¿Cerrar sesión en YouTube Music? También cierra la sesión de la app de escritorio. (y/n)"
+
+msgid "Sua biblioteca precisa de uma conta do YouTube Music."
+msgstr "Tu biblioteca necesita una cuenta de YouTube Music."
+
+msgid "Use :login para entrar (a sessão do app de desktop é compartilhada)."
+msgstr "Usa :login para iniciar sesión (la sesión de la app de escritorio se comparte)."
+
+msgid "Vazia. Toque uma música (Enter) ou adicione com a / N."
+msgstr "Vacía. Reproduce una canción (Enter) o añade con a / N."
+
+msgid "Aparência"
+msgstr "Apariencia"
+
+msgid "Reprodução"
+msgstr "Reproducción"
+
+msgid "Integrações"
+msgstr "Integraciones"
+
+msgid "Idioma"
+msgstr "Idioma"
+
+msgid "Atualizações"
+msgstr "Actualizaciones"
+
+msgid "Atalhos"
+msgstr "Atajos"
+
+msgid "Tema"
+msgstr "Tema"
+
+msgid "Fundo"
+msgstr "Fondo"
+
+msgid "Ícones"
+msgstr "Iconos"
+
+msgid "Capas"
+msgstr "Portadas"
+
+msgid "Barra de tempo no Discord"
+msgstr "Barra de tiempo en Discord"
+
+msgid "Completa"
+msgstr "Completa"
+
+msgid "Tempo decorrido"
+msgstr "Tiempo transcurrido"
+
+msgid "Nenhuma"
+msgstr "Ninguna"
+
+msgid "Navegação"
+msgstr "Navegación"
+
+msgid "Telas"
+msgstr "Pantallas"
+
+msgid "Outros"
+msgstr "Otros"
+
+msgid "carregando mais…"
+msgstr "cargando más…"
+
+msgid "Estilo do curtido"
+msgstr "Estilo de me gusta"
+
+msgid "♥ Coração"
+msgstr "♥ Corazón"
+
+msgid "★ Estrela"
+msgstr "★ Estrella"
+
+msgid "Cor do curtido"
+msgstr "Color de me gusta"
+
+msgid "Da música"
+msgstr "De la música"
+
+msgid "Tocar como"
+msgstr "Reproducir como"
+
+msgid "Pular anúncios"
+msgstr "Saltar anuncios"
+
+msgid "Aviso de anúncio"
+msgstr "Aviso de anuncio"
+
+msgid "Discord"
+msgstr "Discord"
+
+msgid "Iniciar com o sistema"
+msgstr "Iniciar con el sistema"
+
+msgid "Conectado"
+msgstr "Sesión iniciada"
+
+msgid "Não conectado"
+msgstr "Sin sesión"
+
+msgid "Da capa"
+msgstr "De la portada"
+
+msgid "Escuro"
+msgstr "Oscuro"
+
+msgid "Claro"
+msgstr "Claro"
+
+msgid "Mono"
+msgstr "Mono"
+
+msgid "Do tema"
+msgstr "Del tema"
+
+msgid "Do terminal"
+msgstr "Del terminal"
+
+msgid "Meio-bloco"
+msgstr "Medio bloque"
+
+msgid "Desligadas"
+msgstr "Desactivadas"
+
+msgid "Música"
+msgstr "Música"
+
+msgid "Vídeo"
+msgstr "Vídeo"
+
+msgid "Ligado"
+msgstr "Activado"
+
+msgid "Desligado"
+msgstr "Desactivado"
+
+msgid "Verificar"
+msgstr "Comprobar"
+
+msgid "aperta o Pular do YouTube quando ele aparece"
+msgstr "pulsa el Saltar de YouTube cuando aparece"
+
+msgid "mostra a música no seu perfil"
+msgstr "muestra la canción en tu perfil"
+
+msgid "em breve"
+msgstr "próximamente"
+
+msgid "precisa do player"
+msgstr "necesita el reproductor"
+
+msgid "Verificando…"
+msgstr "Comprobando…"
+
+msgid "Nova versão disponível: {}"
+msgstr "Nueva versión disponible: {}"
+
+msgid "Você está na versão mais recente."
+msgstr "Tienes la versión más reciente."
+
+msgid "Não deu para verificar: {}"
+msgstr "No se pudo comprobar: {}"
+
+msgid "para mudar, edite [keys] no tui.toml"
+msgstr "para cambiarlos, edita [keys] en tui.toml"
+
+msgid "Repetir: {}"
+msgstr "Repetir: {}"
+
+msgid "não"
+msgstr "no"
+
+msgid "todas"
+msgstr "todas"
+
+msgid "uma"
+msgstr "una"
+
+msgid "Selecione uma música"
+msgstr "Selecciona una canción"
+
+msgid "Adicionada à fila: {}"
+msgstr "Añadida a la cola: {}"
+
+msgid "Toca em seguida: {}"
+msgstr "Suena a continuación: {}"
+
+msgid "A música tocando fica na fila"
+msgstr "La canción en reproducción se queda en la cola"
+
+msgid "Entrar precisa do player"
+msgstr "Iniciar sesión necesita el reproductor"
+
+msgid "Sair precisa do player"
+msgstr "Cerrar sesión necesita el reproductor"
+
+msgid "Player indisponível: {}"
+msgstr "Reproductor no disponible: {}"
+
+msgid "Entre na janela que abriu"
+msgstr "Inicia sesión en la ventana que se abrió"
+
+msgid "O botão Pular do YouTube não está disponível"
+msgstr "El botón Saltar de YouTube no está disponible"
+
+msgid "Player reiniciado"
+msgstr "Reproductor reiniciado"
+
+msgid "Música indisponível, pulando…"
+msgstr "Canción no disponible, saltando…"
+
+msgid "Só navegação: {}"
+msgstr "Solo navegación: {}"
+
+msgid "O YouTube ainda não ofereceu o Pular"
+msgstr "YouTube aún no ofreció Saltar"
+
+msgid "Nenhum anúncio tocando"
+msgstr "No hay anuncio sonando"
+
+msgid "Não curti: removida das suas recomendações"
+msgstr "No me gusta: quitada de tus recomendaciones"
+
+msgid "subir"
+msgstr "subir"
+
+msgid "descer (uma fileira de cards é um passo)"
+msgstr "bajar (una fila de tarjetas es un paso)"
+
+msgid "card anterior (fileira de cards), senão voltar"
+msgstr "tarjeta anterior (fila), si no volver"
+
+msgid "próximo card (fileira de cards), senão abrir"
+msgstr "tarjeta siguiente (fila), si no abrir"
+
+msgid "voltar"
+msgstr "volver"
+
+msgid "abrir / tocar"
+msgstr "abrir / reproducir"
+
+msgid "topo"
+msgstr "inicio"
+
+msgid "fim"
+msgstr "final"
+
+msgid "meia página abaixo"
+msgstr "media página abajo"
+
+msgid "meia página acima"
+msgstr "media página arriba"
+
+msgid "página abaixo"
+msgstr "página abajo"
+
+msgid "página acima"
+msgstr "página arriba"
+
+msgid "ir para {}"
+msgstr "ir a {}"
+
+msgid "Tocando: {}"
+msgstr "Reproduciendo: {}"
+
+msgid "próximo painel"
+msgstr "panel siguiente"
+
+msgid "painel anterior"
+msgstr "panel anterior"
+
+msgid "Tocando: alternar Fila / Letra"
+msgstr "Reproduciendo: alternar Cola / Letra"
+
+msgid "voltar a navegar (do Tocando)"
+msgstr "volver a navegar (desde Reproduciendo)"
+
+msgid "abrir / fechar o Tocando"
+msgstr "abrir / cerrar Reproduciendo"
+
+msgid "próximo filtro da busca / aba da biblioteca"
+msgstr "siguiente filtro / pestaña"
+
+msgid "filtro / aba anterior"
+msgstr "filtro / pestaña anterior"
+
+msgid "buscar"
+msgstr "buscar"
+
+msgid "paleta de comandos"
+msgstr "paleta de comandos"
+
+msgid "ajuda"
+msgstr "ayuda"
+
+msgid "tocar / pausar"
+msgstr "reproducir / pausar"
+
+msgid "próxima música"
+msgstr "siguiente canción"
+
+msgid "música anterior"
+msgstr "canción anterior"
+
+msgid "avançar 5 s"
+msgstr "adelantar 5 s"
+
+msgid "voltar 5 s"
+msgstr "retroceder 5 s"
+
+msgid "aumentar volume"
+msgstr "subir volumen"
+
+msgid "diminuir volume"
+msgstr "bajar volumen"
+
+msgid "silenciar / tirar o silêncio"
+msgstr "silenciar / activar sonido"
+
+msgid "aleatório"
+msgstr "aleatorio"
+
+msgid "repetir: não / todas / uma"
+msgstr "repetir: no / todas / una"
+
+msgid "curtir / descurtir"
+msgstr "me gusta / quitar"
+
+msgid "não curti"
+msgstr "no me gusta"
+
+msgid "rádio da seleção"
+msgstr "radio de la selección"
+
+msgid "adicionar à fila"
+msgstr "añadir a la cola"
+
+msgid "tocar em seguida"
+msgstr "reproducir a continuación"
+
+msgid "remover da fila"
+msgstr "quitar de la cola"
+
+msgid "mover item da fila para baixo"
+msgstr "bajar elemento de la cola"
+
+msgid "mover item da fila para cima"
+msgstr "subir elemento de la cola"
+
+msgid "apertar o Pular do YouTube (quando houver)"
+msgstr "pulsar el Saltar de YouTube (si lo hay)"
+
+msgid "mostrar / esconder o painel de navegação"
+msgstr "mostrar / ocultar la navegación"
+
+msgid "redesenhar"
+msgstr "redibujar"
+
+msgid "sair"
+msgstr "salir"
+
+msgid "tocar uma música, link ou o primeiro resultado da busca"
+msgstr "reproducir una canción, enlace o el primer resultado"
+
+msgid "rádio da seleção ou de um id"
+msgstr "radio de la selección o de un id"
+
+msgid "curtir a música tocando"
+msgstr "me gusta a la canción actual"
+
+msgid "tirar a curtida"
+msgstr "quitar el me gusta"
+
+msgid "não curti a música tocando"
+msgstr "no me gusta la canción actual"
+
+msgid "volume"
+msgstr "volumen"
+
+msgid "ir para um tempo"
+msgstr "ir a un tiempo"
+
+msgid "pausar"
+msgstr "pausar"
+
+msgid "continuar"
+msgstr "continuar"
+
+msgid "aleatório liga/desliga"
+msgstr "aleatorio sí/no"
+
+msgid "modo de repetição"
+msgstr "modo de repetición"
+
+msgid "limpar a fila (mantém a que está tocando)"
+msgstr "vaciar la cola (mantiene la actual)"
+
+msgid "tema"
+msgstr "tema"
+
+msgid "idioma"
+msgstr "idioma"
+
+msgid "entrar (abre a janela de login do Google)"
+msgstr "iniciar sesión (abre la ventana de Google)"
+
+msgid "abrir Configurações"
+msgstr "abrir Ajustes"
+
+msgid "sair (também sai do app de desktop)"
+msgstr "cerrar sesión (también en la app de escritorio)"
+
+msgid "apertar o Pular do YouTube (só quando houver)"
+msgstr "pulsar el Saltar de YouTube (solo si lo hay)"
+
+msgid "capas"
+msgstr "portadas"
+
+msgid "recarregar o player"
+msgstr "recargar el reproductor"
+
+msgid "ajuda das teclas"
+msgstr "ayuda de teclas"

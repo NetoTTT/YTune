@@ -238,6 +238,43 @@ fn send(client: &mut DiscordIpcClient, p: &Presence, bar: Bar) -> Result<(), Str
     client.set_activity(act).map_err(|e| format!("{e:?}"))
 }
 
+/// Diagnostic: connects, sends `p`, keeps it `hold` long, clears; every step reported through `say`
+/// (for the apps' `--discord-test`; does not touch the worker).
+pub fn probe(p: &Presence, bar: Bar, hold: Duration, say: &mut dyn FnMut(String)) -> bool {
+    say(format!("client id {DISCORD_CLIENT_ID}"));
+    #[cfg(windows)]
+    {
+        let found: Vec<String> = (0..10).map(|i| format!(r"\\.\pipe\discord-ipc-{i}")).filter(|p| std::path::Path::new(p).exists()).collect();
+        say(format!("IPC pipes present: {found:?}"));
+    }
+    let mut c = DiscordIpcClient::new(DISCORD_CLIENT_ID);
+    match c.connect() {
+        Ok(()) => say("connect + handshake: ok".into()),
+        Err(e) => {
+            say(format!("connect failed: {e:?} (is the Discord desktop app running, same user, not as admin?)"));
+            return false;
+        }
+    }
+    say(format!("activity: details={:?} state={:?} large_image={:?} playing={} liked={} badge={:?} start={} d={} bar={}", p.title, p.artist, p.thumb, p.playing, p.liked, p.badge, p.start, p.d, bar.as_str()));
+    let ok = match send(&mut c, p, bar) {
+        Ok(()) => {
+            say("set_activity: ok (look at your Discord profile now)".into());
+            true
+        }
+        Err(e) => {
+            say(format!("set_activity failed: {e}"));
+            false
+        }
+    };
+    std::thread::sleep(hold);
+    match c.clear_activity() {
+        Ok(()) => say("clear_activity: ok".into()),
+        Err(e) => say(format!("clear_activity failed: {e:?}")),
+    }
+    let _ = c.close();
+    ok
+}
+
 impl Discord {
     pub fn start(on: bool, bar: Bar) -> Discord {
         let (tx, rx) = channel::<Msg>();
