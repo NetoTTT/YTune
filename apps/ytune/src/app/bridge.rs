@@ -237,8 +237,7 @@ impl App {
             }
         }
         if self.toast.borrow().is_none() {
-            #[cfg(not(windows))]
-            crate::player::NEXT_WINDOW.store(2, std::sync::atomic::Ordering::Relaxed);
+            crate::os::next_window(2);
             match crate::SkipToast::new() {
                 Ok(t) => {
                     let w = Rc::downgrade(self);
@@ -260,25 +259,11 @@ impl App {
                     }
                     let k = t.window().scale_factor();
                     let (pw, ph) = ((300.0 * k).round() as i32, (64.0 * k).round() as i32);
-                    let (wx, wy, ww, wh) = crate::mini::work_area(0, 0);
+                    let (wx, wy, ww, wh) = crate::os::work_area(0, 0);
                     let (x, y) = (wx + ww - pw - 16, wy + wh - ph - 16);
                     t.window().set_position(slint::PhysicalPosition::new(x, y));
                     if t.show().is_ok() {
-                        #[cfg(not(windows))]
-                        {
-                            let weak = t.as_weak();
-                            crate::player::popup_hints_soon(false, move || weak.upgrade().and_then(|w| crate::player::xid_of(w.window())));
-                        }
-                        #[cfg(windows)]
-                        if let Some(h) = crate::player::hwnd_of(t.window()) {
-                            unsafe {
-                                use windows::Win32::UI::WindowsAndMessaging::*;
-                                // no taskbar button and never takes the focus from what the user is doing
-                                let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
-                                SetWindowLongPtrW(h, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW.0 as isize | WS_EX_NOACTIVATE.0 as isize);
-                                let _ = SetWindowPos(h, Some(HWND_TOPMOST), x, y, pw, ph, SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_NOACTIVATE);
-                            }
-                        }
+                        crate::os::toast_shown(&t, x, y, pw, ph);
                     }
                     log("skip-toast", json!({ "open": true, "mode": mode }));
                     // The ad flag can linger after the ad ended: once the countdown has not moved for
@@ -322,13 +307,8 @@ impl App {
     pub(super) fn toast_hide(self: &Rc<Self>) {
         self.toast_hidden.set(true);
         self.toast_watch.stop();
-        #[cfg(windows)]
         if let Some(t) = self.toast.borrow().as_ref() {
-            if let Some(h) = crate::player::hwnd_of(t.window()) {
-                unsafe {
-                    let _ = windows::Win32::UI::WindowsAndMessaging::ShowWindow(h, windows::Win32::UI::WindowsAndMessaging::SW_HIDE);
-                }
-            }
+            crate::os::toast_hide(t.window());
         }
         let w = Rc::downgrade(self);
         Timer::single_shot(Duration::from_millis(0), move || {

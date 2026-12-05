@@ -125,9 +125,9 @@ pub fn popup_hints_soon(focus: bool, xid: impl Fn() -> Option<u32> + 'static) {
         let xid = xid.clone();
         Timer::single_shot(Duration::from_millis(ms), move || {
             if let Some(h) = xid() {
-                crate::x11::popup_hints(h);
-                if focus && ms > 0 && crate::x11::focus() != Some(h) {
-                    crate::x11::activate(h);
+                ytune_platform::x11::popup_hints(h);
+                if focus && ms > 0 && ytune_platform::x11::focus() != Some(h) {
+                    ytune_platform::x11::activate(h);
                 }
             }
         });
@@ -271,7 +271,7 @@ impl Login {
         win.set_default_size(520, 720);
         win.set_position(gtk::WindowPosition::Center);
         let icon = gtk::gdk_pixbuf::PixbufLoader::new();
-        if icon.write(include_bytes!("../assets/icon-64.png")).is_ok() && icon.close().is_ok() {
+        if icon.write(include_bytes!("../../assets/icon-64.png")).is_ok() && icon.close().is_ok() {
             win.set_icon(icon.pixbuf().as_ref());
         }
         win.connect_delete_event(move |_, _| {
@@ -341,14 +341,14 @@ impl Player {
     }
 
     fn create(&self, url: &str, on_msg: Rc<dyn Fn(Value)>) {
-        let lean_js = format!("window.__YTL_LEAN_CSS = {};", serde_json::to_string(include_str!("../lean.css")).unwrap());
+        let lean_js = format!("window.__YTL_LEAN_CSS = {};", serde_json::to_string(include_str!("../../lean.css")).unwrap());
         let on_fail = on_msg.clone();
         let mut ctx = web_ctx(&self.data_dir);
         let built = WebViewBuilder::new_with_web_context(&mut ctx)
             .with_url(url)
             .with_autoplay(true)
             .with_initialization_script(&lean_js)
-            .with_initialization_script(include_str!("../player_bridge.js"))
+            .with_initialization_script(include_str!("../../player_bridge.js"))
             .with_ipc_handler(move |req| on_msg(serde_json::from_str(req.body()).unwrap_or_default()))
             .build_gtk(&self.win);
         drop(ctx);
@@ -533,4 +533,10 @@ impl ytune_core::player::PlayerBackend for Player {
     fn delete_cookies(&self) -> Result<(), String> {
         Player::delete_cookies(self)
     }
+}
+
+/// Starts GTK, then picks the Slint backend (software renderer on winit, popups typed by `window_attrs`).
+pub fn select_backend() {
+    init();
+    slint::BackendSelector::new().renderer_name("software".into()).with_winit_window_attributes_hook(window_attrs).select().ok();
 }

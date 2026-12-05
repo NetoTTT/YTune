@@ -30,8 +30,7 @@ impl App {
             return;
         }
         self.st.borrow_mut().presence = Some(p.clone());
-        #[cfg(not(windows))]
-        mpris::update(&p);
+        crate::os::media_update(&p);
         self.discord.update(p);
     }
 
@@ -78,5 +77,29 @@ impl App {
         };
         self.set_setting("discord_bar", json!(b.as_str()));
         self.discord_config();
+    }
+}
+
+impl App {
+    /// A command from the system media controls (crate::os::media_start), on the UI thread.
+    pub(super) fn media_cmd(self: &Rc<Self>, c: crate::os::MediaCmd) {
+        use crate::os::MediaCmd;
+        let playing = self.st.borrow().playing;
+        match c {
+            MediaCmd::Toggle => self.toggle(),
+            MediaCmd::Play if !playing => self.toggle(),
+            MediaCmd::Pause if playing => self.toggle(),
+            MediaCmd::Next => self.step(1),
+            MediaCmd::Prev => self.prev(),
+            MediaCmd::SetPosition(t) => {
+                let d = self.st.borrow().dur;
+                if d > 0.0 {
+                    self.seek((t.as_secs_f64() / d).clamp(0.0, 1.0) as f32);
+                }
+            }
+            MediaCmd::Raise => self.show_window(),
+            MediaCmd::Quit => quit(),
+            _ => {}
+        }
     }
 }

@@ -226,7 +226,7 @@ fn run(c: RustConnection, root: u32, rx: Receiver<Cmd>) {
             Ok(Cmd::Apply(on, keys)) => {
                 let mut taken = Vec::new();
                 // the window manager's own bindings are not X grabs: never take those
-                let desk = if on { crate::desktop_keys::bindings() } else { Vec::new() };
+                let desk = if on { super::desktop_keys::bindings() } else { Vec::new() };
                 for i in 0..4 {
                     let want = on.then_some(keys[i]);
                     if held[i] == want {

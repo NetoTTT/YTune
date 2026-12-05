@@ -67,9 +67,16 @@ impl App {
         }
     }
 
-    /// Linux: no installer; the download page opens in the browser and the update stays offered.
-    #[cfg(not(windows))]
     pub fn update_install(&self) {
+        if crate::os::INSTALLS_UPDATES {
+            self.update_download();
+        } else {
+            self.update_open_page();
+        }
+    }
+
+    /// Linux: no installer; the download page opens in the browser and the update stays offered.
+    fn update_open_page(&self) {
         let Some(url) = PENDING_UPDATE.with(|p| p.borrow().as_ref().map(|u| u.url.clone())) else { return };
         let ok = std::process::Command::new("xdg-open").arg(&url).stdin(std::process::Stdio::null()).spawn()
             .map(|mut c| std::thread::spawn(move || c.wait())).is_ok();
@@ -79,8 +86,8 @@ impl App {
         }
     }
 
-    #[cfg(windows)]
-    pub fn update_install(&self) {
+    /// Windows: downloads the signed installer, checks it and runs it, then quits.
+    fn update_download(&self) {
         let Some(u) = PENDING_UPDATE.with(|p| p.borrow_mut().take()) else { return };
         self.ui.set_upd_state(4);
         self.ui.set_upd_text(trf("Baixando a versão {} e conferindo a assinatura…", &[&u.version]).into());

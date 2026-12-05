@@ -100,3 +100,10 @@ pub fn drag(h: HWND) {
         let _ = PostMessageW(Some(h), WM_DRAG, WPARAM(0), LPARAM(0));
     }
 }
+
+/// Brings the window to the front with the focus.
+pub fn activate(h: HWND) {
+    unsafe {
+        let _ = SetForegroundWindow(h);
+    }
+}

@@ -50,10 +50,7 @@ impl App {
         w.set_minimized(false);
         if let Some(h) = crate::player::hwnd_of(w) {
             crate::chrome::install(h);
-            #[cfg(windows)]
-            unsafe {
-                let _ = windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow(h);
-            }
+            crate::chrome::activate(h);
         }
         log("window", json!({ "visible": true }));
     }

@@ -100,26 +100,7 @@ impl App {
         let fake = FAKE_SKIP.load(std::sync::atomic::Ordering::Relaxed);
         // Diagnostics: where the OS cursor is, whether the left button is down and how long ago the
         // last physical input (mouse/keyboard) happened, to tell a real click from anything else.
-        #[cfg(not(windows))]
-        let (cursor, lbtn, idle_ms) = {
-            let (x, y, down) = crate::x11::pointer().unwrap_or((0, 0, false));
-            ((x, y), down, crate::x11::idle_ms().map(|v| v as i64).unwrap_or(-1))
-        };
-        #[cfg(windows)]
-        let (cursor, lbtn, idle_ms) = unsafe {
-            use windows::Win32::Foundation::POINT;
-            use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetLastInputInfo, LASTINPUTINFO, VK_LBUTTON};
-            use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
-            let mut pt = POINT::default();
-            let _ = GetCursorPos(&mut pt);
-            let mut li = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
-            let idle = if GetLastInputInfo(&mut li).as_bool() {
-                windows::Win32::System::SystemInformation::GetTickCount().wrapping_sub(li.dwTime) as i64
-            } else {
-                -1
-            };
-            ((pt.x, pt.y), GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000 != 0, idle)
-        };
+        let (cursor, lbtn, idle_ms) = crate::os::input_state();
         let wp = self.ui.window().position();
         log("skip-click", json!({ "offered": can, "fake": fake, "cursor": [cursor.0, cursor.1], "win": [wp.x, wp.y],
             "lbtn_down": lbtn, "last_input_ms": idle_ms }));

@@ -2,3 +2,7 @@
 pub fn apply(_h: super::chrome::Handle, _i: i32) -> bool {
     false
 }
+
+pub fn supported() -> bool {
+    false
+}

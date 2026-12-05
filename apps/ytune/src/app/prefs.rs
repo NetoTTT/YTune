@@ -1,13 +1,6 @@
 // Other settings.
 use super::*;
 
-#[cfg(windows)]
-fn hk_desktop_taken(_: hk::Combo) -> bool {
-    false
-}
-#[cfg(not(windows))]
-use hk::taken_by_desktop as hk_desktop_taken;
-
 impl App {
     // ---------------- other settings ----------------
 
@@ -85,7 +78,7 @@ impl App {
             tr("Use duas teclas especiais (como Ctrl+Alt ou Ctrl+Shift) para não tomar atalhos de outros programas")
         } else if let Some(j) = self.hk_keys.borrow().iter().position(|k| *k == c).filter(|j| *j != i) {
             trf("Já é o atalho de \"{}\"", &[&tr(HK_LABELS[j])])
-        } else if cfg!(not(windows)) && hk_desktop_taken(c) {
+        } else if hk::taken_by_desktop(c) {
             trf("{} já é um atalho da área de trabalho", &[&c.parts().join("+")])
         } else if !hk::is_free(c, i) {
             if cfg!(windows) {

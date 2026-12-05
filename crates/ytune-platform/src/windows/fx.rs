@@ -49,3 +49,8 @@ pub fn apply(h: HWND, i: i32) -> bool {
         DwmSetWindowAttribute(h, DWMWA_SYSTEMBACKDROP_TYPE, &v as *const _ as _, 4).is_ok()
     }
 }
+
+/// Whether `apply` can do anything on this platform.
+pub fn supported() -> bool {
+    true
+}

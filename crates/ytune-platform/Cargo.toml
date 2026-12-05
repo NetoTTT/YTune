@@ -2,7 +2,7 @@
 name = "ytune-platform"
 version = "0.1.0"
 edition = "2021"
-description = "YTune platform layer: window chrome and effects, global shortcuts, tray. Windows today, Linux next."
+description = "YTune platform layer: window chrome and effects, global shortcuts, tray, for Windows and Linux."
 
 [dependencies]
 ytune-core = { path = "../ytune-core" }

@@ -17,8 +17,6 @@ use serde_json::{json, Value};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
-#[cfg(windows)]
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -40,12 +38,7 @@ mod covers;
 mod window;
 mod updates;
 mod script;
-#[cfg(not(windows))]
-mod mpris;
-#[cfg(not(windows))]
-mod unix;
-#[cfg(not(windows))]
-use unix::{autostart_on, compact_heap_soon, data_dir, set_autostart, set_clipboard};
+use crate::os::{autostart_on, compact_heap_soon, data_dir, set_autostart, set_clipboard};
 
 use script::run_script;
 
@@ -55,9 +48,6 @@ static FAKE_SKIP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 static FAKE_MINI_AD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 pub const APP_ID: &str = "io.github.netottt.ytune-lite";
-/// Data folder of the pre-release builds (moved to APP_ID on first start).
-#[cfg(windows)]
-const OLD_APP_ID: &str = "io.github.netottt.ytune-native-mvp";
 
 // Logical cover sizes (one decoded buffer per size class).
 const CARD: f32 = 148.0;
@@ -88,10 +78,6 @@ const LYR_GAP: f32 = 18.0;
 const LYR_PAD: f32 = 22.0;
 /// Shortcut rows, in hotkeys::ACTIONS order (for "already the shortcut of ...").
 const HK_LABELS: [&str; 4] = ["Tocar / pausar", "Próxima faixa", "Faixa anterior", "Curtir"];
-#[cfg(windows)]
-const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-#[cfg(windows)]
-const RUN_NAME: &str = "YTuneLite";
 
 thread_local! {
     /// The running update check was started in the background (no message unless something is found).
@@ -204,24 +190,6 @@ fn group_all(shelves: Vec<Value>) -> Vec<Value> {
     out
 }
 
-/// Gives freed heap pages back to Windows (decoded covers of a page we left are large, and the
-/// process heap otherwise keeps them committed as private memory). Debounced: runs 1.5 s after the
-/// last call.
-#[cfg(windows)]
-fn compact_heap_soon() {
-    thread_local! { static T: Timer = Timer::default(); }
-    T.with(|t| {
-        t.start(TimerMode::SingleShot, Duration::from_millis(1500), || {
-            let n = unsafe {
-                windows::Win32::System::Memory::GetProcessHeap()
-                    .map(|h| windows::Win32::System::Memory::HeapCompact(h, windows::Win32::System::Memory::HEAP_FLAGS(0)))
-                    .unwrap_or(0)
-            };
-            log("heap-compact", json!({ "largest_free": n }));
-        })
-    });
-}
-
 /// Small xorshift shuffle (no extra crate): order only has to look random.
 fn shuffle<T>(v: &mut [T]) {
     let mut x = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) | 1;
@@ -329,42 +297,6 @@ fn library_shelves(pg: &Value, grid: bool) -> Vec<Value> {
             "continuation": sh["continuation"], "more": true }));
     }
     out
-}
-
-#[cfg(windows)]
-fn reg(args: &[&str]) -> bool {
-    use std::os::windows::process::CommandExt;
-    std::process::Command::new("reg").args(args).creation_flags(0x0800_0000).output().map(|o| o.status.success()).unwrap_or(false)
-}
-
-#[cfg(windows)]
-fn autostart_on() -> bool {
-    reg(&["query", RUN_KEY, "/v", RUN_NAME])
-}
-
-#[cfg(windows)]
-fn set_autostart(on: bool) -> bool {
-    if on {
-        let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
-        let cmd = format!("\"{exe}\" --minimized");
-        reg(&["add", RUN_KEY, "/v", RUN_NAME, "/t", "REG_SZ", "/d", &cmd, "/f"])
-    } else {
-        reg(&["delete", RUN_KEY, "/v", RUN_NAME, "/f"])
-    }
-}
-
-#[cfg(windows)]
-fn data_dir() -> PathBuf {
-    let base = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".into()));
-    let dir = base.join(APP_ID);
-    // pre-release builds kept login and settings under another name: move them once
-    if !dir.exists() {
-        let old = base.join(OLD_APP_ID);
-        if old.exists() {
-            let _ = std::fs::rename(&old, &dir);
-        }
-    }
-    dir
 }
 
 /// One page of shelves (home or search): the Slint model plus the raw items behind it.
@@ -525,35 +457,6 @@ impl App {
 
 }
 
-/// Copies text to the Windows clipboard (Unicode).
-#[cfg(windows)]
-fn set_clipboard(text: &str) -> bool {
-    use windows::Win32::Foundation::{HANDLE, HGLOBAL};
-    use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
-    use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
-    use windows::Win32::System::Ole::CF_UNICODETEXT;
-    let w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-    unsafe {
-        if OpenClipboard(None).is_err() {
-            return false;
-        }
-        let _ = EmptyClipboard();
-        let ok = (|| {
-            let h: HGLOBAL = GlobalAlloc(GMEM_MOVEABLE, w.len() * 2).ok()?;
-            let p = GlobalLock(h) as *mut u16;
-            if p.is_null() {
-                return None;
-            }
-            std::ptr::copy_nonoverlapping(w.as_ptr(), p, w.len());
-            let _ = GlobalUnlock(h);
-            SetClipboardData(CF_UNICODETEXT.0 as u32, Some(HANDLE(h.0))).ok()
-        })()
-        .is_some();
-        let _ = CloseClipboard();
-        ok
-    }
-}
-
 /// YouTube Music link of an item: track, playlist / album or artist page.
 fn item_link(x: &Value) -> Option<String> {
     if let Some(v) = x["videoId"].as_str().filter(|v| !v.is_empty()) {
@@ -603,8 +506,7 @@ pub fn quit() {
         a.tray.borrow_mut().take();
         a.mini.borrow_mut().take();
     });
-    #[cfg(not(windows))]
-    mpris::stop();
+    crate::os::media_stop();
     let _ = slint::quit_event_loop();
 }
 
@@ -820,8 +722,7 @@ pub fn run() {
         Ok(t) => *app.tray.borrow_mut() = Some(t),
         Err(e) => log("error", json!({ "where": "tray", "e": e })),
     }
-    #[cfg(not(windows))]
-    mpris::start();
+    crate::os::media_start(|c| with_app(|a| a.media_cmd(c)));
 
     // --minimized (autostart): start hidden in the tray.
     let minimized = std::env::args().any(|a| a == "--minimized");
@@ -874,8 +775,7 @@ pub fn run() {
     app.ui.set_fx_mini(settings["fx_mini_v2"].as_i64().unwrap_or(5).clamp(0, 5) as i32);
     app.ui.set_fx_mini_alpha(settings["fx_mini_alpha"].as_f64().unwrap_or(0.75) as f32);
     // no window effects outside Windows (the settings keep the choice; the rows are hidden there)
-    #[cfg(not(windows))]
-    {
+    if !crate::fx::supported() {
         app.ui.set_fx_main(0);
         app.ui.set_fx_mini(0);
     }
