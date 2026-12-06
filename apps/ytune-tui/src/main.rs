@@ -362,7 +362,10 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
 
     let logging = !ytune_core::log::arg("log", "").is_empty();
     let mut last_frame_log = Instant::now();
-    let fx = st.init();
+    let mut fx = st.init();
+    // a quiet update check at startup: only a newer version shows (a toast and in Configurações)
+    st.update_quiet = true;
+    fx.push(app::Effect::CheckUpdate);
     runner.run(fx, &st.cfg);
     let result = (|| -> Result<(), String> {
         let mut pending_msg: Option<Msg> = None;

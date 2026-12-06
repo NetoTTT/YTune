@@ -412,6 +412,8 @@ pub struct State {
     pub force_unicode: bool,
     /// the icon font setup screen, shown instead of the app
     pub setup: Option<setup::Setup>,
+    /// the pending update check is the startup one: say nothing unless there is a newer version
+    pub update_quiet: bool,
     /// runs inside the background service: no covers, lyrics or browsing
     pub headless: bool,
     /// client of the background service: playback state is mirrored, actions become commands
@@ -488,6 +490,7 @@ impl State {
             icons_key: String::new(),
             force_unicode: false,
             setup: None,
+            update_quiet: false,
             headless: false,
             remote: false,
             cfg,
@@ -747,8 +750,11 @@ impl State {
             Msg::Loaded(req, r) => self.on_loaded(req, r),
             Msg::Cover(url, r) => self.on_cover(url, r),
             Msg::Update(r) => {
+                if std::mem::take(&mut self.update_quiet) && !matches!(r, Ok(Some(_))) {
+                    return vec![];
+                }
                 let note = match r {
-                    Ok(Some(v)) => ytune_core::i18n::trf("Nova versão disponível: {}", &[&v]),
+                    Ok(Some(v)) => ytune_core::i18n::trf("Nova versão disponível: {} · baixe em {}", &[&v, "github.com/NetoTTT/YTune/releases"]),
                     Ok(None) => ytune_core::i18n::tr("Você está na versão mais recente."),
                     Err(e) => ytune_core::i18n::trf("Não deu para verificar: {}", &[&e]),
                 };

@@ -683,3 +683,6 @@ msgstr "Playlist"
 
 msgid "A música continua em segundo plano. Para parar: {}"
 msgstr "La musica continua in background. Per fermarla: {}"
+
+msgid "Nova versão disponível: {} · baixe em {}"
+msgstr "Nuova versione disponibile: {} · scaricala da {}"
