@@ -94,7 +94,7 @@ jobs:
 
       - name: Upload artifacts (dry run)
         if: env.DRY_RUN == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ytune-lite-windows
           path: apps/ytune/out/*
@@ -157,7 +157,12 @@ jobs:
 
       - name: Packages
         run: |
-          cargo packager --release -c Packager-linux.toml
+          # cargo-packager downloads AppRun as 0744 and the newer appimagetool rejects that: on failure,
+          # fix the cached tools' modes and package again
+          cargo packager --release -c Packager-linux.toml || {
+            chmod a+rx ~/.cache/.cargo-packager/AppImage/*
+            cargo packager --release -c Packager-linux.toml
+          }
           mkdir -p out
           cp "$(ls ../../target/packages/*.deb | head -1)" "out/ytune-lite_${VERSION}_amd64.deb"
           cp "$(ls ../../target/packages/*.AppImage | head -1)" "out/ytune-lite_${VERSION}_x86_64.AppImage"
@@ -165,7 +170,7 @@ jobs:
 
       - name: Upload artifacts (dry run)
         if: env.DRY_RUN == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ytune-lite-linux
           path: apps/ytune/out/*

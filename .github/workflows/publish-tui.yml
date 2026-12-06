@@ -116,7 +116,7 @@ jobs:
           dpkg-deb --info "out/ytune-tui_${VERSION}_amd64.deb"
           ls -l out
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ytune-tui-${{ matrix.target }}
           path: out/*
@@ -126,7 +126,7 @@ jobs:
     if: github.ref_type == 'tag' && inputs.dry_run != true
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           path: out
           merge-multiple: true
