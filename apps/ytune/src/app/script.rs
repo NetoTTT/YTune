@@ -132,6 +132,7 @@ pub(super) fn run_script(app: Rc<App>, steps: Rc<Vec<String>>, i: usize) {
         "like" => app.like(),
         "dislike" => app.dislike(),
         "discord" => app.set_discord(num(0) != 0.0),
+        "scrobble" => app.set_scrobble(num(0) != 0.0),
         "dbar" => app.set_discord_bar(num(0) as i32),
         "autostart" => app.set_autostart(num(0) != 0.0),
         "hotkey" => app.hotkey(a.trim()),

@@ -43,6 +43,9 @@ pub fn rows(st: &State) -> Vec<Row> {
     if !st.cfg.discord_presence {
         v.retain(|r| !r.id.starts_with("badge_") && r.id != "discord_bar");
     }
+    if !st.cfg.scrobble {
+        v.retain(|r| r.id != "lastfm" && r.id != "listenbrainz");
+    }
     v
 }
 
@@ -67,6 +70,20 @@ fn all_rows(st: &State) -> Vec<Row> {
         row("discord_bar", "Integrações", "Barra de tempo no Discord", Kind::Choice(opts(&[("full", "Completa"), ("elapsed", "Tempo decorrido"), ("none", "Nenhuma")])), true, String::new()),
         row("badge_style", "Integrações", "Estilo do curtido", Kind::Choice(opts(&[("0", "♥ Coração"), ("1", "★ Estrela")])), true, String::new()),
         row("badge_color", "Integrações", "Cor do curtido", Kind::Swatch(ytune_core::discord::BADGE_GRADIENTS.to_vec()), true, String::new()),
+        row("media_controls", "Integrações", "Controles de mídia do sistema", Kind::Toggle(c.media_controls), true, tr("teclas de mídia e o painel de mídia do sistema")),
+        row("scrobble", "Integrações", "Scrobbling", Kind::Toggle(c.scrobble), true, scrobble_note(st)),
+        row("lastfm", "Integrações", "Last.fm", Kind::Button(if st.scrobble.lastfm.is_some() { tr("Desconectar") } else { tr("Conectar") }), st.scrobble.lastfm.is_some() || ytune_core::scrobble::lastfm_available(), lastfm_note(st)),
+        row(
+            "listenbrainz",
+            "Integrações",
+            "ListenBrainz",
+            Kind::Button(if st.scrobble.lb.is_some() { tr("Desconectar") } else { tr("Colar token") }),
+            true,
+            match &st.scrobble.lb {
+                Some(u) => ytune_core::i18n::trf("conectado como {}", &[u]),
+                None => tr("token em listenbrainz.org/settings"),
+            },
+        ),
         row("autostart", "Integrações", "Iniciar com o sistema", Kind::Toggle(false), false, tr("em breve")),
         row("language", "Idioma", "Idioma", Kind::Choice(langs), true, String::new()),
         row("update", "Atualizações", &format!("{} {}", tr("Versão"), if cfg!(test) { "0.0.0" } else { env!("CARGO_PKG_VERSION") }), Kind::Button(tr("Verificar")), true, st.settings.update_note.clone()),
@@ -79,6 +96,25 @@ fn all_rows(st: &State) -> Vec<Row> {
             if st.player == PlayerState::Ready { String::new() } else { tr("precisa do player") },
         ),
     ]
+}
+
+fn scrobble_note(st: &State) -> String {
+    match st.scrobble.pending {
+        0 => tr("envia o que você ouve ao Last.fm e ao ListenBrainz"),
+        n => ytune_core::i18n::trf("{} envios esperando para tentar de novo", &[&n.to_string()]),
+    }
+}
+
+fn lastfm_note(st: &State) -> String {
+    if let Some(u) = &st.scrobble.lastfm {
+        ytune_core::i18n::trf("conectado como {}", &[u])
+    } else if st.scrobble.authorizing {
+        tr("esperando a autorização no navegador")
+    } else if !ytune_core::scrobble::lastfm_available() {
+        tr("indisponível nesta versão")
+    } else {
+        String::new()
+    }
 }
 
 /// Index of the current option of a choice row.
@@ -157,6 +193,10 @@ impl State {
                             self.cfg.auto_skip_ads = false;
                         }
                     }
+                    "media_controls" => {
+                        self.cfg.media_controls = on;
+                        return vec![self.save_cfg(), Effect::MediaConfig(on)];
+                    }
                     "discord_presence" => {
                         self.cfg.discord_presence = on;
                         let mut fx = vec![self.save_cfg(), Effect::DiscordConfig(on, self.cfg.discord_bar.clone())];
@@ -164,6 +204,11 @@ impl State {
                         if on {
                             fx.extend(self.presence_fx(None));
                         }
+                        return fx;
+                    }
+                    "scrobble" => {
+                        let mut fx = vec![self.save_cfg()];
+                        fx.extend(self.scrobble_enable(on));
                         return fx;
                     }
                     _ => return vec![],
@@ -181,6 +226,8 @@ impl State {
                     self.settings.update_note = tr("Verificando…");
                     vec![Effect::CheckUpdate]
                 }
+                "lastfm" => self.lastfm_button(),
+                "listenbrainz" => self.listenbrainz_button(),
                 "account" => self.run_command(if self.logged { Command::Logout } else { Command::Login }),
                 _ => vec![],
             },

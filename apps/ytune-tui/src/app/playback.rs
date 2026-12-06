@@ -30,6 +30,7 @@ impl State {
                 self.toast(ytune_core::i18n::trf("Player indisponível: {}", &[&e]));
             }
             "tui-setup" => self.on_setup_result(p),
+            "tui-scrobble" => fx.extend(self.on_scrobble(p)),
             "tui-cookies" => {
                 if p["ok"] == true {
                     let c: ytune_core::player::Cookies = serde_json::from_value(p["cookies"].clone()).unwrap_or_default();
@@ -172,6 +173,10 @@ impl State {
         if cur || p["id"].as_str().unwrap_or("").is_empty() {
             self.now.playing = p["s"].as_i64() == Some(1);
         }
+        // pauses, stalls, seeks and ads add no listening time
+        // (an ad's or another track's length is not this track's)
+        let td = if cur && !ad { d } else { 0.0 };
+        fx.extend(self.scrobble_tick(t, td, cur && !stale && p["s"].as_i64() == Some(1), ad));
         if let Some(v) = p["m"].as_bool() {
             self.now.muted = v;
         }
@@ -305,6 +310,7 @@ impl State {
         self.now.dur = crate::model::parse_t(x["duration"].as_str().unwrap_or("")).unwrap_or(0.0);
         self.now.t = 0.0;
         self.now.t_at = None;
+        self.scrobble_start();
         self.now.rating = x["rating"].as_str().unwrap_or("none").to_string();
         let thumb = art_thumb(&x);
         self.cover_url = thumb.clone();
@@ -680,5 +686,44 @@ impl State {
             return vec![];
         }
         self.toggle()
+    }
+
+    /// A command from the system media controls: the same actions as the CLI (session.rs).
+    pub fn media_cmd(&mut self, c: ytune_media::MediaCmd) -> Vec<Effect> {
+        use ytune_media::MediaCmd as M;
+        match c {
+            // a media key with nothing loaded does nothing (no surprise playback of a selection)
+            M::Toggle if self.now.want.is_empty() => vec![],
+            M::Toggle => self.toggle(),
+            M::Play => self.set_playing(true),
+            M::Pause => self.set_playing(false),
+            M::Stop => {
+                let mut fx = self.set_playing(false);
+                fx.extend(self.seek_to(0.0));
+                fx
+            }
+            M::Next => self.go(1, false),
+            M::Prev => self.prev(),
+            M::SetPosition(t) => self.seek_to(t.as_secs_f64()),
+            M::Raise | M::Quit => vec![],
+        }
+    }
+
+    /// What the system media controls show; None = nothing loaded.
+    pub fn media_info(&self) -> Option<ytune_media::MediaInfo> {
+        let x = self.queue.current()?;
+        if self.now.want.is_empty() {
+            return None;
+        }
+        Some(ytune_media::MediaInfo {
+            track_id: self.now.want.clone(),
+            title: x["title"].as_str().unwrap_or("").into(),
+            artist: crate::model::song_sub(x),
+            album: x["album"].as_str().filter(|a| !a.is_empty()).map(String::from),
+            cover_url: crate::model::art_thumb(x),
+            duration: self.now.dur,
+            playing: self.now.playing && !self.now.ad,
+            position: self.now.pos(),
+        })
     }
 }

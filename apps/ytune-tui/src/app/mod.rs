@@ -6,6 +6,7 @@ pub mod playback;
 pub mod queue;
 pub mod remote;
 pub mod results;
+pub mod scrobble;
 pub mod setup;
 
 use crate::config::Config;
@@ -93,6 +94,8 @@ pub enum Msg {
     Remote(Value),
     /// no terminal UI connected: the service fetched the playing cover for the Discord badge colour
     Badge(String, Result<usize, String>),
+    /// a command from the system media controls (media keys, OS media panel, MPRIS)
+    Media(ytune_media::MediaCmd),
 }
 
 /// Which list a ListMore page goes to (stale answers are dropped).
@@ -146,11 +149,15 @@ pub enum Effect {
     YtCfg(Value),
     Logout,
     Presence(ytune_core::discord::Presence),
+    /// system media controls on/off (Configurações > Integrações)
+    MediaConfig(bool),
     Clear,
     /// icon font setup screen: install, patch terminal settings, copy the command
     Setup(setup::SetupOp),
     /// client mode: a command for the background service, `{cmd, args}`
     Remote(Value),
+    /// Last.fm / ListenBrainz worker (see app::scrobble)
+    Scrobble(scrobble::ScrobbleFx),
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -434,6 +441,12 @@ pub struct State {
     pub headless: bool,
     /// client of the background service: playback state is mirrored, actions become commands
     pub remote: bool,
+    /// listening time of the playing track (only where playback happens, with scrobbling on)
+    pub tracker: ytune_core::scrobble::Tracker,
+    /// Last.fm / ListenBrainz logins and queue, for Configurações
+    pub scrobble: scrobble::ScrobbleView,
+    /// tests: the wall clock the tracker sees (None = Instant::now())
+    pub scrobble_now: Option<Instant>,
 }
 
 pub fn cmd_str(op: &str, extra: &str) -> String {
@@ -514,6 +527,9 @@ impl State {
             update_quiet: false,
             headless: false,
             remote: false,
+            tracker: Default::default(),
+            scrobble: Default::default(),
+            scrobble_now: None,
             cfg,
         };
         (st, errors)
@@ -768,6 +784,7 @@ impl State {
             Msg::Tick => self.on_tick(),
             Msg::Player(v) => self.on_player(v),
             Msg::Remote(v) => self.on_remote(v),
+            Msg::Media(c) => self.media_cmd(c),
             Msg::Loaded(req, r) => self.on_loaded(req, r),
             Msg::Cover(url, r) => self.on_cover(url, r),
             Msg::Badge(url, r) => self.on_badge(url, r),

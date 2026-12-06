@@ -21,12 +21,40 @@ pub struct Runner {
     pub journal: Option<crate::player::fake::Journal>,
     /// client mode: commands go to the service through this link
     pub remote: Option<crate::service::client::Link>,
+    /// Last.fm / ListenBrainz worker: only where playback happens (service, or --standalone)
+    pub scrobbler: Option<ytune_core::scrobble::Scrobbler>,
+    /// this process owns the system media controls (the service, or --standalone; never the client)
+    pub media_owner: bool,
+    pub media: Option<ytune_media::Media>,
 }
 
 impl Runner {
     pub fn new(tx: Sender<Msg>, discord: Option<ytune_core::discord::Discord>) -> Runner {
         let agent = agent();
-        Runner { api: Api::new(agent.clone()), agent, tx, player: None, discord, headless: false, offline: false, persist: true, fake_player: false, journal: None, remote: None }
+        Runner { api: Api::new(agent.clone()), agent, tx, player: None, discord, headless: false, offline: false, persist: true, fake_player: false, journal: None, remote: None, scrobbler: None, media_owner: false, media: None }
+    }
+
+    /// Starts the scrobble worker; its events come back as `tui-scrobble` player events.
+    pub fn start_scrobbler(&mut self, on: bool) {
+        let tx = self.tx.clone();
+        let s = ytune_core::scrobble::Scrobbler::start(on, move |ev| {
+            let _ = tx.send(Msg::Player(json!({ "ev": "tui-scrobble", "p": crate::app::scrobble::event_json(&ev) })));
+        });
+        let _ = self.tx.send(Msg::Player(json!({ "ev": "tui-scrobble", "p": crate::app::scrobble::status_json(&s.status()) })));
+        self.scrobbler = Some(s);
+    }
+}
+
+/// Opens a link in the default browser (the Last.fm authorisation page).
+pub fn open_url(url: &str) {
+    #[cfg(windows)]
+    let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
+    #[cfg(target_os = "macos")]
+    let r = std::process::Command::new("open").arg(url).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let r = std::process::Command::new("xdg-open").arg(url).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+    if let Err(e) = r {
+        ytune_core::log::log("error", json!({ "where": "open-url", "e": e.to_string() }));
     }
 }
 
@@ -93,6 +121,41 @@ pub fn run_req(api: &Api, req: &Req) -> Result<Value, String> {
 }
 
 impl Runner {
+    /// System media controls on / off; only in the process that owns them.
+    pub fn media_config(&mut self, on: bool) {
+        if !self.media_owner || self.remote.is_some() || on == self.media.is_some() {
+            return;
+        }
+        if !on {
+            self.media = None;
+            ytune_core::log::log("media", json!({ "on": false }));
+            return;
+        }
+        // OS commands arrive on a platform thread: into the loop as Msg::Media, like any input
+        let tx = std::sync::Mutex::new(self.tx.clone());
+        let cfg = ytune_media::Config { dbus_name: "ytune_tui", display_name: "YTune TUI" };
+        match ytune_media::Media::start(cfg, move |c| {
+            let _ = tx.lock().map(|t| t.send(Msg::Media(c)));
+        }) {
+            Ok(m) => {
+                self.media = Some(m);
+                ytune_core::log::log("media", json!({ "on": true }));
+            }
+            Err(e) => ytune_core::log::log("error", json!({ "where": "media", "e": e })),
+        }
+    }
+
+    /// Pushes the track / play state to the system media controls when it changed.
+    pub fn media_sync(&mut self, st: &crate::app::State) {
+        let Some(m) = self.media.as_mut() else { return };
+        match st.media_info() {
+            Some(i) => {
+                m.update_if_changed(&i);
+            }
+            None => m.clear(),
+        }
+    }
+
     /// Returns true when the terminal must be cleared and fully redrawn.
     pub fn run(&mut self, fx: Vec<Effect>, cfg: &crate::config::Config) -> bool {
         let mut clear = false;
@@ -215,12 +278,14 @@ impl Runner {
                         d.update(p);
                     }
                 }
+                Effect::MediaConfig(on) => self.media_config(on),
                 Effect::DiscordConfig(..) if self.remote.is_some() => {}
                 Effect::DiscordConfig(on, bar) => {
                     if let Some(d) = &self.discord {
                         d.config(on, ytune_core::discord::Bar::from_str(&bar));
                     }
                 }
+                Effect::Scrobble(op) => self.scrobble(op),
                 Effect::Clear => clear = true,
                 Effect::Setup(op) => {
                     use crate::app::setup::SetupOp;
@@ -247,6 +312,33 @@ impl Runner {
             }
         }
         clear
+    }
+}
+
+impl Runner {
+    fn scrobble(&mut self, op: crate::app::scrobble::ScrobbleFx) {
+        use crate::app::scrobble::{status_json, ScrobbleFx as F};
+        // client mode: the service's worker does it (State sends those as commands)
+        if self.remote.is_some() {
+            return;
+        }
+        if let F::OpenUrl(u) = &op {
+            open_url(u);
+            return;
+        }
+        let Some(s) = self.scrobbler.as_mut() else { return };
+        match op {
+            F::Ev(ev) => s.send(ev),
+            F::Enable(on) => s.set_enabled(on),
+            F::LastfmConnect => s.lastfm_connect(),
+            F::LastfmDisconnect => s.lastfm_disconnect(),
+            F::LbConnect(t) => s.lb_connect(t),
+            F::LbDisconnect => s.lb_disconnect(),
+            F::Refresh => {
+                let _ = self.tx.send(Msg::Player(json!({ "ev": "tui-scrobble", "p": status_json(&s.status()) })));
+            }
+            F::OpenUrl(_) => {}
+        }
     }
 }
 

@@ -21,11 +21,15 @@ pub struct Opts {
     /// volume / shuffle / repeat written to tui.toml
     pub persist: bool,
     pub discord: bool,
+    /// the Last.fm / ListenBrainz worker (off in tests: no network, no shared data folder)
+    pub scrobble: bool,
+    /// system media controls (SMTC / MPRIS); off in tests so they never touch the real OS
+    pub media: bool,
 }
 
 impl Opts {
     pub fn new(ep: String, cfg: crate::config::Config) -> Opts {
-        Opts { ep, cfg, fake: crate::player::fake_requested(), journal: None, offline: false, persist: true, discord: true }
+        Opts { ep, cfg, fake: crate::player::fake_requested(), journal: None, offline: false, persist: true, discord: true, scrobble: true, media: true }
     }
 }
 
@@ -94,6 +98,11 @@ pub fn run(opts: Opts) -> Result<(), StartError> {
     runner.persist = opts.persist;
     runner.fake_player = opts.fake;
     runner.journal = opts.journal;
+    runner.media_owner = opts.media;
+    runner.media_config(st.cfg.media_controls);
+    if opts.scrobble {
+        runner.start_scrobbler(st.cfg.scrobble);
+    }
     let fx = st.init();
     runner.run(fx, &st.cfg);
 
@@ -143,6 +152,7 @@ pub fn run(opts: Opts) -> Result<(), StartError> {
         if let Some((text, _)) = st.toast.take() {
             out.push(proto::event("toast", json!({ "text": text })));
         }
+        runner.media_sync(&st);
         out.extend(diff.events(&st));
         if !out.is_empty() {
             subs.retain(|s| out.iter().all(|l| s.send(l.clone()).is_ok()));
@@ -247,6 +257,8 @@ mod tests {
         o.offline = true;
         o.persist = false;
         o.discord = false;
+        o.scrobble = false;
+        o.media = false;
         let h = std::thread::spawn(move || run(o));
         assert!(ipc::wait_until(|| ipc::alive(&ep).is_some(), Duration::from_secs(5)), "service up");
         (ep, h, journal)

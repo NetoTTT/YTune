@@ -236,6 +236,7 @@ mod tests {
             o.offline = true;
             o.persist = false;
             o.discord = false;
+            o.media = false;
             *handle.lock().unwrap() = Some(std::thread::spawn(move || super::super::server::run(o)));
             Ok(())
         };

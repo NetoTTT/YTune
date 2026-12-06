@@ -4,7 +4,6 @@ use crate::app::APP_ID;
 use crate::log::log;
 use serde_json::json;
 use slint::{ComponentHandle, Timer, TimerMode};
-use souvlaki::{MediaControlEvent, MediaControls, MediaMetadata, MediaPlayback, MediaPosition, PlatformConfig};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -158,39 +157,37 @@ pub fn mini_focus_watch<C: ComponentHandle + 'static>(timer: &Timer, win: &C, on
 }
 
 // MPRIS (D-Bus org.mpris.MediaPlayer2.ytune): the desktop's sound applet, media keys and lock screen see
-// the track and drive play/pause/next/prev. Fed from the same spot as Discord.
+// the track and drive play/pause/next/prev. Fed from the same spot as Discord. The D-Bus side lives in
+// ytune-media (shared with the TUI); this keeps the controls on the UI thread.
 thread_local! {
-    static CONTROLS: RefCell<Option<MediaControls>> = const { RefCell::new(None) };
+    static CONTROLS: RefCell<Option<ytune_media::Media>> = const { RefCell::new(None) };
 }
 
 /// Registers on the session bus; D-Bus calls arrive on souvlaki's thread and hop to the UI thread.
-pub fn media_start(on_cmd: impl Fn(super::MediaCmd) + Send + Clone + 'static) {
+pub fn media_start(on_cmd: impl Fn(super::MediaCmd) + Send + Sync + Clone + 'static) {
     use super::MediaCmd;
-    let cfg = PlatformConfig { dbus_name: "ytune", display_name: "YTune", hwnd: None };
-    let mut c = match MediaControls::new(cfg) {
-        Ok(c) => c,
-        Err(e) => return log("mpris", json!({ "ok": false, "e": format!("{e:?}") })),
-    };
-    let r = c.attach(move |ev: MediaControlEvent| {
+    use ytune_media::MediaCmd as M;
+    let cfg = ytune_media::Config { dbus_name: "ytune", display_name: "YTune" };
+    let r = ytune_media::Media::start(cfg, move |ev| {
         let on_cmd = on_cmd.clone();
         let _ = slint::invoke_from_event_loop(move || {
             log("mpris-cmd", json!({ "ev": format!("{ev:?}") }));
-            let cmd = match ev {
-                MediaControlEvent::Toggle => MediaCmd::Toggle,
-                MediaControlEvent::Play => MediaCmd::Play,
-                MediaControlEvent::Pause | MediaControlEvent::Stop => MediaCmd::Pause,
-                MediaControlEvent::Next => MediaCmd::Next,
-                MediaControlEvent::Previous => MediaCmd::Prev,
-                MediaControlEvent::SetPosition(MediaPosition(t)) => MediaCmd::SetPosition(t),
-                MediaControlEvent::Raise => MediaCmd::Raise,
-                MediaControlEvent::Quit => MediaCmd::Quit,
-                _ => return,
-            };
-            on_cmd(cmd);
+            on_cmd(match ev {
+                M::Toggle => MediaCmd::Toggle,
+                M::Play => MediaCmd::Play,
+                M::Pause | M::Stop => MediaCmd::Pause,
+                M::Next => MediaCmd::Next,
+                M::Prev => MediaCmd::Prev,
+                M::SetPosition(t) => MediaCmd::SetPosition(t),
+                M::Raise => MediaCmd::Raise,
+                M::Quit => MediaCmd::Quit,
+            });
         });
     });
-    log("mpris", json!({ "ok": r.is_ok(), "e": r.err().map(|e| format!("{e:?}")) }));
-    CONTROLS.with(|x| *x.borrow_mut() = Some(c));
+    log("mpris", json!({ "ok": r.is_ok(), "e": r.as_ref().err() }));
+    if let Ok(m) = r {
+        CONTROLS.with(|x| *x.borrow_mut() = Some(m));
+    }
 }
 
 pub fn media_stop() {
@@ -202,15 +199,16 @@ pub fn media_update(p: &crate::discord::Presence) {
     CONTROLS.with(|x| {
         let mut x = x.borrow_mut();
         let Some(c) = x.as_mut() else { return };
-        let _ = c.set_metadata(MediaMetadata {
-            title: Some(&p.title),
-            artist: Some(&p.artist),
+        c.update(&ytune_media::MediaInfo {
+            track_id: p.video_id.clone(),
+            title: p.title.clone(),
+            artist: p.artist.clone(),
             album: None,
-            cover_url: (!p.thumb.is_empty()).then_some(p.thumb.as_str()),
-            duration: (p.d > 0.0).then(|| Duration::from_secs_f64(p.d)),
+            cover_url: p.thumb.clone(),
+            duration: p.d,
+            playing: p.playing,
+            position: (crate::discord::now_secs() - p.start).max(0) as f64,
         });
-        let pos = Some(MediaPosition(Duration::from_secs((crate::discord::now_secs() - p.start).max(0) as u64)));
-        let _ = c.set_playback(if p.playing { MediaPlayback::Playing { progress: pos } } else { MediaPlayback::Paused { progress: pos } });
     });
 }
 
@@ -230,4 +228,10 @@ pub fn check_update(agent: &ureq::Agent, url: &str) -> Result<Option<crate::upda
     }
     let notes = j["notes"].as_str().unwrap_or("").to_string();
     Ok(Some(Update { version, notes, url: DOWNLOAD_PAGE.to_string(), signature: String::new() }))
+}
+
+/// Opens a web page in the default browser.
+pub fn open_url(url: &str) -> bool {
+    std::process::Command::new("xdg-open").arg(url).stdin(std::process::Stdio::null()).spawn()
+        .map(|mut c| { std::thread::spawn(move || c.wait()); }).is_ok()
 }

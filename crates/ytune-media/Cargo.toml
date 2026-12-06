@@ -1,0 +1,13 @@
+[package]
+name = "ytune-media"
+version = "0.1.0"
+edition = "2021"
+description = "YTune system media controls: SMTC on Windows, MPRIS on Linux, shared by the desktop app and the TUI."
+
+[dependencies]
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = ["Foundation", "Media", "Media_Playback", "Storage_Streams", "Win32_System_WinRT"] }
+
+[target.'cfg(not(windows))'.dependencies]
+souvlaki = { version = "0.8", default-features = false, features = ["use_zbus"] }

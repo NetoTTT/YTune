@@ -9,6 +9,8 @@ serde_json = "1"
 ureq = { version = "3", features = ["json"] }
 sha1 = "0.10"
 hex = "0.4"
+md-5 = "0.10"
+serde = { version = "1", features = ["derive"] }
 discord-rich-presence = "1.1"
 minisign-verify = "0.2"
 base64 = "0.22"

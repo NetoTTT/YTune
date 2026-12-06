@@ -219,3 +219,10 @@ pub fn media_update(_p: &crate::discord::Presence) {}
 pub fn check_update(agent: &ureq::Agent, url: &str) -> Result<Option<crate::updater::Update>, String> {
     ytune_core::updater::check(agent, url, crate::updater::VERSION)
 }
+
+/// Opens a web page in the default browser (no console window flashes).
+pub fn open_url(url: &str) -> bool {
+    use std::os::windows::process::CommandExt;
+    std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).creation_flags(0x0800_0000)
+        .spawn().map(|mut c| { std::thread::spawn(move || c.wait()); }).is_ok()
+}

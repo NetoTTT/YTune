@@ -326,6 +326,12 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
     let discord = standalone.then(|| ytune_core::discord::Discord::start(st.cfg.discord_presence, ytune_core::discord::Bar::from_str(&st.cfg.discord_bar)));
     let mut runner = effects::Runner::new(tx.clone(), discord);
     runner.remote = link;
+    if standalone {
+        runner.start_scrobbler(st.cfg.scrobble);
+    }
+    // standalone: this process owns the system media controls (in client mode the service does)
+    runner.media_owner = standalone;
+    runner.media_config(st.cfg.media_controls);
 
     let mut terminal = ratatui::init();
     let _ = execute!(std::io::stdout(), EnableMouseCapture, EnableBracketedPaste);
@@ -524,7 +530,9 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
                     ytune_core::log::log("ui", json!({ "focus": format!("{:?}", st.focus), "screen": format!("{:?}", st.screen), "pages": st.pages.len() }));
                 }
             }
-            if runner.run(fx, &st.cfg) {
+            let clear = runner.run(fx, &st.cfg);
+            runner.media_sync(&st);
+            if clear {
                 terminal.clear().map_err(|e| e.to_string())?;
                 if let Some(g) = &st.gfx {
                     g.reset();

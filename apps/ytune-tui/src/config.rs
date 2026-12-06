@@ -23,6 +23,8 @@ pub struct Config {
     /// Opt-in, like the desktop app: presses YouTube's own Skip button once YouTube offers it.
     pub auto_skip_ads: bool,
     pub discord_presence: bool,
+    /// System media controls: media keys and the OS media panel (SMTC on Windows, MPRIS on Linux).
+    pub media_controls: bool,
     /// Discord time bar: full (progress) | elapsed | none
     pub discord_bar: String,
     /// Prefer the music (audio) version over the music video when YouTube has both.
@@ -32,6 +34,8 @@ pub struct Config {
     /// Discord liked badge, as the desktop app: [style (0 heart, 1 star), colour (0 = follow the
     /// music, n = discord::BADGE_GRADIENTS[n - 1])].
     pub discord_badge: [usize; 2],
+    /// Scrobbling to Last.fm / ListenBrainz (the logins live in the shared data folder, not here).
+    pub scrobble: bool,
     /// 0..100
     pub volume: u8,
     pub shuffle: bool,
@@ -62,10 +66,12 @@ impl Default for Config {
             icons: "auto".into(),
             auto_skip_ads: true,
             discord_presence: true,
+            media_controls: true,
             discord_bar: "full".into(),
             prefer_video: false,
             ad_notice: false,
             discord_badge: [0, 0],
+            scrobble: false,
             volume: 80,
             shuffle: false,
             repeat: 0,
@@ -90,10 +96,12 @@ icons = "auto"           # auto | lite | unicode | ascii. lite = YTune TUI Icons
                          # only inside the "YTune" Windows Terminal profile; Linux: font installed), else unicode
 auto_skip_ads = true     # presses YouTube's own Skip button once YouTube offers it (never blocks ads)
 discord_presence = true  # the song on your Discord profile (Discord desktop app)
+media_controls = true  # media keys and the system media panel (Windows) / MPRIS (Linux)
 discord_bar = "full"     # full | elapsed | none
 prefer_video = false     # play the music video instead of the song when both exist
 ad_notice = false        # show the ad chip instead of skipping (auto_skip_ads and ad_notice exclude each other)
 discord_badge = [0, 0]   # Discord liked badge: [0 heart | 1 star, 0 = colour of the music | 1..75 a gradient]
+scrobble = false         # send what you listen to Last.fm / ListenBrainz (connect them in Settings)
 volume = 80
 shuffle = false
 repeat = 0               # 0 off, 1 all, 2 one
@@ -190,6 +198,7 @@ pub fn merge(old: &str, c: &Config) -> Result<String, String> {
         ("ad_notice", c.ad_notice.to_string()),
         ("prefer_video", c.prefer_video.to_string()),
         ("discord_presence", c.discord_presence.to_string()),
+        ("media_controls", c.media_controls.to_string()),
         ("discord_bar", format!("{:?}", c.discord_bar)),
         ("discord_badge", format!("[{}, {}]", c.discord_badge[0], c.discord_badge[1])),
     ];
@@ -223,6 +232,7 @@ mod tests {
             ad_notice: true,
             prefer_video: true,
             discord_presence: false,
+            media_controls: false,
             discord_bar: "elapsed".into(),
             discord_badge: [1, 7],
             volume: 33,

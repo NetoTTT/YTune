@@ -6,6 +6,7 @@ description = "YTune for the terminal: YouTube Music through the official web pl
 
 [dependencies]
 ytune-core = { path = "../../crates/ytune-core" }
+ytune-media = { path = "../../crates/ytune-media" }
 ratatui = "0.30"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

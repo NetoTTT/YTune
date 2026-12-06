@@ -2788,3 +2788,97 @@ fn setup_yes_key_follows_the_language() {
     }
     ytune_core::i18n::set_thread(None);
 }
+
+fn scrobble_fx(fx: &[Effect]) -> Vec<crate::app::scrobble::ScrobbleFx> {
+    fx.iter().filter_map(|e| if let Effect::Scrobble(s) = e { Some(s.clone()) } else { None }).collect()
+}
+
+#[test]
+fn scrobble_settings_rows_toggle_and_listenbrainz_token() {
+    use crate::app::scrobble::ScrobbleFx as F;
+    let mut st = state();
+    st.screen = Screen::Settings;
+    st.focus = Focus::Main;
+    let ids = |st: &State| crate::app::settings::rows(st).iter().map(|r| r.id).collect::<Vec<_>>();
+    assert!(ids(&st).contains(&"scrobble") && !ids(&st).contains(&"lastfm"), "service rows only with scrobbling on");
+    let row = ids(&st).iter().position(|i| *i == "scrobble").unwrap();
+    let fx = st.settings_set(row, Some(0));
+    assert!(st.cfg.scrobble && fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
+    assert_eq!(scrobble_fx(&fx), [F::Enable(true)]);
+    assert!(ids(&st).contains(&"lastfm") && ids(&st).contains(&"listenbrainz"));
+    // the worker's status: user names and the retry queue
+    st.update(Msg::Player(json!({ "ev": "tui-scrobble", "p": { "k": "status", "lastfm": null, "lb": "neto", "auth": false, "pending": 3 } })));
+    assert_eq!(st.scrobble.lb.as_deref(), Some("neto"));
+    let rows = crate::app::settings::rows(&st);
+    let lb = rows.iter().find(|r| r.id == "listenbrainz").unwrap();
+    assert_eq!(lb.kind, crate::app::settings::Kind::Button("Desconectar".into()));
+    assert!(lb.note.contains("neto"));
+    assert!(rows.iter().find(|r| r.id == "scrobble").unwrap().note.contains('3'));
+    let lfm = rows.iter().find(|r| r.id == "lastfm").unwrap();
+    assert_eq!(lfm.enabled, ytune_core::scrobble::lastfm_available(), "no API key in this build: greyed out");
+    st.settings.sel = rows.iter().position(|r| r.id == "listenbrainz").unwrap();
+    let out = sized(&mut st, 140, 60);
+    assert!(out.contains("Scrobbling") && out.contains("ListenBrainz") && out.contains("Last.fm"), "{out}");
+    snapshot("settings_scrobble", &out);
+    // connected: the button disconnects
+    let i = rows.iter().position(|r| r.id == "listenbrainz").unwrap();
+    assert_eq!(scrobble_fx(&st.settings_set(i, None)), [F::LbDisconnect]);
+    // not connected: the command line opens with "listenbrainz " for the token
+    st.scrobble.lb = None;
+    assert!(st.settings_set(i, None).is_empty());
+    assert!(matches!(&st.overlay, Overlay::Palette(inp, _) if inp.text == "listenbrainz "));
+    typed(&mut st, "tok-123");
+    let fx = st.update(key(KeyCode::Enter));
+    assert_eq!(scrobble_fx(&fx), [F::LbConnect("tok-123".into())]);
+    // results come back as toasts
+    st.update(Msg::Player(json!({ "ev": "tui-scrobble", "p": { "k": "failed", "svc": "lb", "code": "auth" } })));
+    assert!(st.toast.as_ref().unwrap().0.starts_with("ListenBrainz: "));
+    let fx = st.update(Msg::Player(json!({ "ev": "tui-scrobble", "p": { "k": "url", "url": "https://www.last.fm/api/auth/?api_key=k&token=t" } })));
+    assert!(scrobble_fx(&fx).contains(&F::OpenUrl("https://www.last.fm/api/auth/?api_key=k&token=t".into())));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Setup(crate::app::setup::SetupOp::Copy(u)) if u.contains("last.fm"))), "link copied too");
+    assert!(st.toast.as_ref().unwrap().0.contains("last.fm/api/auth"));
+    // off again: the service rows hide, the worker is told
+    let fx = st.settings_set(row, Some(1));
+    assert!(!st.cfg.scrobble && scrobble_fx(&fx) == [F::Enable(false)]);
+}
+
+/// yt-time every second (wall clock moved by hand) from `from` to `to`.
+fn play_secs(st: &mut State, id: &str, from: u32, to: u32, d: f64, ad: bool) -> Vec<Effect> {
+    let base = st.scrobble_now.unwrap_or_else(std::time::Instant::now);
+    let mut fx = vec![];
+    for (k, t) in (from..=to).enumerate() {
+        st.scrobble_now = Some(base + std::time::Duration::from_secs(k as u64 + 1));
+        fx.extend(st.update(Msg::Player(json!({ "ev": "yt-time", "p": { "t": t as f64, "d": d, "s": 1, "ad": ad, "id": id } }))));
+    }
+    fx
+}
+
+#[test]
+fn scrobble_tracker_in_the_playing_state() {
+    use crate::app::scrobble::ScrobbleFx as F;
+    use ytune_core::scrobble::TrackerEv as E;
+    let mut st = playing_state();
+    // off (the default): nothing
+    assert!(scrobble_fx(&play_secs(&mut st, "aaaaaaaaaa1", 0, 130, 221.0, false)).is_empty());
+    st.cfg.scrobble = true;
+    st.play_index(0);
+    let fx = scrobble_fx(&play_secs(&mut st, "aaaaaaaaaa1", 0, 120, 221.0, false));
+    assert!(matches!(&fx[0], F::Ev(E::NowPlaying(t)) if t.title == "Song A" && t.artist == "Artist One" && t.album == "Album X" && t.duration == 221.0));
+    let l = fx.iter().find_map(|e| if let F::Ev(E::Scrobble(l)) = e { Some(l.clone()) } else { None }).expect("scrobbled at half");
+    assert_eq!(l.track.video_id, "aaaaaaaaaa1");
+    assert_eq!(fx.len(), 2);
+    // client mode never scrobbles (the service does)
+    let mut c = playing_state();
+    c.cfg.scrobble = true;
+    c.remote = true;
+    c.tracker.start(crate::app::scrobble::track_of("aaaaaaaaaa1", c.queue.current().unwrap()), 0);
+    assert!(scrobble_fx(&play_secs(&mut c, "aaaaaaaaaa1", 0, 130, 221.0, false)).is_empty());
+    // and its buttons become service commands
+    c.scrobble.lb = Some("x".into());
+    let fx = c.listenbrainz_button();
+    assert!(matches!(fx.as_slice(), [Effect::Remote(v)] if v["cmd"] == "scrobble" && v["args"]["op"] == "lb_disconnect"));
+    // the service's status arrives with its session event
+    c.on_remote(json!({ "ev": "session", "data": { "player": "ready", "logged": false, "scrobble": { "lastfm": "neto", "lb": null, "auth": false, "pending": 0, "url": "" } } }));
+    assert_eq!(c.scrobble.lastfm.as_deref(), Some("neto"));
+    assert_eq!(c.scrobble.lb, None);
+}

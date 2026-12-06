@@ -1,4 +1,4 @@
-  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Configurações  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/15
+  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Configurações  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/17
    ⌂  Início           │   Aparência ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ⌕  Buscar           │   ▸ Tema                       ▐Da capa▌ ▐Mono▌
    ▤  Biblioteca       │     Fundo                      ▐Do tema▌ ▐Do terminal▌
@@ -15,6 +15,8 @@
                        │     Barra de tempo no Discord  ▐Completa▌ ▐Tempo decorrido▌ ▐Nenhuma▌
                        │     Estilo do curtido          ▐♥ Coração▌ ▐★ Estrela▌
                        │     Cor do curtido             ▐Da música▌
+                       │     Controles de mídia do sis… ▐Ligado▌ ▐Desligado▌
+                       │     Scrobbling                 ▐Ligado▌ ▐Desligado▌
                        │     Iniciar com o sistema       Ligado   Desligado
                        │
                        │   Idioma ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
@@ -28,8 +30,6 @@
                        │
                        │   Atalhos ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
                        │     para mudar, edite [keys] no tui.toml
-                       │
-                       │     Navegação
                        │
                        │
                                                                                                                                      [o] ⤢

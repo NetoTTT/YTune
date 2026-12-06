@@ -704,3 +704,85 @@ msgstr "Abriendo la versión instalada…"
 
 msgid "Versão"
 msgstr "Versión"
+
+# Scrobbling
+msgid "Scrobbling"
+msgstr "Scrobbling"
+
+msgid "Last.fm"
+msgstr "Last.fm"
+
+msgid "ListenBrainz"
+msgstr "ListenBrainz"
+
+msgid "envia o que você ouve ao Last.fm e ao ListenBrainz"
+msgstr "envía lo que escuchas a Last.fm y ListenBrainz"
+
+msgid "{} envios esperando para tentar de novo"
+msgstr "{} escuchas esperando para reintentar"
+
+msgid "conectado como {}"
+msgstr "conectado como {}"
+
+msgid "esperando a autorização no navegador"
+msgstr "esperando la autorización en el navegador"
+
+msgid "indisponível nesta versão"
+msgstr "no disponible en esta versión"
+
+msgid "Conectar"
+msgstr "Conectar"
+
+msgid "Desconectar"
+msgstr "Desconectar"
+
+msgid "Colar token"
+msgstr "Pegar token"
+
+msgid "token em listenbrainz.org/settings"
+msgstr "token en listenbrainz.org/settings"
+
+msgid "Last.fm indisponível nesta versão"
+msgstr "Last.fm no está disponible en esta versión"
+
+msgid "Sem conexão com o serviço; tentaremos de novo"
+msgstr "Sin conexión con el servicio; lo intentaremos de nuevo"
+
+msgid "Login recusado; conecte de novo"
+msgstr "Inicio de sesión rechazado; vuelve a conectar"
+
+msgid "A autorização no Last.fm expirou"
+msgstr "La autorización de Last.fm caducó"
+
+msgid "Algo deu errado no envio"
+msgstr "Algo salió mal al enviar"
+
+msgid "Abrindo o Last.fm no navegador…"
+msgstr "Abriendo Last.fm en el navegador…"
+
+msgid "Cole o token do ListenBrainz (listenbrainz.org/settings) e tecle Enter"
+msgstr "Pega tu token de ListenBrainz (listenbrainz.org/settings) y pulsa Enter"
+
+msgid "Verificando o token do ListenBrainz…"
+msgstr "Verificando el token de ListenBrainz…"
+
+msgid "Autorize o YTune no Last.fm (link copiado): {}"
+msgstr "Autoriza YTune en Last.fm (enlace copiado): {}"
+
+msgid "Last.fm conectado como {}"
+msgstr "Last.fm conectado como {}"
+
+msgid "ListenBrainz conectado como {}"
+msgstr "ListenBrainz conectado como {}"
+
+msgid "{} desconectado"
+msgstr "{} desconectado"
+
+msgid "conectar ao ListenBrainz com o seu token"
+msgstr "conectar a ListenBrainz con tu token"
+
+msgid "Controles de mídia do sistema"
+msgstr "Controles multimedia del sistema"
+
+msgid "teclas de mídia e o painel de mídia do sistema"
+msgstr "teclas multimedia y el panel multimedia del sistema"

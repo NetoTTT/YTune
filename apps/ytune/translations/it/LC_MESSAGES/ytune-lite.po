@@ -592,3 +592,60 @@ msgstr "Apri la pagina di download"
 
 msgid "Não deu para abrir o navegador"
 msgstr "Impossibile aprire il browser"
+
+msgid "Last.fm indisponível nesta versão"
+msgstr "Last.fm non disponibile in questa versione"
+
+msgid "Sem conexão com o serviço; tentaremos de novo"
+msgstr "Servizio non raggiungibile; riproveremo"
+
+msgid "Login recusado; conecte de novo"
+msgstr "Accesso rifiutato; ricollegati"
+
+msgid "A autorização no Last.fm expirou"
+msgstr "L'autorizzazione Last.fm è scaduta"
+
+msgid "Algo deu errado no envio"
+msgstr "Qualcosa è andato storto nell'invio"
+
+msgid "{} envios na fila"
+msgstr "{} invii in coda"
+
+msgid "Autorize o YTune no Last.fm e volte aqui"
+msgstr "Autorizza YTune su Last.fm e torna qui"
+
+msgid "Last.fm conectado: {}"
+msgstr "Last.fm collegato: {}"
+
+msgid "ListenBrainz conectado: {}"
+msgstr "ListenBrainz collegato: {}"
+
+msgid "Registrar o que você ouve"
+msgstr "Registra ciò che ascolti"
+
+msgid "Envia suas músicas para o Last.fm e o ListenBrainz"
+msgstr "Invia i tuoi brani a Last.fm e ListenBrainz"
+
+msgid "Indisponível nesta versão"
+msgstr "Non disponibile in questa versione"
+
+msgid "Aguardando autorização no navegador…"
+msgstr "In attesa dell'autorizzazione nel browser…"
+
+msgid "Não conectado"
+msgstr "Non collegato"
+
+msgid "Desconectar"
+msgstr "Disconnetti"
+
+msgid "Conectar"
+msgstr "Collega"
+
+msgid "Cole seu token de listenbrainz.org/settings"
+msgstr "Incolla il tuo token da listenbrainz.org/settings"
+
+msgid "Token"
+msgstr "Token"
+
+msgid "Verificando…"
+msgstr "Verifica…"

@@ -52,12 +52,13 @@ impl State {
             _ => PlayerState::Off,
         };
         self.login_open = d["login_open"] == true;
+        let mut fx = self.mirror_scrobble(&d["scrobble"]);
         let logged = d["logged"] == true;
         if logged != self.logged {
             // the session changed in the service: fetch its cookies for browsing
-            return self.rc("get_cookies", json!({}));
+            fx.extend(self.rc("get_cookies", json!({})));
         }
-        vec![]
+        fx
     }
 
     fn mirror_queue(&mut self, d: &Value) {

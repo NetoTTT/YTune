@@ -8,4 +8,5 @@ pub mod innertube;
 pub mod log;
 pub mod paths;
 pub mod player;
+pub mod scrobble;
 pub mod updater;

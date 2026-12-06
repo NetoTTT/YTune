@@ -706,6 +706,7 @@ impl State {
                 vec![self.save_cfg()]
             }
             Command::Reload => self.reload(),
+            Command::LbToken(t) => self.lb_token(t),
             Command::Help => self.action(Action::Help),
             Command::Quit => self.action(Action::Quit),
         }

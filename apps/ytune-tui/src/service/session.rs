@@ -98,6 +98,10 @@ pub fn handle(st: &mut State, cmd: &str, a: &Value, cookies: &dyn Fn() -> Value)
             "reload_config" => reload_config(st),
             // the UI picked the badge colour from the cover it shows (the service has no covers)
             "badge" => st.set_badge_hue_for(a["url"].as_str().unwrap_or(""), a["hue"].as_u64().unwrap_or(0) as usize),
+            "scrobble" => {
+                let op = crate::app::scrobble::ScrobbleFx::from_remote(a)?;
+                st.scrobble_op(op)
+            }
             "shutdown" => {
                 quit = true;
                 vec![]
@@ -122,10 +126,16 @@ pub fn handle(st: &mut State, cmd: &str, a: &Value, cookies: &dyn Fn() -> Value)
 /// The client saved tui.toml: take the settings the service acts on.
 fn reload_config(st: &mut State) -> Vec<Effect> {
     let (c, _) = crate::config::load();
+    apply_config(st, c)
+}
+
+fn apply_config(st: &mut State, c: crate::config::Config) -> Vec<Effect> {
     st.cfg.auto_skip_ads = c.auto_skip_ads;
     st.cfg.prefer_video = c.prefer_video;
     st.queue.prefer_video = c.prefer_video;
     st.cfg.discord_badge = c.discord_badge;
+    let media_changed = st.cfg.media_controls != c.media_controls;
+    st.cfg.media_controls = c.media_controls;
     let discord_changed = st.cfg.discord_presence != c.discord_presence || st.cfg.discord_bar != c.discord_bar;
     st.cfg.discord_presence = c.discord_presence;
     st.cfg.discord_bar = c.discord_bar.clone();
@@ -135,6 +145,12 @@ fn reload_config(st: &mut State) -> Vec<Effect> {
     }
     st.now.presence = None;
     let mut fx = vec![];
+    if media_changed {
+        fx.push(Effect::MediaConfig(c.media_controls));
+    }
+    if st.cfg.scrobble != c.scrobble {
+        fx.extend(st.scrobble_enable(c.scrobble));
+    }
     if discord_changed {
         fx.push(Effect::DiscordConfig(c.discord_presence, c.discord_bar));
     }
@@ -166,6 +182,26 @@ mod tests {
 
     fn loads(fx: &[Effect]) -> Vec<String> {
         fx.iter().filter_map(|e| if let Effect::Player(PCmd::Load(id)) = e { Some(id.clone()) } else { None }).collect()
+    }
+
+    #[test]
+    fn media_keys_map_to_the_cli_actions() {
+        use crate::app::Msg;
+        use ytune_media::MediaCmd as M;
+        let mut st = service_state();
+        assert!(st.media_info().is_none());
+        assert!(st.update(Msg::Media(M::Toggle)).is_empty(), "nothing loaded: no surprise playback");
+        run(&mut st, "play_tracks", json!({ "tracks": [song("a0000000000"), song("a1111111111")] }));
+        st.update(Msg::Player(json!({ "ev": "yt-time", "p": { "t": 1.0, "d": 180.0, "s": 1, "ad": false, "id": "a0000000000" } })));
+        let i = st.media_info().unwrap();
+        assert_eq!((i.track_id.as_str(), i.title.as_str(), i.playing, i.duration), ("a0000000000", "Song a0000000000", true, 180.0));
+        let fx = st.update(Msg::Media(M::Pause));
+        assert!(fx.iter().any(|e| matches!(e, Effect::Player(PCmd::Cmd(c)) if c.contains("pauseVideo"))));
+        assert!(!st.media_info().unwrap().playing);
+        assert!(st.update(Msg::Media(M::Pause)).is_empty(), "already paused");
+        assert!(st.update(Msg::Media(M::Toggle)).iter().any(|e| matches!(e, Effect::Player(PCmd::Cmd(c)) if c.contains("playVideo"))));
+        assert_eq!(loads(&st.update(Msg::Media(M::Next))), ["a1111111111"]);
+        assert_eq!(loads(&st.update(Msg::Media(M::Prev))), ["a0000000000"]);
     }
 
     #[test]
@@ -239,6 +275,67 @@ mod tests {
         assert_eq!(skips(&run(&mut st, "skip_ad", json!({})).fx), 1);
         st.update(Msg::Player(json!({ "ev": "yt-ad", "p": { "ad": false } })));
         assert_eq!(skips(&run(&mut st, "skip_ad", json!({})).fx), 0);
+    }
+
+    fn scrobbles(st: &mut State, id: &str, from: u32, to: u32, ad: bool) -> (usize, usize) {
+        use crate::app::scrobble::ScrobbleFx as F;
+        use ytune_core::scrobble::TrackerEv as E;
+        let base = st.scrobble_now.unwrap_or_else(std::time::Instant::now);
+        let (mut np, mut sc) = (0, 0);
+        for (k, t) in (from..=to).enumerate() {
+            st.scrobble_now = Some(base + std::time::Duration::from_secs(k as u64 + 1));
+            for e in st.update(Msg::Player(json!({ "ev": "yt-time", "p": { "t": t as f64, "d": 200.0, "s": 1, "ad": ad, "id": id } }))) {
+                match e {
+                    Effect::Scrobble(F::Ev(E::NowPlaying(_))) => np += 1,
+                    Effect::Scrobble(F::Ev(E::Scrobble(_))) => sc += 1,
+                    _ => {}
+                }
+            }
+        }
+        (np, sc)
+    }
+
+    #[test]
+    fn service_scrobbles_once_per_listen_never_ads() {
+        let mut st = service_state();
+        st.cfg.scrobble = true;
+        let long = json!({ "kind": "song", "videoId": "a0000000000", "title": "Song", "artist": "Artist • Album", "duration": "3:20" });
+        run(&mut st, "play_tracks", json!({ "tracks": [long.clone(), song("a1111111111")] }));
+        // an ad first: no now playing, no time
+        assert_eq!(scrobbles(&mut st, "a0000000000", 0, 150, true), (0, 0));
+        // 120 s of a 200 s track: one now playing, one scrobble (at 100 s)
+        assert_eq!(scrobbles(&mut st, "a0000000000", 0, 120, false), (1, 1));
+        assert_eq!(scrobbles(&mut st, "a0000000000", 121, 190, false), (0, 0), "once per listen");
+        // a seek forward does not count
+        run(&mut st, "play_index", json!({ "i": 0 }));
+        assert_eq!(scrobbles(&mut st, "a0000000000", 0, 10, false), (1, 0), "replay: now playing again");
+        st.scrobble_now = st.scrobble_now.map(|t| t + std::time::Duration::from_secs(3));
+        assert_eq!(scrobbles(&mut st, "a0000000000", 150, 199, false), (0, 0), "a jump is not listening time");
+        // replay listened again: scrobbles again
+        run(&mut st, "play_index", json!({ "i": 0 }));
+        assert_eq!(scrobbles(&mut st, "a0000000000", 0, 101, false), (1, 1));
+    }
+
+    #[test]
+    fn service_scrobble_commands_and_config_reload() {
+        use crate::app::scrobble::ScrobbleFx as F;
+        let mut st = service_state();
+        let o = run(&mut st, "scrobble", json!({ "op": "lb_connect", "token": " tok " }));
+        assert!(matches!(o.fx.as_slice(), [Effect::Scrobble(F::LbConnect(t))] if t == "tok"));
+        assert!(matches!(run(&mut st, "scrobble", json!({ "op": "lastfm_connect" })).fx.as_slice(), [Effect::Scrobble(F::LastfmConnect)]));
+        assert!(run(&mut st, "scrobble", json!({ "op": "lb_connect" })).result.is_err());
+        assert!(run(&mut st, "scrobble", json!({ "op": "nope" })).result.is_err());
+        // the status goes out with the session part
+        st.update(Msg::Player(json!({ "ev": "tui-scrobble", "p": { "k": "status", "lastfm": "neto", "lb": null, "auth": false, "pending": 2 } })));
+        let s = proto::session_part(&st);
+        assert_eq!(s["scrobble"]["lastfm"], "neto");
+        assert_eq!(s["scrobble"]["pending"], 2);
+        // a client switched scrobbling on in tui.toml
+        let c = crate::config::Config { scrobble: true, ..Default::default() };
+        let fx = apply_config(&mut st, c.clone());
+        assert!(st.cfg.scrobble);
+        assert!(fx.iter().any(|e| matches!(e, Effect::Scrobble(F::Enable(true)))));
+        assert!(!apply_config(&mut st, c).iter().any(|e| matches!(e, Effect::Scrobble(_))), "only on change");
     }
 
     #[test]

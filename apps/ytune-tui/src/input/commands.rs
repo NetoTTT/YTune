@@ -39,6 +39,8 @@ pub enum Command {
     Skip,
     Covers(String),
     Reload,
+    /// ListenBrainz user token (Configurações > ListenBrainz)
+    LbToken(String),
     Help,
     Quit,
 }
@@ -68,6 +70,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("skip", "", "apertar o Pular do YouTube (só quando houver)"),
     ("covers", "auto|halfblocks|off", "capas"),
     ("reload", "", "recarregar o player"),
+    ("listenbrainz", "<token>", "conectar ao ListenBrainz com o seu token"),
     ("help", "", "ajuda das teclas"),
     ("quit", "", "sair"),
 ];
@@ -172,6 +175,10 @@ pub fn parse(line: &str) -> Result<Command, String> {
             _ => return Err("covers: auto|halfblocks|off".into()),
         },
         "reload" => Command::Reload,
+        "listenbrainz" | "lb" => {
+            need("token")?;
+            Command::LbToken(arg.to_string())
+        }
         "help" => Command::Help,
         "quit" | "q" => Command::Quit,
         "" => return Err("empty command".into()),
@@ -239,6 +246,9 @@ mod tests {
         assert_eq!(parse("play get lucky").unwrap(), Command::Play(PlayTarget::Query("get lucky".into())));
         assert_eq!(parse("repeat one").unwrap(), Command::Repeat(Some(2)));
         assert_eq!(parse("queue clear").unwrap(), Command::QueueClear);
+        assert_eq!(parse("listenbrainz  abc-123 ").unwrap(), Command::LbToken("abc-123".into()));
+        assert_eq!(parse("lb abc").unwrap(), Command::LbToken("abc".into()));
+        assert!(parse("listenbrainz").is_err());
         assert!(parse("vol").is_err());
         assert!(parse("fly").is_err());
     }

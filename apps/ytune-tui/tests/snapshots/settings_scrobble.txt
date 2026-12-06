@@ -1,0 +1,60 @@
+  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Configurações  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ conectado como neto  15/19
+   ⌂  Início           │   Aparência ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+   ⌕  Buscar           │     Tema                       ▐Da capa▌ ▐Mono▌
+   ▤  Biblioteca       │     Fundo                      ▐Do tema▌ ▐Do terminal▌
+ ▸ ✱  Configurações    │     Ícones                     ▐Automático▌ ▐YTune▌ ▐Unicode▌
+   →  Entrar           │     Capas                      ▐Automático▌ ▐Meio-bloco▌ ▐Desligadas▌
+ Playlists ┄┄┄┄┄┄┄┄┄┄┄ │
+  :login               │   Reprodução ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                       │     Tocar como                 ▐Música▌ ▐Vídeo▌
+                       │     Pular anúncios             ▐Ligado▌ ▐Desligado▌
+                       │     Aviso de anúncio           ▐Ligado▌ ▐Desligado▌
+                       │
+                       │   Integrações ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                       │     Discord                    ▐Ligado▌ ▐Desligado▌
+                       │     Barra de tempo no Discord  ▐Completa▌ ▐Tempo decorrido▌ ▐Nenhuma▌
+                       │     Estilo do curtido          ▐♥ Coração▌ ▐★ Estrela▌
+                       │     Cor do curtido             ▐Da música▌
+                       │     Controles de mídia do sis… ▐Ligado▌ ▐Desligado▌
+                       │     Scrobbling                 ▐Ligado▌ ▐Desligado▌
+                       │     Last.fm                     Conectar
+                       │   ▸ ListenBrainz               ▐Desconectar▌
+                       │     Iniciar com o sistema       Ligado   Desligado
+                       │
+                       │   Idioma ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                       │     Idioma                     ▐Automático▌ ▐PT▌ ▐EN▌ ▐ES▌ ▐DE▌ ▐FR▌ ▐IT▌
+                       │
+                       │   Atualizações ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                       │     Versão 0.0.0               ▐Verificar▌
+                       │
+                       │   Conta ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                       │     Não conectado              ▐Entrar▌
+                       │
+                       │   Atalhos ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                       │     para mudar, edite [keys] no tui.toml
+                       │
+                       │     Navegação
+                       │     [j] [↓]                    descer (uma fileira de cards é um passo)
+                       │     [k] [↑]                    subir
+                       │     [h] [Esc] [Backspace]      voltar
+                       │     [←]                        card anterior (fileira de cards), senão voltar
+                       │     [l] [Enter]                abrir / tocar
+                       │     [→]                        próximo card (fileira de cards), senão abrir
+                       │     [g] [g] [Home]             topo
+                       │     [G] [End]                  fim
+                       │     [Ctrl-d]                   meia página abaixo
+                       │     [Ctrl-u]                   meia página acima
+                       │     [PgDn]                     página abaixo
+                       │     [PgUp]                     página acima
+                       │     [1]                        ir para Início
+                       │     [2]                        ir para Buscar
+                       │     [3]                        ir para Biblioteca
+                       │     [4]                        Tocando: Fila
+                       │     [5]                        Tocando: Letra
+                       │     [6]                        Tocando: Tocando
+                       │     [Tab]                      próximo painel
+                       │     [Shift-Tab]                painel anterior
+                       │     [Ctrl-b]                   mostrar / esconder o painel de navegação
+                       │
+                       │   ⓘ  conectado como neto
+ [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]

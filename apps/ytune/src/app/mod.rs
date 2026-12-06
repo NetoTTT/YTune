@@ -31,6 +31,7 @@ mod control;
 mod bridge;
 mod mini;
 mod presence;
+mod scrobble;
 mod like;
 mod account;
 mod prefs;
@@ -395,6 +396,7 @@ pub struct App {
     fade: Timer,
     toast_t: Timer,
     discord: Discord,
+    scrobbler: RefCell<ytune_core::scrobble::Scrobbler>,
     login: RefCell<Option<Login>>,
     probe: RefCell<Option<Probe>>,
     /// Persisted settings (settings.json), kept whole so unknown keys survive a save.
@@ -534,6 +536,7 @@ pub fn run() {
     ui.set_lang_index(crate::i18n::LANGS.iter().position(|l| *l == lang).map(|i| i as i32 + 1).unwrap_or(0));
     pl::GPU_OFF.store(settings["player_gpu_off"].as_bool().unwrap_or(true), std::sync::atomic::Ordering::Relaxed);
     let discord = Discord::start(settings["discord"].as_bool().unwrap_or(true), discord::Bar::from_str(settings["discord_bar"].as_str().unwrap_or("full")));
+    let scrobbler = scrobble::start(settings["scrobble"].as_bool().unwrap_or(false));
     let banned: HashSet<String> = settings["banned"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
     let prefer_video = settings["prefer_video"].as_bool().unwrap_or(false);
     let app = Rc::new(App {
@@ -570,6 +573,7 @@ pub fn run() {
         fade: Timer::default(),
         toast_t: Timer::default(),
         discord,
+        scrobbler: RefCell::new(scrobbler),
         login: RefCell::new(None),
         probe: RefCell::new(None),
         settings: RefCell::new(if settings.is_object() { settings.clone() } else { json!({}) }),
@@ -699,6 +703,11 @@ pub fn run() {
     cb!(on_logout, |a| a.logout());
     cb!(on_set_discord, |a, v: bool| a.set_discord(v));
     cb!(on_set_discord_bar, |a, i: i32| a.set_discord_bar(i));
+    cb!(on_set_scrobble, |a, v: bool| a.set_scrobble(v));
+    cb!(on_lastfm_connect, |a| a.lastfm_connect());
+    cb!(on_lastfm_disconnect, |a| a.lastfm_disconnect());
+    cb!(on_lb_connect, |a, t: SharedString| a.lb_connect(t.to_string()));
+    cb!(on_lb_disconnect, |a| a.lb_disconnect());
     cb!(on_set_autostart, |a, v: bool| a.set_autostart(v));
     cb!(on_set_hotkeys, |a, v: bool| a.set_hotkeys(v));
     cb!(on_hk_edit, |a, i: i32| a.hk_edit(i));
@@ -813,6 +822,7 @@ pub fn run() {
         app.ui.set_badge_c2(ModelRc::from(Rc::new(VecModel::from(col(2)))));
     }
     app.discord_config();
+    app.scrobble_config();
     // updates: checked quietly 20 s after start, then every 6 hours
     Timer::single_shot(Duration::from_secs(20), || with_app(|a| a.update_auto()));
     {

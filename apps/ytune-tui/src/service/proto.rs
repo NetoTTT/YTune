@@ -8,7 +8,6 @@ use crate::app::{PlayerState, State};
 use serde_json::{json, Value};
 
 /// Bumped when a message changes shape; clients refuse a different major.
-/// Bumped when a message changes shape; clients refuse a different major.
 /// 2: the UI sends the badge colour (`badge`) and the service fetches covers with no UI.
 pub const PROTO_VERSION: u32 = 2;
 
@@ -80,7 +79,7 @@ pub fn session_part(st: &State) -> Value {
         PlayerState::Ready => ("ready", String::new()),
         PlayerState::BrowseOnly(r) => ("browse", r.clone()),
     };
-    json!({ "player": player, "reason": reason, "logged": st.logged, "account": st.account, "login_open": st.login_open })
+    json!({ "player": player, "reason": reason, "logged": st.logged, "account": st.account, "login_open": st.login_open, "scrobble": st.scrobble.to_json() })
 }
 
 pub fn snapshot(st: &State) -> Value {

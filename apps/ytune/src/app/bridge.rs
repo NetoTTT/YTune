@@ -34,6 +34,13 @@ impl App {
                     }
                 }
                 self.set_playing(p["s"].as_i64() == Some(1));
+                {
+                    // listening time for scrobbling: only real playback of the wanted track counts
+                    let on_want = p["id"].as_str() == Some(&self.st.borrow().want);
+                    let playing = p["s"].as_i64() == Some(1) && on_want && !stale;
+                    let (tt, dd) = if on_want && !ad { (t, d) } else { (self.st.borrow().t, self.st.borrow().dur) };
+                    self.scrobbler.borrow_mut().tick(tt, dd, playing, ad);
+                }
                 if !ad {
                     self.push_presence();
                     // The ad flag only changes on "yt-ad" edges: a missed edge must not leave the

@@ -259,6 +259,7 @@ impl App {
             st.dur = 0.0;
             st.t = 0.0;
         }
+        self.scrobbler.borrow_mut().track_start(scrobble::track_of(&vid, &x));
         let thumb_s = art_thumb(&x);
         let thumb = thumb_s.as_str();
         self.ui.set_has_track(true);

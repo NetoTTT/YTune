@@ -91,6 +91,14 @@ export component AppWindow inherits Window {
     in property <string> account-handle;
     in property <image> account-img;
     in property <bool> discord-on: true;
+    in property <bool> scrobble-on;
+    in property <bool> lastfm-available;
+    in property <string> lastfm-user;
+    in property <bool> lastfm-busy;
+    in property <string> lb-user;
+    in property <bool> lb-busy;
+    in-out property <string> lb-token;
+    in property <string> scrobble-info;     // pending count / last error
     in property <int> discord-bar;          // 0 full, 1 elapsed, 2 none
     // liked badge on the Discord card: style (heart, star) and color (0 = follow the music, 1.. gradients)
     in property <int> badge-style;
@@ -181,6 +189,11 @@ export component AppWindow inherits Window {
     callback logout();
     callback set-discord(bool);
     callback set-discord-bar(int);
+    callback set-scrobble(bool);
+    callback lastfm-connect();
+    callback lastfm-disconnect();
+    callback lb-connect(string);
+    callback lb-disconnect();
     callback set-autostart(bool);
     callback set-hotkeys(bool);
     callback hk-edit(int);
@@ -518,6 +531,37 @@ export component AppWindow inherits Window {
                                                     Text { text: root.badge-style == 0 ? "\u{EB52}" : "\u{E735}"; font-family: Theme.icons; font-size: 9px; color: #ffffff; }
                                                 }
                                             }
+                                        }
+                                    }
+                                    SettingRow { label: @tr("Registrar o que você ouve"); soon: false;
+                                        hint: root.scrobble-info != "" ? root.scrobble-info : @tr("Envia suas músicas para o Last.fm e o ListenBrainz");
+                                        Toggle { on: root.scrobble-on; toggled(v) => { root.set-scrobble(v); } }
+                                    }
+                                    if root.scrobble-on: SettingRow { label: "Last.fm"; soon: !root.lastfm-available;
+                                        hint: !root.lastfm-available ? @tr("Indisponível nesta versão")
+                                            : root.lastfm-user != "" ? root.lastfm-user
+                                            : root.lastfm-busy ? @tr("Aguardando autorização no navegador…") : @tr("Não conectado");
+                                        if root.lastfm-available && root.lastfm-user != "": VerticalLayout { alignment: center; Btn { label: @tr("Desconectar"); clicked => { root.lastfm-disconnect(); } } }
+                                        if root.lastfm-available && root.lastfm-user == "" && root.lastfm-busy: VerticalLayout { alignment: center; Btn { label: @tr("Cancelar"); clicked => { root.lastfm-disconnect(); } } }
+                                        if root.lastfm-available && root.lastfm-user == "" && !root.lastfm-busy: VerticalLayout { alignment: center; Btn { label: @tr("Conectar"); primary: true; clicked => { root.lastfm-connect(); } } }
+                                    }
+                                    if root.scrobble-on: SettingRow { label: "ListenBrainz"; soon: false;
+                                        hint: root.lb-user != "" ? root.lb-user : @tr("Cole seu token de listenbrainz.org/settings");
+                                        if root.lb-user != "": VerticalLayout { alignment: center; Btn { label: @tr("Desconectar"); clicked => { root.lb-disconnect(); } } }
+                                        if root.lb-user == "": HorizontalLayout {
+                                            spacing: 8px; padding-top: 13px; padding-bottom: 13px;
+                                            Rectangle {
+                                                width: 220px; border-radius: 17px; background: Theme.paper; border-width: 2px; border-color: Theme.edge; clip: true;
+                                                lbi := TextInput {
+                                                    x: 12px; width: parent.width - 24px; height: 100%;
+                                                    text <=> root.lb-token; color: Theme.ink; font-size: 13px; selection-background-color: Theme.a2;
+                                                    vertical-alignment: center; single-line: true; input-type: password; enabled: !root.lb-busy;
+                                                    accepted => { root.lb-connect(self.text); }
+                                                }
+                                                if root.lb-token == "": Text { x: 12px; text: @tr("Token"); color: Theme.inkmute; font-size: 13px; vertical-alignment: center; }
+                                            }
+                                            Btn { label: root.lb-busy ? @tr("Verificando…") : @tr("Conectar"); primary: true; enabled: !root.lb-busy && root.lb-token != "";
+                                                clicked => { root.lb-connect(root.lb-token); } }
                                         }
                                     }
                                 }

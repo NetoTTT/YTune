@@ -30,7 +30,7 @@ slint = { version = "1.19", default-features = false, features = ["unstable-wini
 gtk = "0.19"
 soup3 = "0.9"
 webkit2gtk = { version = "=3.1.0", features = ["v2_38"] }
-souvlaki = { version = "0.8", default-features = false, features = ["use_zbus"] }
+ytune-media = { path = "../../crates/ytune-media" }
 
 [build-dependencies]
 slint-build = "1.19"

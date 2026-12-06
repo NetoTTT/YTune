@@ -1,4 +1,4 @@
-  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Configurações  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/15
+  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Configurações  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/17
    ⌂  Início           │   Aparência ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ⌕  Buscar           │   ▸ Tema                       ▐Da capa▌ ▐Mono▌
    ▤  Biblioteca       │     Fundo                      ▐Do tema▌ ▐Do terminal▌
@@ -15,6 +15,8 @@
                        │     Barra de tempo no Discord  ▐Completa▌ ▐Tempo decorrido▌ ▐Nenhuma▌
                        │     Estilo do curtido          ▐♥ Coração▌ ▐★ Estrela▌
                        │     Cor do curtido             ▐Da música▌
+                       │     Controles de mídia do sis… ▐Ligado▌ ▐Desligado▌
+                       │     Scrobbling                 ▐Ligado▌ ▐Desligado▌
                        │     Iniciar com o sistema       Ligado   Desligado
                        │
                        │   Idioma ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
@@ -33,8 +35,6 @@
                        │     [j] [↓]                    descer (uma fileira de cards é um passo)
                        │     [k] [↑]                    subir
                        │     [h] [Esc] [Backspace]      voltar
-                       │     [←]                        card anterior (fileira de cards), senão voltar
-                       │     [l] [Enter]                abrir / tocar
                        │
                        │
  [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]
