@@ -447,7 +447,7 @@
   .dl:has(.dl-btn:hover) .nap .eyes.closed { opacity: 0; }
   .dl.woke:not(:has(.dl-btn:hover)) .nap .eyes { transition-duration: .4s; transition-delay: .3s; }
 
-  /* app picker (YTune / Lite) above the download button, same look as the OS picker */
+  /* app picker (YTune / YTune TUI) above the download button, same look as the OS picker */
   .os.ed { margin: 0 auto 10px; }
   .cta .pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
   .cta .os.ed { margin: 0; }
@@ -476,6 +476,37 @@
   .fbrand .sing { width: 54px; height: auto; }
   .fbrand .sing { overflow: visible; } #singEyes { transform-box: fill-box; transform-origin: center; }
 
+  /* YTune TUI section: wide screenshot, a terminal block with the quick commands, three smaller shots */
+  .tui-head { text-align: center; } .tui-head .lead { margin: 0 auto 34px; }
+  .tui-hero { margin: 0 0 40px; }
+  .tui-hero img, .tui-shots img { display: block; width: 100%; height: auto; border-radius: 12px; border: 3px solid var(--ink);
+    box-shadow: 10px 12px 0 rgba(0,0,0,.35); background: #0c120f; }
+  .tui-hero img { transform: rotate(-.6deg); }
+  .tui-two { align-items: start; }
+  .term { background: #0f1512; border: 2px solid rgba(243,234,212,.22); border-radius: 12px; overflow: hidden; box-shadow: 8px 10px 0 rgba(0,0,0,.3); min-width: 0; }
+  .term-bar { display: flex; align-items: center; gap: 6px; padding: 9px 12px; background: rgba(243,234,212,.07); }
+  .term-bar i { width: 10px; height: 10px; border-radius: 50%; background: rgba(243,234,212,.25); }
+  .term-bar span { margin-left: 8px; font: 600 12px "JetBrains Mono", monospace; color: var(--muted); }
+  .term pre { margin: 0; padding: 16px 18px; font: 14px/1.7 "JetBrains Mono", ui-monospace, monospace; color: var(--paper); overflow-x: auto; }
+  .term .p { color: var(--amber); } .term .c { color: var(--sage, #8fa89a); }
+  .tui-shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 44px; }
+  .tui-shots figure { margin: 0; } .tui-shots figcaption { margin-top: 10px; text-align: center; font-weight: 700; color: var(--muted); font-size: 14px; }
+  .tui-shots figure:nth-child(1) img { transform: rotate(-1.2deg); } .tui-shots figure:nth-child(3) img { transform: rotate(1.2deg); }
+  code { font: .92em "JetBrains Mono", monospace; }
+  /* screenshots: lift on hover, open large on click */
+  .tui-shots figure { position: relative; z-index: 0; }
+  .tui-shots img { cursor: zoom-in; transition: transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s; }
+  .tui-shots figure:hover { z-index: 2; }
+  .tui-shots figure:hover img { transform: rotate(0deg) scale(1.08); box-shadow: 0 18px 40px rgba(0,0,0,.45); }
+  .shot-zoom { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 4vw;
+    background: rgba(8,8,10,.82); opacity: 0; pointer-events: none; transition: opacity .25s; cursor: zoom-out; }
+  .shot-zoom.on { opacity: 1; pointer-events: auto; }
+  .shot-zoom img { width: auto; height: auto; max-width: min(1280px, 82vw); max-height: 82vh; border-radius: 12px; border: 3px solid var(--ink);
+    transform: scale(.9); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  .shot-zoom.on img { transform: scale(1); }
+  @media (prefers-reduced-motion: reduce) { .tui-shots img, .shot-zoom, .shot-zoom img { transition: none; } }
+  @media (max-width: 860px) { .tui-shots { grid-template-columns: 1fr; } .tui-shots img, .tui-hero img { transform: none !important; } .tui-shots figure:hover img { box-shadow: none; } }
+
   /* ---------- phones ---------- */
   @media (max-width: 700px) {
     nav { padding: 16px 16px; }
@@ -498,6 +529,7 @@
     .pl-t { font-size: 17px; } .pl .eq { height: 26px; }
     .btn.big { padding: 15px 24px; font-size: 16px; white-space: nowrap; }
     .os button { padding: 6px 11px; }
+    .term pre { font-size: 12.5px; padding: 14px; }
     /* features playlist: no number column, compact rows */
     .appsec { padding: 50px 0; }
     .appwin { transform: none; border-radius: 14px; }
@@ -533,8 +565,8 @@
 <div class="sky clouds" id="clouds"></div>
 <ol class="index" id="index">
   <li class="rail"><b id="railFill"></b></li>
-  <li><a href="#faixas"><i>01</i><span>Features</span></a></li><li><a href="#discord"><i>02</i><span>Discord</span></a></li>
-  <li><a href="#baixar"><i>03</i><span>Download</span></a></li><li><a href="#faq"><i>04</i><span>FAQ</span></a></li>
+  <li><a href="#faixas"><i>01</i><span>Features</span></a></li><li><a href="#tui"><i>02</i><span>Terminal</span></a></li>
+  <li><a href="#discord"><i>03</i><span>Discord</span></a></li><li><a href="#baixar"><i>04</i><span>Download</span></a></li><li><a href="#faq"><i>05</i><span>FAQ</span></a></li>
 </ol>
 <div class="page" id="page">
 <div class="float back" id="floatBack"></div>
@@ -542,7 +574,7 @@
 <div class="wrap">
   <nav class="navbar">
     <a class="logo brush" href="#"><img class="mark" src="art/logo-mark.svg" alt="">YTune</a>
-    <ul><li><a href="#faixas">Features</a></li><li><a href="#discord">Discord</a></li><li><a href="#faq">FAQ</a></li></ul>
+    <ul><li><a href="#faixas">Features</a></li><li><a href="#tui">Terminal</a></li><li><a href="#discord">Discord</a></li><li><a href="#faq">FAQ</a></li></ul>
     <a class="gh" href="https://github.com/NetoTTT/YTune" aria-label="Source code on GitHub" title="Source code on GitHub">
       <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
     </a>
@@ -551,7 +583,7 @@
   <header class="hero">
     <div class="copy">
       <h1 class="brush">your music,<br>weightless.</h1>
-      <p>A desktop player for YouTube Music. It sits quietly in your tray, stays light on memory and lets Discord know what you're listening to.</p>
+      <p>YouTube Music, without the browser. A native desktop app that sits quietly in your tray and lets Discord know what you're listening to, or a player that lives right in your terminal. Windows and Linux.</p>
     </div>
     <div class="pl" id="pl" aria-label="YTune player preview">
       <div class="pl-bar"><span class="brush">YTune</span><span class="wb"><button id="plMin" aria-label="Minimize" title="Minimize"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button><button id="plMini" aria-label="Mini player" title="Mini player"><svg viewBox="0 0 12 12"><path id="plMiniIco" d="M2.5 2.5h7v7h-7z"/></svg></button><button id="plX" class="x" aria-label="Close" title="Close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></span></div>
@@ -582,12 +614,12 @@
       <div class="pl-tray" id="plTray">YTune is in the tray · click to open</div>
     </div>
     <div class="cta">
-      <a class="btn solid big dl-main" href="https://github.com/NetoTTT/YTune/releases/latest"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span class="dl-lbl">Download for Windows</span></a>
+      <a class="btn solid big dl-main" href="https://github.com/NetoTTT/YTune/releases"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span class="dl-lbl">Download for Windows</span></a>
       <div class="pick">
-        <div class="os ed" role="tablist" aria-label="Choose the app"><button data-ed="full">YTune</button><button data-ed="lite">YTune Lite</button></div>
-        <div class="os sys" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac">macOS</button><button data-os="linux">Linux</button></div>
+        <div class="os ed" role="tablist" aria-label="Choose the app"><button data-ed="app">YTune</button><button data-ed="tui">YTune TUI</button></div>
+        <div class="os sys" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac" disabled title="macOS: coming later">macOS</button><button data-os="linux">Linux</button></div>
       </div>
-      <div class="note"><span class="ver">v0.4.1</span> · free · open source</div>
+      <div class="note"><span class="ver">YTune</span><span class="dl-alt"></span> · free · open source</div>
     </div>
   </header>
 </div>
@@ -608,17 +640,52 @@
       </div>
       <div class="aw-cols"><span>#</span><span></span><span>Title</span><span>⏱</span></div>
       <ol class="aw-list">
-<li class="on"><span class="n"><b>01</b><i class="bars"><u></u><u></u><u></u></i></span><span class="ic"><svg viewBox="0 0 48 48"><g filter="url(#rough)"><path class="f2" d="M38 7C26 8 15 17 13 30l-1 5c11-1 21-8 25-17 2-4 2-8 1-11z"/><path class="k" d="M38 7C26 8 15 17 13 30l-1 5c11-1 21-8 25-17 2-4 2-8 1-11z"/><path class="k" d="M37 8C29 15 20 24 13 34L8 41"/><path class="k thin" d="M31.5 14l-2-6M27 19l-2-6M22.5 24l-2-6M27 19l6 0M22.5 24l6 0M18 29l6 0"/><path class="k thin" d="M5 30h5M7 35h3"/></g></svg></span><div><h3>Actually lightweight</h3><p>Uses far less memory than a browser tab with YouTube Music open.</p></div><span class="d">2:14</span></li>
+<li class="on"><span class="n"><b>01</b><i class="bars"><u></u><u></u><u></u></i></span><span class="ic"><svg viewBox="0 0 48 48"><g filter="url(#rough)"><path class="f2" d="M38 7C26 8 15 17 13 30l-1 5c11-1 21-8 25-17 2-4 2-8 1-11z"/><path class="k" d="M38 7C26 8 15 17 13 30l-1 5c11-1 21-8 25-17 2-4 2-8 1-11z"/><path class="k" d="M37 8C29 15 20 24 13 34L8 41"/><path class="k thin" d="M31.5 14l-2-6M27 19l-2-6M22.5 24l-2-6M27 19l6 0M22.5 24l6 0M18 29l6 0"/><path class="k thin" d="M5 30h5M7 35h3"/></g></svg></span><div><h3>Actually lightweight</h3><p>Native Rust, no browser window to feed: far less memory than a tab with YouTube Music open.</p></div><span class="d">2:14</span></li>
 <li><span class="n"><b>02</b><i class="bars"><u></u><u></u><u></u></i></span><span class="ic"><svg viewBox="0 0 48 48"><g filter="url(#rough)"><rect x="4" y="25" width="40" height="18" rx="5" class="f3"/><circle cx="34" cy="34" r="6" class="f1"/><path class="k" d="M4 30c0-3 2-5 5-5h30c3 0 5 2 5 5v8c0 3-2 5-5 5H9c-3 0-5-2-5-5z"/><path class="k thin" d="M10 34h2M16 34h2M22 34h2"/><circle cx="34" cy="34" r="6" class="k"/><path class="fk" d="M32.2 31v6l4.8-3z"/><path class="k thin" d="M30 15h5l-5 5h5M38 6h4l-4 4h4"/></g></svg></span><div><h3>Lives in your tray</h3><p>Close the window and the music keeps going. A mini player shows up when you need it.</p></div><span class="d">3:02</span></li>
 <li><span class="n"><b>03</b><i class="bars"><u></u><u></u><u></u></i></span><span class="ic"><svg viewBox="0 0 48 48"><g filter="url(#rough)"><rect x="5" y="13" width="18" height="18" rx="4" class="f2"/><rect x="26" y="17" width="18" height="18" rx="4" class="f3"/><path class="k" d="M5 29V15c0-2 1-3 3-3h12c2 0 3 1 3 3v14c0 2-1 3-3 3H8c-2 0-3-1-3-3zM5 27h18"/><path class="k" d="M26 33V19c0-2 1-3 3-3h12c2 0 3 1 3 3v14c0 2-1 3-3 3H29c-2 0-3-1-3-3zM26 31h18"/><path class="fk" d="M11 16v8l6-4z"/><path class="fk" d="M31 20v7l5-3.5zM37 20v7h2v-7z"/></g></svg></span><div><h3>Media keys</h3><p>Play, pause and skip straight from your keyboard's media keys.</p></div><span class="d">1:47</span></li>
 <li><span class="n"><b>04</b><i class="bars"><u></u><u></u><u></u></i></span><span class="ic"><svg viewBox="0 0 48 48"><g filter="url(#rough)"><rect x="5" y="8" width="22" height="22" rx="3" class="f3"/><path class="f2" d="M5 23c5-6 9-6 13-2 3-3 6-3 9 0v6c0 2-1 3-3 3H8c-2 0-3-1-3-3z"/><circle cx="20" cy="15" r="3" class="f1"/><rect x="5" y="8" width="22" height="22" rx="3" class="k"/><path class="k thin" d="M14 36c4 3 10 3 15-1M26 33l3 2-2 3"/><circle cx="38" cy="12" r="4.5" class="f1"/><circle cx="38" cy="24" r="4.5" class="f2"/><circle cx="38" cy="36" r="4.5" class="f3"/><circle cx="38" cy="12" r="4.5" class="k thin"/><circle cx="38" cy="24" r="4.5" class="k thin"/><circle cx="38" cy="36" r="4.5" class="k thin"/></g></svg></span><div><h3>Themes that follow the cover</h3><p>The app colours shift with the song that is playing, or pick a fixed theme.</p></div><span class="d">2:38</span></li>
-<li><span class="n"><b>05</b><i class="bars"><u></u><u></u><u></u></i></span><span class="ic"><svg viewBox="0 0 48 48"><g filter="url(#rough)"><path class="f2" d="M8 28h7v11H8z"/><path class="f2" d="M33 28h7v11h-7z"/><path class="k" d="M8 31c0-10 7-18 16-18s16 8 16 18"/><path class="k" d="M7 29c0-1 1-2 2-2h5c1 0 2 1 2 2v9c0 1-1 2-2 2H9c-1 0-2-1-2-2zM32 29c0-1 1-2 2-2h5c1 0 2 1 2 2v9c0 1-1 2-2 2h-5c-1 0-2-1-2-2z"/><path class="f1" d="M24 35c-4-3-6-5-6-7a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 2-2 4-6 7z"/><path class="k thin" d="M24 35c-4-3-6-5-6-7a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 2-2 4-6 7z"/></g></svg></span><div><h3>Your account, your Premium</h3><p>Sign in with your YouTube Music account and everything stays the same: library, likes and Premium.</p></div><span class="d">3:21</span></li>
+<li><span class="n"><b>05</b><i class="bars"><u></u><u></u><u></u></i></span><span class="ic"><svg viewBox="0 0 48 48"><g filter="url(#rough)"><path class="f2" d="M8 28h7v11H8z"/><path class="f2" d="M33 28h7v11h-7z"/><path class="k" d="M8 31c0-10 7-18 16-18s16 8 16 18"/><path class="k" d="M7 29c0-1 1-2 2-2h5c1 0 2 1 2 2v9c0 1-1 2-2 2H9c-1 0-2-1-2-2zM32 29c0-1 1-2 2-2h5c1 0 2 1 2 2v9c0 1-1 2-2 2h-5c-1 0-2-1-2-2z"/><path class="f1" d="M24 35c-4-3-6-5-6-7a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 2-2 4-6 7z"/><path class="k thin" d="M24 35c-4-3-6-5-6-7a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 2-2 4-6 7z"/></g></svg></span><div><h3>Your account, your Premium</h3><p>Sign in with your YouTube Music account and everything stays the same: library, likes, Premium, history and your yearly Recap.</p></div><span class="d">3:21</span></li>
       </ol>
     </div>
   </div>
 </section>
 
-<section id="discord" class="loose" data-side="II">
+<section id="tui" class="loose" data-side="II">
+  <div class="wrap">
+    <div class="tui-head">
+      <h2 class="brush">YTune TUI</h2>
+      <p class="lead">YouTube Music in your terminal. Real album covers drawn right in the terminal, colours taken from the cover, and a keyboard that does everything.</p>
+    </div>
+    <figure class="tui-hero"><img src="media/tui-cover.webp" data-full="media/tui-cover-full.webp" width="1600" height="900" loading="lazy" alt="YTune TUI playing a song in a terminal, with the album cover and the queue"></figure>
+    <div class="two tui-two">
+      <ul class="dpoints">
+        <li><b>Real covers.</b> Album art in Sixel or Kitty graphics, with a theme that follows the cover.</li>
+        <li><b>Everything in one place.</b> Home, search, library, albums, playlists, queue and synced lyrics.</li>
+        <li><b>Keyboard-first.</b> Vim keys and a command palette, and the mouse works too.</li>
+        <li><b>Runs in the background.</b> Close the terminal and the music keeps playing. Open it again and you're right back.</li>
+        <li><b>Its own icon font,</b> and the official player underneath: Premium, history and Recap all count.</li>
+      </ul>
+      <div class="term" aria-label="YTune TUI quick commands">
+        <div class="term-bar"><i></i><i></i><i></i><span>~ ytune</span></div>
+<pre><span class="c"># open the player</span>
+<span class="p">$</span> ytune
+<span class="c"># or just tell it what to do</span>
+<span class="p">$</span> ytune play "daft punk"
+<span class="p">$</span> ytune next   <span class="c">· prev · pause · like</span>
+<span class="p">$</span> ytune vol 40
+<span class="p">$</span> ytune status --json
+<span class="p">$</span> ytune off</pre>
+      </div>
+    </div>
+    <div class="tui-shots">
+      <figure><img src="media/tui-home.webp" data-full="media/tui-home-full.webp" width="1200" height="622" loading="lazy" alt="Home screen with album covers"><figcaption>Home</figcaption></figure>
+      <figure><img src="media/tui-lyrics.webp" data-full="media/tui-lyrics-full.webp" width="1200" height="624" loading="lazy" alt="Now playing with synced lyrics"><figcaption>Synced lyrics</figcaption></figure>
+      <figure><img src="media/tui-search.webp" data-full="media/tui-search-full.webp" width="1200" height="626" loading="lazy" alt="Searching for an artist"><figcaption>Search</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="discord" class="loose" data-side="III">
   <div class="wrap two">
     <div>
       <h2 class="brush">Discord</h2>
@@ -656,7 +723,7 @@
   </div>
 </section>
 
-<section class="big loose" id="baixar" data-side="III">
+<section class="big loose" id="baixar" data-side="IV">
   <div class="wrap"><div class="frame dl">
     <div class="nap" aria-hidden="true">
       <span class="zz"><i>z</i><i>z</i><i>Z</i></span>
@@ -665,26 +732,28 @@
       <img class="eyes open" src="art/cat2-eyes-open.png?v=1" alt="">
     </div>
     <h2 class="brush">Press play.</h2>
-    <p class="dl-sub">Free, open source, and light enough to leave running all day.</p>
-    <div class="os ed" role="tablist" aria-label="Choose the app"><button data-ed="full">YTune</button><button data-ed="lite">YTune Lite</button></div>
+    <p class="dl-sub">Free, open source, and light enough to leave running all day. Pick your edition.</p>
+    <div class="os ed" role="tablist" aria-label="Choose the app"><button data-ed="app">YTune</button><button data-ed="tui">YTune TUI</button></div>
     <p class="ed-note"></p>
-    <a class="btn solid big dl-btn dl-main" href="https://github.com/NetoTTT/YTune/releases/latest">
+    <a class="btn solid big dl-btn dl-main" href="https://github.com/NetoTTT/YTune/releases">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span class="dl-lbl">Download for Windows</span></a>
-    <div class="os sys" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac">macOS</button><button data-os="linux">Linux</button></div>
+    <div class="os sys" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac" disabled title="macOS: coming later">macOS</button><button data-os="linux">Linux</button></div>
     <div class="dl-meta"><span class="dl-req">Windows 10 / 11 · 64-bit</span> · <a href="https://github.com/NetoTTT/YTune/releases">all releases</a></div>
     <div class="stamp">your music, one click away</div>
   </div></div>
 </section>
 
-<section id="faq" class="paper kraft" data-side="IV"><div class="sheet">
+<section id="faq" class="paper kraft" data-side="V"><div class="sheet">
   <div class="wrap">
     <h2 class="brush">FAQ</h2>
     <details><summary>Is it free?</summary><p>Yes. Free, and the source code is open on GitHub.</p></details>
-    <details><summary>Is YTune official?</summary><p>No. YTune is an unofficial, community project and is not affiliated with, endorsed by or sponsored by Google LLC, YouTube or Discord. It loads the official music.youtube.com website in a desktop window.</p></details>
-    <details><summary>Does it collect any data?</summary><p>No. There is no YTune account, server or analytics. You sign in to YouTube Music directly with Google inside the window, exactly as in a browser. See the <a href="https://github.com/NetoTTT/YTune#privacy-policy">privacy policy</a>.</p></details>
-    <details><summary>Does it block ads?</summary><p>No. It is the official site, so ads behave like on the web. If you have YouTube Music Premium, it works just like it does in your browser.</p></details>
+    <details><summary>Is YTune official?</summary><p>No. YTune is an unofficial, community project and is not affiliated with, endorsed by or sponsored by Google LLC, YouTube or Discord. Both editions run the official YouTube Music player in the background and draw their own interface on top of it.</p></details>
+    <details><summary>Does it collect any data?</summary><p>No. There is no YTune account, server or analytics. You sign in to YouTube Music directly with Google, exactly as in a browser. See the <a href="https://github.com/NetoTTT/YTune#privacy-policy">privacy policy</a>.</p></details>
+    <details><summary>Does it block ads?</summary><p>No. The official player runs underneath, so ads behave like on the website: YTune only presses Skip when YouTube itself offers it. If you have YouTube Music Premium, there are no ads, just like in your browser.</p></details>
     <details><summary>Why does my antivirus or SmartScreen warn me?</summary><p>New releases from small open-source projects have little download reputation yet, so Windows SmartScreen or some antivirus engines may show a warning. The source is public and you can build it yourself. Only download from the official GitHub releases page.</p></details>
-    <details><summary>Which platforms are supported?</summary><p>Windows, macOS (Apple Silicon and Intel) and Linux.</p></details>
+    <details><summary>Which platforms are supported?</summary><p>Windows 10 / 11 and 64-bit Linux, for both editions. On Linux, YTune comes as a .deb (Ubuntu, Debian, Mint); YTune TUI as a .deb or a .tar.gz. More formats are coming. macOS is coming later.</p></details>
+    <details><summary>YTune or YTune TUI?</summary><p>YTune is a regular desktop window with a tray icon, mini player and media keys. YTune TUI is the same idea for the terminal: covers drawn right in the terminal (Sixel / Kitty), keyboard-first with vim keys, and quick commands like <code>ytune next</code> you can bind to anything. Both use the same official player and the same account.</p></details>
+    <details><summary>How do I set up YTune TUI?</summary><p>On Windows, unzip it and run <code>ytune-tui.exe --install</code> once: that puts <code>ytune</code> and <code>yt</code> on your PATH. Run <code>ytune-tui.exe --install-icons</code> too for its icon font. On Linux, the .deb installs <code>ytune</code> and <code>yt</code> for you. Then just type <code>ytune</code>.</p></details>
   </div></div>
 </section>
 
@@ -1118,68 +1187,70 @@ addEventListener('scroll', markIndex, { passive: true }); markIndex();
 })();
 </script>
 <script>
-// download buttons: preselect the visitor's OS; the picker switches label, requirements and the file.
-// The version is written in at build time (site/build.mjs, from old/src-tauri/tauri.conf.json) and then
-// refreshed from the latest GitHub release, so a new release shows up even before the site is rebuilt.
+// download buttons: two editions (YTune, YTune TUI) x OS (Windows, Linux; macOS later).
+// Versions are written in at build time (site/build.mjs, from apps/ytune/Cargo.toml and apps/ytune-tui/Cargo.toml)
+// and then refreshed from the GitHub release list (newest lite-v* / tui-v*), so a new release shows up before a
+// rebuild. Once the list is known, only assets that really exist are linked; anything else goes to the releases page.
 (() => {
-  const REPO = 'NetoTTT/YTune';
-  let ver = '__APP_VERSION__';
-  if (ver.startsWith('__')) ver = '0.4.1';   // opened locally without the build step
-  const OS = {
-    win: { lbl: 'Download for Windows', req: 'Windows 10 / 11 · 64-bit', file: v => `ytune_${v}_x64-setup.exe` },
-    mac: { lbl: 'Download for macOS', req: 'macOS · Apple Silicon', file: v => `ytune_${v}_aarch64.dmg`,
-           alt: v => ['Intel Mac', `ytune_${v}_x64.dmg`] },
-    linux: { lbl: 'Download for Linux', req: 'Linux · 64-bit AppImage', file: v => `ytune_${v}_amd64.AppImage`,
-             alt: v => ['.deb', `ytune_${v}_amd64.deb`] },
+  const REPO = 'NetoTTT/YTune', RELEASES = `https://github.com/${REPO}/releases`;
+  const ED = {
+    app: { tag: 'lite-v', ver: '__YTUNE_VERSION__', name: 'YTune',
+      note: 'A native desktop app with the official YouTube Music player hidden behind it. Windows and Linux.',
+      win: [{ lbl: 'Download for Windows', req: 'Windows 10 / 11 · 64-bit installer', file: v => `ytune-lite_${v}_x64-setup.exe` }],
+      linux: [{ lbl: 'Download .deb', req: 'Ubuntu / Debian / Mint · 64-bit', file: v => `ytune-lite_${v}_amd64.deb` }] },
+    tui: { tag: 'tui-v', ver: '__TUI_VERSION__', name: 'YTune TUI',
+      note: 'YouTube Music in your terminal: real covers, synced lyrics, vim keys, and it keeps playing after you close it.',
+      win: [{ lbl: 'Download for Windows', req: 'Windows 10 / 11 · 64-bit .zip · run ytune-tui.exe --install once', file: v => `ytune-tui_${v}_windows_x64.zip` }],
+      linux: [{ lbl: 'Download .deb', req: 'Ubuntu / Debian / Mint · 64-bit', file: v => `ytune-tui_${v}_amd64.deb` },
+              { lbl: '.tar.gz', req: 'any distro', file: v => `ytune-tui_${v}_linux_x86_64.tar.gz` }] },
   };
-  const url = (v, f) => `https://github.com/${REPO}/releases/download/v${v}/${f}`;
-  // YTune Lite: Windows only, releases tagged lite-v*; its newest one is looked up below
-  let ed = 'full', lite = '__LITE_VERSION__';   // newest lite-v* release (written by the build)
-  if (lite.startsWith('__')) lite = null;
-  const NOTE = {
-    full: 'The complete YouTube Music website in a light desktop window. Windows, macOS and Linux.',
-    lite: 'Its own native interface with the official player hidden behind it: about 150-200 MB less memory. Windows only for now.',
-  };
+  for (const k in ED) { const e = ED[k]; if (e.ver.startsWith('__')) e.ver = null; e.assets = null; }  // opened without the build step
   const ua = navigator.userAgent;
-  let cur = /Mac/i.test(ua) ? 'mac' : /Linux|X11/i.test(ua) && !/Android/i.test(ua) ? 'linux' : 'win';
+  let cur = /Linux|X11/i.test(ua) && !/Android/i.test(ua) ? 'linux' : 'win';
+  let ed = 'app';
+  // link to a file only when it is known to exist (or the release list could not be read at all)
+  const link = (e, f) => {
+    if (!e.ver) return RELEASES;
+    const file = f.file(e.ver);
+    if (e.assets && !e.assets.has(file)) return `${RELEASES}/tag/${e.tag}${e.ver}`;
+    return `${RELEASES}/download/${e.tag}${e.ver}/${file}`;
+  };
   function render() {
-    // YTune (every OS picker on the page), then every download button is overridden when Lite is chosen
-    const o = OS[cur];
-    document.querySelectorAll('.dl-lbl').forEach(e => e.textContent = o.lbl);
-    document.querySelectorAll('.dl-main').forEach(a => a.href = url(ver, o.file(ver)));
-    document.querySelectorAll('.dl-req').forEach(e => {
-      const alt = o.alt && o.alt(ver);
-      e.innerHTML = o.req + (alt ? ` · <a href="${url(ver, alt[1])}">${alt[0]}</a>` : '');
+    const e = ED[ed], files = e[cur], main = files[0], alt = files[1];
+    document.querySelectorAll('.dl-lbl').forEach(x => x.textContent = main.lbl);
+    document.querySelectorAll('.dl-main').forEach(a => a.href = link(e, main));
+    document.querySelectorAll('.dl-req').forEach(x => {
+      x.textContent = main.req;
+      if (alt) { x.append(' · or '); const a = document.createElement('a'); a.href = link(e, alt); a.textContent = alt.lbl; x.append(a, ` (${alt.req})`); }
     });
-    document.querySelectorAll('.ver').forEach(e => e.textContent = 'v' + ver);
+    document.querySelectorAll('.dl-alt').forEach(x => {
+      x.textContent = '';
+      if (alt) { x.append(' · or '); const a = document.createElement('a'); a.href = link(e, alt); a.textContent = alt.lbl; x.append(a); }
+    });
+    document.querySelectorAll('.ver').forEach(x => x.textContent = e.ver ? `${e.name} v${e.ver}` : e.name);
     document.querySelectorAll('.os.sys button').forEach(b => {
-      b.classList.toggle('on', b.dataset.os === cur); b.setAttribute('aria-selected', b.dataset.os === cur); b.disabled = false; b.title = '';
+      const on = b.dataset.os === cur, soon = b.dataset.os === 'mac';
+      b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.disabled = soon; b.title = soon ? 'macOS: coming later' : '';
     });
     document.querySelectorAll('.os.ed button').forEach(b => { b.classList.toggle('on', b.dataset.ed === ed); b.setAttribute('aria-selected', b.dataset.ed === ed); });
-    document.querySelectorAll('.ed-note').forEach(e => e.textContent = NOTE[ed]);
-    if (ed !== 'lite') return;
-    // Lite: Windows only, so the OS pickers show Windows and grey out the others
-    document.querySelectorAll('.os.sys button').forEach(b => {
-      const w = b.dataset.os === 'win';
-      b.classList.toggle('on', w); b.setAttribute('aria-selected', w); b.disabled = !w; b.title = w ? '' : 'YTune Lite is Windows only for now';
-    });
-    const f = lite && `ytune-lite_${lite}_x64-setup.exe`;
-    document.querySelectorAll('.dl-lbl').forEach(e => e.textContent = 'Download YTune Lite');
-    document.querySelectorAll('.dl-main').forEach(a => a.href = f
-      ? `https://github.com/${REPO}/releases/download/lite-v${lite}/${f}` : `https://github.com/${REPO}/releases`);
-    document.querySelectorAll('.dl-req').forEach(e => e.textContent = 'Windows 10 / 11 · 64-bit' + (lite ? ` · v${lite}` : ''));
-    if (lite) document.querySelectorAll('.ver').forEach(e => e.textContent = 'v' + lite);
+    document.querySelectorAll('.ed-note').forEach(x => x.textContent = e.note);
   }
-  document.querySelectorAll('.os.sys button').forEach(b => b.addEventListener('click', () => { cur = b.dataset.os; render(); }));
+  document.querySelectorAll('.os.sys button').forEach(b => b.addEventListener('click', () => { if (!b.disabled) { cur = b.dataset.os; render(); } }));
   document.querySelectorAll('.os.ed button').forEach(b => b.addEventListener('click', () => { ed = b.dataset.ed; render(); }));
   render();
-  fetch(`https://api.github.com/repos/${REPO}/releases/latest`).then(r => r.ok ? r.json() : null).then(j => {
-    const v = j && /^v\d/.test(j.tag_name || '') && j.tag_name.slice(1);
-    if (v && v !== ver) { ver = v; render(); }
-  }).catch(() => {});
-  fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`).then(r => r.ok ? r.json() : null).then(list => {
-    const r = (list || []).find(x => /^lite-v\d/.test(x.tag_name || '') && !x.draft);
-    if (r) { lite = r.tag_name.replace(/^lite-v/, ''); render(); }
+  // newest release of each edition by version number (the list is not strictly ordered by version)
+  const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+  fetch(`https://api.github.com/repos/${REPO}/releases?per_page=50`).then(r => r.ok ? r.json() : null).then(list => {
+    if (!Array.isArray(list)) return;
+    for (const k in ED) {
+      const e = ED[k];
+      const rel = list.filter(r => !r.draft && !r.prerelease && new RegExp(`^${e.tag}\d+(\.\d+)*$`).test(r.tag_name || ''))
+        .sort((a, b) => cmp(b.tag_name.slice(e.tag.length), a.tag_name.slice(e.tag.length)))[0];
+      if (rel) { e.ver = rel.tag_name.slice(e.tag.length); e.assets = new Set((rel.assets || []).map(a => a.name)); }
+      else e.ver = null;   // no published release yet: point at the releases page
+    }
+    render();
   }).catch(() => {});
 })();
 </script>
@@ -1207,6 +1278,19 @@ addEventListener('scroll', markIndex, { passive: true }); markIndex();
   }
   new IntersectionObserver(es => { on = es[0].isIntersecting; if (on) requestAnimationFrame(frame); }).observe(svg);
 })();
+</script>
+<div class="shot-zoom" id="shotZoom" aria-hidden="true"><img alt=""></div>
+<script>
+{
+  const z = document.getElementById('shotZoom'), zi = z.querySelector('img');
+  const close = () => { z.classList.remove('on'); z.setAttribute('aria-hidden', 'true'); };
+  document.querySelectorAll('.tui-shots img, .tui-hero img').forEach(img => img.addEventListener('click', () => {
+    zi.src = img.dataset.full || img.currentSrc || img.src; zi.alt = img.alt;
+    z.classList.add('on'); z.setAttribute('aria-hidden', 'false');
+  }));
+  z.addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+}
 </script>
 </body>
 </html>

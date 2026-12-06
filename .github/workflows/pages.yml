@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - 'site/**'
-      - 'old/src-tauri/tauri.conf.json'
+      - 'apps/ytune-tui/Cargo.toml'
       - 'apps/ytune/Cargo.toml'
       - '.github/workflows/pages.yml'
   # rebuild when a release is published, so the version shown on the site follows it
