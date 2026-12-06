@@ -92,6 +92,8 @@ pub struct EncKey {
     w: u16,
     h: u16,
     fill: bool,
+    /// the picture's size: a bigger copy of the same cover is a new encoding (and sent again)
+    px: u32,
 }
 
 /// LRU of encoded escape data, bounded by entries and bytes.
@@ -451,7 +453,7 @@ impl Gfx {
             return;
         }
         let vis = Rect { x: left, y: top as u16, width: right - left, height: (bottom - top) as u16 };
-        let key = EncKey { url: url.to_string(), box_w: full.w, box_h: full.h, dx: vis.x - full.x, dy: (top - full.y) as u16, w: vis.width, h: vis.height, fill };
+        let key = EncKey { url: url.to_string(), box_w: full.w, box_h: full.h, dx: vis.x - full.x, dy: (top - full.y) as u16, w: vis.width, h: vis.height, fill, px: pic.side };
         self.want.borrow_mut().insert(key.clone());
         let job = Job { key: key.clone(), pic: pic.clone(), vis };
         if !self.direct() {
@@ -700,7 +702,7 @@ mod tests {
             let pic = Arc::new(Picture { rgba, side: 64 });
             for (box_w, box_h, dy, h) in [(14u16, 7u16, 0u16, 7u16), (14, 7, 3, 4), (14, 7, 0, 2), (20, 10, 0, 10)] {
                 let vis = Rect::new(3, 5, box_w, h);
-                let key = EncKey { url: "u".into(), box_w, box_h, dx: 0, dy, w: box_w, h, fill: true };
+                let key = EncKey { url: "u".into(), box_w, box_h, dx: 0, dy, w: box_w, h, fill: true, px: 64 };
                 let data = encode_job(&picker, &Job { key, pic: pic.clone(), vis }).expect("encoded");
                 // raster attributes "Pan;Pad;Ph;Pv: the image's pixels, at most the rect's
                 let ra = &data[data.find('"').unwrap() + 1..];
@@ -769,7 +771,7 @@ mod tests {
     }
 
     fn key(i: usize) -> EncKey {
-        EncKey { url: format!("u{i}"), box_w: 1, box_h: 1, dx: 0, dy: 0, w: 1, h: 1, fill: true }
+        EncKey { url: format!("u{i}"), box_w: 1, box_h: 1, dx: 0, dy: 0, w: 1, h: 1, fill: true, px: 1 }
     }
 
     #[test]

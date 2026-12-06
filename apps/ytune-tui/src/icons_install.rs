@@ -1,7 +1,8 @@
 // `--install-icons` / `--uninstall-icons`: installs the TUI's icon font ("YTune TUI Icons") for the
-// current user, so the TUI can draw the same icons. A terminal draws text with its own font and an app
-// cannot change it, so on Windows a Windows Terminal profile fragment ("YTune") is added that runs
-// ytune-tui with that font as fallback. On Linux fontconfig falls back to any installed font by itself.
+// current user, so the TUI can draw the same icons. A terminal draws text with its own font: on Windows
+// the font is added as a fallback to Windows Terminal's profiles (with the user's consent, see
+// fontsetup::patch_wt) and a "YTune" profile fragment stays as a launcher shortcut. On Linux fontconfig
+// falls back to any installed font by itself.
 use std::path::PathBuf;
 
 const FONT: &[u8] = include_bytes!("../assets/icons/ytune-tui-icons.ttf");
@@ -48,7 +49,7 @@ fn remove_old(keep: Option<&std::path::Path>) {
 }
 
 #[cfg(windows)]
-fn fragment_path() -> PathBuf {
+pub fn fragment_path() -> PathBuf {
     local().join(r"Microsoft\Windows Terminal\Fragments\YTune\ytune.json")
 }
 
@@ -90,6 +91,7 @@ fn activate(path: &std::path::Path, on: bool) {
     }
 }
 
+/// Installs the font for the current user (and the "YTune" Windows Terminal launcher profile).
 pub fn install() -> Result<String, String> {
     let font = font_path();
     if std::fs::read(&font).ok().as_deref() != Some(FONT) {
@@ -105,7 +107,7 @@ pub fn install() -> Result<String, String> {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let profile = serde_json::json!({
             "profiles": [{
-                "guid": "{6f3a2c1e-7b4d-4e8a-9c21-5d7e0b3a9f10}",
+                "guid": crate::fontsetup::PROFILE_GUID,
                 "name": "YTune",
                 // a shell that starts the TUI, so quitting it leaves a prompt that keeps the icon font
                 "commandline": format!("powershell.exe -NoLogo -NoExit -Command \"& '{}'\"", exe.display()),
@@ -114,16 +116,45 @@ pub fn install() -> Result<String, String> {
             }]
         });
         write(&fragment_path(), serde_json::to_string_pretty(&profile).unwrap().as_bytes())?;
-        Ok(format!(
-            "Font installed: {}\nWindows Terminal profile \"YTune\" added: {}\nWindows Terminal only sees new fonts when it starts: close ALL its windows (it is one process), open it again and pick \"YTune\" in the tab menu.",
-            font.display(),
-            fragment_path().display()
-        ))
+        Ok(format!("Font installed: {}\nWindows Terminal profile \"YTune\" added (a shortcut): {}", font.display(), fragment_path().display()))
     }
     #[cfg(not(windows))]
     {
         let _ = std::process::Command::new("fc-cache").arg("-f").status();
-        Ok(format!("Font installed: {}\nRestart the terminal to see the icons.", font.display()))
+        Ok(format!("Font installed: {}", font.display()))
+    }
+}
+
+/// Adds the font to every Windows Terminal settings file (defaults + profiles with their own face),
+/// with a backup of each. A line per file.
+pub fn patch_wt_all() -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        let local = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default());
+        let files = crate::fontsetup::wt_settings_paths(&local);
+        if files.is_empty() {
+            return Err("Windows Terminal settings.json not found".into());
+        }
+        let stamp = crate::fontsetup::stamp();
+        let mut out = vec![];
+        for f in files {
+            match crate::fontsetup::patch_file(&f, crate::fontsetup::patch_wt, &stamp)? {
+                Some(b) => out.push(format!("{}: font added (backup {})", f.display(), b.display())),
+                None => out.push(format!("{}: already set", f.display())),
+            }
+        }
+        Ok(out.join("\n"))
+    }
+    #[cfg(not(windows))]
+    Err("Windows Terminal is Windows only".into())
+}
+
+/// Adds the font to VS Code's terminal font family (with a backup).
+pub fn patch_vscode() -> Result<String, String> {
+    let f = crate::fontsetup::vscode_settings_path().ok_or("VS Code settings.json not found")?;
+    match crate::fontsetup::patch_file(&f, crate::fontsetup::patch_vscode, &crate::fontsetup::stamp())? {
+        Some(b) => Ok(format!("{}: font added (backup {})", f.display(), b.display())),
+        None => Ok(format!("{}: already set", f.display())),
     }
 }
 
@@ -147,46 +178,65 @@ pub fn uninstall() -> Result<String, String> {
     Ok("YTune icons removed.".into())
 }
 
-/// `icons = "auto"`: is the icon font installed AND is this terminal likely drawing with it?
-/// Windows: only the "YTune" Windows Terminal profile (WT_PROFILE_ID = our fragment's guid) has the
-/// font as fallback, so other profiles/terminals get Unicode even with the font installed; the font
-/// must also be registered (HKCU Fonts value) and its file present. Linux: fontconfig falls back to
-/// any installed font, so the font being installed is enough. Checked once per run.
-pub fn lite_active() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(detect)
-}
-
+/// The font is installed for this user: Windows: the HKCU Fonts value and its file; elsewhere: the
+/// file or fontconfig knows it.
 #[cfg(windows)]
-const PROFILE_GUID: &str = "{6f3a2c1e-7b4d-4e8a-9c21-5d7e0b3a9f10}";
-
-#[cfg(windows)]
-fn detect() -> bool {
-    let in_profile = std::env::var("WT_PROFILE_ID").map(|v| v.trim().eq_ignore_ascii_case(PROFILE_GUID)).unwrap_or(false);
-    if !in_profile {
-        return false;
-    }
+pub fn installed() -> bool {
     let Ok(out) = std::process::Command::new("reg").args(["query", REG_KEY, "/v", REG_NAME]).output() else { return false };
     if !out.status.success() {
         return false;
     }
-    let text = String::from_utf8_lossy(&out.stdout);
-    text.lines()
-        .filter_map(|l| l.split_once("REG_SZ").map(|(_, p)| p.trim().to_string()))
-        .any(|p| {
-            let p = PathBuf::from(&p);
-            let p = if p.is_absolute() { p } else { PathBuf::from(std::env::var("WINDIR").unwrap_or_default()).join("Fonts").join(p) };
-            p.is_file()
-        })
+    font_file_from(&String::from_utf8_lossy(&out.stdout)).map(|p| p.is_file()).unwrap_or(false)
+}
+
+#[cfg(windows)]
+fn font_file_from(reg_out: &str) -> Option<PathBuf> {
+    reg_out.lines().filter_map(|l| l.split_once("REG_SZ").map(|(_, p)| p.trim().to_string())).map(|p| {
+        let p = PathBuf::from(&p);
+        if p.is_absolute() { p } else { PathBuf::from(std::env::var("WINDIR").unwrap_or_default()).join("Fonts").join(p) }
+    }).next()
 }
 
 #[cfg(not(windows))]
-fn detect() -> bool {
+pub fn installed() -> bool {
     if font_path().is_file() {
         return true;
     }
-    std::process::Command::new("fc-list")
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).contains("YTune TUI Icons"))
-        .unwrap_or(false)
+    std::process::Command::new("fc-list").output().map(|o| String::from_utf8_lossy(&o.stdout).contains("YTune TUI Icons")).unwrap_or(false)
+}
+
+/// Windows Terminal only loads fonts when it starts: Some(true) when its (earliest) process started
+/// before the installed font file was written.
+#[cfg(windows)]
+pub fn wt_started_before_install() -> Option<bool> {
+    use windows::Win32::Foundation::{CloseHandle, FILETIME};
+    use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
+    use windows::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    let out = std::process::Command::new("reg").args(["query", REG_KEY, "/v", REG_NAME]).output().ok()?;
+    let font = font_file_from(&String::from_utf8_lossy(&out.stdout))?;
+    let installed = std::fs::metadata(&font).ok()?.modified().ok()?;
+    let mut earliest: Option<u64> = None;
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
+        let mut e = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut ok = Process32FirstW(snap, &mut e).is_ok();
+        while ok {
+            let name = String::from_utf16_lossy(&e.szExeFile[..e.szExeFile.iter().position(|c| *c == 0).unwrap_or(e.szExeFile.len())]);
+            if name.eq_ignore_ascii_case("WindowsTerminal.exe") {
+                if let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, e.th32ProcessID) {
+                    let (mut c, mut x, mut k, mut u) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+                    if GetProcessTimes(h, &mut c, &mut x, &mut k, &mut u).is_ok() {
+                        let t = ((c.dwHighDateTime as u64) << 32) | c.dwLowDateTime as u64;
+                        earliest = Some(earliest.map_or(t, |m| m.min(t)));
+                    }
+                    let _ = CloseHandle(h);
+                }
+            }
+            ok = Process32NextW(snap, &mut e).is_ok();
+        }
+        let _ = CloseHandle(snap);
+    }
+    // FILETIME: 100 ns since 1601
+    let started = std::time::UNIX_EPOCH + std::time::Duration::from_nanos(earliest?.checked_sub(116_444_736_000_000_000)? * 100);
+    Some(started < installed)
 }

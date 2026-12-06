@@ -557,3 +557,54 @@ msgstr "key help"
 
 msgid "Pular em {}s"
 msgstr "Skip in {}s"
+
+msgid "Ícones do YTune"
+msgstr "YTune icons"
+
+msgid "O YTune desenha botões, capas e teclas com uma fonte própria de ícones (YTune TUI Icons)."
+msgstr "YTune draws buttons, caps and keys with its own icon font (YTune TUI Icons)."
+
+msgid "Ela ainda não está instalada."
+msgstr "It is not installed yet."
+
+msgid "Ela está instalada, mas este terminal não a usa."
+msgstr "It is installed, but this terminal does not use it."
+
+msgid "instalar agora"
+msgstr "install now"
+
+msgid "copiar o comando"
+msgstr "copy the command"
+
+msgid "usar o modo Unicode (lembrado)"
+msgstr "use Unicode mode (remembered)"
+
+msgid "Adicionar a fonte ao Windows Terminal (padrão e perfis com fonte própria)?"
+msgstr "Add the font to Windows Terminal (defaults and profiles with their own font)?"
+
+msgid "Sua fonte continua primeiro; um backup do settings.json fica ao lado dele."
+msgstr "Your font stays first; a backup of settings.json is kept next to it."
+
+msgid "sim"
+msgstr "yes"
+
+msgid "Adicionar também ao terminal do VS Code?"
+msgstr "Also add it to VS Code's terminal?"
+
+msgid "Pronto. Feche o terminal e abra de novo — só desta vez."
+msgstr "Done. Close the terminal and open it again — just this once."
+
+msgid "No Windows Terminal, feche todas as janelas dele."
+msgstr "In Windows Terminal, close all of its windows."
+
+msgid "continuar no modo Unicode por enquanto"
+msgstr "go on in Unicode mode for now"
+
+msgid "Você vê um ▶ arredondado aqui?"
+msgstr "Do you see a rounded ▶ here?"
+
+msgid "Trabalhando…"
+msgstr "Working…"
+
+msgid "Comando copiado (se o terminal permitir a área de transferência)."
+msgstr "Command copied (if the terminal allows the clipboard)."

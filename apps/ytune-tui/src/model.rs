@@ -414,6 +414,13 @@ pub fn card_geom_font(width: usize, font: (u16, u16)) -> Option<CardGeom> {
     Some(CardGeom { n, w, box_h: rows + 2, h: rows + 4, gap: CARD_GAP + left / (n - 1) })
 }
 
+/// A shelf shown as a song carousel (Home): at least 3 songs and (nearly) only songs. The same test
+/// decides at load time (such a shelf is not cut to a showcase) and when drawing.
+pub fn song_shelf(items: &[Value]) -> bool {
+    let songs = items.iter().filter(|x| x["kind"] == "song").count();
+    songs >= 3 && songs * 5 >= items.len() * 4 && !items.iter().any(|x| x["kind"] == "more")
+}
+
 /// Song card: a small square cover this many columns wide (+1 margin each side), title, artist.
 const SONG_COVER_W: usize = 10;
 
@@ -721,11 +728,9 @@ impl ListView {
             while matches!(self.rows.get(end), Some(Row::Item { shelf: s, .. }) if *s == shelf) {
                 end += 1;
             }
-            // the songs, then at most the shelf's "Ver todos" row (it stays a row under the carousel)
-            let kind = |r: usize| self.item_at(r).and_then(|x| x["kind"].as_str()).unwrap_or("").to_string();
-            let songs = (i..end).take_while(|r| kind(*r) == "song").count();
-            if songs >= 3 && (i + songs..end).all(|r| kind(r) == "more") {
-                out.push((i, songs));
+            let items: Vec<Value> = (i..end).filter_map(|r| self.item_at(r).cloned()).collect();
+            if song_shelf(&items) {
+                out.push((i, end - i));
                 if mode == 1 {
                     break;
                 }

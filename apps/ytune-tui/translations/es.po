@@ -557,3 +557,54 @@ msgstr "ayuda de teclas"
 
 msgid "Pular em {}s"
 msgstr "Omitir en {}s"
+
+msgid "Ícones do YTune"
+msgstr "Iconos de YTune"
+
+msgid "O YTune desenha botões, capas e teclas com uma fonte própria de ícones (YTune TUI Icons)."
+msgstr "YTune dibuja botones, bordes y teclas con su propia fuente de iconos (YTune TUI Icons)."
+
+msgid "Ela ainda não está instalada."
+msgstr "Todavía no está instalada."
+
+msgid "Ela está instalada, mas este terminal não a usa."
+msgstr "Está instalada, pero esta terminal no la usa."
+
+msgid "instalar agora"
+msgstr "instalar ahora"
+
+msgid "copiar o comando"
+msgstr "copiar el comando"
+
+msgid "usar o modo Unicode (lembrado)"
+msgstr "usar el modo Unicode (se recuerda)"
+
+msgid "Adicionar a fonte ao Windows Terminal (padrão e perfis com fonte própria)?"
+msgstr "¿Añadir la fuente a Windows Terminal (predeterminado y perfiles con fuente propia)?"
+
+msgid "Sua fonte continua primeiro; um backup do settings.json fica ao lado dele."
+msgstr "Tu fuente sigue primero; se guarda una copia de settings.json a su lado."
+
+msgid "sim"
+msgstr "sí"
+
+msgid "Adicionar também ao terminal do VS Code?"
+msgstr "¿Añadirla también a la terminal de VS Code?"
+
+msgid "Pronto. Feche o terminal e abra de novo — só desta vez."
+msgstr "Listo. Cierra la terminal y ábrela de nuevo — solo esta vez."
+
+msgid "No Windows Terminal, feche todas as janelas dele."
+msgstr "En Windows Terminal, cierra todas sus ventanas."
+
+msgid "continuar no modo Unicode por enquanto"
+msgstr "seguir en modo Unicode por ahora"
+
+msgid "Você vê um ▶ arredondado aqui?"
+msgstr "¿Ves un ▶ redondeado aquí?"
+
+msgid "Trabalhando…"
+msgstr "Trabajando…"
+
+msgid "Comando copiado (se o terminal permitir a área de transferência)."
+msgstr "Comando copiado (si la terminal permite el portapapeles)."

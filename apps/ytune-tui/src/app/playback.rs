@@ -29,6 +29,7 @@ impl State {
                 self.player = PlayerState::BrowseOnly(e.clone());
                 self.toast(ytune_core::i18n::trf("Player indisponível: {}", &[&e]));
             }
+            "tui-setup" => self.on_setup_result(p),
             "tui-cookies" => {
                 if p["ok"] == true {
                     let c: ytune_core::player::Cookies = serde_json::from_value(p["cookies"].clone()).unwrap_or_default();
@@ -302,20 +303,15 @@ impl State {
         let thumb = art_thumb(&x);
         self.cover_url = thumb.clone();
         if !thumb.is_empty() {
-            match self.covers.get(&thumb) {
-                Some(CoverSlot::Ready(p)) => {
-                    // an open album page / search header keeps its own cover's theme
-                    if self.cfg.theme == "cover" && self.theme_source() == thumb {
-                        let pal = theme::from_cover(&p.rgba);
-                        self.theme.go(pal, true);
-                    }
-                }
-                Some(_) => {}
-                None => {
-                    self.covers.insert(thumb.clone(), CoverSlot::Loading);
-                    fx.push(Effect::Cover(thumb));
+            if let Some(CoverSlot::Ready(p)) = self.covers.get(&thumb) {
+                // an open album page / search header keeps its own cover's theme
+                if self.cfg.theme == "cover" && self.theme_source() == thumb {
+                    let pal = theme::from_cover(&p.rgba);
+                    self.theme.go(pal, true);
                 }
             }
+            // a card's small cover may be cached: shown until the big one is here
+            fx.extend(self.want_cover(&thumb, crate::app::HIRES_PX));
         }
         if self.logged {
             fx.push(Effect::Fetch(Req::Rating { vid: vid.clone() }));

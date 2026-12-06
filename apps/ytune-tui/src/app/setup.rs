@@ -1,0 +1,166 @@
+// The icon font setup screen, shown instead of the app when a capable terminal cannot draw the icon
+// font yet: install it, copy the command, or go on in Unicode. The machine is only touched through
+// effects (Effect::Setup), after a key press here.
+use super::{Effect, State};
+use crate::fontsetup::FontState;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use serde_json::Value;
+use ytune_core::i18n::tr;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Stage {
+    /// what is missing and the choices: install, copy the command, Unicode, quit
+    Intro,
+    /// add the font to Windows Terminal's profiles? (default yes)
+    AskWt,
+    /// add it to VS Code's terminal too? (default no)
+    AskVsCode,
+    /// installed: restart the terminal once; Enter goes on in Unicode
+    Done,
+    /// cannot tell whether the font shows: ask once
+    Check,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum SetupOp {
+    InstallFont,
+    PatchWt,
+    PatchVsCode,
+    /// OSC 52 clipboard
+    Copy(String),
+}
+
+pub const INSTALL_CMD: &str = "ytune-tui --install-icons";
+
+#[derive(Debug)]
+pub struct Setup {
+    pub stage: Stage,
+    pub state: FontState,
+    /// result lines of what was done
+    pub notes: Vec<String>,
+    pub busy: bool,
+    /// Windows Terminal settings / VS Code settings exist (their questions are asked)
+    pub wt: bool,
+    pub vscode: bool,
+}
+
+impl Setup {
+    /// The screen for a startup state; None when the app starts directly.
+    pub fn for_state(state: FontState, wt: bool, vscode: bool) -> Option<Setup> {
+        let stage = match state {
+            FontState::NotInstalled | FontState::NotInProfile => Stage::Intro,
+            FontState::NeedsRestart => Stage::Done,
+            FontState::Unsure => Stage::Check,
+            FontState::Active | FontState::Basic => return None,
+        };
+        Some(Setup { stage, state, notes: vec![], busy: false, wt, vscode })
+    }
+
+    fn after_install(&self) -> Stage {
+        if self.wt {
+            Stage::AskWt
+        } else if self.vscode {
+            Stage::AskVsCode
+        } else {
+            Stage::Done
+        }
+    }
+}
+
+impl State {
+    pub fn setup_key(&mut self, k: KeyEvent) -> Vec<Effect> {
+        let Some(s) = self.setup.as_mut() else { return vec![] };
+        if s.busy {
+            return vec![];
+        }
+        let c = match k.code {
+            KeyCode::Char(c) => c.to_ascii_lowercase(),
+            KeyCode::Enter => '\n',
+            KeyCode::Esc => '\x1b',
+            _ => return vec![],
+        };
+        let yes = matches!(c, 's' | 'y' | 'j' | 'o');
+        match s.stage {
+            Stage::Intro => match c {
+                'i' => {
+                    s.busy = true;
+                    vec![Effect::Setup(SetupOp::InstallFont)]
+                }
+                'c' => {
+                    s.notes.push(tr("Comando copiado (se o terminal permitir a área de transferência)."));
+                    vec![Effect::Setup(SetupOp::Copy(INSTALL_CMD.into()))]
+                }
+                'u' => {
+                    self.cfg.icons = "unicode".into();
+                    self.setup = None;
+                    vec![Effect::SaveConfig]
+                }
+                'q' | '\x1b' => {
+                    self.quit = true;
+                    vec![]
+                }
+                _ => vec![],
+            },
+            Stage::AskWt => {
+                if yes || c == '\n' {
+                    s.busy = true;
+                    vec![Effect::Setup(SetupOp::PatchWt)]
+                } else if c == 'n' || c == '\x1b' {
+                    s.stage = if s.vscode { Stage::AskVsCode } else { Stage::Done };
+                    vec![]
+                } else {
+                    vec![]
+                }
+            }
+            Stage::AskVsCode => {
+                if yes {
+                    s.busy = true;
+                    vec![Effect::Setup(SetupOp::PatchVsCode)]
+                } else if matches!(c, 'n' | '\n' | '\x1b') {
+                    s.stage = Stage::Done;
+                    vec![]
+                } else {
+                    vec![]
+                }
+            }
+            // this run goes on in Unicode; the next start finds the font
+            Stage::Done => {
+                if matches!(c, '\n' | '\x1b' | 'q') {
+                    self.setup = None;
+                }
+                vec![]
+            }
+            Stage::Check => {
+                if yes || c == '\n' {
+                    self.cfg.icons_check = "yes".into();
+                    self.lite_auto = true;
+                    self.setup = None;
+                    vec![Effect::SaveConfig]
+                } else if c == 'n' {
+                    self.cfg.icons_check = "no".into();
+                    s.stage = Stage::Intro;
+                    s.state = FontState::NotInProfile;
+                    vec![Effect::SaveConfig]
+                } else {
+                    vec![]
+                }
+            }
+        }
+    }
+
+    /// Result of a setup effect: `{op, ok, msg}`.
+    pub fn on_setup_result(&mut self, p: &Value) {
+        let Some(s) = self.setup.as_mut() else { return };
+        s.busy = false;
+        let ok = p["ok"] == true;
+        if let Some(m) = p["msg"].as_str().filter(|m| !m.is_empty()) {
+            s.notes.extend(m.lines().map(String::from));
+        }
+        match p["op"].as_str().unwrap_or("") {
+            "install" if ok => s.stage = s.after_install(),
+            "wt" => s.stage = if s.vscode { Stage::AskVsCode } else { Stage::Done },
+            "vscode" => s.stage = Stage::Done,
+            _ => {}
+        }
+    }
+}

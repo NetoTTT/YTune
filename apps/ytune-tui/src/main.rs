@@ -4,6 +4,7 @@
 mod app;
 mod config;
 mod effects;
+mod fontsetup;
 mod icons_install;
 mod input;
 mod model;
@@ -18,8 +19,10 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 const USAGE: &str = "ytune-tui [--log=path] [--smoke] [--play-test VIDEO_ID [seconds]] [--help]
-  --install-icons    install the desktop app's icons (font + Windows Terminal \"YTune\" profile)
+  --install-icons    install the icon font (and a Windows Terminal \"YTune\" shortcut profile)
+    --wt-all-profiles  also add the font to every Windows Terminal profile (backup kept)
   --uninstall-icons  remove them
+  --unicode          plain Unicode icons for this run
   --smoke            load home + search through InnerTube and print a summary (no terminal UI)
   --play-test ID     start the hidden web player on ID and print its bridge events (default 20 s)";
 
@@ -45,6 +48,17 @@ fn main() {
                     eprintln!("ytune-tui: {e}");
                     std::process::exit(1);
                 }
+            }
+            if flag == "--install-icons" {
+                if args.iter().any(|a| a == "--wt-all-profiles") {
+                    match icons_install::patch_wt_all() {
+                        Ok(m) => println!("{m}"),
+                        Err(e) => eprintln!("ytune-tui: {e}"),
+                    }
+                } else if cfg!(windows) {
+                    println!("Windows Terminal: run with --wt-all-profiles to add the font to its profiles, or start ytune-tui for the setup screen.");
+                }
+                println!("Close the terminal (all its windows) and open it again, once.");
             }
             return;
         }
@@ -74,10 +88,33 @@ fn main() {
         let secs = args.get(i + 2).and_then(|s| s.parse().ok()).unwrap_or(20);
         std::process::exit(play_test(&id, secs));
     }
-    if let Err(e) = run(cfg, cfg_err) {
+    let unicode = args.iter().any(|a| a == "--unicode");
+    if let Err(e) = run(cfg, cfg_err, unicode) {
         eprintln!("ytune-tui: {e}");
         std::process::exit(1);
     }
+}
+
+/// icons = "auto": the icon font when this terminal draws it, else the setup screen (capable
+/// terminals) or Unicode (basic ones, silently).
+fn icon_font_setup(st: &mut State) {
+    use fontsetup::FontState;
+    let p = fontsetup::probe();
+    let mut state = fontsetup::decide(&p);
+    if state == FontState::Unsure {
+        state = match st.cfg.icons_check.as_str() {
+            "yes" => FontState::Active,
+            "no" => FontState::NotInProfile,
+            _ => state,
+        };
+    }
+    ytune_core::log::log("icons", json!({ "term": format!("{:?}", p.term), "capable": p.capable, "installed": p.installed, "face": p.wt_face, "before_install": p.wt_before_install, "state": format!("{state:?}") }));
+    st.lite_auto = state == FontState::Active;
+    #[cfg(windows)]
+    let wt = p.term == Some(fontsetup::Term::WindowsTerminal) && !fontsetup::wt_settings_paths(std::path::Path::new(&std::env::var("LOCALAPPDATA").unwrap_or_default())).is_empty();
+    #[cfg(not(windows))]
+    let wt = false;
+    st.setup = app::setup::Setup::for_state(state, wt, fontsetup::vscode_settings_path().is_some());
 }
 
 fn summary(shelves: &[Value]) -> String {
@@ -207,9 +244,13 @@ fn play_test(id: &str, secs: u64) -> i32 {
     if playing_seen { 0 } else { 1 }
 }
 
-fn run(cfg: config::Config, cfg_err: Option<String>) -> Result<(), String> {
+fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool) -> Result<(), String> {
     let (tx, rx) = mpsc::channel::<Msg>();
     let (mut st, key_errors) = State::new(cfg, None);
+    st.force_unicode = unicode;
+    if st.cfg.icons == "auto" && !unicode {
+        icon_font_setup(&mut st);
+    }
     if let Some(e) = cfg_err.or_else(|| key_errors.first().cloned()) {
         st.toast(e);
     } else if player::gui_running() {

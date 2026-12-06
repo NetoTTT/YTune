@@ -105,7 +105,14 @@ impl Runner {
                 Effect::Cover(url) => {
                     let (agent, tx) = (self.agent.clone(), self.tx.clone());
                     std::thread::spawn(move || {
-                        let r = ytune_core::covers::fetch(&agent, &url, 544).map(Arc::new);
+                        let r = ytune_core::covers::fetch(&agent, &url, crate::app::COVER_PX).map(Arc::new);
+                        let _ = tx.send(Msg::Cover(url, r));
+                    });
+                }
+                Effect::CoverHi(url) => {
+                    let (agent, tx) = (self.agent.clone(), self.tx.clone());
+                    std::thread::spawn(move || {
+                        let r = ytune_core::covers::fetch(&agent, &url, crate::app::HIRES_PX).map(Arc::new);
                         let _ = tx.send(Msg::Cover(url, r));
                     });
                 }
@@ -152,6 +159,27 @@ impl Runner {
                     }
                 }
                 Effect::Clear => clear = true,
+                Effect::Setup(op) => {
+                    use crate::app::setup::SetupOp;
+                    let (name, r) = match op {
+                        SetupOp::InstallFont => ("install", crate::icons_install::install()),
+                        SetupOp::PatchWt => ("wt", crate::icons_install::patch_wt_all()),
+                        SetupOp::PatchVsCode => ("vscode", crate::icons_install::patch_vscode()),
+                        SetupOp::Copy(text) => {
+                            use std::io::Write;
+                            let mut o = std::io::stdout();
+                            let _ = o.write_all(crate::fontsetup::osc52(&text).as_bytes());
+                            let _ = o.flush();
+                            ("copy", Ok(String::new()))
+                        }
+                    };
+                    let (ok, msg) = match r {
+                        Ok(m) => (true, m),
+                        Err(e) => (false, e),
+                    };
+                    ytune_core::log::log("setup", json!({ "op": name, "ok": ok }));
+                    let _ = self.tx.send(Msg::Player(json!({ "ev": "tui-setup", "p": { "op": name, "ok": ok, "msg": msg } })));
+                }
             }
         }
         clear

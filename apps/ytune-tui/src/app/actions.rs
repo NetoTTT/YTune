@@ -117,6 +117,9 @@ impl State {
     }
 
     pub fn on_key(&mut self, k: KeyEvent) -> Vec<Effect> {
+        if self.setup.is_some() {
+            return self.setup_key(k);
+        }
         // overlays and text fields take keys first
         match &mut self.overlay {
             Overlay::Palette(inp, sel) => {

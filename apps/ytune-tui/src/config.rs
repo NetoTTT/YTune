@@ -40,6 +40,9 @@ pub struct Config {
     /// Home song shelves as carousels of song cards: "first" (the first song shelf), "grid_all"
     /// (every song shelf) or "off" (two-line rows)
     pub song_shelves: String,
+    /// icons = "auto" where the font cannot be checked: the answer to "do you see a rounded ▶?"
+    /// ("yes" / "no", empty: not asked yet)
+    pub icons_check: String,
     pub keys: BTreeMap<String, String>,
 }
 
@@ -64,6 +67,7 @@ impl Default for Config {
             repeat: 0,
             sidebar: true,
             song_shelves: "first".into(),
+            icons_check: String::new(),
             keys: BTreeMap::new(),
         }
     }
@@ -170,6 +174,7 @@ pub fn merge(old: &str, c: &Config) -> Result<String, String> {
         ("shuffle", c.shuffle.to_string()),
         ("repeat", c.repeat.to_string()),
         ("sidebar", c.sidebar.to_string()),
+        ("icons_check", format!("{:?}", c.icons_check)),
         // everything Configurações changes
         ("background", format!("{:?}", c.background)),
         ("icons", format!("{:?}", c.icons)),

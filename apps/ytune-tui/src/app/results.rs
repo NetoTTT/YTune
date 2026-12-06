@@ -30,8 +30,7 @@ impl State {
                         .into_iter()
                         .flat_map(|sh| {
                             let items = sh["items"].as_array().map(|a| a.as_slice()).unwrap_or(&[]);
-                            let songs = items.len() >= 3 && items.iter().all(|x| x["kind"] == "song");
-                            let keep = songs && match mode {
+                            let keep = crate::model::song_shelf(items) && match mode {
                                 "off" | "list" => false,
                                 "grid_all" | "all" => true,
                                 _ => carousels == 0,
@@ -76,10 +75,7 @@ impl State {
                                     };
                                     let rows: Vec<Value> = acts.into_iter().map(|(a, t)| json!({ "kind": "action", "action": a, "title": t, "target": top.clone() })).collect();
                                     let thumb = crate::model::art_thumb(&top);
-                                    if !thumb.is_empty() && !self.covers.contains_key(&thumb) {
-                                        self.covers.insert(thumb.clone(), CoverSlot::Loading);
-                                        fx.push(Effect::Cover(thumb));
-                                    }
+                                    fx.extend(self.want_cover(&thumb, crate::app::COVER_PX));
                                     self.search.top = Some(top);
                                     first["items"] = json!(items);
                                     let rest = !items.is_empty();
@@ -121,10 +117,7 @@ impl State {
                         let auto = pv.auto.take();
                         // the header's big cover (also the page's theme)
                         let thumb = pv.header["thumb"].as_str().unwrap_or("").to_string();
-                        if !thumb.is_empty() && !self.covers.contains_key(&thumb) {
-                            self.covers.insert(thumb.clone(), CoverSlot::Loading);
-                            fx.push(Effect::Cover(thumb));
-                        }
+                        fx.extend(self.want_cover(&thumb, crate::app::COVER_PX));
                         // a button pressed on the search's top result (Rádio / Aleatório of an artist)
                         if let Some(act) = auto {
                             fx.extend(self.page_action_pub(&act));
@@ -203,8 +196,7 @@ impl State {
                     let thumb = crate::model::art_thumb(&first);
                     if !thumb.is_empty() && thumb != self.cover_url {
                         self.cover_url = thumb.clone();
-                        self.covers.insert(thumb.clone(), CoverSlot::Loading);
-                        fx.push(Effect::Cover(thumb));
+                        fx.extend(self.want_cover(&thumb, crate::app::HIRES_PX));
                     }
                     if self.now.dur == 0.0 {
                         self.now.dur = crate::model::parse_t(first["duration"].as_str().unwrap_or("")).unwrap_or(0.0);

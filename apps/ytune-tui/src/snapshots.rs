@@ -2526,3 +2526,118 @@ fn song_carousel_asks_covers_only_for_visible_cards() {
     assert_eq!(want.len(), 2 * g.n, "{want:?}");
     assert!(want.iter().all(|u| u.trim_start_matches("https://t/q").parse::<usize>().unwrap() < 2 * g.n));
 }
+
+#[test]
+fn a_carousel_shelf_keeps_all_its_songs() {
+    let mut st = state();
+    // 20 songs and one other item: a carousel with every item, no "Ver todos"
+    let mut items: Vec<Value> = (0..20).map(|i| song(&format!("z{i:010}"), &format!("Song {i}"), "A", "3:00")).collect();
+    items.push(json!({ "kind": "playlist", "title": "Mix", "browseId": "VLx" }));
+    st.update(Msg::Loaded(Req::Home, Ok(json!([{ "title": "Quick picks", "items": items }]))));
+    let out = sized(&mut st, 140, 40);
+    let (f, c) = st.home.song_sections()[0];
+    assert_eq!((f, c), (2, 21));
+    assert!(!out.contains("Ver todos"), "{out}");
+    // the visible columns are all filled
+    let g = st.home.song_geom().unwrap();
+    assert!(out.contains(&format!("Song {}", 2 * g.n - 2)), "{out}");
+}
+
+#[test]
+fn icon_font_setup_screen_keys() {
+    use crate::app::setup::{Setup, SetupOp, Stage};
+    use crate::fontsetup::FontState;
+    let k = |c: char| key(KeyCode::Char(c));
+    // not installed: the setup screen instead of the app
+    let mut st = state();
+    st.setup = Setup::for_state(FontState::NotInstalled, true, true);
+    let out = sized(&mut st, 100, 30);
+    assert!(out.contains("Ícones do YTune") && out.contains("[I]  instalar agora") && out.contains("[U]") && !out.contains("Início"), "{out}");
+    // other keys do nothing; C copies the command
+    assert!(st.update(k('j')).is_empty());
+    let fx = st.update(k('c'));
+    assert!(matches!(&fx[..], [Effect::Setup(SetupOp::Copy(c))] if c == "ytune-tui --install-icons"));
+    // I installs, then asks about Windows Terminal (yes), then VS Code (Enter = no), then restart
+    assert!(matches!(&st.update(k('i'))[..], [Effect::Setup(SetupOp::InstallFont)]));
+    assert!(st.update(k('i')).is_empty(), "busy");
+    st.update(Msg::Player(json!({ "ev": "tui-setup", "p": { "op": "install", "ok": true, "msg": "Font installed" } })));
+    assert_eq!(st.setup.as_ref().unwrap().stage, Stage::AskWt);
+    assert!(matches!(&st.update(key(KeyCode::Enter))[..], [Effect::Setup(SetupOp::PatchWt)]));
+    st.update(Msg::Player(json!({ "ev": "tui-setup", "p": { "op": "wt", "ok": true, "msg": "settings.json: font added" } })));
+    assert_eq!(st.setup.as_ref().unwrap().stage, Stage::AskVsCode);
+    assert!(st.update(key(KeyCode::Enter)).is_empty(), "VS Code: no by default");
+    assert_eq!(st.setup.as_ref().unwrap().stage, Stage::Done);
+    let out = render(&st, 100, 30);
+    assert!(out.contains("Feche o terminal e abra de novo") && out.contains("font added"), "{out}");
+    st.update(key(KeyCode::Enter));
+    assert!(st.setup.is_none());
+    assert_eq!(crate::ui::tier(&st), crate::ui::glyphs::Tier::Unicode, "this run: Unicode");
+    // U: Unicode, remembered
+    let mut st = state();
+    st.setup = Setup::for_state(FontState::NotInProfile, false, false);
+    let fx = st.update(k('u'));
+    assert!(st.setup.is_none() && st.cfg.icons == "unicode" && fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
+    // Q quits
+    let mut st = state();
+    st.setup = Setup::for_state(FontState::NotInstalled, false, false);
+    st.update(k('q'));
+    assert!(st.quit);
+    // unsure: the visual check; yes turns the font on and is saved
+    let mut st = state();
+    st.setup = Setup::for_state(FontState::Unsure, false, false);
+    assert!(sized(&mut st, 100, 30).contains("Você vê um ▶ arredondado aqui?"));
+    st.update(k('s'));
+    assert!(st.setup.is_none() && st.lite_auto && st.cfg.icons_check == "yes");
+    assert_eq!(crate::ui::tier(&st), crate::ui::glyphs::Tier::Lite);
+    st.force_unicode = true;
+    assert_eq!(crate::ui::tier(&st), crate::ui::glyphs::Tier::Unicode, "--unicode");
+    let mut st = state();
+    st.setup = Setup::for_state(FontState::Unsure, false, false);
+    st.update(k('n'));
+    assert_eq!(st.setup.as_ref().unwrap().stage, Stage::Intro);
+    assert_eq!(st.cfg.icons_check, "no");
+    // nothing to set up
+    assert!(Setup::for_state(FontState::Active, true, true).is_none() && Setup::for_state(FontState::Basic, true, true).is_none());
+    assert_eq!(Setup::for_state(FontState::NeedsRestart, true, false).unwrap().stage, Stage::Done);
+}
+
+#[test]
+fn now_playing_upgrades_a_card_thumb_to_the_big_cover() {
+    let small = |side: u32| std::sync::Arc::new(ytune_core::covers::Picture { rgba: vec![90; (side * side * 4) as usize], side });
+    let mut st = song_shelf_state(6);
+    // the card's small cover is cached
+    st.update(Msg::Cover("https://t/q0".into(), Ok(small(120))));
+    st.gfx = Some(crate::ui::gfx::Gfx::sixel_for_test());
+    // Enter on the first card: the big cover is asked for, the small one stays meanwhile
+    let fx = st.update(key(KeyCode::Enter));
+    let fx: Vec<Effect> = fx.into_iter().chain({
+        let gen = st.queue.gen;
+        let x = st.home.selected().unwrap().clone();
+        st.update(Msg::Loaded(Req::Radio { gen, song: x.clone() }, Ok(json!({ "queue": [x], "continuation": null }))))
+    }).collect();
+    assert_eq!(st.cover_url, "https://t/q0");
+    assert!(fx.iter().any(|e| matches!(e, Effect::CoverHi(u) if u == "https://t/q0")), "{fx:?}");
+    assert!(matches!(st.covers.get("https://t/q0"), Some(CoverSlot::Ready(p)) if p.side == 120), "the small one shown meanwhile");
+    st.update(key(KeyCode::Char('o')));
+    let (w, h) = (140u16, 40u16);
+    st.width = w;
+    st.height = h;
+    let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+    let mut frame = |st: &State| {
+        t.draw(|f| crate::ui::draw(f, st)).unwrap();
+        let mut out = Vec::new();
+        st.gfx.as_ref().unwrap().emit(&mut out, None).unwrap();
+        out.len()
+    };
+    assert!(frame(&st) > 0, "the small cover first");
+    assert_eq!(frame(&st), 0);
+    // not asked twice
+    assert!(st.want_cover("https://t/q0", crate::app::HIRES_PX).is_none());
+    // the big one arrives: replaces it and is sent once; a late small copy never downgrades it
+    st.update(Msg::Cover("https://t/q0".into(), Ok(small(1200))));
+    assert!(frame(&st) > 0, "re-sent with the big cover");
+    assert_eq!(frame(&st), 0);
+    st.update(Msg::Cover("https://t/q0".into(), Ok(small(300))));
+    assert!(matches!(st.covers.get("https://t/q0"), Some(CoverSlot::Ready(p)) if p.side == 1200));
+    assert_eq!(frame(&st), 0);
+}

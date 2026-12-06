@@ -5,6 +5,7 @@ pub mod settings;
 pub mod playback;
 pub mod queue;
 pub mod results;
+pub mod setup;
 
 use crate::config::Config;
 use crate::input::keymap::{Action, Keymap};
@@ -125,6 +126,8 @@ pub enum Effect {
     Player(PCmd),
     StartPlayer,
     Cover(String),
+    /// the playing track's cover at Now Playing size (HIRES_PX)
+    CoverHi(String),
     /// a card's cover: small (THUMB_PX), shares the cover cache
     Thumb(String),
     /// Configurações > Atualizações: check the update feed
@@ -137,6 +140,8 @@ pub enum Effect {
     Logout,
     Presence(ytune_core::discord::Presence),
     Clear,
+    /// icon font setup screen: install, patch terminal settings, copy the command
+    Setup(setup::SetupOp),
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -285,6 +290,10 @@ pub const RESIZE_SETTLE: Duration = Duration::from_millis(200);
 
 /// Card thumbnails: pixels per side (bigger than any card box's cover, which is scaled to fit).
 pub const THUMB_PX: u32 = 300;
+/// page / search header covers
+pub const COVER_PX: u32 = 544;
+/// Now Playing's cover (its box is often wider than 544 px)
+pub const HIRES_PX: u32 = 1200;
 /// A card thumbnail fetch that has not answered by then frees its slot.
 pub const THUMB_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -371,6 +380,8 @@ pub struct State {
     pub covers: HashMap<String, CoverSlot>,
     /// card thumbnails being fetched (at most MAX_THUMB_FETCHES at a time)
     pub thumbs_pending: std::collections::HashMap<String, Instant>,
+    /// covers asked for again at a bigger size (a card's small one was cached), with that size
+    pub big_req: std::collections::HashMap<String, u32>,
     pub cover_url: String,
     /// terminal graphics protocol for real cover images (None: half blocks)
     pub gfx: Option<crate::ui::gfx::Gfx>,
@@ -388,6 +399,12 @@ pub struct State {
     pub resized: bool,
     pub seq: u64,
     pub login_open: bool,
+    /// icons = "auto": the startup found the icon font active in this terminal
+    pub lite_auto: bool,
+    /// --unicode: Unicode icons for this run (not saved)
+    pub force_unicode: bool,
+    /// the icon font setup screen, shown instead of the app
+    pub setup: Option<setup::Setup>,
 }
 
 pub fn cmd_str(op: &str, extra: &str) -> String {
@@ -437,6 +454,7 @@ impl State {
             theme: ThemeState::new(palette, cfg.background == "terminal"),
             covers: HashMap::new(),
             thumbs_pending: Default::default(),
+            big_req: Default::default(),
             cover_url: String::new(),
             gfx: None,
             logged: false,
@@ -455,6 +473,9 @@ impl State {
             resized: false,
             seq: 0,
             login_open: false,
+            lite_auto: false,
+            force_unicode: false,
+            setup: None,
             cfg,
         };
         (st, errors)
@@ -781,17 +802,45 @@ impl State {
         fx
     }
 
+    /// A cover for a big place (Now Playing, a page / search header) at `px`: fetched when missing,
+    /// fetched again when only a card's small one is cached (shown meanwhile, replaced on arrival).
+    pub fn want_cover(&mut self, url: &str, px: u32) -> Option<Effect> {
+        if url.is_empty() {
+            return None;
+        }
+        let eff = |u: String| if px > COVER_PX { Effect::CoverHi(u) } else { Effect::Cover(u) };
+        match self.covers.get(url) {
+            None => {
+                self.covers.insert(url.to_string(), CoverSlot::Loading);
+                self.big_req.insert(url.to_string(), px);
+                Some(eff(url.to_string()))
+            }
+            Some(CoverSlot::Ready(p)) if p.side * 4 < px * 3 && self.big_req.get(url).map(|r| *r < px).unwrap_or(true) => {
+                self.big_req.insert(url.to_string(), px);
+                Some(eff(url.to_string()))
+            }
+            _ => None,
+        }
+    }
+
     pub fn on_cover(&mut self, url: String, r: Result<Arc<Picture>, String>) -> Vec<Effect> {
         let mut fx = vec![];
         let url_key = url.clone();
         self.thumbs_pending.remove(&url);
+        let have = match self.covers.get(&url) {
+            Some(CoverSlot::Ready(p)) => p.side,
+            _ => 0,
+        };
         match r {
+            // a smaller copy arriving late never replaces a bigger one
+            Ok(p) if p.side < have => {}
             Ok(p) => {
                 if url == self.cover_url {
                     fx.extend(self.presence_fx(Some(&p.rgba)));
                 }
                 self.covers.insert(url, CoverSlot::Ready(p));
             }
+            Err(_) if have > 0 => {}
             Err(_) => {
                 self.covers.insert(url, CoverSlot::Failed);
             }

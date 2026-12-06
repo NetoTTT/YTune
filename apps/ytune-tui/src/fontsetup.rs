@@ -1,0 +1,690 @@
+// Icon font setup: which terminal this is, whether the icon font is installed and drawn by it, and
+// the edits that make it so (Windows Terminal / VS Code settings). The pure parts take their inputs
+// (environment, file text) so they are tested without touching the machine; `probe` reads the real
+// ones once at startup.
+#![cfg_attr(not(windows), allow(dead_code))] // the Windows Terminal parts
+use std::path::{Path, PathBuf};
+
+pub const FONT_NAME: &str = "YTune TUI Icons";
+/// Windows Terminal's own default face.
+const WT_DEFAULT_FACE: &str = "Cascadia Mono";
+/// The "YTune" profile of our fragment (a launcher shortcut with the font as fallback).
+pub const PROFILE_GUID: &str = "{6f3a2c1e-7b4d-4e8a-9c21-5d7e0b3a9f10}";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Term {
+    WindowsTerminal,
+    VsCode,
+    Kitty,
+    Konsole,
+    WezTerm,
+    ITerm,
+    Alacritty,
+    Vte,
+    /// classic Windows console (no Windows Terminal)
+    Conhost,
+    /// the Linux text console
+    LinuxConsole,
+    Dumb,
+    Other,
+}
+
+/// The terminal, from its environment variables. `windows`: running on Windows.
+pub fn detect_terminal(env: &dyn Fn(&str) -> Option<String>, windows: bool) -> Term {
+    let has = |k: &str| env(k).map(|v| !v.is_empty()).unwrap_or(false);
+    let prog = env("TERM_PROGRAM").unwrap_or_default().to_ascii_lowercase();
+    let term = env("TERM").unwrap_or_default().to_ascii_lowercase();
+    // VS Code first: started from Windows Terminal it inherits WT_SESSION
+    if prog == "vscode" {
+        Term::VsCode
+    } else if has("WT_SESSION") || has("WT_PROFILE_ID") {
+        Term::WindowsTerminal
+    } else if has("KITTY_WINDOW_ID") || term == "xterm-kitty" {
+        Term::Kitty
+    } else if has("KONSOLE_VERSION") {
+        Term::Konsole
+    } else if prog == "wezterm" {
+        Term::WezTerm
+    } else if prog == "iterm.app" {
+        Term::ITerm
+    } else if has("ALACRITTY_WINDOW_ID") || term == "alacritty" {
+        Term::Alacritty
+    } else if has("VTE_VERSION") {
+        Term::Vte
+    } else if term == "linux" {
+        Term::LinuxConsole
+    } else if term == "dumb" {
+        Term::Dumb
+    } else if windows && term.is_empty() {
+        Term::Conhost
+    } else {
+        Term::Other
+    }
+}
+
+/// Whether the terminal can draw the font's icons at all (basic ones start in Unicode, silently).
+pub fn capable(t: Term, env: &dyn Fn(&str) -> Option<String>) -> bool {
+    match t {
+        Term::Conhost | Term::LinuxConsole | Term::Dumb => false,
+        Term::Other => {
+            let ct = env("COLORTERM").unwrap_or_default().to_ascii_lowercase();
+            ct.contains("truecolor") || ct.contains("24bit") || env("TERM").unwrap_or_default().contains("256color")
+        }
+        _ => true,
+    }
+}
+
+/// A comma separated font list contains the icon font.
+pub fn face_has_font(face: &str) -> bool {
+    face.split(',').any(|f| f.trim().trim_matches('\'').trim_matches('"').eq_ignore_ascii_case(FONT_NAME))
+}
+
+// ---------------- JSONC ----------------
+
+/// `s` with comments and trailing commas blanked (same byte offsets, so spans found in it are
+/// spans in `s`).
+pub fn blank_jsonc(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = b.to_vec();
+    let mut i = 0;
+    let blank = |out: &mut Vec<u8>, a: usize, z: usize| {
+        for c in out.iter_mut().take(z).skip(a) {
+            if *c != b'\n' && *c != b'\r' {
+                *c = b' ';
+            }
+        }
+    };
+    while i < b.len() {
+        match b[i] {
+            b'"' => {
+                i += 1;
+                while i < b.len() && b[i] != b'"' {
+                    i += if b[i] == b'\\' { 2 } else { 1 };
+                }
+                i += 1;
+            }
+            b'/' if b.get(i + 1) == Some(&b'/') => {
+                let z = b[i..].iter().position(|c| *c == b'\n').map(|p| i + p).unwrap_or(b.len());
+                blank(&mut out, i, z);
+                i = z;
+            }
+            b'/' if b.get(i + 1) == Some(&b'*') => {
+                let z = s[i + 2..].find("*/").map(|p| i + 2 + p + 2).unwrap_or(b.len());
+                blank(&mut out, i, z);
+                i = z;
+            }
+            b',' => {
+                // trailing comma: only blanks (and comments, already blanked or still ahead) before } or ]
+                let mut j = i + 1;
+                loop {
+                    while j < b.len() && (b[j] as char).is_ascii_whitespace() {
+                        j += 1;
+                    }
+                    if b.get(j) == Some(&b'/') && b.get(j + 1) == Some(&b'/') {
+                        j = b[j..].iter().position(|c| *c == b'\n').map(|p| j + p).unwrap_or(b.len());
+                    } else if b.get(j) == Some(&b'/') && b.get(j + 1) == Some(&b'*') {
+                        j = s[j + 2..].find("*/").map(|p| j + 2 + p + 2).unwrap_or(b.len());
+                    } else {
+                        break;
+                    }
+                }
+                if matches!(b.get(j), Some(b'}') | Some(b']')) {
+                    out[i] = b' ';
+                }
+                i += 1;
+            }
+            _ => i += 1,
+        }
+    }
+    String::from_utf8(out).unwrap_or_default()
+}
+
+/// A JSON value with its byte span; objects keep their members in order.
+#[derive(Debug)]
+pub enum Node {
+    Obj(Vec<(String, Node)>, (usize, usize)),
+    Arr(Vec<Node>, (usize, usize)),
+    Str(String, (usize, usize)),
+    Other((usize, usize)),
+}
+
+impl Node {
+    pub fn span(&self) -> (usize, usize) {
+        match self {
+            Node::Obj(_, s) | Node::Arr(_, s) | Node::Str(_, s) | Node::Other(s) => *s,
+        }
+    }
+
+    pub fn get(&self, k: &str) -> Option<&Node> {
+        match self {
+            Node::Obj(m, _) => m.iter().find(|(n, _)| n == k).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+
+    pub fn str(&self) -> Option<&str> {
+        match self {
+            Node::Str(s, _) => Some(s),
+            _ => None,
+        }
+    }
+}
+
+/// Parses JSONC (comments, trailing commas) keeping spans.
+pub fn parse_jsonc(s: &str) -> Result<Node, String> {
+    let t = blank_jsonc(s);
+    let mut p = Parser { s: t.as_bytes(), i: 0, text: &t };
+    let n = p.value()?;
+    p.ws();
+    if p.i != p.s.len() {
+        return Err(format!("unexpected text at byte {}", p.i));
+    }
+    Ok(n)
+}
+
+struct Parser<'a> {
+    s: &'a [u8],
+    i: usize,
+    text: &'a str,
+}
+
+impl Parser<'_> {
+    fn ws(&mut self) {
+        while self.i < self.s.len() && (self.s[self.i] as char).is_ascii_whitespace() {
+            self.i += 1;
+        }
+    }
+
+    fn value(&mut self) -> Result<Node, String> {
+        self.ws();
+        let a = self.i;
+        match self.s.get(self.i) {
+            Some(b'{') => {
+                self.i += 1;
+                let mut m = vec![];
+                loop {
+                    self.ws();
+                    if self.s.get(self.i) == Some(&b'}') {
+                        self.i += 1;
+                        break;
+                    }
+                    let Node::Str(k, _) = self.value()? else { return Err(format!("key expected at {}", self.i)) };
+                    self.ws();
+                    if self.s.get(self.i) != Some(&b':') {
+                        return Err(format!("':' expected at {}", self.i));
+                    }
+                    self.i += 1;
+                    let v = self.value()?;
+                    m.push((k, v));
+                    self.ws();
+                    match self.s.get(self.i) {
+                        Some(b',') => self.i += 1,
+                        Some(b'}') => {}
+                        _ => return Err(format!("',' or '}}' expected at {}", self.i)),
+                    }
+                }
+                Ok(Node::Obj(m, (a, self.i)))
+            }
+            Some(b'[') => {
+                self.i += 1;
+                let mut v = vec![];
+                loop {
+                    self.ws();
+                    if self.s.get(self.i) == Some(&b']') {
+                        self.i += 1;
+                        break;
+                    }
+                    v.push(self.value()?);
+                    self.ws();
+                    match self.s.get(self.i) {
+                        Some(b',') => self.i += 1,
+                        Some(b']') => {}
+                        _ => return Err(format!("',' or ']' expected at {}", self.i)),
+                    }
+                }
+                Ok(Node::Arr(v, (a, self.i)))
+            }
+            Some(b'"') => {
+                self.i += 1;
+                while self.i < self.s.len() && self.s[self.i] != b'"' {
+                    self.i += if self.s[self.i] == b'\\' { 2 } else { 1 };
+                }
+                self.i += 1;
+                let raw = self.text.get(a..self.i).ok_or("bad string")?;
+                let v: String = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+                Ok(Node::Str(v, (a, self.i)))
+            }
+            Some(_) => {
+                while self.i < self.s.len() && !matches!(self.s[self.i], b',' | b'}' | b']') && !(self.s[self.i] as char).is_ascii_whitespace() {
+                    self.i += 1;
+                }
+                if self.i == a {
+                    return Err(format!("value expected at {a}"));
+                }
+                Ok(Node::Other((a, self.i)))
+            }
+            None => Err("unexpected end".into()),
+        }
+    }
+}
+
+// ---------------- Windows Terminal ----------------
+
+/// Windows Terminal's settings.json files that exist (packaged, Preview, unpackaged), under
+/// %LOCALAPPDATA%.
+pub fn wt_settings_paths(local: &Path) -> Vec<PathBuf> {
+    [
+        r"Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json",
+        r"Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json",
+        r"Microsoft\Windows Terminal\settings.json",
+    ]
+    .iter()
+    .map(|p| local.join(p))
+    .filter(|p| p.is_file())
+    .collect()
+}
+
+fn face_of(profile: &Node) -> Option<String> {
+    profile.get("font").and_then(|f| f.get("face")).and_then(Node::str).or(profile.get("fontFace").and_then(Node::str)).map(String::from)
+}
+
+fn list_of(settings: &Node) -> Vec<&Node> {
+    match settings.get("profiles") {
+        Some(Node::Obj(..)) => match settings.get("profiles").and_then(|p| p.get("list")) {
+            Some(Node::Arr(v, _)) => v.iter().collect(),
+            _ => vec![],
+        },
+        Some(Node::Arr(v, _)) => v.iter().collect(),
+        _ => vec![],
+    }
+}
+
+/// The font face Windows Terminal uses for profile `guid`: the profile's own font.face, else
+/// profiles.defaults, else our fragment's (for the YTune profile), else WT's default. Err when the
+/// settings do not parse.
+pub fn wt_profile_face(settings: &str, guid: Option<&str>, fragment_face: Option<&str>) -> Result<String, String> {
+    let root = parse_jsonc(settings)?;
+    let same = |p: &&Node| p.get("guid").and_then(Node::str).zip(guid).map(|(a, b)| a.eq_ignore_ascii_case(b.trim())).unwrap_or(false);
+    if let Some(f) = list_of(&root).into_iter().find(same).and_then(face_of) {
+        return Ok(f);
+    }
+    if let Some(f) = root.get("profiles").and_then(|p| p.get("defaults")).and_then(face_of) {
+        return Ok(f);
+    }
+    if guid.map(|g| g.trim().eq_ignore_ascii_case(PROFILE_GUID)).unwrap_or(false) {
+        if let Some(f) = fragment_face {
+            return Ok(f.to_string());
+        }
+    }
+    Ok(WT_DEFAULT_FACE.to_string())
+}
+
+fn quote(s: &str) -> String {
+    serde_json::to_string(s).unwrap_or_default()
+}
+
+fn with_font(face: &str) -> String {
+    format!("{}, {FONT_NAME}", face.trim().trim_end_matches(','))
+}
+
+/// Edits (byte span, replacement), applied from the end.
+fn apply(text: &str, mut edits: Vec<((usize, usize), String)>) -> String {
+    edits.sort_by_key(|e| std::cmp::Reverse(e.0 .0));
+    let mut out = text.to_string();
+    for ((a, z), r) in edits {
+        out.replace_range(a..z, &r);
+    }
+    out
+}
+
+/// Adds the icon font after the user's font in profiles.defaults and in every profile that sets its
+/// own face, as small text edits (comments and layout stay). Ok(None): nothing to change.
+pub fn patch_wt(text: &str) -> Result<Option<String>, String> {
+    let root = parse_jsonc(text)?;
+    let profiles = root.get("profiles").ok_or("no \"profiles\" in settings.json")?;
+    let Node::Obj(..) = profiles else {
+        return Err("old settings format (profiles is a list): add the font by hand".into());
+    };
+    let mut edits = vec![];
+    // a face string: append the font unless it is there
+    let mut face_edit = |n: &Node| {
+        if let Node::Str(f, span) = n {
+            if !face_has_font(f) {
+                edits.push((*span, quote(&with_font(f))));
+            }
+        }
+    };
+    for p in list_of(&root) {
+        if let Some(n) = p.get("font").and_then(|f| f.get("face")) {
+            face_edit(n);
+        }
+        if let Some(n) = p.get("fontFace") {
+            face_edit(n);
+        }
+    }
+    let defaults = profiles.get("defaults");
+    match defaults {
+        Some(d @ Node::Obj(..)) => match (d.get("font"), d.get("fontFace")) {
+            (Some(f @ Node::Obj(..)), _) => match f.get("face") {
+                Some(n) => face_edit(n),
+                None => {
+                    let a = f.span().0 + 1;
+                    edits.push(((a, a), format!(" \"face\": {},", quote(&with_font(WT_DEFAULT_FACE)))));
+                }
+            },
+            (_, Some(n)) => face_edit(n),
+            _ => {
+                let a = d.span().0 + 1;
+                edits.push(((a, a), format!(" \"font\": {{ \"face\": {} }},", quote(&with_font(WT_DEFAULT_FACE)))));
+            }
+        },
+        Some(_) => return Err("profiles.defaults is not an object".into()),
+        None => {
+            let a = profiles.span().0 + 1;
+            edits.push(((a, a), format!(" \"defaults\": {{ \"font\": {{ \"face\": {} }} }},", quote(&with_font(WT_DEFAULT_FACE)))));
+        }
+    }
+    if edits.is_empty() {
+        return Ok(None);
+    }
+    let out = apply(text, edits);
+    // never write something Windows Terminal would not read
+    parse_jsonc(&out).map_err(|e| format!("edit check failed: {e}"))?;
+    Ok(Some(out))
+}
+
+/// VS Code: terminal.integrated.fontFamily gets the font after the user's (when not set: after the
+/// editor's font family, or VS Code's own default "Consolas, 'Courier New', monospace").
+pub fn patch_vscode(text: &str) -> Result<Option<String>, String> {
+    let text_or = if text.trim().is_empty() { "{}" } else { text };
+    let root = parse_jsonc(text_or)?;
+    let Node::Obj(..) = root else { return Err("settings.json is not an object".into()) };
+    let edit = match root.get("terminal.integrated.fontFamily") {
+        Some(Node::Str(f, span)) if !face_has_font(f) => (*span, quote(&with_font(f))),
+        Some(_) => return Ok(None),
+        None => {
+            let base = root.get("editor.fontFamily").and_then(Node::str).unwrap_or("Consolas, 'Courier New', monospace");
+            let a = root.span().0 + 1;
+            let comma = if matches!(&root, Node::Obj(m, _) if m.is_empty()) { "" } else { "," };
+            ((a, a), format!("\n  \"terminal.integrated.fontFamily\": {}{comma}", quote(&with_font(base))))
+        }
+    };
+    let out = apply(text_or, vec![edit]);
+    parse_jsonc(&out).map_err(|e| format!("edit check failed: {e}"))?;
+    Ok(Some(out))
+}
+
+/// The terminal font VS Code uses (None: not set, or no settings file).
+pub fn vscode_face(text: &str) -> Option<String> {
+    parse_jsonc(text).ok()?.get("terminal.integrated.fontFamily").and_then(Node::str).map(String::from)
+}
+
+/// VS Code's user settings.json, when it exists.
+pub fn vscode_settings_path() -> Option<PathBuf> {
+    #[cfg(windows)]
+    let p = PathBuf::from(std::env::var("APPDATA").ok()?).join(r"Code\User\settings.json");
+    #[cfg(not(windows))]
+    let p = dirs::config_dir()?.join("Code/User/settings.json");
+    p.is_file().then_some(p)
+}
+
+/// Patches `path` with `f`: a timestamped backup next to it first. Ok(None): nothing to change.
+pub fn patch_file(path: &Path, f: fn(&str) -> Result<Option<String>, String>, stamp: &str) -> Result<Option<PathBuf>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let Some(new) = f(&text)? else { return Ok(None) };
+    let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let backup = path.with_file_name(format!("{name}.ytune-backup-{stamp}"));
+    std::fs::write(&backup, &text).map_err(|e| format!("{}: {e}", backup.display()))?;
+    std::fs::write(path, new).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(Some(backup))
+}
+
+/// "20261205-213000" (UTC), for backup names.
+pub fn stamp() -> String {
+    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let (days, rem) = (s / 86400, s % 86400);
+    // civil from days (Howard Hinnant)
+    let z = days as i64 + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}{m:02}{d:02}-{:02}{:02}{:02}", rem / 3600, rem % 3600 / 60, rem % 60)
+}
+
+// ---------------- decision ----------------
+
+/// What the startup found about the icon font in this terminal.
+#[derive(Clone, Debug, PartialEq)]
+pub enum FontState {
+    /// draw with it
+    Active,
+    /// a terminal that cannot show it: Unicode, no questions
+    Basic,
+    NotInstalled,
+    /// installed, but this terminal / profile does not use it
+    NotInProfile,
+    /// set up, but the terminal started before the font was installed: restart it once
+    NeedsRestart,
+    /// cannot tell: ask once whether the icon shows
+    Unsure,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Probe {
+    pub term: Option<Term>,
+    pub capable: bool,
+    pub installed: bool,
+    /// Windows Terminal: the current profile's face (None: settings not found / unreadable)
+    pub wt_face: Option<String>,
+    /// Windows Terminal started before the font was installed
+    pub wt_before_install: Option<bool>,
+    pub vscode_face: Option<String>,
+    pub windows: bool,
+}
+
+pub fn decide(p: &Probe) -> FontState {
+    if !p.capable {
+        return FontState::Basic;
+    }
+    if !p.installed {
+        return FontState::NotInstalled;
+    }
+    match p.term {
+        Some(Term::WindowsTerminal) => match &p.wt_face {
+            Some(f) if !face_has_font(f) => FontState::NotInProfile,
+            Some(_) if p.wt_before_install == Some(true) => FontState::NeedsRestart,
+            Some(_) => FontState::Active,
+            None => FontState::Unsure,
+        },
+        Some(Term::VsCode) => match &p.vscode_face {
+            Some(f) if face_has_font(f) => FontState::Active,
+            Some(_) => FontState::NotInProfile,
+            None => FontState::Unsure,
+        },
+        // fontconfig falls back to any installed font
+        _ if !p.windows => FontState::Active,
+        _ => FontState::Unsure,
+    }
+}
+
+/// The real machine: environment, font registration, terminal settings.
+pub fn probe() -> Probe {
+    let env = |k: &str| std::env::var(k).ok();
+    let windows = cfg!(windows);
+    let term = detect_terminal(&env, windows);
+    let mut p = Probe { term: Some(term), capable: capable(term, &env), installed: crate::icons_install::installed(), windows, ..Default::default() };
+    if !p.capable || !p.installed {
+        return p;
+    }
+    match term {
+        #[cfg(windows)]
+        Term::WindowsTerminal => {
+            let local = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default());
+            let frag = std::fs::read_to_string(crate::icons_install::fragment_path()).ok();
+            let frag_face = frag.as_deref().and_then(|t| parse_jsonc(t).ok()).and_then(|n| list_of(&n).first().and_then(|p| face_of(p)));
+            let guid = std::env::var("WT_PROFILE_ID").ok();
+            p.wt_face = wt_settings_paths(&local)
+                .first()
+                .and_then(|path| std::fs::read_to_string(path).ok())
+                .and_then(|t| wt_profile_face(&t, guid.as_deref(), frag_face.as_deref()).ok());
+            p.wt_before_install = crate::icons_install::wt_started_before_install();
+        }
+        Term::VsCode => p.vscode_face = vscode_settings_path().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| vscode_face(&t)),
+        _ => {}
+    }
+    p
+}
+
+/// OSC 52: puts `text` on the clipboard through the terminal.
+pub fn osc52(text: &str) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let b = text.as_bytes();
+    let mut out = String::new();
+    for ch in b.chunks(3) {
+        let n = (ch[0] as u32) << 16 | (*ch.get(1).unwrap_or(&0) as u32) << 8 | *ch.get(2).unwrap_or(&0) as u32;
+        for k in 0..4 {
+            if k <= ch.len() {
+                out.push(T[(n >> (18 - 6 * k) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    format!("\x1b]52;c;{out}\x07")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env_of(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+        move |k: &str| pairs.iter().find(|(a, _)| *a == k).map(|(_, v)| v.to_string())
+    }
+
+    #[test]
+    fn terminal_detection_matrix() {
+        let cases: &[(&[(&str, &str)], bool, Term, bool)] = &[
+            (&[("WT_SESSION", "x")], true, Term::WindowsTerminal, true),
+            (&[("WT_PROFILE_ID", "{g}")], true, Term::WindowsTerminal, true),
+            (&[("WT_SESSION", "x"), ("TERM_PROGRAM", "vscode")], true, Term::VsCode, true),
+            (&[], true, Term::Conhost, false),
+            (&[("TERM", "linux")], false, Term::LinuxConsole, false),
+            (&[("TERM", "dumb")], false, Term::Dumb, false),
+            (&[("KITTY_WINDOW_ID", "1"), ("TERM", "xterm-kitty")], false, Term::Kitty, true),
+            (&[("KONSOLE_VERSION", "230804")], false, Term::Konsole, true),
+            (&[("TERM_PROGRAM", "WezTerm")], false, Term::WezTerm, true),
+            (&[("VTE_VERSION", "7600"), ("TERM", "xterm-256color")], false, Term::Vte, true),
+            (&[("TERM", "xterm")], false, Term::Other, false),
+            (&[("TERM", "xterm"), ("COLORTERM", "truecolor")], false, Term::Other, true),
+        ];
+        for (pairs, win, want, cap) in cases {
+            let env = |k: &str| pairs.iter().find(|(a, _)| *a == k).map(|(_, v)| v.to_string());
+            let t = detect_terminal(&env, *win);
+            assert_eq!(t, *want, "{pairs:?}");
+            assert_eq!(capable(t, &env), *cap, "{pairs:?}");
+        }
+        let _ = env_of(&[]);
+    }
+
+    const WT: &str = r#"// This file was initially generated by Windows Terminal
+{
+    "$schema": "https://aka.ms/terminal-profiles-schema",
+    "defaultProfile": "{a}",
+    "profiles": {
+        "defaults": {
+            /* every profile */
+            "font": { "face": "Fira Code" },
+        },
+        "list": [
+            { "guid": "{a}", "name": "PowerShell" },
+            { "guid": "{b}", "name": "Ubuntu", "font": { "face": "JetBrains Mono", "size": 11 } }, // own font
+            { "guid": "{c}", "name": "Old", "fontFace": "Consolas" },
+        ]
+    }
+}
+"#;
+
+    #[test]
+    fn wt_face_per_profile_and_defaults() {
+        assert_eq!(wt_profile_face(WT, Some("{a}"), None).unwrap(), "Fira Code", "defaults");
+        assert_eq!(wt_profile_face(WT, Some("{B}"), None).unwrap(), "JetBrains Mono", "own face (guid case)");
+        assert_eq!(wt_profile_face(WT, Some("{c}"), None).unwrap(), "Consolas", "legacy fontFace");
+        let bare = r#"{ "profiles": { "list": [ { "guid": "{a}" } ] } }"#;
+        assert_eq!(wt_profile_face(bare, Some("{a}"), None).unwrap(), "Cascadia Mono", "WT default");
+        assert_eq!(wt_profile_face(bare, Some(PROFILE_GUID), Some("Cascadia Mono, YTune TUI Icons")).unwrap(), "Cascadia Mono, YTune TUI Icons", "the fragment");
+        assert!(wt_profile_face("{ nope", None, None).is_err());
+        assert!(wt_settings_paths(Path::new("Z:/does/not/exist")).is_empty(), "missing files");
+        assert!(face_has_font("Fira Code, YTune TUI Icons") && face_has_font("'YTune TUI Icons'") && !face_has_font("Fira Code"));
+    }
+
+    #[test]
+    fn wt_patch_keeps_comments_and_user_fonts_and_is_idempotent() {
+        let out = patch_wt(WT).unwrap().expect("changed");
+        assert!(out.contains("// This file was initially generated") && out.contains("/* every profile */") && out.contains("// own font"), "comments kept");
+        assert_eq!(wt_profile_face(&out, Some("{a}"), None).unwrap(), "Fira Code, YTune TUI Icons", "user font first");
+        assert_eq!(wt_profile_face(&out, Some("{b}"), None).unwrap(), "JetBrains Mono, YTune TUI Icons");
+        assert_eq!(wt_profile_face(&out, Some("{c}"), None).unwrap(), "Consolas, YTune TUI Icons");
+        assert!(out.contains("\"size\": 11"));
+        assert_eq!(patch_wt(&out).unwrap(), None, "idempotent");
+        // no defaults / no font in defaults: added with WT's default face
+        let bare = "{\n  \"profiles\": {\n    \"list\": []\n  }\n}\n";
+        let out = patch_wt(bare).unwrap().unwrap();
+        assert_eq!(wt_profile_face(&out, Some("{x}"), None).unwrap(), "Cascadia Mono, YTune TUI Icons");
+        let d = "{ \"profiles\": { \"defaults\": {}, \"list\": [] } }";
+        assert_eq!(wt_profile_face(&patch_wt(d).unwrap().unwrap(), None, None).unwrap(), "Cascadia Mono, YTune TUI Icons");
+        let d = "{ \"profiles\": { \"defaults\": { \"font\": { \"size\": 12 } }, \"list\": [] } }";
+        assert_eq!(wt_profile_face(&patch_wt(d).unwrap().unwrap(), None, None).unwrap(), "Cascadia Mono, YTune TUI Icons");
+        // the old list format: not touched
+        assert!(patch_wt("{ \"profiles\": [] }").is_err());
+    }
+
+    #[test]
+    fn patch_file_writes_a_backup() {
+        let dir = std::env::temp_dir().join(format!("ytune-fontsetup-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("settings.json");
+        std::fs::write(&p, WT).unwrap();
+        let b = patch_file(&p, patch_wt, "20260101-000000").unwrap().expect("backup");
+        assert_eq!(std::fs::read_to_string(&b).unwrap(), WT, "the backup is the old file");
+        assert!(face_has_font(&wt_profile_face(&std::fs::read_to_string(&p).unwrap(), Some("{a}"), None).unwrap()));
+        assert_eq!(patch_file(&p, patch_wt, "20260101-000001").unwrap(), None, "nothing to do the second time");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(stamp().len(), 15);
+    }
+
+    #[test]
+    fn vscode_patch() {
+        let s = "{\n  // mine\n  \"editor.fontFamily\": \"Fira Code\",\n}\n";
+        let out = patch_vscode(s).unwrap().unwrap();
+        assert_eq!(vscode_face(&out).unwrap(), "Fira Code, YTune TUI Icons");
+        assert!(out.contains("// mine"));
+        assert_eq!(patch_vscode(&out).unwrap(), None);
+        let out = patch_vscode("{ \"terminal.integrated.fontFamily\": \"Hack\" }").unwrap().unwrap();
+        assert_eq!(vscode_face(&out).unwrap(), "Hack, YTune TUI Icons");
+        assert_eq!(vscode_face(&patch_vscode("").unwrap().unwrap()).unwrap(), "Consolas, 'Courier New', monospace, YTune TUI Icons");
+    }
+
+    #[test]
+    fn decisions() {
+        let base = Probe { term: Some(Term::WindowsTerminal), capable: true, installed: true, windows: true, ..Default::default() };
+        assert_eq!(decide(&Probe { capable: false, ..base.clone() }), FontState::Basic);
+        assert_eq!(decide(&Probe { installed: false, ..base.clone() }), FontState::NotInstalled);
+        assert_eq!(decide(&Probe { wt_face: Some("Cascadia Mono".into()), ..base.clone() }), FontState::NotInProfile);
+        assert_eq!(decide(&Probe { wt_face: Some("Cascadia Mono, YTune TUI Icons".into()), wt_before_install: Some(true), ..base.clone() }), FontState::NeedsRestart);
+        assert_eq!(decide(&Probe { wt_face: Some("Cascadia Mono, YTune TUI Icons".into()), wt_before_install: Some(false), ..base.clone() }), FontState::Active);
+        assert_eq!(decide(&base), FontState::Unsure, "settings not found");
+        assert_eq!(decide(&Probe { term: Some(Term::Kitty), windows: false, ..base.clone() }), FontState::Active, "fontconfig");
+        assert_eq!(decide(&Probe { term: Some(Term::VsCode), vscode_face: Some("Hack".into()), ..base.clone() }), FontState::NotInProfile);
+        assert_eq!(decide(&Probe { term: Some(Term::Other), ..base }), FontState::Unsure);
+    }
+
+    #[test]
+    fn clipboard_escape() {
+        assert_eq!(osc52("ytune-tui --install-icons"), "\x1b]52;c;eXR1bmUtdHVpIC0taW5zdGFsbC1pY29ucw==\x07");
+    }
+}

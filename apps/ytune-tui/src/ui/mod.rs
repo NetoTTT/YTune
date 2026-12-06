@@ -13,6 +13,7 @@ pub mod gfx;
 pub mod glyphs;
 pub mod icons_gen;
 mod settings_view;
+mod setup_view;
 pub mod theme;
 mod views;
 
@@ -61,13 +62,14 @@ pub fn wrap_for_test(s: &str, w: usize) -> Vec<String> {
 }
 
 /// Icon tier from `icons` in tui.toml. "auto" = Lite when the icon font is installed and the terminal
-/// draws with it (icons_install::lite_active), else Unicode. Tests never probe the machine.
+/// draws with it (State::lite_auto, from fontsetup at startup), else Unicode.
 pub fn tier(st: &State) -> glyphs::Tier {
     match st.cfg.icons.as_str() {
         "lite" => glyphs::Tier::Lite,
         "ascii" => glyphs::Tier::Ascii,
         "unicode" => glyphs::Tier::Unicode,
-        _ if !cfg!(test) && crate::icons_install::lite_active() => glyphs::Tier::Lite,
+        _ if st.force_unicode => glyphs::Tier::Unicode,
+        _ if st.lite_auto => glyphs::Tier::Lite,
         _ => glyphs::Tier::Unicode,
     }
 }
@@ -164,6 +166,13 @@ pub fn draw(f: &mut Frame, st: &State) {
     }
     f.render_widget(Block::default().style(Style::default().bg(th.bg).fg(th.fg)), area);
 
+    if st.setup.is_some() {
+        setup_view::draw(f, area, st, &th);
+        if let Some(g) = &st.gfx {
+            g.end_frame(f.buffer_mut());
+        }
+        return;
+    }
     let [body, foot] = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(area);
     match st.view {
         View::Browse => browse(f, body, st, &th, st.layout_mode()),
