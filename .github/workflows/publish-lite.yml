@@ -21,7 +21,8 @@ permissions:
 
 env:
   CI: 1
-  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+  # only a tag run releases; any other ref (or dry_run) just uploads artifacts
+  DRY_RUN: ${{ github.ref_type != 'tag' || inputs.dry_run == true }}
 
 jobs:
   publish:
