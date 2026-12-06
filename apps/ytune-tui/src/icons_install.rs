@@ -180,6 +180,13 @@ pub fn uninstall() -> Result<String, String> {
 
 /// The font is installed for this user: Windows: the HKCU Fonts value and its file; elsewhere: the
 /// file or fontconfig knows it.
+/// Size and write time of the installed font file: a new install changes it (re-asks the visual check).
+pub fn font_stamp() -> String {
+    std::fs::metadata(font_path())
+        .map(|m| format!("{}-{}", m.len(), m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0)))
+        .unwrap_or_default()
+}
+
 #[cfg(windows)]
 pub fn installed() -> bool {
     let Ok(out) = std::process::Command::new("reg").args(["query", REG_KEY, "/v", REG_NAME]).output() else { return false };

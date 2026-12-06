@@ -178,7 +178,7 @@ impl State {
             Overlay::ConfirmLogout => {
                 self.overlay = Overlay::None;
                 if matches!(k.code, KeyCode::Char('y') | KeyCode::Enter) {
-                    return vec![Effect::Logout];
+                    return self.logout();
                 }
                 return vec![];
             }
@@ -402,24 +402,9 @@ impl State {
             }
             Action::VolUp => self.set_volume(self.now.volume as i32 + 5),
             Action::VolDown => self.set_volume(self.now.volume as i32 - 5),
-            Action::Mute => {
-                self.now.muted = !self.now.muted;
-                vec![Effect::Player(PCmd::Cmd(cmd_str(if self.now.muted { "mute" } else { "unMute" }, "")))]
-            }
-            Action::Shuffle => {
-                self.queue.toggle_shuffle();
-                self.toast(format!("{}: {}", ytune_core::i18n::tr("Aleatório"), if self.queue.shuffle { "on" } else { "off" }));
-                let mut fx = self.sync_next();
-                fx.push(self.save_cfg());
-                fx
-            }
-            Action::Repeat => {
-                self.queue.cycle_repeat();
-                self.toast(ytune_core::i18n::trf("Repetir: {}", &[&ytune_core::i18n::tr(["não", "todas", "uma"][self.queue.repeat as usize])]));
-                let mut fx = self.sync_next();
-                fx.push(self.save_cfg());
-                fx
-            }
+            Action::Mute => self.mute(),
+            Action::Shuffle => self.shuffle(),
+            Action::Repeat => self.repeat(None),
             Action::Like => {
                 let act = if self.now.rating == "like" { "removelike" } else { "like" };
                 self.rate(act)
@@ -435,39 +420,18 @@ impl State {
                     self.toast(ytune_core::i18n::tr("Selecione uma música"));
                     return vec![];
                 };
-                let title = x["title"].as_str().unwrap_or("").to_string();
-                if self.queue.items.is_empty() {
-                    return self.start_radio(x);
-                }
-                if a == Action::Enqueue {
-                    if self.queue.push(x) {
-                        self.toast(ytune_core::i18n::trf("Adicionada à fila: {}", &[&title]));
-                    }
-                } else {
-                    self.queue.insert_next(x);
-                    self.toast(ytune_core::i18n::trf("Toca em seguida: {}", &[&title]));
-                }
-                self.sync_next()
+                self.enqueue(x, a == Action::PlayNext)
             }
             Action::Remove => {
                 if self.focus == Focus::Queue {
-                    if self.queue.remove(self.qsel) {
-                        self.qsel = self.qsel.min(self.queue.items.len().saturating_sub(1));
-                        let mut fx = self.sync_next();
-                        fx.extend(self.maybe_more());
-                        return fx;
-                    }
-                    self.toast(ytune_core::i18n::tr("A música tocando fica na fila"));
+                    return self.queue_remove(self.qsel);
                 }
                 vec![]
             }
             Action::MoveDown | Action::MoveUp => {
                 if self.focus == Focus::Queue {
                     let to = if a == Action::MoveDown { self.qsel + 1 } else { self.qsel.wrapping_sub(1) };
-                    if self.queue.move_item(self.qsel, to) {
-                        self.qsel = to;
-                        return self.sync_next();
-                    }
+                    return self.queue_move(self.qsel, to);
                 }
                 vec![]
             }
@@ -478,7 +442,8 @@ impl State {
             }
             Action::Redraw => vec![Effect::Clear],
             Action::Quit => {
-                if self.now.playing {
+                // client mode: the service keeps playing after the terminal closes
+                if self.now.playing && !self.remote {
                     self.overlay = Overlay::ConfirmQuit;
                 } else {
                     self.quit = true;
@@ -655,10 +620,7 @@ impl State {
         match c {
             Command::Play(PlayTarget::Video(id)) => self.start_radio(bare_song(&id)),
             Command::Play(PlayTarget::Playlist(pl)) => self.play_list(json!({ "playlistId": pl, "title": pl })),
-            Command::Play(PlayTarget::Query(q)) => {
-                self.queue.gen += 1;
-                vec![Effect::Fetch(Req::PlayQuery { gen: self.queue.gen, q })]
-            }
+            Command::Play(PlayTarget::Query(q)) => self.play_query(q),
             Command::Search(f, q) => {
                 self.pages.clear();
                 self.screen = Screen::Search;
@@ -694,19 +656,9 @@ impl State {
                     vec![]
                 }
             }
-            Command::Shuffle => self.action(Action::Shuffle),
-            Command::Repeat(None) => self.action(Action::Repeat),
-            Command::Repeat(Some(r)) => {
-                self.queue.repeat = r;
-                let mut fx = self.sync_next();
-                fx.push(self.save_cfg());
-                fx
-            }
-            Command::QueueClear => {
-                self.queue.clear();
-                self.qsel = 0;
-                self.sync_next()
-            }
+            Command::Shuffle => self.shuffle(),
+            Command::Repeat(r) => self.repeat(r),
+            Command::QueueClear => self.queue_clear(),
             Command::Theme(t) => {
                 match t.as_str() {
                     "cover" | "fixed" => self.cfg.theme = t,
@@ -739,13 +691,7 @@ impl State {
                 self.focus = Focus::Main;
                 self.go_screen(Screen::Settings)
             }
-            Command::Login => {
-                if self.player != PlayerState::Ready {
-                    self.toast(ytune_core::i18n::tr("Entrar precisa do player"));
-                    return vec![];
-                }
-                vec![Effect::Player(PCmd::Login)]
-            }
+            Command::Login => self.login(),
             Command::Logout => {
                 if self.player != PlayerState::Ready {
                     self.toast(ytune_core::i18n::tr("Sair precisa do player"));
@@ -759,12 +705,7 @@ impl State {
                 self.cfg.covers = m;
                 vec![self.save_cfg()]
             }
-            Command::Reload => {
-                if self.now.want.is_empty() {
-                    return vec![Effect::Fetch(Req::Home)];
-                }
-                vec![Effect::Player(PCmd::Reload(self.now.want.clone()))]
-            }
+            Command::Reload => self.reload(),
             Command::Help => self.action(Action::Help),
             Command::Quit => self.action(Action::Quit),
         }

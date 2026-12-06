@@ -1,0 +1,64 @@
+// Starting the service detached from the terminal: this same executable with `service`, no console
+// window on Windows, its own session on unix; output goes to service.log in the data folder.
+use std::process::{Command, Stdio};
+
+pub fn log_path() -> std::path::PathBuf {
+    ytune_core::paths::data_dir().join("service.log")
+}
+
+pub fn spawn_detached() -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let _ = std::fs::create_dir_all(ytune_core::paths::data_dir());
+    // the log is appended to: start over once it gets big
+    if std::fs::metadata(log_path()).map(|m| m.len() > 4 << 20).unwrap_or(false) {
+        let _ = std::fs::remove_file(log_path());
+    }
+    let mut c = Command::new(exe);
+    c.arg("service").arg(format!("--log={}", log_path().display()));
+    c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    if let Ok(e) = std::env::var("YTUNE_IPC") {
+        c.env("YTUNE_IPC", e);
+    }
+    imp::spawn(c)
+}
+
+#[cfg(windows)]
+mod imp {
+    use std::os::windows::process::CommandExt;
+    const DETACHED_PROCESS: u32 = 0x0000_0008;
+    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+
+    pub fn spawn(mut c: std::process::Command) -> Result<(), String> {
+        // out of the terminal's job when allowed, so closing the terminal does not end it
+        let base = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW;
+        match c.creation_flags(base | CREATE_BREAKAWAY_FROM_JOB).spawn() {
+            Ok(_) => Ok(()),
+            Err(_) => c.creation_flags(base).spawn().map(|_| ()).map_err(|e| e.to_string()),
+        }
+    }
+}
+
+#[cfg(unix)]
+mod imp {
+    use std::os::unix::process::CommandExt;
+
+    pub fn spawn(mut c: std::process::Command) -> Result<(), String> {
+        // a new session: no controlling terminal, no SIGHUP when it closes
+        unsafe {
+            c.pre_exec(|| {
+                if libc::setsid() == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+        let mut child = c.spawn().map_err(|e| e.to_string())?;
+        // reaped in the background so it never lingers as a zombie of a long-lived parent
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
+        Ok(())
+    }
+}

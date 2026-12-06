@@ -4,6 +4,7 @@ pub mod actions;
 pub mod settings;
 pub mod playback;
 pub mod queue;
+pub mod remote;
 pub mod results;
 pub mod setup;
 
@@ -88,6 +89,8 @@ pub enum Msg {
     Cover(String, Result<Arc<Picture>, String>),
     /// update check: the newest version on the feed, when newer than this build
     Update(Result<Option<String>, String>),
+    /// client mode: an event from the background service (see service::proto)
+    Remote(Value),
 }
 
 /// Which list a ListMore page goes to (stale answers are dropped).
@@ -142,6 +145,8 @@ pub enum Effect {
     Clear,
     /// icon font setup screen: install, patch terminal settings, copy the command
     Setup(setup::SetupOp),
+    /// client mode: a command for the background service, `{cmd, args}`
+    Remote(Value),
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -401,10 +406,16 @@ pub struct State {
     pub login_open: bool,
     /// icons = "auto": the startup found the icon font active in this terminal
     pub lite_auto: bool,
+    /// what the icon visual check's answer is saved against (fontsetup::check_key)
+    pub icons_key: String,
     /// --unicode: Unicode icons for this run (not saved)
     pub force_unicode: bool,
     /// the icon font setup screen, shown instead of the app
     pub setup: Option<setup::Setup>,
+    /// runs inside the background service: no covers, lyrics or browsing
+    pub headless: bool,
+    /// client of the background service: playback state is mirrored, actions become commands
+    pub remote: bool,
 }
 
 pub fn cmd_str(op: &str, extra: &str) -> String {
@@ -474,8 +485,11 @@ impl State {
             seq: 0,
             login_open: false,
             lite_auto: false,
+            icons_key: String::new(),
             force_unicode: false,
             setup: None,
+            headless: false,
+            remote: false,
             cfg,
         };
         (st, errors)
@@ -483,7 +497,10 @@ impl State {
 
     /// First effects: home, and the player (its profile holds the Google session cookies).
     pub fn init(&mut self) -> Vec<Effect> {
-        let mut fx = vec![Effect::Fetch(Req::Home)];
+        let mut fx = if self.headless { vec![] } else { vec![Effect::Fetch(Req::Home)] };
+        if self.remote {
+            return fx;
+        }
         if self.player == PlayerState::Off {
             self.player = PlayerState::Starting;
             fx.push(Effect::StartPlayer);
@@ -726,6 +743,7 @@ impl State {
             }
             Msg::Tick => self.on_tick(),
             Msg::Player(v) => self.on_player(v),
+            Msg::Remote(v) => self.on_remote(v),
             Msg::Loaded(req, r) => self.on_loaded(req, r),
             Msg::Cover(url, r) => self.on_cover(url, r),
             Msg::Update(r) => {
@@ -931,7 +949,7 @@ impl State {
     }
 
     pub fn presence_fx(&mut self, rgba: Option<&[u8]>) -> Vec<Effect> {
-        if !self.cfg.discord_presence {
+        if !self.cfg.discord_presence || self.remote {
             return vec![];
         }
         let Some(x) = self.queue.current() else { return vec![] };

@@ -15,7 +15,7 @@ pub enum Stage {
     AskWt,
     /// add it to VS Code's terminal too? (default no)
     AskVsCode,
-    /// installed: restart the terminal once; Enter goes on in Unicode
+    /// the font does not show yet: close the terminal and open it again; any key exits
     Done,
     /// cannot tell whether the font shows: ask once
     Check,
@@ -30,6 +30,11 @@ pub enum SetupOp {
     Copy(String),
 }
 
+/// The "yes" keycap in the UI language (S, Y, J, O); "no" is N everywhere.
+pub fn yes_key() -> String {
+    tr("S")
+}
+
 pub const INSTALL_CMD: &str = "ytune-tui --install-icons";
 
 #[derive(Debug)]
@@ -42,6 +47,8 @@ pub struct Setup {
     /// Windows Terminal settings / VS Code settings exist (their questions are asked)
     pub wt: bool,
     pub vscode: bool,
+    /// the font was just installed here: a "no" at the check means restart the terminal
+    pub installed_now: bool,
 }
 
 impl Setup {
@@ -49,11 +56,10 @@ impl Setup {
     pub fn for_state(state: FontState, wt: bool, vscode: bool) -> Option<Setup> {
         let stage = match state {
             FontState::NotInstalled | FontState::NotInProfile => Stage::Intro,
-            FontState::NeedsRestart => Stage::Done,
             FontState::Unsure => Stage::Check,
             FontState::Active | FontState::Basic => return None,
         };
-        Some(Setup { stage, state, notes: vec![], busy: false, wt, vscode })
+        Some(Setup { stage, state, notes: vec![], busy: false, wt, vscode, installed_now: false })
     }
 
     fn after_install(&self) -> Stage {
@@ -62,7 +68,7 @@ impl Setup {
         } else if self.vscode {
             Stage::AskVsCode
         } else {
-            Stage::Done
+            Stage::Check
         }
     }
 }
@@ -79,7 +85,8 @@ impl State {
             KeyCode::Esc => '\x1b',
             _ => return vec![],
         };
-        let yes = matches!(c, 's' | 'y' | 'j' | 'o');
+        let shown = yes_key().chars().next().map(|k| k.to_ascii_lowercase());
+        let yes = matches!(c, 's' | 'y' | 'j' | 'o') || Some(c) == shown;
         match s.stage {
             Stage::Intro => match c {
                 'i' => {
@@ -106,7 +113,7 @@ impl State {
                     s.busy = true;
                     vec![Effect::Setup(SetupOp::PatchWt)]
                 } else if c == 'n' || c == '\x1b' {
-                    s.stage = if s.vscode { Stage::AskVsCode } else { Stage::Done };
+                    s.stage = if s.vscode { Stage::AskVsCode } else { Stage::Check };
                     vec![]
                 } else {
                     vec![]
@@ -117,27 +124,30 @@ impl State {
                     s.busy = true;
                     vec![Effect::Setup(SetupOp::PatchVsCode)]
                 } else if matches!(c, 'n' | '\n' | '\x1b') {
-                    s.stage = Stage::Done;
+                    s.stage = Stage::Check;
                     vec![]
                 } else {
                     vec![]
                 }
             }
-            // this run goes on in Unicode; the next start finds the font
+            // the terminal has to start again to load the font: leave (the service keeps playing)
             Stage::Done => {
                 if matches!(c, '\n' | '\x1b' | 'q') {
-                    self.setup = None;
+                    self.quit = true;
                 }
                 vec![]
             }
             Stage::Check => {
                 if yes || c == '\n' {
-                    self.cfg.icons_check = "yes".into();
+                    self.cfg.icons_check = format!("yes:{}", self.icons_key);
                     self.lite_auto = true;
                     self.setup = None;
                     vec![Effect::SaveConfig]
+                } else if c == 'n' && s.installed_now {
+                    s.stage = Stage::Done;
+                    vec![]
                 } else if c == 'n' {
-                    self.cfg.icons_check = "no".into();
+                    self.cfg.icons_check = format!("no:{}", self.icons_key);
                     s.stage = Stage::Intro;
                     s.state = FontState::NotInProfile;
                     vec![Effect::SaveConfig]
@@ -157,9 +167,12 @@ impl State {
             s.notes.extend(m.lines().map(String::from));
         }
         match p["op"].as_str().unwrap_or("") {
-            "install" if ok => s.stage = s.after_install(),
-            "wt" => s.stage = if s.vscode { Stage::AskVsCode } else { Stage::Done },
-            "vscode" => s.stage = Stage::Done,
+            "install" if ok => {
+                s.installed_now = true;
+                s.stage = s.after_install();
+            }
+            "wt" => s.stage = if s.vscode { Stage::AskVsCode } else { Stage::Check },
+            "vscode" => s.stage = Stage::Check,
             _ => {}
         }
     }

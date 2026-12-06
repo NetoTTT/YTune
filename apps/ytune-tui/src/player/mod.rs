@@ -8,6 +8,7 @@ use serde_json::Value;
 use std::cell::RefCell;
 use std::sync::Arc;
 
+pub mod fake;
 #[cfg(windows)]
 mod win;
 
@@ -61,6 +62,10 @@ pub struct PlayerHandle {
 }
 
 impl PlayerHandle {
+    pub fn new(send: Box<dyn Fn(PCmd) -> bool + Send>) -> PlayerHandle {
+        PlayerHandle { send, cookie_waiters: RefCell::new(vec![]) }
+    }
+
     pub fn send(&self, c: PCmd) -> bool {
         (self.send)(c)
     }
@@ -83,13 +88,25 @@ impl Drop for PlayerHandle {
 /// Starts the player thread with the web view on the shared profile (`dir`).
 #[cfg(windows)]
 pub fn start(dir: std::path::PathBuf, gpu_off: bool, emit: Emit) -> Result<PlayerHandle, String> {
+    if fake_requested() {
+        return Ok(fake::start(emit, None));
+    }
     let proxy = win::spawn(dir, gpu_off, emit)?;
-    Ok(PlayerHandle { send: Box::new(move |c| proxy.send_event(c).is_ok()), cookie_waiters: RefCell::new(vec![]) })
+    Ok(PlayerHandle::new(Box::new(move |c| proxy.send_event(c).is_ok())))
 }
 
 #[cfg(not(windows))]
-pub fn start(_dir: std::path::PathBuf, _gpu_off: bool, _emit: Emit) -> Result<PlayerHandle, String> {
+pub fn start(_dir: std::path::PathBuf, _gpu_off: bool, emit: Emit) -> Result<PlayerHandle, String> {
+    // WebKitGTK backend goes here
+    if fake_requested() {
+        return Ok(fake::start(emit, None));
+    }
     Err("the web player is not available on this platform yet (browse-only)".into())
+}
+
+/// YTUNE_FAKE_PLAYER=1: the fake player instead of the web view (tests, service debugging).
+pub fn fake_requested() -> bool {
+    std::env::var("YTUNE_FAKE_PLAYER").map(|v| v == "1").unwrap_or(false)
 }
 
 /// Bridge command for `window.__ytl.cmd`.

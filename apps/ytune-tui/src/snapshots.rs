@@ -2566,12 +2566,26 @@ fn icon_font_setup_screen_keys() {
     st.update(Msg::Player(json!({ "ev": "tui-setup", "p": { "op": "wt", "ok": true, "msg": "settings.json: font added" } })));
     assert_eq!(st.setup.as_ref().unwrap().stage, Stage::AskVsCode);
     assert!(st.update(key(KeyCode::Enter)).is_empty(), "VS Code: no by default");
+    // right after the install: the visual check
+    assert_eq!(st.setup.as_ref().unwrap().stage, Stage::Check);
+    assert!(render(&st, 100, 30).contains("Você vê um ▶ arredondado aqui?"));
+    // no: restart the terminal, and the app exits
+    st.update(k('n'));
     assert_eq!(st.setup.as_ref().unwrap().stage, Stage::Done);
     let out = render(&st, 100, 30);
     assert!(out.contains("Feche o terminal e abra de novo") && out.contains("font added"), "{out}");
     st.update(key(KeyCode::Enter));
-    assert!(st.setup.is_none());
-    assert_eq!(crate::ui::tier(&st), crate::ui::glyphs::Tier::Unicode, "this run: Unicode");
+    assert!(st.quit);
+    // yes after the install: the font right away, remembered with the probe key
+    let mut st = state();
+    st.icons_key = "k1".into();
+    st.setup = Setup::for_state(FontState::NotInstalled, false, false);
+    st.update(k('i'));
+    st.update(Msg::Player(json!({ "ev": "tui-setup", "p": { "op": "install", "ok": true, "msg": "" } })));
+    assert_eq!(st.setup.as_ref().unwrap().stage, Stage::Check);
+    let fx = st.update(k('s'));
+    assert!(st.setup.is_none() && st.lite_auto && !st.quit && st.cfg.icons_check == "yes:k1" && fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
+    assert_eq!(crate::ui::tier(&st), crate::ui::glyphs::Tier::Lite);
     // U: Unicode, remembered
     let mut st = state();
     st.setup = Setup::for_state(FontState::NotInProfile, false, false);
@@ -2587,7 +2601,7 @@ fn icon_font_setup_screen_keys() {
     st.setup = Setup::for_state(FontState::Unsure, false, false);
     assert!(sized(&mut st, 100, 30).contains("Você vê um ▶ arredondado aqui?"));
     st.update(k('s'));
-    assert!(st.setup.is_none() && st.lite_auto && st.cfg.icons_check == "yes");
+    assert!(st.setup.is_none() && st.lite_auto && st.cfg.icons_check == "yes:");
     assert_eq!(crate::ui::tier(&st), crate::ui::glyphs::Tier::Lite);
     st.force_unicode = true;
     assert_eq!(crate::ui::tier(&st), crate::ui::glyphs::Tier::Unicode, "--unicode");
@@ -2595,10 +2609,11 @@ fn icon_font_setup_screen_keys() {
     st.setup = Setup::for_state(FontState::Unsure, false, false);
     st.update(k('n'));
     assert_eq!(st.setup.as_ref().unwrap().stage, Stage::Intro);
-    assert_eq!(st.cfg.icons_check, "no");
+    assert_eq!(st.cfg.icons_check, "no:");
+    assert!(!st.quit, "not after an install here: back to the choices");
     // nothing to set up
     assert!(Setup::for_state(FontState::Active, true, true).is_none() && Setup::for_state(FontState::Basic, true, true).is_none());
-    assert_eq!(Setup::for_state(FontState::NeedsRestart, true, false).unwrap().stage, Stage::Done);
+    assert_eq!(Setup::for_state(FontState::Unsure, true, false).unwrap().stage, Stage::Check);
 }
 
 #[test]
@@ -2640,4 +2655,26 @@ fn now_playing_upgrades_a_card_thumb_to_the_big_cover() {
     st.update(Msg::Cover("https://t/q0".into(), Ok(small(300))));
     assert!(matches!(st.covers.get("https://t/q0"), Some(CoverSlot::Ready(p)) if p.side == 1200));
     assert_eq!(frame(&st), 0);
+}
+
+#[test]
+fn setup_yes_key_follows_the_language() {
+    use crate::app::setup::{yes_key, Setup, Stage};
+    use crate::fontsetup::FontState;
+    ytune_core::i18n::load(&crate::ui::CATALOGS);
+    for (lang, y) in [("pt", "S"), ("en", "Y"), ("es", "S"), ("de", "J"), ("fr", "O"), ("it", "S")] {
+        ytune_core::i18n::set_thread(Some(lang));
+        assert_eq!(yes_key(), y, "{lang}");
+        let mut st = state();
+        st.setup = Setup::for_state(FontState::Unsure, false, false);
+        let out = sized(&mut st, 100, 30);
+        assert!(out.contains(&format!("[{y}/n]")) && out.contains(&format!("[{y}]")), "{lang}: {out}");
+        st.update(key(KeyCode::Char(y.to_ascii_lowercase().chars().next().unwrap())));
+        assert!(st.setup.is_none() && st.lite_auto, "{lang}: the shown key answers yes");
+        let mut st = state();
+        st.setup = Setup::for_state(FontState::Unsure, false, false);
+        st.update(key(KeyCode::Char('n')));
+        assert_eq!(st.setup.as_ref().unwrap().stage, Stage::Intro, "{lang}: n is no");
+    }
+    ytune_core::i18n::set_thread(None);
 }

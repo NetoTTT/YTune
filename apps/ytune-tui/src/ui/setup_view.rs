@@ -50,29 +50,30 @@ pub fn draw(f: &mut Frame, area: Rect, st: &State, th: &Theme) {
             para(&mut lines, tr("Adicionar a fonte ao Windows Terminal (padrão e perfis com fonte própria)?"), text);
             para(&mut lines, tr("Sua fonte continua primeiro; um backup do settings.json fica ao lado dele."), dim);
             lines.push(Line::from(""));
-            choice(&mut lines, "S", tr("sim"));
+            choice(&mut lines, &crate::app::setup::yes_key(), tr("sim"));
             choice(&mut lines, "N", tr("não"));
         }
         Stage::AskVsCode => {
             para(&mut lines, tr("Adicionar também ao terminal do VS Code?"), text);
             para(&mut lines, tr("Sua fonte continua primeiro; um backup do settings.json fica ao lado dele."), dim);
             lines.push(Line::from(""));
-            choice(&mut lines, "S", tr("sim"));
+            choice(&mut lines, &crate::app::setup::yes_key(), tr("sim"));
             choice(&mut lines, "N", tr("não"));
         }
         Stage::Done => {
             para(&mut lines, tr("Pronto. Feche o terminal e abra de novo — só desta vez."), text);
             para(&mut lines, tr("No Windows Terminal, feche todas as janelas dele."), dim);
             lines.push(Line::from(""));
-            choice(&mut lines, "Enter", tr("continuar no modo Unicode por enquanto"));
+            choice(&mut lines, "Enter", tr("sair"));
         }
         Stage::Check => {
             // the font's own play icon: rounded when the font is active
             let mut sp = vec![Span::styled(format!("{}  ", tr("Você vê um ▶ arredondado aqui?")), text)];
             sp.push(Span::styled(format!("{} ", super::glyphs::PLAY.lite), Style::default().fg(th.accent)));
+            sp.push(Span::styled(format!(" [{}/n]", crate::app::setup::yes_key()), text));
             lines.push(Line::from(sp));
             lines.push(Line::from(""));
-            choice(&mut lines, "S", tr("sim"));
+            choice(&mut lines, &crate::app::setup::yes_key(), tr("sim"));
             choice(&mut lines, "N", tr("não"));
         }
     }

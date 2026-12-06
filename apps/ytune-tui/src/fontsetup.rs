@@ -468,8 +468,6 @@ pub enum FontState {
     NotInstalled,
     /// installed, but this terminal / profile does not use it
     NotInProfile,
-    /// set up, but the terminal started before the font was installed: restart it once
-    NeedsRestart,
     /// cannot tell: ask once whether the icon shows
     Unsure,
 }
@@ -485,6 +483,8 @@ pub struct Probe {
     pub wt_before_install: Option<bool>,
     pub vscode_face: Option<String>,
     pub windows: bool,
+    /// installed font file's size / time (see icons_install::font_stamp)
+    pub font_stamp: String,
 }
 
 pub fn decide(p: &Probe) -> FontState {
@@ -495,20 +495,60 @@ pub fn decide(p: &Probe) -> FontState {
         return FontState::NotInstalled;
     }
     match p.term {
+        // the face lists it: active, even in a terminal started before the install (it picks up
+        // the font change broadcast). Not listed: the font may still show through a fallback, so ask.
         Some(Term::WindowsTerminal) => match &p.wt_face {
-            Some(f) if !face_has_font(f) => FontState::NotInProfile,
-            Some(_) if p.wt_before_install == Some(true) => FontState::NeedsRestart,
-            Some(_) => FontState::Active,
-            None => FontState::Unsure,
+            Some(f) if face_has_font(f) => FontState::Active,
+            _ => FontState::Unsure,
         },
         Some(Term::VsCode) => match &p.vscode_face {
             Some(f) if face_has_font(f) => FontState::Active,
-            Some(_) => FontState::NotInProfile,
-            None => FontState::Unsure,
+            _ => FontState::Unsure,
         },
         // fontconfig falls back to any installed font
         _ if !p.windows => FontState::Active,
         _ => FontState::Unsure,
+    }
+}
+
+/// Why `decide` chose what it did (for the startup log).
+pub fn reason(p: &Probe) -> &'static str {
+    match (p.capable, p.installed, p.term) {
+        (false, ..) => "terminal-cannot-draw-it",
+        (_, false, _) => "font-not-installed",
+        (_, _, Some(Term::WindowsTerminal)) => match &p.wt_face {
+            Some(f) if face_has_font(f) => "profile-face-has-font",
+            Some(_) => "profile-face-lacks-font",
+            None => "wt-settings-unreadable",
+        },
+        (_, _, Some(Term::VsCode)) => match &p.vscode_face {
+            Some(f) if face_has_font(f) => "vscode-face-has-font",
+            Some(_) => "vscode-face-lacks-font",
+            None => "vscode-settings-unreadable",
+        },
+        _ if !p.windows => "fontconfig-fallback",
+        _ => "unknown-terminal",
+    }
+}
+
+/// What the visual check's answer depends on: re-asked when the font file or the profile changes.
+pub fn check_key(p: &Probe) -> String {
+    format!("{:?}|{}|{}|{}", p.term, p.wt_face.as_deref().or(p.vscode_face.as_deref()).unwrap_or(""), std::env::var("WT_PROFILE_ID").unwrap_or_default(), p.font_stamp)
+}
+
+/// `decide` plus the remembered visual check (`icons_check` = "yes:<key>" / "no:<key>"):
+/// (state, reason for the log).
+pub fn resolve(p: &Probe, icons_check: &str, key: &str) -> (FontState, String) {
+    let state = decide(p);
+    let why = reason(p).to_string();
+    if state != FontState::Unsure {
+        return (state, why);
+    }
+    match icons_check.split_once(':') {
+        Some(("yes", k)) if k == key => (FontState::Active, format!("{why}; check said yes")),
+        Some(("no", k)) if k == key => (FontState::NotInProfile, format!("{why}; check said no")),
+        _ if !icons_check.is_empty() => (FontState::Unsure, format!("{why}; font or profile changed, ask again")),
+        _ => (FontState::Unsure, format!("{why}; ask")),
     }
 }
 
@@ -518,6 +558,9 @@ pub fn probe() -> Probe {
     let windows = cfg!(windows);
     let term = detect_terminal(&env, windows);
     let mut p = Probe { term: Some(term), capable: capable(term, &env), installed: crate::icons_install::installed(), windows, ..Default::default() };
+    if p.installed {
+        p.font_stamp = crate::icons_install::font_stamp();
+    }
     if !p.capable || !p.installed {
         return p;
     }
@@ -674,13 +717,32 @@ mod tests {
         let base = Probe { term: Some(Term::WindowsTerminal), capable: true, installed: true, windows: true, ..Default::default() };
         assert_eq!(decide(&Probe { capable: false, ..base.clone() }), FontState::Basic);
         assert_eq!(decide(&Probe { installed: false, ..base.clone() }), FontState::NotInstalled);
-        assert_eq!(decide(&Probe { wt_face: Some("Cascadia Mono".into()), ..base.clone() }), FontState::NotInProfile);
-        assert_eq!(decide(&Probe { wt_face: Some("Cascadia Mono, YTune TUI Icons".into()), wt_before_install: Some(true), ..base.clone() }), FontState::NeedsRestart);
+        assert_eq!(decide(&Probe { wt_face: Some("Cascadia Mono".into()), ..base.clone() }), FontState::Unsure, "not in the face: ask, it may still show");
+        assert_eq!(decide(&Probe { wt_face: Some("Cascadia Mono, YTune TUI Icons".into()), wt_before_install: Some(true), ..base.clone() }), FontState::Active, "started before the install: still active");
         assert_eq!(decide(&Probe { wt_face: Some("Cascadia Mono, YTune TUI Icons".into()), wt_before_install: Some(false), ..base.clone() }), FontState::Active);
         assert_eq!(decide(&base), FontState::Unsure, "settings not found");
         assert_eq!(decide(&Probe { term: Some(Term::Kitty), windows: false, ..base.clone() }), FontState::Active, "fontconfig");
-        assert_eq!(decide(&Probe { term: Some(Term::VsCode), vscode_face: Some("Hack".into()), ..base.clone() }), FontState::NotInProfile);
-        assert_eq!(decide(&Probe { term: Some(Term::Other), ..base }), FontState::Unsure);
+        assert_eq!(decide(&Probe { term: Some(Term::VsCode), vscode_face: Some("Hack".into()), ..base.clone() }), FontState::Unsure);
+        assert_eq!(decide(&Probe { term: Some(Term::Other), ..base.clone() }), FontState::Unsure);
+    }
+
+    #[test]
+    fn remembered_check() {
+        let p = Probe { term: Some(Term::WindowsTerminal), capable: true, installed: true, windows: true, wt_face: Some("Cascadia Mono".into()), font_stamp: "100-1".into(), ..Default::default() };
+        let key = check_key(&p);
+        assert_eq!(resolve(&p, "", &key).0, FontState::Unsure);
+        assert_eq!(resolve(&p, &format!("yes:{key}"), &key).0, FontState::Active);
+        assert_eq!(resolve(&p, &format!("no:{key}"), &key).0, FontState::NotInProfile);
+        // a reinstalled font or another profile face: ask again
+        let p2 = Probe { font_stamp: "200-2".into(), ..p.clone() };
+        let (st, why) = resolve(&p2, &format!("yes:{key}"), &check_key(&p2));
+        assert_eq!(st, FontState::Unsure);
+        assert!(why.contains("ask again"));
+        assert_ne!(check_key(&Probe { wt_face: Some("Hack".into()), ..p.clone() }), key);
+        // a face with the font never asks
+        let p3 = Probe { wt_face: Some("Cascadia Mono, YTune TUI Icons".into()), ..p };
+        assert_eq!(resolve(&p3, &format!("no:{key}"), &check_key(&p3)), (FontState::Active, "profile-face-has-font".to_string()));
+        assert_eq!(resolve(&Probe { installed: false, ..p3 }, "", "").1, "font-not-installed");
     }
 
     #[test]

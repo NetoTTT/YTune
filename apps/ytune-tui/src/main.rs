@@ -9,6 +9,7 @@ mod icons_install;
 mod input;
 mod model;
 mod player;
+mod service;
 mod ui;
 
 use app::{Msg, State};
@@ -19,6 +20,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 const USAGE: &str = "ytune-tui [--log=path] [--smoke] [--play-test VIDEO_ID [seconds]] [--help]
+  --standalone       terminal UI with its own player, without the background service
   --install-icons    install the icon font (and a Windows Terminal \"YTune\" shortcut profile)
     --wt-all-profiles  also add the font to every Windows Terminal profile (backup kept)
   --uninstall-icons  remove them
@@ -35,7 +37,9 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     ytune_core::log::init(&ytune_core::log::arg("log", ""));
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("{USAGE}");
+        println!("{}
+
+{USAGE}", service::cli::USAGE);
         return;
     }
     let (cfg, cfg_err) = config::load();
@@ -88,8 +92,30 @@ fn main() {
         let secs = args.get(i + 2).and_then(|s| s.parse().ok()).unwrap_or(20);
         std::process::exit(play_test(&id, secs));
     }
+    match service::cli::parse(&args) {
+        Err(e) => {
+            eprintln!("ytune: {e}
+{}", service::cli::USAGE);
+            std::process::exit(2);
+        }
+        Ok(Some(service::cli::Cli::Service)) => std::process::exit(run_service(cfg)),
+        Ok(Some(c)) => {
+            let json = matches!(c, service::cli::Cli::Status { json: true } | service::cli::Cli::Queue { json: true });
+            let (code, out) = service::cli::run(c, &service::ipc::endpoint(), &service::daemon::spawn_detached);
+            if !out.is_empty() {
+                if code == 0 || json {
+                    println!("{out}");
+                } else {
+                    eprintln!("ytune: {out}");
+                }
+            }
+            std::process::exit(code);
+        }
+        Ok(None) => {}
+    }
     let unicode = args.iter().any(|a| a == "--unicode");
-    if let Err(e) = run(cfg, cfg_err, unicode) {
+    let standalone = args.iter().any(|a| a == "--standalone");
+    if let Err(e) = run(cfg, cfg_err, unicode, standalone) {
         eprintln!("ytune-tui: {e}");
         std::process::exit(1);
     }
@@ -100,15 +126,10 @@ fn main() {
 fn icon_font_setup(st: &mut State) {
     use fontsetup::FontState;
     let p = fontsetup::probe();
-    let mut state = fontsetup::decide(&p);
-    if state == FontState::Unsure {
-        state = match st.cfg.icons_check.as_str() {
-            "yes" => FontState::Active,
-            "no" => FontState::NotInProfile,
-            _ => state,
-        };
-    }
-    ytune_core::log::log("icons", json!({ "term": format!("{:?}", p.term), "capable": p.capable, "installed": p.installed, "face": p.wt_face, "before_install": p.wt_before_install, "state": format!("{state:?}") }));
+    let key = fontsetup::check_key(&p);
+    let (state, why) = fontsetup::resolve(&p, &st.cfg.icons_check, &key);
+    st.icons_key = key;
+    ytune_core::log::log("icons", json!({ "term": format!("{:?}", p.term), "capable": p.capable, "installed": p.installed, "face": p.wt_face, "before_install": p.wt_before_install, "state": format!("{state:?}"), "reason": why }));
     st.lite_auto = state == FontState::Active;
     #[cfg(windows)]
     let wt = p.term == Some(fontsetup::Term::WindowsTerminal) && !fontsetup::wt_settings_paths(std::path::Path::new(&std::env::var("LOCALAPPDATA").unwrap_or_default())).is_empty();
@@ -244,24 +265,47 @@ fn play_test(id: &str, secs: u64) -> i32 {
     if playing_seen { 0 } else { 1 }
 }
 
-fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool) -> Result<(), String> {
+/// The background service (`ytune service`, normally started detached by `ytune on`).
+fn run_service(cfg: config::Config) -> i32 {
+    match service::server::run(service::server::Opts::new(service::ipc::endpoint(), cfg)) {
+        Ok(()) => 0,
+        // `on` raced another start: that one serves
+        Err(service::server::StartError::AlreadyRunning) => 0,
+        Err(service::server::StartError::Other(e)) => {
+            ytune_core::log::log("error", json!({ "where": "service", "e": e }));
+            1
+        }
+    }
+}
+
+fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: bool) -> Result<(), String> {
     let (tx, rx) = mpsc::channel::<Msg>();
     let (mut st, key_errors) = State::new(cfg, None);
     st.force_unicode = unicode;
+    // client mode: the service plays; this process browses and mirrors it
+    let link = if standalone {
+        None
+    } else {
+        let ep = service::ipc::endpoint();
+        service::cli::ensure_running(&ep, &service::daemon::spawn_detached)?;
+        service::client::subscribe(&ep, tx.clone())?;
+        st.remote = true;
+        Some(service::client::Link::start(ep, tx.clone()))
+    };
     if st.cfg.icons == "auto" && !unicode {
         icon_font_setup(&mut st);
     }
     if let Some(e) = cfg_err.or_else(|| key_errors.first().cloned()) {
         st.toast(e);
-    } else if player::gui_running() {
+    } else if standalone && player::gui_running() {
         // both can play on the shared profile; only warn
         st.toast("The YTune desktop app is open too: pause it there to avoid two songs at once".to_string());
     }
     // like the desktop app: the worker always runs; the setting turns it on / off (and it keeps
     // reconnecting every 15 s while on, so Discord may start later)
-    let discord = Some(ytune_core::discord::Discord::start(st.cfg.discord_presence, ytune_core::discord::Bar::from_str(&st.cfg.discord_bar)));
-    let agent = effects::agent();
-    let mut runner = effects::Runner { api: ytune_core::innertube::Api::new(agent.clone()), agent, tx: tx.clone(), player: None, discord };
+    let discord = standalone.then(|| ytune_core::discord::Discord::start(st.cfg.discord_presence, ytune_core::discord::Bar::from_str(&st.cfg.discord_bar)));
+    let mut runner = effects::Runner::new(tx.clone(), discord);
+    runner.remote = link;
 
     let mut terminal = ratatui::init();
     let _ = execute!(std::io::stdout(), EnableMouseCapture, EnableBracketedPaste);

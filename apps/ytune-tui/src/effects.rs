@@ -12,6 +12,27 @@ pub struct Runner {
     pub tx: Sender<Msg>,
     pub player: Option<PlayerHandle>,
     pub discord: Option<ytune_core::discord::Discord>,
+    /// inside the service: no covers, browsing or setup; config writes only playback settings
+    pub headless: bool,
+    /// InnerTube requests fail at once (tests)
+    pub offline: bool,
+    pub persist: bool,
+    pub fake_player: bool,
+    pub journal: Option<crate::player::fake::Journal>,
+    /// client mode: commands go to the service through this link
+    pub remote: Option<crate::service::client::Link>,
+}
+
+impl Runner {
+    pub fn new(tx: Sender<Msg>, discord: Option<ytune_core::discord::Discord>) -> Runner {
+        let agent = agent();
+        Runner { api: Api::new(agent.clone()), agent, tx, player: None, discord, headless: false, offline: false, persist: true, fake_player: false, journal: None, remote: None }
+    }
+}
+
+/// Requests the service never makes (browsing belongs to the client).
+fn browse_only(req: &Req) -> bool {
+    matches!(req, Req::Home | Req::Search { .. } | Req::Suggest { .. } | Req::Page { .. } | Req::Library { .. } | Req::ListMore { .. } | Req::Lyrics { .. } | Req::NavPlaylists)
 }
 
 pub fn agent() -> ureq::Agent {
@@ -77,6 +98,16 @@ impl Runner {
         let mut clear = false;
         for e in fx {
             match e {
+                Effect::Fetch(req) if self.headless && browse_only(&req) => {}
+                Effect::Fetch(req) if self.offline => {
+                    let _ = self.tx.send(Msg::Loaded(req, Err("offline".into())));
+                }
+                Effect::Cover(_) | Effect::CoverHi(_) | Effect::Thumb(_) | Effect::CheckUpdate | Effect::Setup(_) if self.headless => {}
+                Effect::Remote(v) => {
+                    if let Some(l) = &self.remote {
+                        l.send(v);
+                    }
+                }
                 Effect::Fetch(req) => {
                     let (api, tx) = (self.api.clone(), self.tx.clone());
                     std::thread::spawn(move || {
@@ -95,7 +126,8 @@ impl Runner {
                     let emit: player::Emit = Arc::new(move |v| {
                         let _ = tx.send(Msg::Player(v));
                     });
-                    match player::start(ytune_core::paths::webview_dir(), player::gpu_off_setting(), emit) {
+                    let started = if self.fake_player { Ok(player::fake::start(emit, self.journal.clone())) } else { player::start(ytune_core::paths::webview_dir(), player::gpu_off_setting(), emit) };
+                    match started {
                         Ok(h) => self.player = Some(h),
                         Err(e) => {
                             let _ = self.tx.send(Msg::Player(json!({ "ev": "tui-player-error", "p": e })));
@@ -130,7 +162,25 @@ impl Runner {
                         let _ = tx.send(Msg::Update(r));
                     });
                 }
+                Effect::SaveConfig if self.headless => {
+                    if self.persist {
+                        // the client owns the rest of tui.toml: only playback settings are written
+                        let (mut disk, _) = crate::config::load();
+                        disk.volume = cfg.volume;
+                        disk.shuffle = cfg.shuffle;
+                        disk.repeat = cfg.repeat;
+                        if let Err(e) = crate::config::save(&disk) {
+                            ytune_core::log::log("error", json!({ "where": "config-save", "e": e }));
+                        }
+                    }
+                }
                 Effect::SaveConfig => {
+                    if let Some(l) = &self.remote {
+                        // the service picks up auto skip, Discord, language...
+                        let _ = crate::config::save(cfg);
+                        l.send(json!({ "cmd": "reload_config", "args": {} }));
+                        continue;
+                    }
                     if let Err(e) = crate::config::save(cfg) {
                         ytune_core::log::log("error", json!({ "where": "config-save", "e": e }));
                     }
@@ -153,6 +203,7 @@ impl Runner {
                         d.update(p);
                     }
                 }
+                Effect::DiscordConfig(..) if self.remote.is_some() => {}
                 Effect::DiscordConfig(on, bar) => {
                     if let Some(d) = &self.discord {
                         d.config(on, ytune_core::discord::Bar::from_str(&bar));

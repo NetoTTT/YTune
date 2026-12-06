@@ -608,3 +608,54 @@ msgstr "Trabajando…"
 
 msgid "Comando copiado (se o terminal permitir a área de transferência)."
 msgstr "Comando copiado (si la terminal permite el portapapeles)."
+
+# background service
+
+msgid "O serviço do YTune parou"
+msgstr "El servicio de YTune se detuvo"
+
+msgid "Versão do serviço incompatível ({}): rode ytune off e tente de novo"
+msgstr "Versión del servicio incompatible ({}): ejecuta ytune off e inténtalo de nuevo"
+
+msgid "Falta o valor"
+msgstr "Falta el valor"
+
+msgid "Valor inválido: {}"
+msgstr "Valor no válido: {}"
+
+msgid "Comando desconhecido: {}"
+msgstr "Comando desconocido: {}"
+
+msgid "Nada tocando."
+msgstr "No se está reproduciendo nada."
+
+msgid "Fila vazia."
+msgstr "La cola está vacía."
+
+msgid "Não deu para iniciar o serviço (veja {})"
+msgstr "No se pudo iniciar el servicio (ver {})"
+
+msgid "O YTune não está rodando. Use: ytune on"
+msgstr "YTune no se está ejecutando. Usa: ytune on"
+
+msgid "O YTune já está rodando."
+msgstr "YTune ya se está ejecutando."
+
+msgid "YTune ligado."
+msgstr "YTune activado."
+
+msgid "YTune desligado."
+msgstr "YTune desactivado."
+
+msgid "O YTune não está rodando."
+msgstr "YTune no se está ejecutando."
+
+msgid "O serviço não parou a tempo"
+msgstr "El servicio no se detuvo a tiempo"
+
+msgid "Procurando: {}"
+msgstr "Buscando: {}"
+
+# setup: the "yes" keycap
+msgid "S"
+msgstr "S"
