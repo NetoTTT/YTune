@@ -69,7 +69,7 @@ fn all_rows(st: &State) -> Vec<Row> {
         row("badge_color", "Integrações", "Cor do curtido", Kind::Swatch(ytune_core::discord::BADGE_GRADIENTS.to_vec()), true, String::new()),
         row("autostart", "Integrações", "Iniciar com o sistema", Kind::Toggle(false), false, tr("em breve")),
         row("language", "Idioma", "Idioma", Kind::Choice(langs), true, String::new()),
-        row("update", "Atualizações", "Atualizações", Kind::Button(tr("Verificar")), true, st.settings.update_note.clone()),
+        row("update", "Atualizações", &format!("{} {}", tr("Versão"), if cfg!(test) { "0.0.0" } else { env!("CARGO_PKG_VERSION") }), Kind::Button(tr("Verificar")), true, st.settings.update_note.clone()),
         row(
             "account",
             "Conta",

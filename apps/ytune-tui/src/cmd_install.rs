@@ -142,7 +142,8 @@ pub fn install() -> Result<String, String> {
             names.insert(1, "yt");
         }
     }
-    out.insert(0, format!("Installed {} in {}", names.join(", "), d.display()));
+    let _ = std::fs::write(d.join("version.txt"), env!("CARGO_PKG_VERSION"));
+    out.insert(0, format!("Installed {} {} in {}", names.join(", "), env!("CARGO_PKG_VERSION"), d.display()));
     let path = env::get()?.unwrap_or_default();
     if path_has(&path, &d) {
         out.push("Already on the user PATH.".into());
@@ -207,4 +208,77 @@ mod tests {
         assert_eq!(path_without(r"C:\U\YTune TUI;y", d), "y");
         assert_eq!(path_without("a;b", d), "a;b");
     }
+}
+
+/// The installed copy's version (written by --install from 0.1.3 on; older copies have none).
+#[cfg(windows)]
+pub fn installed_version() -> Option<String> {
+    std::fs::read_to_string(dir().join("version.txt")).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+/// Started from somewhere else than the install folder (e.g. a fresh download in Downloads)?
+#[cfg(windows)]
+pub fn running_outside() -> bool {
+    std::env::current_exe().map(|e| e.parent().map(|p| !same_dir(p, &dir())).unwrap_or(true)).unwrap_or(false)
+}
+
+/// Before the UI opens, when this exe isn't the installed one: offer to install it (or replace the
+/// installed copy, stopping the background service first), then restart from the installed copy.
+/// Returns the exit code when it ran the installed copy (the caller exits with it).
+#[cfg(windows)]
+pub fn offer(cfg: &mut crate::config::Config, args: &[String]) -> Option<i32> {
+    use std::io::{BufRead, IsTerminal, Write};
+    use ytune_core::i18n::{tr, trf};
+    if !std::io::stdin().is_terminal() || !running_outside() {
+        return None;
+    }
+    let me = env!("CARGO_PKG_VERSION");
+    let have = installed_exe().is_some();
+    let theirs = installed_version();
+    if have && theirs.as_deref() == Some(me) {
+        return None;
+    }
+    if (!have && cfg.cmd_asked) || (have && cfg.replace_declined == me) {
+        return None;
+    }
+    let q = if have {
+        let v = theirs.unwrap_or_else(|| tr("anterior"));
+        trf("YTune TUI {} está instalado em {}. Substituir pela versão {}? A música em segundo plano para.", &[&v, &dir().display().to_string(), me])
+    } else {
+        trf("Instalar o YTune TUI {} em {}? Adiciona os comandos ytune e yt.", &[me, &dir().display().to_string()])
+    };
+    let yes = tr("S");
+    print!("{q} [{yes}/n] ");
+    let _ = std::io::stdout().flush();
+    let mut line = String::new();
+    let _ = std::io::stdin().lock().read_line(&mut line);
+    let a = line.trim().to_lowercase();
+    let ok = a.is_empty() || a.starts_with(&yes.to_lowercase()) || matches!(a.chars().next(), Some('s' | 'y' | 'j' | 'o'));
+    if !ok {
+        if have {
+            cfg.replace_declined = me.to_string();
+        } else {
+            cfg.cmd_asked = true;
+        }
+        let _ = crate::config::save(cfg);
+        return None;
+    }
+    if have {
+        // the service runs the installed exe: stop it so the copy is replaced and the new one starts it
+        let _ = crate::service::cli::run(crate::service::cli::Cli::Off, &crate::service::ipc::endpoint(), &|| Ok(()));
+        std::thread::sleep(std::time::Duration::from_millis(800));
+    }
+    match install() {
+        Ok(m) => println!("{m}"),
+        Err(e) => {
+            eprintln!("ytune-tui: {e}");
+            return None;
+        }
+    }
+    cfg.cmd_asked = true;
+    let _ = crate::config::save(cfg);
+    let exe = installed_exe()?;
+    println!("{}", tr("Abrindo a versão instalada…"));
+    let code = std::process::Command::new(exe).args(&args[1..]).status().map(|s| s.code().unwrap_or(0)).unwrap_or(1);
+    Some(code)
 }

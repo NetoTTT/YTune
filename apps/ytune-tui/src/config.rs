@@ -45,6 +45,8 @@ pub struct Config {
     pub icons_check: String,
     /// Windows: the "install the ytune / yt commands?" question was answered (asked once)
     pub cmd_asked: bool,
+    /// Windows: "replace the installed copy with this one?" answered no, for this version
+    pub replace_declined: String,
     pub keys: BTreeMap<String, String>,
 }
 
@@ -71,6 +73,7 @@ impl Default for Config {
             song_shelves: "first".into(),
             icons_check: String::new(),
             cmd_asked: false,
+            replace_declined: String::new(),
             keys: BTreeMap::new(),
         }
     }
@@ -179,6 +182,7 @@ pub fn merge(old: &str, c: &Config) -> Result<String, String> {
         ("sidebar", c.sidebar.to_string()),
         ("icons_check", format!("{:?}", c.icons_check)),
         ("cmd_asked", c.cmd_asked.to_string()),
+        ("replace_declined", format!("{:?}", c.replace_declined)),
         // everything Configurações changes
         ("background", format!("{:?}", c.background)),
         ("icons", format!("{:?}", c.icons)),

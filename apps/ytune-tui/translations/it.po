@@ -686,3 +686,21 @@ msgstr "La musica continua in background. Per fermarla: {}"
 
 msgid "Nova versão disponível: {} · baixe em {}"
 msgstr "Nuova versione disponibile: {} · scaricala da {}"
+
+msgid "anterior"
+msgstr "precedente"
+
+
+msgid "YTune TUI {} está instalado em {}. Substituir pela versão {}? A música em segundo plano para."
+msgstr "YTune TUI {} è installato in {}. Sostituirlo con la versione {}? La musica in background si ferma."
+
+
+msgid "Instalar o YTune TUI {} em {}? Adiciona os comandos ytune e yt."
+msgstr "Installare YTune TUI {} in {}? Aggiunge i comandi ytune e yt."
+
+
+msgid "Abrindo a versão instalada…"
+msgstr "Apertura della versione installata…"
+
+msgid "Versão"
+msgstr "Versione"

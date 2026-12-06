@@ -116,6 +116,12 @@ fn main() {
         }
         Ok(None) => {}
     }
+    #[cfg(windows)]
+    let mut cfg = cfg;
+    #[cfg(windows)]
+    if let Some(code) = cmd_install::offer(&mut cfg, &args) {
+        std::process::exit(code);
+    }
     let unicode = args.iter().any(|a| a == "--unicode");
     let standalone = args.iter().any(|a| a == "--standalone");
     if let Err(e) = run(cfg, cfg_err, unicode, standalone) {
