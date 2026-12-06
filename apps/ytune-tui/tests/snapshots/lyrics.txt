@@ -1,16 +1,16 @@
-╭ Tocando  ▐← Início▌ b ───────────────╮╭  Fila  ▐Letra▌ ▐sincronizada▌────────╮
-│                                      ││  first line                          │
-│                                      ││▸ second line                         │
-│                                      ││  third line                          │
-│                                      ││                                      │
-│                                      ││                                      │
-│                                      ││                                      │
-│                                      ││                                      │
-│ Song A                               ││                                      │
-│ Artist One                           ││                                      │
-│ Album X                              ││                                      │
-│                                      ││                                      │
-│ ⇤  ▶  ⇥   ♡  ↻  ⤮                    ││                                      │
-│ 1:12 ━━━━━━━━●───────────────── 3:41 ││                                      │
-╰──────────────────────────────────────╯╰──────────────────────── Source: Test ╯
- NORMAL  Letra · j/k rolar · Enter seguir · L fila · b voltar
+  Tocando  ▐← Início▌ [b]  ┄┄┄┄┄┄┄┄┄┄┄  │  Fila  ▐Letra▌ ▐sincroniSource: Test
+                                        │  first line
+                                        │▸ second line
+                                        │  third line
+                                        │
+                                        │
+                                        │
+                                        │
+                                        │
+   Song A                               │
+   Artist One                           │
+   Album X                              │
+                                        │
+   ⇤  ▶  ⇥   ♡  ↻  ⤮                    │
+   1:12 ━━━━━━━●──────────────── 3:41   │
+ [j] [k] ❝  [Enter] ✓  [L] ≡  [b] ←

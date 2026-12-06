@@ -27,6 +27,8 @@ const TH: Theme = Theme {
     bg: Color::Rgb(22, 24, 26),
     panel: Color::Rgb(52, 56, 60),
     sel_bg: Color::Rgb(60, 44, 40),
+    side: Color::Rgb(34, 36, 38),
+    ink: Color::Rgb(22, 24, 26),
 };
 
 fn rgb(c: Option<Color>) -> Option<(u8, u8, u8)> {

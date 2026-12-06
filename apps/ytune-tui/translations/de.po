@@ -183,6 +183,18 @@ msgstr "Sonstiges"
 msgid "carregando mais…"
 msgstr "lädt mehr…"
 
+msgid "Ver todos ({}) ›"
+msgstr "Alle anzeigen ({}) ›"
+
+msgid "Rádio"
+msgstr "Radio"
+
+msgid "Abrir artista"
+msgstr "Künstler öffnen"
+
+msgid "Abrir"
+msgstr "Öffnen"
+
 msgid "Estilo do curtido"
 msgstr "Like-Symbol"
 
@@ -542,3 +554,6 @@ msgstr "Player neu laden"
 
 msgid "ajuda das teclas"
 msgstr "Tastenhilfe"
+
+msgid "Pular em {}s"
+msgstr "Überspringen in {}s"

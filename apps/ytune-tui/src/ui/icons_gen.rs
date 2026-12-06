@@ -25,6 +25,9 @@ pub const KNOB: &str = "\u{F2014}";
 pub const VOL_MUTE: &str = "\u{F2015}";
 pub const VOL_LOW: &str = "\u{F2016}";
 pub const VOL_HIGH: &str = "\u{F2017}";
+pub const EXPAND: &str = "\u{F2018}";
+pub const SEARCH: &str = "\u{F2019}";
+pub const SWAP: &str = "\u{F201A}";
 
 /// "YTune Brush" title letters live at BRUSH_BASE + the character.
 pub const BRUSH_BASE: u32 = 0xF2100;
@@ -32,3 +35,38 @@ pub const BRUSH_BASE: u32 = 0xF2100;
 pub const BIG_TOP: u32 = 0xF2300;
 pub const BIG_BOTTOM: u32 = 0xF2500;
 pub const BRUSH_CHARS: &str = "!&()*,.0123456789?@ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÀÁÂÃÇÉÊÍÓÔÕÚàáâãçéêíóôõú";
+
+/// Keycaps: a printable ASCII key at KEY_BASE + the character, 2 cells (glyph + blank).
+pub const KEY_BASE: u32 = 0xF2700;
+/// Named keycaps: (keymap label, glyph, cells: the glyph + blanks after it).
+pub const KEY_NAMED: &[(&str, &str, u16)] = &[
+    ("Enter", "\u{F2780}", 3),
+    ("Esc", "\u{F2781}", 3),
+    ("Tab", "\u{F2782}", 3),
+    ("Space", "\u{F2783}", 3),
+    ("Backspace", "\u{F2784}", 3),
+    ("Shift", "\u{F2785}", 3),
+    ("Ctrl", "\u{F2786}", 3),
+    ("Alt", "\u{F2787}", 3),
+    ("PgUp", "\u{F2788}", 3),
+    ("PgDn", "\u{F2789}", 3),
+    ("Home", "\u{F278A}", 3),
+    ("End", "\u{F278B}", 3),
+    ("Del", "\u{F278C}", 3),
+    ("F1", "\u{F278D}", 3),
+    ("F2", "\u{F278E}", 3),
+    ("F3", "\u{F278F}", 3),
+    ("F4", "\u{F2790}", 3),
+    ("F5", "\u{F2791}", 3),
+    ("F6", "\u{F2792}", 3),
+    ("F7", "\u{F2793}", 3),
+    ("F8", "\u{F2794}", 3),
+    ("F9", "\u{F2795}", 3),
+    ("F10", "\u{F2796}", 3),
+    ("F11", "\u{F2797}", 3),
+    ("F12", "\u{F2798}", 3),
+    ("Up", "\u{F2799}", 2),
+    ("Down", "\u{F279A}", 2),
+    ("Left", "\u{F279B}", 2),
+    ("Right", "\u{F279C}", 2),
+];

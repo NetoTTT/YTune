@@ -50,6 +50,13 @@ pub fn song_sub(x: &Value) -> String {
     }
 }
 
+/// `a` repeats `b`: equal, or one contains the other (case-insensitive, trimmed). An album named
+/// like its song ("My Love Mine All Mine (Adding Sax Solos…)") is not shown twice.
+pub fn redundant(a: &str, b: &str) -> bool {
+    let (a, b) = (a.trim().to_lowercase(), b.trim().to_lowercase());
+    !a.is_empty() && !b.is_empty() && (a.contains(&b) || b.contains(&a))
+}
+
 /// Columns of a list row after its 3-cell mark.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cols {
@@ -84,7 +91,8 @@ pub fn row_cols(x: &Value) -> (String, String) {
     if x["kind"] == "song" {
         let extra = if is_video(x) { x["info"].as_str() } else { x["album"].as_str().or(x["info"].as_str()) };
         let a = song_sub(x);
-        let e = extra.filter(|e| *e != a).unwrap_or("").to_string();
+        let title = x["title"].as_str().unwrap_or("");
+        let e = extra.filter(|e| *e != a && !redundant(e, title)).unwrap_or("").to_string();
         return (a, e);
     }
     let sub = strip_type(x["subtitle"].as_str().unwrap_or(""));
@@ -105,7 +113,7 @@ pub fn row_sub(x: &Value) -> String {
     let mut parts = vec![song_sub(x)];
     let extra = if is_video(x) { x["info"].as_str() } else { x["album"].as_str().or(x["info"].as_str()) };
     if let Some(e) = extra {
-        if !parts.contains(&e.to_string()) {
+        if !parts.contains(&e.to_string()) && !redundant(e, x["title"].as_str().unwrap_or("")) {
             parts.push(e.to_string());
         }
     }
@@ -154,7 +162,7 @@ pub fn kind_tag(x: &Value) -> &'static str {
         "artist" => "Artist",
         "playlist" => "Playlist",
         "song" if is_video(x) => "Video",
-        "song" => "",
+        "song" | "section" => "",
         _ => "List",
     }
 }
@@ -229,6 +237,32 @@ pub fn flat_filter(shelves: Vec<Value>, title: &str) -> Vec<Value> {
     // the results shelf's next page, when YouTube has more
     let cont = shelves.iter().rev().find_map(|x| x["continuation"].as_str().map(String::from));
     vec![json!({ "title": title, "items": items, "continuation": cont })]
+}
+
+/// Showcase shelves (home, "Tudo" search): a section with more than `max` rows (not a card row)
+/// keeps the first `max` and gets a "Ver todos (N) ›" item that opens it whole (`more` holds the
+/// whole section) or, with `filter`, switches the search to that filter.
+pub fn showcase(shelves: Vec<Value>, max: usize, filter_of: impl Fn(&str) -> Option<usize>) -> Vec<Value> {
+    shelves
+        .into_iter()
+        .map(|mut sh| {
+            let items = sh["items"].as_array().cloned().unwrap_or_default();
+            let cards = items.iter().all(is_card);
+            if cards || items.len() <= max {
+                return sh;
+            }
+            let title = sh["title"].as_str().unwrap_or("").to_string();
+            let mut more = json!({ "kind": "more", "title": ytune_core::i18n::trf("Ver todos ({}) ›", &[&items.len().to_string()]), "section": sh.clone() });
+            if let Some(f) = filter_of(&title) {
+                more["filter"] = json!(f);
+            }
+            let mut keep: Vec<Value> = items.into_iter().take(max).collect();
+            keep.push(more);
+            sh["items"] = json!(keep);
+            sh["continuation"] = Value::Null;
+            sh
+        })
+        .collect()
 }
 
 /// Library page shelves without the targetless "new playlist" tile.
@@ -380,6 +414,29 @@ pub fn card_geom_font(width: usize, font: (u16, u16)) -> Option<CardGeom> {
     Some(CardGeom { n, w, box_h: rows + 2, h: rows + 4, gap: CARD_GAP + left / (n - 1) })
 }
 
+/// Song card: a small square cover this many columns wide (+1 margin each side), title, artist.
+const SONG_COVER_W: usize = 10;
+
+/// Song carousel size: `n` visible columns of 2 cards (column-major), each card `w` wide; `box_h`
+/// the cover box (blank row, cover rows, the ▔ row), `h` one card row (box + title + artist); the
+/// block is 2 card rows with a blank line between them (`song_block_h`).
+pub fn song_geom_font(width: usize, font: (u16, u16)) -> Option<CardGeom> {
+    let avail = width.checked_sub(2)?;
+    let w = SONG_COVER_W + 2;
+    let n = (avail + CARD_GAP) / (w + CARD_GAP);
+    if n < 2 {
+        return None;
+    }
+    let (_, rows) = square_cells(SONG_COVER_W, font);
+    let left = avail.saturating_sub(n * w + (n - 1) * CARD_GAP);
+    Some(CardGeom { n, w, box_h: rows + 2, h: rows + 4, gap: CARD_GAP + left / (n - 1) })
+}
+
+/// Lines of a song carousel: two card rows and the blank between them.
+pub fn song_block_h(g: &CardGeom) -> usize {
+    2 * g.h + 1
+}
+
 /// Column (from the list's left edge) where visible card `j` starts.
 pub fn card_x(g: &CardGeom, j: usize) -> usize {
     1 + j * (g.w + g.gap)
@@ -395,7 +452,16 @@ pub enum VLine {
     Cards { first: usize, count: usize, line: usize, start: Option<usize> },
     /// blank line between grid rows
     Blank,
+    /// line `part` (0 title, 1 byline) of a two-line item row; `b`: the item beside it in the
+    /// second column (wide panels)
+    Song { a: usize, b: Option<usize>, part: u8 },
+    /// line `line` of a song carousel holding rows `first..first + count`: cards in 2 rows,
+    /// column-major (item 0 top, 1 bottom, 2 top of the next column…)
+    SongCards { first: usize, count: usize, line: usize },
 }
+
+/// Panels at least this wide lay two-line rows out in 2 columns.
+pub const TWO_COLS_W: usize = 110;
 
 /// Shelves flattened into a scrollable list: section headers + items. Only items are selectable.
 #[derive(Default, Debug)]
@@ -416,6 +482,10 @@ pub struct ListView {
     pub header_actions: Cell<bool>,
     /// shelf whose rows show track numbers (album / playlist pages)
     pub numbered: Cell<Option<usize>>,
+    /// item rows take two lines (title; artist · info) — browse lists; pages keep one line
+    pub two_line: Cell<bool>,
+    /// song shelves as carousels of song cards: 0 off, 1 the first song shelf, 2 all (Home)
+    pub song_cards: Cell<u8>,
     pub msg: String,
     pub loading: bool,
     /// next page of the last shelf (a continuation token) and whether it is being fetched
@@ -520,6 +590,35 @@ impl ListView {
                 return;
             }
         }
+        // a song carousel: j/k between its 2 rows, then out of it (from its first / last card)
+        if let Some((f, c)) = self.song_sections().into_iter().find(|(f, c)| self.sel >= *f && self.sel < f + c) {
+            let k = self.sel - f;
+            if d == 1 && k % 2 == 0 && k + 1 < c {
+                self.sel += 1;
+                return;
+            }
+            if d == -1 && k % 2 == 1 {
+                self.sel -= 1;
+                return;
+            }
+            self.sel = if d > 0 { f + c - 1 } else { f };
+        }
+        // two-line rows in 2 columns: j/k move down / up the same column
+        if self.two_cols() == 2 && d.abs() == 1 {
+            if let Some((a, n)) = self.two_run(self.sel) {
+                let k = (self.sel - a) as isize + 2 * d;
+                if k >= 0 && (k as usize) < n {
+                    self.sel = a + k as usize;
+                    return;
+                }
+                // out of the run: on from its last / first item
+                if d > 0 && (self.sel - a) + 1 < n {
+                    self.sel = a + n - 1;
+                } else if d < 0 && self.sel > a {
+                    self.sel = a;
+                }
+            }
+        }
         let cars = self.groups();
         let car_of = |row: usize| cars.iter().copied().find(|(f, c)| row >= *f && row < f + c);
         let mut i = self.sel as isize;
@@ -593,8 +692,47 @@ impl ListView {
     /// Carousels plus the header buttons: groups moved through with ←/→, one stop for j/k.
     fn groups(&self) -> Vec<(usize, usize)> {
         let mut g = self.carousels();
+        g.extend(self.song_sections());
         g.extend(self.action_group());
         g
+    }
+
+    /// Song card size at the current width and cell size.
+    pub fn song_geom(&self) -> Option<CardGeom> {
+        let f = self.font.get();
+        song_geom_font(self.width.get(), if f.0 == 0 { DEFAULT_CELL } else { f })
+    }
+
+    /// Song shelves shown as song carousels (first row, count): sections of 3+ songs, the first one
+    /// or all of them (`song_cards`), when 2 columns fit.
+    pub fn song_sections(&self) -> Vec<(usize, usize)> {
+        let mode = self.song_cards.get();
+        if mode == 0 || self.song_geom().is_none() {
+            return vec![];
+        }
+        let mut out = vec![];
+        let mut i = 0;
+        while i < self.rows.len() {
+            let Row::Item { shelf, .. } = self.rows[i] else {
+                i += 1;
+                continue;
+            };
+            let mut end = i;
+            while matches!(self.rows.get(end), Some(Row::Item { shelf: s, .. }) if *s == shelf) {
+                end += 1;
+            }
+            // the songs, then at most the shelf's "Ver todos" row (it stays a row under the carousel)
+            let kind = |r: usize| self.item_at(r).and_then(|x| x["kind"].as_str()).unwrap_or("").to_string();
+            let songs = (i..end).take_while(|r| kind(*r) == "song").count();
+            if songs >= 3 && (i + songs..end).all(|r| kind(r) == "more") {
+                out.push((i, songs));
+                if mode == 1 {
+                    break;
+                }
+            }
+            i = end;
+        }
+        out
     }
 
     /// Carousels at the current width as (first row, count): sections whose items are all cards,
@@ -647,6 +785,8 @@ impl ListView {
     /// Screen lines at the current width: a carousel takes CardGeom::h lines.
     pub fn lines(&self) -> Vec<VLine> {
         let cars = self.carousels();
+        let songs = self.song_sections();
+        let sg = self.song_geom();
         let grid = self.grid();
         let g = self.geom();
         let h = g.map(|g| g.h).unwrap_or(0);
@@ -669,12 +809,56 @@ impl ListView {
             } else if let Some(&(first, count)) = cars.iter().find(|(f, _)| *f == i) {
                 out.extend((0..h).map(|line| VLine::Cards { first, count, line, start: None }));
                 i += count;
+            } else if let (Some(&(first, count)), Some(sg)) = (songs.iter().find(|(f, _)| *f == i), sg) {
+                out.extend((0..song_block_h(&sg)).map(|line| VLine::SongCards { first, count, line }));
+                i += count;
+            } else if let Some((start, len)) = self.two_run(i).filter(|(st, _)| *st == i) {
+                let per = self.two_cols();
+                let run: Vec<usize> = (start..start + len).collect();
+                for ch in run.chunks(per) {
+                    for part in 0..2 {
+                        out.push(VLine::Song { a: ch[0], b: ch.get(1).copied(), part });
+                    }
+                }
+                i += len;
             } else {
                 out.push(VLine::Row(i));
                 i += 1;
             }
         }
         out
+    }
+
+    fn is_two(&self, r: usize) -> bool {
+        self.two_line.get() && self.item_at(r).map(|x| !matches!(x["kind"].as_str(), Some("action") | Some("more"))).unwrap_or(false)
+    }
+
+    /// Columns of two-line rows at the current width.
+    pub fn two_cols(&self) -> usize {
+        if self.width.get() >= TWO_COLS_W {
+            2
+        } else {
+            1
+        }
+    }
+
+    /// The run of consecutive two-line rows (same section, outside card rows) holding row `r`:
+    /// (first row, count).
+    pub fn two_run(&self, r: usize) -> Option<(usize, usize)> {
+        if !self.is_two(r) || self.card_sections().iter().chain(self.song_sections().iter()).any(|(f, c)| r >= *f && r < f + c) {
+            return None;
+        }
+        let Row::Item { shelf, .. } = self.rows[r] else { return None };
+        let same = |k: usize| self.is_two(k) && matches!(self.rows[k], Row::Item { shelf: s, .. } if s == shelf);
+        let mut a = r;
+        while a > 0 && same(a - 1) {
+            a -= 1;
+        }
+        let mut b = r;
+        while b + 1 < self.rows.len() && same(b + 1) {
+            b += 1;
+        }
+        Some((a, b - a + 1))
     }
 
     /// The carousel (first row, count) holding the cursor, if any.
@@ -701,6 +885,14 @@ impl ListView {
                     let top = i - line;
                     (top, top + self.block_len(&lines, top) - 1)
                 }
+                VLine::Song { part, .. } => {
+                    let top = i - *part as usize;
+                    (top, top + 1)
+                }
+                VLine::SongCards { line, .. } => {
+                    let top = i - line;
+                    (top, top + self.block_len(&lines, top) - 1)
+                }
                 _ => (i, i),
             }
         };
@@ -716,6 +908,8 @@ impl ListView {
             match &lines[i] {
                 VLine::Row(r) if matches!(self.rows[*r], Row::Item { .. }) => Some(*r),
                 VLine::Cards { first, count, line: 0, start } => Some(first + start.unwrap_or_else(|| self.card_off(*first)).min(count - 1)),
+                VLine::Song { a, part: 0, .. } => Some(*a),
+                VLine::SongCards { first, count, line: 0 } => Some(first + self.card_off(*first).min(count - 1)),
                 _ => None,
             }
         };
@@ -736,7 +930,7 @@ impl ListView {
     /// header, the list's start.
     fn is_stop(&self, lines: &[VLine], i: usize) -> bool {
         // a section header lands whole and below the top row (its Gap line on top)
-        i == 0 || matches!(lines.get(i), Some(VLine::Cards { line: 0, .. })) || matches!(lines.get(i), Some(VLine::Row(r)) if matches!(self.rows[*r], Row::Gap))
+        i == 0 || matches!(lines.get(i), Some(VLine::Cards { line: 0, .. } | VLine::SongCards { line: 0, .. })) || matches!(lines.get(i), Some(VLine::Row(r)) if matches!(self.rows[*r], Row::Gap))
     }
 
     /// Where a wheel step of `d` lines from `off` lands: in lists with cards a step goes to the next
@@ -744,10 +938,11 @@ impl ListView {
     /// plain rows (songs keep scrolling by `d`).
     fn wheel_target(&self, lines: &[VLine], off: usize, d: isize) -> isize {
         let n = d.unsigned_abs();
-        if n == 0 || !lines.iter().any(|l| matches!(l, VLine::Cards { .. })) {
+        let is_cards = |l: &VLine| matches!(l, VLine::Cards { .. } | VLine::SongCards { .. });
+        if n == 0 || !lines.iter().any(is_cards) {
             return off as isize + d;
         }
-        let cards = |a: usize, b: usize| lines[a.min(lines.len())..b.min(lines.len())].iter().any(|l| matches!(l, VLine::Cards { .. }));
+        let cards = |a: usize, b: usize| lines[a.min(lines.len())..b.min(lines.len())].iter().any(is_cards);
         if d > 0 {
             let s = (off + 1..lines.len()).find(|i| self.is_stop(lines, *i)).unwrap_or(lines.len());
             if !cards(off, s) && s - off > n {
@@ -767,6 +962,10 @@ impl ListView {
 
     /// Shift+wheel over a carousel: scrolls its cards by `d` (the cursor stays in the window).
     pub fn scroll_carousel_at(&mut self, line: usize, d: isize) -> bool {
+        if let Some(VLine::SongCards { first, count, .. }) = self.lines().get(line).cloned() {
+            self.scroll_songs(first, count, d);
+            return true;
+        }
         let Some(VLine::Cards { first, count, start: None, .. }) = self.lines().get(line).cloned() else { return false };
         let Some(g) = self.geom() else { return false };
         let o = (self.card_off(first) as isize + d).clamp(0, count.saturating_sub(g.n) as isize) as usize;
@@ -777,8 +976,38 @@ impl ListView {
         true
     }
 
+    /// Song carousel at row `first`: scrolls `d` columns (the cursor stays in the window, same row).
+    fn scroll_songs(&mut self, first: usize, count: usize, d: isize) {
+        let Some(g) = self.song_geom() else { return };
+        let cols = count.div_ceil(2);
+        let o = (self.card_off(first) as isize / 2 + d).clamp(0, cols.saturating_sub(g.n) as isize) as usize;
+        self.card_off.borrow_mut().insert(first, o * 2);
+        if self.sel >= first && self.sel < first + count {
+            let k = self.sel - first;
+            let col = (k / 2).clamp(o, o + g.n - 1);
+            self.sel = first + (col * 2 + k % 2).min(count - 1);
+        }
+    }
+
     /// Keeps the selected card inside its carousel's visible window (and the others in range).
     fn sync_card_off(&self) {
+        if let Some(g) = self.song_geom() {
+            let mut offs = self.card_off.borrow_mut();
+            for (f, c) in self.song_sections() {
+                let o = offs.entry(f).or_insert(0);
+                let mut col = *o / 2;
+                if self.sel >= f && self.sel < f + c {
+                    let k = (self.sel - f) / 2;
+                    if k < col {
+                        col = k;
+                    }
+                    if k >= col + g.n {
+                        col = k + 1 - g.n;
+                    }
+                }
+                *o = col.min(c.div_ceil(2).saturating_sub(g.n)) * 2;
+            }
+        }
         let Some(g) = self.geom() else { return };
         let mut offs = self.card_off.borrow_mut();
         for (f, c) in self.carousels() {
@@ -799,6 +1028,27 @@ impl ListView {
     /// ←/→ inside a carousel: the neighbouring card (stays at the ends). False when the cursor is
     /// not in a carousel (the caller does the key's usual thing).
     pub fn move_in_carousel(&mut self, d: isize) -> bool {
+        // a song carousel: the neighbouring column, same row
+        if let Some((f, c)) = self.song_sections().into_iter().find(|(f, c)| self.sel >= *f && self.sel < f + c) {
+            let k = (self.sel - f) as isize + 2 * d.signum();
+            if k >= 0 && (k as usize) < c {
+                self.sel = f + k as usize;
+            }
+            self.sync_card_off();
+            return true;
+        }
+        // two-line rows in 2 columns: ←/→ between the columns
+        if self.two_cols() == 2 {
+            if let Some((a, n)) = self.two_run(self.sel) {
+                let k = self.sel - a;
+                if d > 0 && k % 2 == 0 && k + 1 < n {
+                    self.sel += 1;
+                } else if d < 0 && k % 2 == 1 {
+                    self.sel -= 1;
+                }
+                return true;
+            }
+        }
         let Some((f, c)) = self.sel_group().or(self.grid().filter(|(f, c)| self.sel >= *f && self.sel < f + c)) else { return false };
         let k = (self.sel - f) as isize + d.signum();
         if k >= 0 && (k as usize) < c {
@@ -842,6 +1092,33 @@ impl ListView {
                 self.sel = first + k;
                 true
             }
+            Some(VLine::SongCards { first, count, line }) => {
+                let (first, count, line) = (*first, *count, *line);
+                let Some(g) = self.song_geom() else { return false };
+                // ‹ › down the whole block: a page of columns
+                if x == 0 || x >= card_x(&g, g.n - 1) + g.w {
+                    self.scroll_songs(first, count, if x == 0 { -(g.n as isize) } else { g.n as isize });
+                    return false;
+                }
+                let r = line / (g.h + 1);
+                if line % (g.h + 1) == g.h || (x - 1) % (g.w + g.gap) >= g.w {
+                    return false;
+                }
+                let j = (x - 1) / (g.w + g.gap);
+                let k = self.card_off(first) + 2 * j + r;
+                if j >= g.n || k >= count {
+                    return false;
+                }
+                self.sel = first + k;
+                true
+            }
+            Some(VLine::Song { a, b, .. }) => {
+                let r = match b {
+                    Some(b) if x >= self.width.get() / 2 => *b,
+                    _ => *a,
+                };
+                self.select_row(r)
+            }
             Some(VLine::Blank) | None => false,
         }
     }
@@ -852,6 +1129,8 @@ impl ListView {
             VLine::Cards { first, count, start: None, .. } => row >= *first && row < first + count,
             VLine::Cards { first, count, start: Some(s), .. } => row >= first + s && row < first + (s + self.geom().map(|g| g.n).unwrap_or(1)).min(*count),
             VLine::Blank => false,
+            VLine::Song { a, b, .. } => *a == row || *b == Some(row),
+            VLine::SongCards { first, count, .. } => row >= *first && row < first + count,
         })
     }
 
@@ -859,9 +1138,12 @@ impl ListView {
     fn block_len(&self, lines: &[VLine], top: usize) -> usize {
         let key = |l: &VLine| match l {
             VLine::Cards { first, start, .. } => Some((*first, *start)),
+            VLine::Song { a, .. } => Some((*a, Some(usize::MAX))),
+            VLine::SongCards { first, .. } => Some((*first, Some(usize::MAX - 1))),
             _ => None,
         };
-        let k = key(&lines[top]);
+        let Some(first) = lines.get(top) else { return 1 };
+        let k = key(first);
         lines[top..].iter().take_while(|l| key(l) == k && k.is_some()).count().max(1)
     }
 
@@ -870,11 +1152,20 @@ impl ListView {
     pub fn scroll_for(&self, h: usize) -> usize {
         self.sync_card_off();
         let lines = self.lines();
+        if lines.is_empty() {
+            self.offset.set(0);
+            return 0;
+        }
         let mut off = self.offset.get();
         if h == 0 {
             return off;
         }
-        let top = self.line_of(&lines, self.sel).unwrap_or(0);
+        // the cursor on a header button (not a list line): the view stays where it is
+        let Some(top) = self.line_of(&lines, self.sel) else {
+            let off = self.offset.get().min(lines.len().saturating_sub(h));
+            self.offset.set(off);
+            return off;
+        };
         let bottom = top + self.block_len(&lines, top) - 1;
         if top < off {
             // show the section header above the cursor too
@@ -886,7 +1177,7 @@ impl ListView {
         if bottom >= off + h {
             off = (bottom + 1 - h).min(top);
             // land on a whole card row when that still shows the cursor's block
-            if matches!(lines.get(off), Some(VLine::Cards { line, .. }) if *line > 0) {
+            if matches!(lines.get(off), Some(VLine::Cards { line, .. } | VLine::SongCards { line, .. }) if *line > 0) {
                 if let Some(s) = (off + 1..=top).find(|i| self.is_stop(&lines, *i)) {
                     if bottom < s + h {
                         off = s;

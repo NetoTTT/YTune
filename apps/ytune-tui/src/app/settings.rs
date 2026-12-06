@@ -54,7 +54,7 @@ fn all_rows(st: &State) -> Vec<Row> {
     let theme_value = if c.theme == "cover" { "cover".to_string() } else { c.preset.clone() };
     let _ = theme_value;
     vec![
-        row("theme", "Aparência", "Tema", Kind::Choice(opts(&[("cover", "Da capa"), ("dark", "Escuro"), ("light", "Claro"), ("mono", "Mono")])), true, String::new()),
+        row("theme", "Aparência", "Tema", Kind::Choice(opts(&[("cover", "Da capa"), ("mono", "Mono")])), true, String::new()),
         row("background", "Aparência", "Fundo", Kind::Choice(opts(&[("theme", "Do tema"), ("terminal", "Do terminal")])), true, String::new()),
         // ascii stays available through tui.toml only
         row("icons", "Aparência", "Ícones", Kind::Choice(opts(&[("auto", "Automático"), ("lite", "YTune"), ("unicode", "Unicode")])), true, String::new()),
@@ -85,13 +85,8 @@ fn all_rows(st: &State) -> Vec<Row> {
 pub fn current(st: &State, id: &str) -> usize {
     let c = &st.cfg;
     let v = match id {
-        "theme" => {
-            if c.theme == "cover" {
-                "cover".to_string()
-            } else {
-                c.preset.clone()
-            }
-        }
+        // two themes: the cover's (its fallback is the dark default) and Mono
+        "theme" => if c.theme == "fixed" && c.preset == "mono" { "mono" } else { "cover" }.to_string(),
         "background" => c.background.clone(),
         "icons" => c.icons.clone(),
         "covers" => c.covers.clone(),

@@ -63,19 +63,6 @@ pub enum LayoutMode {
     Narrow,
 }
 
-impl Focus {
-    pub fn label(self) -> String {
-        use ytune_core::i18n::tr;
-        match self {
-            Focus::Nav => "YTune".into(),
-            Focus::Main => tr("Início"),
-            Focus::Queue => tr("Fila"),
-            Focus::Lyrics => tr("Letra"),
-            Focus::Now => tr("Tocando"),
-        }
-    }
-}
-
 impl Screen {
     pub fn label(self) -> String {
         use ytune_core::i18n::tr;
@@ -180,6 +167,8 @@ pub struct PageView {
     pub list: ListView,
     /// shelf holding the page's track list (plays as a list, not a radio)
     pub tracks: Option<usize>,
+    /// a header button to press once the page has loaded (the search's top result: Rádio / Aleatório)
+    pub auto: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -194,6 +183,8 @@ pub struct SearchState {
     pub sugg_sel: Option<usize>,
     pub sugg_seq: u64,
     pub sugg_due: Option<Instant>,
+    /// "Tudo": the top result shown as the page's header
+    pub top: Option<Value>,
 }
 
 #[derive(Debug, Default)]
@@ -231,6 +222,8 @@ pub struct Now {
     pub can_skip: bool,
     /// (seconds until YouTube offers Skip, seconds left in the ad), -1 = unknown
     pub ad_cd: (i32, i32),
+    /// the ad's own clock: (seconds in, its length), from yt-time while an ad plays
+    pub ad_pos: (f64, f64),
     pub ended_for: String,
     pub started: Option<Instant>,
     pub seek_hold: Option<(f64, Instant)>,
@@ -256,6 +249,7 @@ impl Default for Now {
             ad: false,
             can_skip: false,
             ad_cd: (-1, -1),
+            ad_pos: (0.0, 0.0),
             ended_for: String::new(),
             started: None,
             seek_hold: None,
@@ -403,7 +397,7 @@ pub fn cmd_str(op: &str, extra: &str) -> String {
 impl State {
     pub fn new(cfg: Config, browse_only: Option<String>) -> (State, Vec<String>) {
         let (keymap, errors) = Keymap::new(&cfg.keys);
-        let palette = if cfg.theme == "fixed" { fixed_palette(&cfg) } else { theme::preset(&cfg.preset) };
+        let palette = if cfg.theme == "fixed" { fixed_palette(&cfg) } else { theme::mono() };
         let mut queue = Queue::default();
         queue.prefer_video = cfg.prefer_video;
         queue.shuffle = cfg.shuffle;
@@ -549,14 +543,6 @@ impl State {
     pub fn close_now(&mut self) {
         self.view = View::Browse;
         self.focus = Focus::Main;
-    }
-
-    /// Name of the focused panel for the footer.
-    pub fn focus_label(&self) -> String {
-        match self.focus {
-            Focus::Main => self.screen.label(),
-            f => f.label(),
-        }
     }
 
     pub fn cycle_focus(&mut self, d: isize) {
@@ -837,13 +823,24 @@ impl State {
 
     /// Applies the configured theme (after :theme or a cover change).
     /// Cover the "cover" theme follows: an open album / playlist page's own cover (like the desktop
-    /// app), else the playing track's.
+    /// app), the search's top result while "Tudo" shows it as the header, else the playing track's.
+    /// Now Playing always follows the playing track.
     pub fn theme_source(&self) -> String {
+        if self.view == View::Now {
+            return self.cover_url.clone();
+        }
         if let Some(p) = self.pages.last() {
             let kind = p.x["kind"].as_str().unwrap_or("");
             if matches!(kind, "album" | "single" | "ep" | "playlist" | "mix") {
                 if let Some(t) = p.header["thumb"].as_str().filter(|t| !t.is_empty()) {
                     return t.to_string();
+                }
+            }
+        } else if self.screen == Screen::Search && self.search.filter == 0 {
+            if let Some(top) = &self.search.top {
+                let t = crate::model::art_thumb(top);
+                if !t.is_empty() {
+                    return t;
                 }
             }
         }
@@ -869,7 +866,8 @@ impl State {
         } else {
             match self.covers.get(&self.theme_source()) {
                 Some(CoverSlot::Ready(p)) => theme::from_cover(&p.rgba),
-                _ => theme::preset(&self.cfg.preset),
+                // nothing to follow yet (no cover): Mono
+                _ => theme::mono(),
             }
         };
         self.theme.terminal_bg = self.cfg.background == "terminal";
@@ -930,7 +928,7 @@ impl State {
 }
 
 pub fn fixed_palette(cfg: &Config) -> theme::Palette {
-    let mut p = theme::preset(&cfg.preset);
+    let mut p = theme::mono();
     let get = |k: &str| cfg.colors.get(k).and_then(|v| theme::parse_hex(v));
     if let Some(c) = get("accent") {
         p.accent = c;

@@ -96,7 +96,7 @@ pub fn nav(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     let n = SCREENS.len() + st.nav_playlists.len();
     let count = if st.focus == Focus::Nav && n > SCREENS.len() { Some(format!("{}/{}", st.nav_sel + 1, n)) } else { None };
     let t = tier(st);
-    let inner = panel(f, r, st, th, Focus::Nav, title_line(ptitle("YTune", st.focus == Focus::Nav, st, th), false), count);
+    let inner = panel(f, r, st, th, Focus::Nav, title_line(ptitle("YTune", true, st, th), false), count);
     if inner.width == 0 || inner.height == 0 {
         return;
     }
@@ -143,18 +143,13 @@ pub fn nav(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     if sep_y >= inner.bottom() {
         return;
     }
-    let border = if st.focus == Focus::Nav { Style::default().fg(th.accent) } else { Style::default().fg(th.dim) };
-    let label = format!(" {} ", components::brush(&tr("Playlists"), t));
-    let fill = (r.width as usize).saturating_sub(2 + 1 + label.width());
-    put(
-        f,
-        Rect { x: r.x, y: sep_y, width: r.width, height: 1 },
-        Paragraph::new(Line::from(vec![
-            Span::styled("├─", border),
-            Span::styled(fit(&label, (r.width as usize).saturating_sub(3)), title_style(st, th, Focus::Nav)),
-            Span::styled(format!("{}┤", "─".repeat(fill)), border),
-        ])),
-    );
+    // the playlists' heading, inside the panel
+    let label = components::brush(&tr("Playlists"), t);
+    let hw = (r.width as usize).saturating_sub(3);
+    let lab = fit(&label, hw);
+    let mut spans = vec![Span::styled(format!("{lab} "), Style::default().fg(th.dim))];
+    spans.extend(components::divider(hw.saturating_sub(lab.width() + 1), th, t).spans);
+    put(f, Rect { x: r.x + 1, y: sep_y, width: r.width.saturating_sub(2), height: 1 }, Paragraph::new(Line::from(spans)));
     let list_r = Rect { y: sep_y + 1, height: inner.bottom().saturating_sub(sep_y + 1), ..inner };
     if list_r.height == 0 {
         return;
@@ -204,10 +199,11 @@ pub fn main_panel(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         let kind = p.x["kind"].as_str().unwrap_or("");
         let show_header = matches!(kind, "album" | "single" | "ep" | "playlist" | "mix") && r.height >= 22 && !p.list.rows.is_empty();
         p.list.header_actions.set(show_header);
+        p.list.two_line.set(false);
         p.list.numbered.set(p.tracks);
         let inner = panel(f, r, st, th, Focus::Main, title_line(b, true), counter(r, st, &p.list));
         if r.width > 4 && r.x + 2 + bw < r.right() {
-            st.hits.borrow_mut().buttons.push((Rect { x: r.x + 2, y: r.y, width: bw.saturating_sub(4), height: 1 }, Action::Back));
+            st.hits.borrow_mut().buttons.push((Rect { x: r.x + 2, y: r.y, width: bw, height: 1 }, Action::Back));
         }
         if show_header {
             let used = page_header(f, inner, p, st, th);
@@ -226,6 +222,12 @@ pub fn main_panel(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     }
     match st.screen {
         Screen::Home => {
+            st.home.two_line.set(true);
+            st.home.song_cards.set(match st.cfg.song_shelves.as_str() {
+                "off" | "list" => 0,
+                "grid_all" | "all" => 2,
+                _ => 1,
+            });
             let inner = panel(f, r, st, th, Focus::Main, title_line(ptitle(&tr("Início"), focused, st, th), false), counter(r, st, &st.home));
             list(f, inner, &st.home, st, th);
         }
@@ -238,8 +240,14 @@ pub fn main_panel(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
 /// Album / playlist page header: the cover on the left (square in pixels), and beside it the title
 /// in big brush letters, the artist, the details and the actions as pill buttons. Returns its height.
 fn page_header(f: &mut Frame, r: Rect, p: &crate::app::PageView, st: &State, th: &Theme) -> u16 {
+    header_block(f, r, &p.header, p.x["title"].as_str().unwrap_or(""), &p.list, "page", st, th)
+}
+
+/// The header of a page or of the search's top result: the cover, the title in big letters, the
+/// artist, the details and the list's action rows as pill buttons.
+#[allow(clippy::too_many_arguments)]
+fn header_block(f: &mut Frame, r: Rect, h: &serde_json::Value, fallback: &str, list: &ListView, place: &str, st: &State, th: &Theme) -> u16 {
     let t = tier(st);
-    let h = &p.header;
     let rows = (r.height * 40 / 100).clamp(8, 16);
     let (fw, fh) = cell_px(st);
     let cols = ((rows as f64 * fh as f64) / fw as f64).round() as u16;
@@ -248,7 +256,7 @@ fn page_header(f: &mut Frame, r: Rect, p: &crate::app::PageView, st: &State, th:
     let url = h["thumb"].as_str().unwrap_or("");
     match st.covers.get(url) {
         Some(CoverSlot::Ready(pic)) => match (&st.gfx, &st.overlay) {
-            (Some(g), Overlay::None) => g.draw_fill(f, cr, url, "page", pic),
+            (Some(g), Overlay::None) => g.draw_fill(f, cr, url, place, pic),
             _ => cover::draw_fill(f.buffer_mut(), cr, pic, st.theme.truecolor),
         },
         Some(CoverSlot::Loading) => {
@@ -263,7 +271,7 @@ fn page_header(f: &mut Frame, r: Rect, p: &crate::app::PageView, st: &State, th:
         return rows;
     }
     let w = tw as usize;
-    let title = crate::model::clean_text(h["title"].as_str().filter(|s| !s.is_empty()).or(p.x["title"].as_str()).unwrap_or(""));
+    let title = crate::model::clean_text(h["title"].as_str().filter(|s| !s.is_empty()).unwrap_or(fallback));
     // the text block (title 2-3, artist, details, gap, buttons) centred beside the cover
     let block = 7u16.min(rows);
     let text = Rect { x: tx, y: r.y + (rows - block) / 2, width: tw, height: block };
@@ -291,22 +299,30 @@ fn page_header(f: &mut Frame, r: Rect, p: &crate::app::PageView, st: &State, th:
         y += 1;
     }
     // buttons: the page's action rows, selectable (←/→) and clickable
-    if let Some((first, count)) = p.list.action_group() {
+    if let Some((first, count)) = list.action_group() {
         let by = (y + 1).min(block.saturating_sub(1));
         let mut bx = 0u16;
         let mut spans = vec![];
         for row_i in first..first + count {
-            let x = p.list.item_at(row_i).unwrap();
-            let icon = match x["action"].as_str().unwrap_or("") {
-                "play" => glyphs::PLAY,
-                "shuffle" => glyphs::SHUFFLE,
-                _ => glyphs::RADIO,
+            let x = list.item_at(row_i).unwrap();
+            let act = x["action"].as_str().unwrap_or("");
+            let icon = if act.ends_with("play") {
+                Some(glyphs::PLAY)
+            } else if act.ends_with("shuffle") {
+                Some(glyphs::SHUFFLE)
+            } else if act.ends_with("radio") {
+                Some(glyphs::RADIO)
+            } else {
+                None
             };
             let label = x["title"].as_str().unwrap_or("");
-            let label = label.split_once(' ').map(|(_, l)| l).unwrap_or(label);
-            let on = row_i == p.list.sel && st.focus == Focus::Main;
-            let (fg, fill) = if on { (th.bg, th.accent) } else { (th.fg, th.panel) };
-            let pill = components::pill(&format!(" {}  {label} ", icon.get(t)), fg, fill, th.bg, t, on);
+            let on = row_i == list.sel && st.focus == Focus::Main;
+            let (fg, fill) = if on { (th.on(th.accent), th.accent) } else { (th.on(th.panel), th.panel) };
+            let ptext = match icon {
+                Some(ic) => format!(" {}  {} ", ic.get(t), label.split_once(' ').map(|(_, l)| l).unwrap_or(label)),
+                None => format!(" {label} "),
+            };
+            let pill = components::pill(&ptext, fg, fill, th.bg, t, on);
             if bx + pill.width > tw {
                 break;
             }
@@ -341,19 +357,20 @@ pub fn list(f: &mut Frame, r: Rect, l: &ListView, st: &State, th: &Theme) {
     let t_ = tier(st);
     let eq = if st.now.playing { glyphs::equalizer(anim_frame(150), t_).to_string() } else { format!(" {} ", glyphs::PAUSE.get(t_)) };
     let big = |t: &str| if 1 + 2 * t.chars().count() + 3 <= w { components::big_title(t, th.fg, t_) } else { None };
-    // k: the line's row on screen. A big (2-row) header needs both rows inside the list and not on
-    // its first row (the glyphs reach above their cells, into the panel border): else the small one
+    // k: the line's row on screen. A big (2-row) header needs both rows inside the list (never half
+    // of one at the top or bottom edge): else the small one. The panel's title row sits above the
+    // list, so a header on its first row has room for the glyphs reaching above their cells.
     let row_line = |i: usize, k: usize| match &l.rows[i] {
             Row::Gap => Line::from(""),
             // two-row header: big brush letters when the font is there and the title fits, else the
             // bold one-row title; the second row ends with a thin rule so each section reads as a block
-            Row::Header(t) => match big(t).filter(|_| k >= 1) {
+            Row::Header(t) => match big(t).filter(|_| k + 1 < h) {
                 Some((top, _)) => Line::from(std::iter::once(Span::raw(" ")).chain(top.spans).collect::<Vec<_>>()),
                 None => Line::from(Span::styled(fit(&format!(" {}", components::brush(t, t_)), w), Style::default().fg(th.fg).add_modifier(Modifier::BOLD))),
             },
             Row::Rule(t) => {
                 let mut spans = vec![Span::raw(" ")];
-                if let Some((_, bot)) = big(t).filter(|_| k >= 2) {
+                if let Some((_, bot)) = big(t).filter(|_| k >= 1) {
                     spans.extend(bot.spans);
                 }
                 let used: usize = spans.iter().map(|s| s.content.width()).sum();
@@ -459,6 +476,58 @@ pub fn list(f: &mut Frame, r: Rect, l: &ListView, st: &State, th: &Theme) {
         spans.push(Span::styled(if more_right { "›" } else { " " }, Style::default().fg(th.accent)));
         Line::from(spans)
     };
+    // song carousels: 2 rows of small cards, column-major; covers drawn afterwards
+    let sgeom = l.song_geom();
+    let song_line = |first: usize, count: usize, line: usize| {
+        let Some(g) = sgeom else { return Line::from("") };
+        let r = line / (g.h + 1);
+        let ln = line % (g.h + 1);
+        let coff = l.card_off(first);
+        let block = crate::model::song_block_h(&g);
+        let mid = block / 2;
+        let mut spans = vec![Span::styled(if line == mid && coff > 0 { "‹" } else { " " }, Style::default().fg(th.accent))];
+        for j in 0..g.n {
+            if j > 0 {
+                spans.push(Span::raw(" ".repeat(g.gap)));
+            }
+            let k = coff + 2 * j + r;
+            let Some(x) = (ln < g.h && k < count).then(|| l.item_at(first + k)).flatten() else {
+                spans.push(Span::raw(" ".repeat(g.w)));
+                continue;
+            };
+            let on = first + k == l.sel;
+            let playing = !st.now.want.is_empty() && x["videoId"].as_str() == Some(st.now.want.as_str());
+            let inner = g.w - 2;
+            if ln + 1 < g.box_h {
+                // the cover goes here (drawn after the text); a spinner while it loads
+                let url = crate::model::art_thumb(x);
+                let loading = ln > 0 && ln == g.box_h / 2 && (matches!(st.covers.get(&url), Some(CoverSlot::Loading)) || (!url.is_empty() && !st.covers.contains_key(&url)));
+                let body = if loading { format!("{}{} {}", " ".repeat((inner - 2) / 2), glyphs::spinner(anim_frame(80), t_), " ".repeat(inner - 2 - (inner - 2) / 2)) } else { " ".repeat(inner) };
+                spans.push(Span::raw(" "));
+                spans.push(Span::styled(body, Style::default().fg(th.dim)));
+                spans.push(Span::raw(" "));
+            } else if ln + 1 == g.box_h {
+                let bar = if on { "▔".repeat(inner) } else { " ".repeat(inner) };
+                spans.push(Span::raw(" "));
+                spans.push(Span::styled(bar, Style::default().fg(if focused { th.accent } else { th.fg })));
+                spans.push(Span::raw(" "));
+            } else if ln == g.box_h {
+                // title (L2; accent + the equalizer when playing, bold when selected)
+                let mut ts = Style::default().fg(if playing || (on && focused) { th.accent } else { th.fg });
+                if on || playing {
+                    ts = ts.add_modifier(Modifier::BOLD);
+                }
+                let title = crate::model::clean_text(x["title"].as_str().unwrap_or(""));
+                let text = if playing { format!("{} {title}", eq.trim()) } else { title };
+                spans.push(Span::styled(pad(&text, g.w), ts));
+            } else {
+                spans.push(Span::styled(pad(&crate::model::song_sub(x), g.w), Style::default().fg(th.dim)));
+            }
+        }
+        let more = coff / 2 + g.n < count.div_ceil(2);
+        spans.push(Span::styled(if line == mid && more { "›" } else { " " }, Style::default().fg(th.accent)));
+        Line::from(spans)
+    };
     let vlines = l.lines();
     let lines: Vec<Line> = vlines
         .iter()
@@ -466,9 +535,29 @@ pub fn list(f: &mut Frame, r: Rect, l: &ListView, st: &State, th: &Theme) {
         .take(h)
         .enumerate()
         .map(|(k, vl)| match vl {
+            crate::model::VLine::Song { a, b, part } => {
+                // one or two items side by side, each on two lines
+                let cols = if b.is_some() || l.two_cols() == 2 { 2 } else { 1 };
+                let cw = if cols == 2 { (w.saturating_sub(2)) / 2 } else { w };
+                let mut spans = vec![];
+                for (n, row) in [Some(*a), *b].into_iter().enumerate().take(cols) {
+                    if n == 1 {
+                        spans.push(Span::raw("  "));
+                    }
+                    match row.and_then(|r| l.item_at(r).map(|x| (r, x))) {
+                        Some((r, x)) => {
+                            let playing = !st.now.want.is_empty() && x["videoId"].as_str() == Some(st.now.want.as_str());
+                            spans.extend(two_line_cell(x, *part, cw, r == l.sel, r == l.sel && focused, playing, &eq, th, t_));
+                        }
+                        None => spans.push(Span::raw(" ".repeat(cw))),
+                    }
+                }
+                Line::from(spans)
+            }
             crate::model::VLine::Row(i) => row_line(*i, k),
             crate::model::VLine::Cards { first, count, line, start } => card_line(*first, *count, *line, *start),
             crate::model::VLine::Blank => Line::from(""),
+            crate::model::VLine::SongCards { first, count, line } => song_line(*first, *count, *line),
         })
         .collect();
     f.render_widget(Paragraph::new(lines), r);
@@ -477,6 +566,31 @@ pub fn list(f: &mut Frame, r: Rect, l: &ListView, st: &State, th: &Theme) {
         let y = r.y + (vlines.len() - off) as u16;
         let text = format!("    {} {}", glyphs::spinner(anim_frame(80), t_), tr("carregando mais…"));
         put(f, Rect { y, height: 1, ..r }, Paragraph::new(Span::styled(fit(&text, w), Style::default().fg(th.dim))));
+    }
+    // song card covers: the visible columns of each song carousel on screen
+    if let Some(g) = sgeom {
+        let mut done = std::collections::HashSet::new();
+        for (li, vl) in vlines.iter().enumerate().skip(off).take(h) {
+            let crate::model::VLine::SongCards { first, count, line } = vl else { continue };
+            let top = li - line;
+            if !done.insert(top) {
+                continue;
+            }
+            let coff = l.card_off(*first);
+            for j in 0..g.n {
+                for rr in 0..2 {
+                    let k = coff + 2 * j + rr;
+                    let Some(x) = (k < *count).then(|| l.item_at(first + k)).flatten() else { continue };
+                    let url = crate::model::art_thumb(x);
+                    if url.is_empty() {
+                        continue;
+                    }
+                    let y = r.y as i32 + top as i32 - off as i32 + (rr * (g.h + 1)) as i32 + 1;
+                    let cut = crate::ui::gfx::Cut { x: r.x + (crate::model::card_x(&g, j) + 1) as u16, y, w: (g.w - 2) as u16, h: (g.box_h - 2) as u16 };
+                    card_cover(f, cut, r, &url, &format!("card:song:{first}:{k}:{url}"), st);
+                }
+            }
+        }
     }
     // covers: every card with any row on screen (a box cut by the panel edge gets the visible part
     // of its image)
@@ -506,12 +620,63 @@ pub fn list(f: &mut Frame, r: Rect, l: &ListView, st: &State, th: &Theme) {
     }
 }
 
+/// One line of a two-line item, `cw` cells: line 0 the mark, the kind icon, the title (bold when
+/// selected, accent when playing) and the duration at the right; line 1 "artist · info" dim. The
+/// selection highlight covers both lines.
+#[allow(clippy::too_many_arguments)]
+fn two_line_cell(x: &serde_json::Value, part: u8, cw: usize, sel: bool, hl: bool, playing: bool, eq: &str, th: &Theme, t: Tier) -> Vec<Span<'static>> {
+    let base = if hl { Style::default().bg(th.sel_bg).fg(th.fg) } else { Style::default().fg(th.fg) };
+    if part == 1 {
+        let (artist, info) = crate::model::row_cols(x);
+        let by = [artist, info].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+        return vec![Span::styled(pad(&format!("       {by}"), cw), base.fg(th.dim))];
+    }
+    let mark = if playing { eq.to_string() } else if sel { " ▸ ".to_string() } else { "   ".to_string() };
+    let kind = if crate::model::is_video(x) { "video" } else { x["kind"].as_str().unwrap_or("") };
+    let dur = x["duration"].as_str().unwrap_or("").to_string();
+    let dw = if dur.is_empty() { 0 } else { dur.width() + 1 };
+    let room = cw.saturating_sub(3 + dw);
+    let over = components::item_on(kind, "", th.bg, th, t).width as usize;
+    let mut p = components::item_on(kind, &fit(x["title"].as_str().unwrap_or(""), room.saturating_sub(over)), th.bg, th, t);
+    if p.spans.len() == 2 {
+        let ts = &mut p.spans[1].style;
+        *ts = if playing {
+            ts.fg(th.accent).add_modifier(Modifier::BOLD)
+        } else if sel {
+            ts.fg(if hl { th.accent } else { th.fg }).add_modifier(Modifier::BOLD)
+        } else {
+            *ts
+        };
+    }
+    let used = p.width as usize;
+    let mut spans = vec![Span::styled(mark, base.fg(th.accent))];
+    spans.extend(on_row(p, base));
+    spans.push(Span::styled(" ".repeat(room.saturating_sub(used)), base));
+    if dw > 0 {
+        spans.push(Span::styled(format!(" {dur}"), base.fg(th.dim)));
+    }
+    spans
+}
+
 /// A row's columns after its 3-cell mark, on the proportional grid (model::col_widths): the title
 /// cell (kind icon, neutral, + title: L2, bold when selected via `base`, accent when playing), the
 /// artist (L2), the info (album / views: L3) and the duration (L3, right-aligned).
 #[allow(clippy::too_many_arguments)]
 fn item_cols(x: &serde_json::Value, w: usize, base: Style, row_bg: Color, playing: bool, th: &Theme, t: Tier) -> Vec<Span<'static>> {
-    let cols = crate::model::col_widths(w);
+    item_cols_ex(x, w, base, row_bg, playing, th, t, false)
+}
+
+/// `item_cols`; `queue`: no album / info column (title ~60%, artist ~40% before the duration).
+#[allow(clippy::too_many_arguments)]
+fn item_cols_ex(x: &serde_json::Value, w: usize, base: Style, row_bg: Color, playing: bool, th: &Theme, t: Tier, queue: bool) -> Vec<Span<'static>> {
+    let mut cols = crate::model::col_widths(w);
+    if queue {
+        let room = cols.title + cols.artist + cols.info;
+        let title = (room * 60 / 100).min(56);
+        let artist = (room - title).min(40);
+        let left = room - title - artist;
+        cols = crate::model::Cols { title, artist, info: 0, pre_dur: cols.pre_dur + if cols.tail == 0 { left } else { 0 }, dur: cols.dur, tail: cols.tail + if cols.tail == 0 { 0 } else { left } };
+    }
     let (tw, aw, iw, dw) = (cols.title, cols.artist, cols.info, cols.dur);
     let title = x["title"].as_str().unwrap_or("").to_string();
     let kind = if crate::model::is_video(x) { "video" } else { x["kind"].as_str().unwrap_or("") };
@@ -519,7 +684,7 @@ fn item_cols(x: &serde_json::Value, w: usize, base: Style, row_bg: Color, playin
     let mut spans = vec![];
     // the title cell keeps one blank before the next column
     let room = tw.saturating_sub(1 + if explicit { 4 } else { 0 });
-    if x["kind"] == "action" {
+    if x["kind"] == "action" || x["kind"] == "more" {
         spans.push(Span::styled(pad(&format!("    {title}"), room), base.fg(th.accent)));
     } else {
         let over = components::item_on(kind, "", row_bg, th, t).width as usize;
@@ -536,11 +701,13 @@ fn item_cols(x: &serde_json::Value, w: usize, base: Style, row_bg: Color, playin
     }
     if explicit {
         spans.push(Span::styled(" ", base));
-        spans.extend(on_row(components::chip(&glyphs::explicit_badge().text, th.bg, th.dim, th, t), base));
+        spans.extend(on_row(components::chip(&glyphs::explicit_badge().text, th.on(th.dim), th.dim, th, t), base));
     }
     spans.push(Span::styled(" ", base));
     let (artist, info) = crate::model::row_cols(x);
-    spans.push(Span::styled(pad(&artist, aw.saturating_sub(1)) + " ", base));
+    // the queue's artist is secondary text (L3); elsewhere it is L2
+    let astyle = if queue { base.fg(th.dim).remove_modifier(Modifier::BOLD) } else { base };
+    spans.push(Span::styled(pad(&artist, aw.saturating_sub(1)) + " ", astyle));
     spans.push(Span::styled(pad(&info, iw), base.fg(th.dim).remove_modifier(Modifier::BOLD)));
     if dw > 0 {
         spans.push(Span::styled(" ".repeat(cols.pre_dur), base));
@@ -596,6 +763,7 @@ fn halfblocks_clipped(f: &mut Frame, cut: crate::ui::gfx::Cut, clip: Rect, p: &y
 }
 
 fn search(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    st.search.list.two_line.set(true);
     let s = &st.search;
     let ts = title_style(st, th, Focus::Main);
     let t_ = tier(st);
@@ -624,7 +792,25 @@ fn search(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     for (cr, i) in tab_strip(f, row(Rect { x: inner.x + 1, width: inner.width.saturating_sub(1), ..inner }, 0), &names, s.filter, st.focus == Focus::Main, th, t_) {
         st.hits.borrow_mut().filters.push((cr, i));
     }
-    list(f, below(inner, 1), &s.list, st, th);
+    // "Tudo": the top result anchors the page (cover, big name, details, buttons)
+    let show_top = s.filter == 0 && s.top.is_some() && inner.height >= 22;
+    s.list.header_actions.set(show_top);
+    if let (true, Some(top)) = (show_top, &s.top) {
+        let (artist, info) = crate::model::row_cols(top);
+        let kind = match top["kind"].as_str().unwrap_or("") {
+            "artist" => tr("Artista"),
+            "album" | "single" | "ep" => tr("Álbum"),
+            "playlist" => tr("Playlist"),
+            _ => tr("Música"),
+        };
+        let meta = [kind, info].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
+        let h = serde_json::json!({ "title": top["title"], "strapline": artist, "subtitle": meta, "thumb": crate::model::art_thumb(top) });
+        let area = below(inner, 2);
+        let used = header_block(f, area, &h, "", &s.list, "search", st, th);
+        list(f, below(area, used + 1), &s.list, st, th);
+    } else {
+        list(f, below(inner, 1), &s.list, st, th);
+    }
     // suggestions dropdown over the results, inside the panel
     if editing && !s.suggestions.is_empty() && inner.height > 1 {
         let n = s.suggestions.len().min(8) as u16;
@@ -632,7 +818,7 @@ fn search(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         put(f, dr, Clear);
         for (i, sg) in s.suggestions.iter().take(dr.height as usize).enumerate() {
             let rr = row(dr, i as u16);
-            let style = if s.sugg_sel == Some(i) { Style::default().fg(th.bg).bg(th.accent) } else { Style::default().fg(th.fg).bg(th.panel) };
+            let style = if s.sugg_sel == Some(i) { Style::default().fg(th.on(th.accent)).bg(th.accent) } else { Style::default().fg(th.on(th.panel)).bg(th.panel) };
             put(f, rr, Paragraph::new(pad(&format!(" {sg}"), dr.width as usize)).style(style));
             st.hits.borrow_mut().suggestions.push((rr, i));
         }
@@ -647,6 +833,7 @@ fn tab_strip(f: &mut Frame, r: Rect, names: &[String], active: usize, focused: b
 }
 
 fn library(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    st.library.list.two_line.set(true);
     let inner = panel(f, r, st, th, Focus::Main, title_line(ptitle(&tr("Biblioteca"), st.focus == Focus::Main, st, th), false), counter(r, st, &st.library.list));
     if inner.height == 0 {
         return;
@@ -697,7 +884,7 @@ pub fn side(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         }
         for m in modes {
             title.push(Span::raw(" "));
-            title.extend(components::chip(&m, th.bg, th.accent2, th, t).spans);
+            title.extend(components::chip(&m, th.on(th.accent2), th.accent2, th, t).spans);
         }
         if q.items.is_empty() { None } else { Some(format!("{}/{}", st.qsel.min(q.items.len() - 1) + 1, q.items.len())) }
     } else {
@@ -756,7 +943,7 @@ fn queue(f: &mut Frame, lr: Rect, st: &State, th: &Theme) {
             let base = if sel { Style::default().bg(th.sel_bg).fg(th.fg) } else { Style::default().fg(th.fg) };
             let mark = if cur { eq.clone() } else if sel { " ▸ ".to_string() } else { "   ".to_string() };
             let mut spans = vec![Span::styled(mark, base.fg(th.accent))];
-            spans.extend(item_cols(x, w, base, if sel { th.sel_bg } else { th.bg }, cur, th, t_));
+            spans.extend(item_cols_ex(x, w, base, if sel { th.sel_bg } else { th.bg }, cur, th, t_, true));
             Line::from(spans)
         })
         .collect();
@@ -969,7 +1156,7 @@ pub fn now_panel(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     st.hits.borrow_mut().now_text = Some(Rect { y, height: inner.bottom().saturating_sub(y), ..tx });
     let at = |i: u16| Rect { y: y + i, height: 1, ..tx };
     let fits = |i: u16| y + i < inner.bottom();
-    let album = x["album"].as_str().unwrap_or("");
+    let album = x["album"].as_str().filter(|a| !crate::model::redundant(a, x["title"].as_str().unwrap_or(""))).unwrap_or("");
     let lines: [(String, Style); 3] = [
         (x["title"].as_str().unwrap_or("").to_string(), Style::default().fg(th.accent).add_modifier(Modifier::BOLD)),
         (crate::model::song_sub(x), Style::default().fg(th.fg)),
@@ -977,7 +1164,8 @@ pub fn now_panel(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     ];
     for (i, (t, s)) in lines.iter().enumerate() {
         if fits(i as u16) {
-            put(f, at(i as u16), Paragraph::new(Span::styled(fit(t, w), *s)));
+            let spans = if i == 0 { title_spans(t, *s, w, st, th).0 } else { vec![Span::styled(fit(t, w), *s)] };
+            put(f, at(i as u16), Paragraph::new(Line::from(spans)));
         }
     }
     if fits(4) {
@@ -999,10 +1187,19 @@ pub fn now_panel(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
 /// Compact Tocando strip (state B, and the narrow Now Playing header): small cover, title — artist,
 /// progress, transport + volume. Enter / click opens Now Playing.
 pub fn now_compact(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
-    let hint = if st.view == crate::app::View::Browse { Some(format!("o {}", tr("abrir"))) } else { None };
-    let inner = panel(f, r, st, th, Focus::Now, title_line(ptitle(&tr("Tocando"), st.focus == Focus::Now, st, th), false), hint);
+    // the browse strip has no title or rule (its tone sets it apart): only the [o] ⤢ "open" button
+    // at the top right
+    let strip = st.view == crate::app::View::Browse;
+    let title = if strip { Line::default() } else { title_line(ptitle(&tr("Tocando"), st.focus == Focus::Now, st, th), false) };
+    let inner = panel(f, r, st, th, Focus::Now, title, None);
     if inner.width < 8 || inner.height == 0 {
         return;
+    }
+    if strip {
+        let p = components::hint("o", glyphs::EXPAND, if st.focus == Focus::Now { th.accent } else { th.dim }, tier(st));
+        let br = Rect { x: r.right().saturating_sub(p.width + 2), y: r.y, width: p.width, height: 1 };
+        put(f, br, Paragraph::new(Line::from(p.spans)));
+        st.hits.borrow_mut().buttons.push((br.intersection(f.area()), Action::NowView));
     }
     let Some(x) = st.queue.current() else {
         put(f, row(inner, 0), Paragraph::new(Span::styled(fit(&format!(" {}", tr("Carregando…")), inner.width as usize), Style::default().fg(th.dim))));
@@ -1015,9 +1212,9 @@ pub fn now_compact(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     let w = tx.width as usize;
     let t = x["title"].as_str().unwrap_or("");
     let a = crate::model::song_sub(x);
-    let mut spans = vec![Span::styled(fit(t, w), Style::default().fg(th.accent).add_modifier(Modifier::BOLD))];
-    if t.width() + 3 < w && !a.is_empty() {
-        spans.push(Span::styled(format!(" — {}", fit(&a, w - t.width() - 3)), Style::default().fg(th.fg)));
+    let (mut spans, used) = title_spans(t, Style::default().fg(th.accent).add_modifier(Modifier::BOLD), w, st, th);
+    if used + 3 < w && !a.is_empty() {
+        spans.push(Span::styled(format!(" — {}", fit(&a, w - used - 3)), Style::default().fg(th.fg)));
     }
     put(f, tx, Paragraph::new(Line::from(spans)));
     if inner.height >= 2 {
@@ -1036,20 +1233,8 @@ pub fn now_compact(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
 /// "1:12 ━━━●──── 3:41" (click/drag seeks), or the ad state with YouTube's Skip button.
 fn progress_line(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     let t_ = tier(st);
-    if st.now.ad && st.cfg.ad_notice {
-        let (_, left) = st.now.ad_cd;
-        let b = glyphs::ad_badge(t_, (left >= 0).then_some(left as u32), st.now.can_skip);
-        let chip = components::pill(&b.text, th.bg, role(th, b.role), th.bg, t_, true);
-        let cw = chip.width;
-        let mut spans = chip.spans;
-        if st.now.can_skip {
-            // the chip itself is the Skip button (S)
-            st.hits.borrow_mut().buttons.push((Rect { width: cw, ..r }.intersection(r), Action::SkipAd));
-            spans.push(Span::styled(" S", Style::default().fg(th.dim)));
-        } else if st.now.ad_cd.0 > 0 {
-            spans.push(Span::styled(format!(" skip {}s", st.now.ad_cd.0), Style::default().fg(th.dim)));
-        }
-        put(f, r, Paragraph::new(Line::from(spans)));
+    if st.now.ad {
+        ad_line(f, r, st, th);
         return;
     }
     let (t, d) = st.time_text();
@@ -1062,6 +1247,73 @@ fn progress_line(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         st.hits.borrow_mut().progress = Some(Rect { x: r.x + t.width() as u16 + 1, y: r.y, width: bar_w, height: 1 }.intersection(r));
     }
     spans.push(Span::styled(format!(" {d}"), Style::default().fg(th.fg)));
+    put(f, r, Paragraph::new(Line::from(spans)));
+}
+
+/// "AD 0:12" chip (the countdown when YouTube reports it), for the title line during an ad.
+fn ad_chip(st: &State, th: &Theme) -> Option<components::Piece> {
+    if !st.now.ad {
+        return None;
+    }
+    let t = tier(st);
+    let (_, left) = st.now.ad_cd;
+    let b = glyphs::ad_badge(t, (left >= 0).then_some(left as u32), false);
+    let fill = role(th, b.role);
+    Some(components::pill(&b.text, th.on(fill), fill, th.bg, t, true))
+}
+
+/// The title with the AD chip before it during an ad, cut to `w` columns.
+fn title_spans(title: &str, style: Style, w: usize, st: &State, th: &Theme) -> (Vec<Span<'static>>, usize) {
+    let mut spans = vec![];
+    let mut used = 0;
+    if let Some(c) = ad_chip(st, th).filter(|c| (c.width as usize) + 4 < w) {
+        used = c.width as usize + 1;
+        spans.extend(c.spans);
+        spans.push(Span::raw(" "));
+    }
+    let t = fit(title, w - used);
+    used += t.width();
+    spans.push(Span::styled(t, style));
+    (spans, used)
+}
+
+/// During an ad: the ad's own progress in the warn colour, then "» Pular" (YouTube's own Skip
+/// button, clickable, key S) once YouTube offers it, or how long until it does.
+fn ad_line(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    let t = tier(st);
+    let warn = role(th, glyphs::Role::Warn);
+    let mut tail = components::Piece { spans: vec![], width: 0 };
+    let mut skip_w = 0;
+    if st.now.can_skip {
+        let b = glyphs::ad_badge(t, None, true);
+        let mut p = components::pill(&b.text, th.on(warn), warn, th.bg, t, true);
+        skip_w = p.width;
+        p.spans.push(Span::raw(" "));
+        let k = components::key("S", th.dim, t);
+        p.width += 1 + k.width;
+        p.spans.extend(k.spans);
+        tail = p;
+    } else if st.now.ad_cd.0 > 0 {
+        let s = ytune_core::i18n::trf("Pular em {}s", &[&st.now.ad_cd.0.to_string()]);
+        tail.width = s.width() as u16;
+        tail.spans.push(Span::styled(s, Style::default().fg(th.dim)));
+    }
+    let (at, d) = st.now.ad_pos;
+    let frac = if d > 0.0 { (at / d).clamp(0.0, 1.0) } else { 0.0 };
+    let label = if d > 0.0 { format!("{} ", crate::model::fmt_t((d - at).max(0.0))) } else { "AD ".to_string() };
+    let bar_w = r.width.saturating_sub(label.width() as u16 + if tail.width > 0 { tail.width + 1 } else { 0 });
+    let mut spans = vec![Span::styled(label.clone(), Style::default().fg(warn))];
+    if bar_w > 2 {
+        spans.extend(components::slider(bar_w, frac, warn, th, t).spans);
+    }
+    if tail.width > 0 {
+        let x = r.x + label.width() as u16 + if bar_w > 2 { bar_w } else { 0 } + 1;
+        spans.push(Span::raw(" "));
+        if st.now.can_skip {
+            st.hits.borrow_mut().buttons.push((Rect { x, width: skip_w, ..r }.intersection(r), Action::SkipAd));
+        }
+        spans.extend(tail.spans);
+    }
     put(f, r, Paragraph::new(Line::from(spans)));
 }
 
@@ -1084,15 +1336,15 @@ pub fn now_strip(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     let Some(x) = st.queue.current() else { return };
     let play = if st.now.playing { glyphs::PAUSE.get(tier(st)) } else { glyphs::PLAY.get(tier(st)) };
     let btn = Rect { x: r.x, width: 3, height: 1, ..r };
-    let style = if st.focus == Focus::Now { Style::default().fg(th.bg).bg(th.accent) } else { Style::default().fg(th.accent) };
+    let style = if st.focus == Focus::Now { Style::default().fg(th.on(th.accent)).bg(th.accent) } else { Style::default().fg(th.accent) };
     put(f, btn, Paragraph::new(format!(" {play} ")).style(style));
     st.hits.borrow_mut().buttons.push((btn, Action::Toggle));
     let text_w = r.width.saturating_sub(4) as usize;
     let t = x["title"].as_str().unwrap_or("");
     let a = crate::model::song_sub(x);
-    let mut spans = vec![Span::styled(fit(t, text_w), Style::default().fg(th.fg).add_modifier(Modifier::BOLD))];
-    if t.width() + 3 < text_w && !a.is_empty() {
-        spans.push(Span::styled(format!(" — {}", fit(&a, text_w - t.width() - 3)), Style::default().fg(th.dim)));
+    let (mut spans, used) = title_spans(t, Style::default().fg(th.fg).add_modifier(Modifier::BOLD), text_w, st, th);
+    if used + 3 < text_w && !a.is_empty() {
+        spans.push(Span::styled(format!(" — {}", fit(&a, text_w - used - 3)), Style::default().fg(th.dim)));
     }
     put(f, Rect { x: r.x + 4, width: text_w as u16, height: 1, ..r }, Paragraph::new(Line::from(spans)));
     if r.height >= 2 {

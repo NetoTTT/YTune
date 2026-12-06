@@ -61,7 +61,7 @@ pub fn tabs(names: &[String], active: usize, focused: bool, th: &Theme, t: Tier)
         let start = p.width;
         if i == active {
             let fill = if focused { th.accent } else { th.fg };
-            p.append(pill(n, th.bg, fill, th.bg, t, true));
+            p.append(pill(n, th.on(fill), fill, th.bg, t, true));
         } else {
             p.push(format!(" {n} "), Style::default().fg(th.dim).bg(th.bg));
         }
@@ -70,11 +70,12 @@ pub fn tabs(names: &[String], active: usize, focused: bool, th: &Theme, t: Tier)
     (p, areas)
 }
 
-/// Back button: a quiet pill with the back arrow and where it goes, then its key in dim text.
-pub fn back_button(label: &str, key: &str, th: &Theme, t: Tier) -> Piece {
-    let mut p = pill(&format!("{} {label}", glyphs::BACK.get(t)), th.fg, th.panel, th.bg, t, false);
-    if !key.is_empty() {
-        p.push(format!(" {key}"), Style::default().fg(th.dim).bg(th.bg));
+/// Back button: a quiet pill with the back arrow and where it goes, then its key as a dim keycap.
+pub fn back_button(label: &str, keys: &str, th: &Theme, t: Tier) -> Piece {
+    let mut p = pill(&format!("{} {label}", glyphs::BACK.get(t)), th.on(th.panel), th.panel, th.bg, t, false);
+    if !keys.is_empty() {
+        p.push(" ", Style::default());
+        p.append(key(keys, th.dim, t));
     }
     p
 }
@@ -198,10 +199,80 @@ pub fn divider(w: usize, th: &Theme, t: Tier) -> Piece {
     p
 }
 
-/// A key as a small dark keycap: " j ".
-pub fn keycap(key: &str, th: &Theme) -> Piece {
+/// A keymap key label ("j", "Ctrl-d", "g g", "PgDn", "Shift-Tab") as keycaps in `color`. With the
+/// icon font each key is one keycap glyph (legend cut out of a filled key) plus the blank cells it
+/// spans (2 for a character, 3 for a named key); keys of a chord or sequence are a space apart.
+/// Without the font: "[Ctrl-d]", "[g] [g]".
+pub fn key(name: &str, color: Color, t: Tier) -> Piece {
     let mut p = Piece::new();
-    p.push(format!(" {key} "), Style::default().fg(th.fg).bg(th.panel));
+    let st = Style::default().fg(color);
+    for (n, chord) in name.split(' ').filter(|c| !c.is_empty()).enumerate() {
+        if n > 0 {
+            p.push(" ", Style::default());
+        }
+        // modifiers first ("Ctrl-", "Alt-", "Shift-"), then the key itself ("-" alone is a key)
+        let mut parts = vec![];
+        let mut rest = chord;
+        while let Some((m, r)) = ["Ctrl", "Alt", "Shift"].iter().find_map(|m| rest.strip_prefix(m).and_then(|r| r.strip_prefix('-')).filter(|r| !r.is_empty()).map(|r| (*m, r))) {
+            parts.push(m);
+            rest = r;
+        }
+        parts.push(rest);
+        let caps: Option<Vec<(String, u16)>> = if t == Tier::Lite { parts.iter().map(|k| keycap_glyph(k)).collect() } else { None };
+        match caps {
+            Some(g) => {
+                for (i, (ch, cells)) in g.into_iter().enumerate() {
+                    if i > 0 {
+                        p.push(" ", Style::default());
+                    }
+                    p.push(ch, st);
+                    p.push(" ".repeat(cells as usize - 1), Style::default());
+                }
+            }
+            None => {
+                let arrow = match (t, rest) {
+                    (Tier::Ascii, _) => None,
+                    (_, "Up") => Some("↑"),
+                    (_, "Down") => Some("↓"),
+                    (_, "Left") => Some("←"),
+                    (_, "Right") => Some("→"),
+                    _ => None,
+                };
+                let label = match arrow {
+                    Some(a) => format!("{}{a}", &chord[..chord.len() - rest.len()]),
+                    None => chord.to_string(),
+                };
+                p.push(format!("[{label}]"), st);
+            }
+        }
+    }
+    p
+}
+
+/// The icon font's keycap for one key and the cells it spans; None when the font has none.
+fn keycap_glyph(k: &str) -> Option<(String, u16)> {
+    use super::icons_gen::{KEY_BASE, KEY_NAMED};
+    if let Some((_, g, cells)) = KEY_NAMED.iter().find(|(n, _, _)| *n == k) {
+        return Some((g.to_string(), *cells));
+    }
+    let mut cs = k.chars();
+    match (cs.next(), cs.next()) {
+        (Some(c), None) if c.is_ascii_graphic() => char::from_u32(KEY_BASE + c as u32).map(|g| (g.to_string(), 2)),
+        _ => None,
+    }
+}
+
+/// A footer hint: the key's caps then the icon of what it does (+ the blank a font icon spills into).
+pub fn hint(keys: &str, icon: super::glyphs::Icon, color: Color, t: Tier) -> Piece {
+    let mut p = key(keys, color, t);
+    if icon.get(t).is_empty() {
+        return p;
+    }
+    p.push(" ", Style::default());
+    p.push(icon.get(t), Style::default().fg(color));
+    if t == Tier::Lite {
+        p.push(" ", Style::default());
+    }
     p
 }
 
@@ -224,7 +295,7 @@ mod tests {
     use super::*;
 
     fn th() -> Theme {
-        Theme { accent: Color::Red, accent2: Color::Blue, fg: Color::White, dim: Color::Gray, bg: Color::Black, panel: Color::DarkGray, sel_bg: Color::DarkGray }
+        Theme { accent: Color::Red, accent2: Color::Blue, fg: Color::White, dim: Color::Gray, bg: Color::Black, panel: Color::DarkGray, sel_bg: Color::DarkGray, side: Color::Black, ink: Color::Black }
     }
 
     #[test]
@@ -236,7 +307,31 @@ mod tests {
             assert_eq!(areas, vec![(0, 6), (7, 7)]);
             assert_eq!(tb.width, 14);
             let b = back_button("Início", "b", &th(), t);
-            assert_eq!(b.width, "← Início".width() as u16 + 2 + 2);
+            let kw = key("b", Color::Gray, t).width;
+            assert_eq!(b.width, "← Início".width() as u16 + 2 + 1 + kw);
         }
+    }
+
+    fn text(p: &Piece) -> String {
+        p.spans.iter().map(|s| s.content.to_string()).collect()
+    }
+
+    #[test]
+    fn keycaps() {
+        let c = Color::Gray;
+        // font: a character key spans 2 cells, a named key 3, chords and sequences a space apart
+        assert_eq!(key("j", c, Tier::Lite).width, 2);
+        assert_eq!(key("PgDn", c, Tier::Lite).width, 3);
+        assert_eq!(key("Ctrl-d", c, Tier::Lite).width, 3 + 1 + 2);
+        assert_eq!(key("g g", c, Tier::Lite).width, 5);
+        assert_eq!(key("Shift-Tab", c, Tier::Lite).width, 7);
+        assert_eq!(key("-", c, Tier::Lite).width, 2);
+        assert_eq!(key("Up", c, Tier::Lite).width, 2);
+        assert_eq!(text(&key("j", c, Tier::Lite)).chars().next().unwrap() as u32, super::super::icons_gen::KEY_BASE + 'j' as u32);
+        // no glyph for it: the bracket fallback
+        assert_eq!(text(&key("Insert", c, Tier::Lite)), "[Insert]");
+        assert_eq!(text(&key("g g", c, Tier::Unicode)), "[g] [g]");
+        assert_eq!(text(&key("Ctrl-Up", c, Tier::Unicode)), "[Ctrl-↑]");
+        assert_eq!(text(&key("Ctrl-d", c, Tier::Ascii)), "[Ctrl-d]");
     }
 }

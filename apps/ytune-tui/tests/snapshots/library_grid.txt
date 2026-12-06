@@ -1,40 +1,40 @@
-╭ YTune ───────────────╮╭ Biblioteca ──────────────────────────────────────────────────────────────────────────────────╮
-│  ⌂  Início           ││ ▐Playlists▌  Músicas curtidas   Álbuns   Artistas   Histórico                                │
-│  ⌕  Buscar           ││ Playlists                                                                                    │
-│▸ ▤  Biblioteca       ││ ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │
-│  ✱  Configurações    ││                                                                                              │
-│  ◐  Conta            ││                                                                                              │
-├─ Playlists ──────────┤│                                                                                              │
-│ Carregando…          ││                                                                                              │
-│                      ││        ≣                  ≣                  ≣                  ≣                  ≣         │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔                                                                              │
-│                      ││ Playlist 0         Playlist 1         Playlist 2         Playlist 3         Playlist 4       │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││        ≣                  ≣                  ≣                  ≣                  ≣         │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││ Playlist 5         Playlist 6         Playlist 7         Playlist 8         Playlist 9       │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││        ≣                  ≣                                                                  │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││                                                                                              │
-│                      ││ Playlist 10        Playlist 11                                                               │
-╰──────────────────────╯╰───────────────────────────────────────────────────────────────────────────── 0 músicas  1/12 ╯
- NORMAL  Biblioteca · Enter tocar · / buscar · Tab painel · ? ajuda
+  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Biblioteca  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 0 músicas  1/12
+   ⌂  Início           │   ▐Playlists▌  Músicas curtidas   Álbuns   Artistas   Histórico
+   ⌕  Buscar           │   Playlists
+ ▸ ▤  Biblioteca       │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+   ✱  Configurações    │
+   ◐  Conta            │
+ Playlists ┄┄┄┄┄┄┄┄┄┄┄ │
+  Carregando…          │
+                       │          ≣                 ≣                 ≣                 ≣                 ≣
+                       │
+                       │
+                       │
+                       │    ▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+                       │   Playlist 0        Playlist 1        Playlist 2        Playlist 3        Playlist 4
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │          ≣                 ≣                 ≣                 ≣                 ≣
+                       │
+                       │
+                       │
+                       │
+                       │   Playlist 5        Playlist 6        Playlist 7        Playlist 8        Playlist 9
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │
+                       │          ≣                 ≣
+                       │
+                       │
+                       │
+                       │
+                       │   Playlist 10       Playlist 11
+                       │
+ [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]

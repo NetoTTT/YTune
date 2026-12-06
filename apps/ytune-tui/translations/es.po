@@ -183,6 +183,18 @@ msgstr "Otros"
 msgid "carregando mais…"
 msgstr "cargando más…"
 
+msgid "Ver todos ({}) ›"
+msgstr "Ver todo ({}) ›"
+
+msgid "Rádio"
+msgstr "Radio"
+
+msgid "Abrir artista"
+msgstr "Abrir artista"
+
+msgid "Abrir"
+msgstr "Abrir"
+
 msgid "Estilo do curtido"
 msgstr "Estilo de me gusta"
 
@@ -542,3 +554,6 @@ msgstr "recargar el reproductor"
 
 msgid "ajuda das teclas"
 msgstr "ayuda de teclas"
+
+msgid "Pular em {}s"
+msgstr "Omitir en {}s"

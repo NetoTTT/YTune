@@ -531,6 +531,21 @@ impl State {
 
     /// Enter in the center panel: plays or opens the selection; starting playback switches to the
     /// Now Playing view.
+    /// "Ver todos": the search's filter for that section, or the whole section as its own page.
+    pub fn open_more(&mut self, x: &Value) -> Vec<Effect> {
+        if let Some(f) = x["filter"].as_u64() {
+            self.search.filter = f as usize;
+            return self.do_search();
+        }
+        let sec = x["section"].clone();
+        let seq = self.next_seq();
+        let mut list = ListView::default();
+        list.set(vec![sec.clone()]);
+        let title = sec["title"].clone();
+        self.pages.push(PageView { seq, x: json!({ "kind": "section", "title": title }), header: json!({ "title": title }), list, tracks: Some(0), auto: None });
+        vec![]
+    }
+
     pub fn play_or_open(&mut self) -> Vec<Effect> {
         let (want, gen) = (self.now.want.clone(), self.queue.gen);
         let fx = self.activate_selection(false);
@@ -546,8 +561,15 @@ impl State {
     /// open their page; `play` plays albums/playlists without opening them.
     pub fn activate_selection(&mut self, play: bool) -> Vec<Effect> {
         let Some(x) = self.selection() else { return vec![] };
+        if x["kind"] == "more" {
+            return self.open_more(&x);
+        }
         if x["kind"] == "action" {
-            return self.page_action(x["action"].as_str().unwrap_or(""));
+            let act = x["action"].as_str().unwrap_or("").to_string();
+            if let Some(a) = act.strip_prefix("top_") {
+                return self.top_action(a, x["target"].clone());
+            }
+            return self.page_action(&act);
         }
         if x["kind"] == "song" {
             let from_list = if let Some(p) = self.pages.last() {
@@ -567,6 +589,28 @@ impl State {
             return self.open_page(x);
         }
         self.play_list(x)
+    }
+
+    /// The search's top result buttons: play it, open it, or (artists) open the page and press its
+    /// Rádio / Aleatório once it loads.
+    fn top_action(&mut self, act: &str, t: Value) -> Vec<Effect> {
+        match act {
+            "play" if t["kind"] == "song" => self.start_radio(t),
+            "play" => self.play_list(t),
+            "open" => self.open_page(t),
+            "radio" | "shuffle" => {
+                let fx = self.open_page(t);
+                if let Some(p) = self.pages.last_mut() {
+                    p.auto = Some(act.to_string());
+                }
+                fx
+            }
+            _ => vec![],
+        }
+    }
+
+    pub fn page_action_pub(&mut self, act: &str) -> Vec<Effect> {
+        self.page_action(act)
     }
 
     /// Play / Shuffle / Mix rows of a page.
@@ -663,7 +707,9 @@ impl State {
             Command::Theme(t) => {
                 match t.as_str() {
                     "cover" | "fixed" => self.cfg.theme = t,
-                    "dark" | "light" | "mono" => {
+                    // Dark and Light are gone: the cover theme (its fallback is the dark palette)
+                    "dark" | "light" => self.cfg.theme = "cover".into(),
+                    "mono" => {
                         self.cfg.theme = "fixed".into();
                         self.cfg.preset = t;
                     }

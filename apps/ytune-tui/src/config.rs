@@ -37,6 +37,9 @@ pub struct Config {
     pub shuffle: bool,
     pub repeat: u8,
     pub sidebar: bool,
+    /// Home song shelves as carousels of song cards: "first" (the first song shelf), "grid_all"
+    /// (every song shelf) or "off" (two-line rows)
+    pub song_shelves: String,
     pub keys: BTreeMap<String, String>,
 }
 
@@ -44,7 +47,7 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             theme: "cover".into(),
-            preset: "dark".into(),
+            preset: "mono".into(),
             colors: BTreeMap::new(),
             background: "theme".into(),
             covers: "auto".into(),
@@ -60,6 +63,7 @@ impl Default for Config {
             shuffle: false,
             repeat: 0,
             sidebar: true,
+            song_shelves: "first".into(),
             keys: BTreeMap::new(),
         }
     }
@@ -67,7 +71,7 @@ impl Default for Config {
 
 const TEMPLATE: &str = r##"# YTune terminal edition settings. Delete this file to get the defaults back.
 theme = "cover"          # "cover" follows the cover art; "fixed" uses `preset` / [colors]
-preset = "dark"          # dark | light | mono
+preset = "mono"          # the Mono theme (with theme = "fixed"); covers fall back to it
 background = "theme"     # "terminal" keeps your terminal background (transparency)
 covers = "auto"          # auto | halfblocks | off
 language = "auto"        # auto | pt | en | es | de | fr | it
@@ -84,6 +88,7 @@ volume = 80
 shuffle = false
 repeat = 0               # 0 off, 1 all, 2 one
 sidebar = true
+song_shelves = "first"   # Home song shelves as song cards: "first" | "grid_all" | "off" (rows)
 
 [colors]                 # used with theme = "fixed"
 # accent = "#c9674a"
@@ -113,6 +118,14 @@ pub fn parse(s: &str) -> Result<Config, String> {
     // skipping ads and the ad notice exclude each other (older files may have both on): skip wins
     if c.auto_skip_ads && c.ad_notice {
         c.ad_notice = false;
+    }
+    // the Dark / Light presets were removed: files that chose them load as the cover theme (custom
+    // [colors] keep "fixed" over the Mono palette)
+    if c.preset != "mono" {
+        if c.theme == "fixed" && c.colors.is_empty() {
+            c.theme = "cover".into();
+        }
+        c.preset = "mono".into();
     }
     Ok(c)
 }

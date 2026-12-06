@@ -100,17 +100,50 @@ pub fn panel(f: &mut Frame, r: Rect, st: &State, th: &Theme, which: Focus, title
     }
     st.hits.borrow_mut().panels.push((r, which));
     let focused = st.focus == which;
-    let border = if focused { Style::default().fg(th.accent) } else { Style::default().fg(th.dim) };
-    let mut b = Block::default().borders(Borders::ALL).border_type(BorderType::Rounded).border_style(border).style(Style::default().bg(th.bg).fg(th.fg));
+    // panels without frames: the side ones (nav, Tocando strip, Fila / Letra) on a lighter tone,
+    // the centre (and the big Now Playing) open on the background. Focus shows in the title colour.
+    let side = match which {
+        Focus::Nav | Focus::Queue | Focus::Lyrics => true,
+        Focus::Now => st.view != crate::app::View::Now,
+        Focus::Main => false,
+    };
+    let tone = if side { th.side } else { th.bg };
+    f.render_widget(Block::default().style(Style::default().bg(tone).fg(th.fg)), r);
+    let tr_ = Rect { x: r.x + 1, y: r.y, width: r.width.saturating_sub(2), height: 1 };
+    let tw = title.width() as u16;
     if r.width > 4 {
-        b = b.title(title);
+        f.render_widget(Paragraph::new(title), tr_);
     }
+    let mut cw = 0;
     if let Some(c) = counter.filter(|c| (c.width() as u16 + 6) < r.width) {
-        b = b.title_bottom(Line::from(Span::styled(format!(" {c} "), border)).right_aligned());
+        cw = c.width() as u16 + 1;
+        let style = if focused { Style::default().fg(th.accent) } else { Style::default().fg(th.dim) };
+        put(f, Rect { x: r.right().saturating_sub(cw + 1), width: cw, ..tr_ }, Paragraph::new(Span::styled(format!("{c} "), style)));
     }
-    let inner = b.inner(r);
-    f.render_widget(b, r);
-    inner
+    // the title reads as a header: a fading dashed rule after it, up to the counter
+    let dx = tr_.x + tw + 1;
+    let dw = r.right().saturating_sub(cw + 2).saturating_sub(dx) as usize;
+    if dw > 2 && tw > 0 {
+        put(f, Rect { x: dx, width: dw as u16, ..tr_ }, Paragraph::new(Line::from(components::divider(dw, th, tier(st)).spans)));
+    }
+    // a dim vertical hairline where a side panel meets the centre: the nav's right edge, the
+    // Fila / Letra panel's left edge
+    let hair = |f: &mut Frame, x: u16| {
+        let c = components::mix(tone, th.fg, 0.28);
+        for y in r.top()..r.bottom() {
+            if let Some(cell) = f.buffer_mut().cell_mut((x, y)) {
+                cell.set_symbol("│").set_fg(c);
+            }
+        }
+    };
+    match which {
+        Focus::Nav => hair(f, r.right().saturating_sub(1)),
+        Focus::Queue | Focus::Lyrics => hair(f, r.x),
+        _ => {}
+    }
+    // content: under the title; the centre gets 2 cells of margin on each side, side panels 1
+    let m = if side { 1 } else { 2 };
+    Rect { x: r.x + m, y: r.y + 1, width: r.width.saturating_sub(2 * m), height: r.height.saturating_sub(1) }
 }
 
 /// Panel title text: accent + bold when focused.
@@ -231,33 +264,48 @@ fn now_view(f: &mut Frame, r: Rect, st: &State, th: &Theme, mode: LayoutMode) {
     views::side(f, right, st, th);
 }
 
+/// Footer hints for the focused area: (keys, icon of what they do), drawn as keycaps + icons.
+pub fn footer_hints(st: &State) -> Vec<(&'static str, glyphs::Icon)> {
+    use glyphs::*;
+    // "?" (help) needs no icon
+    const NONE: Icon = Icon { lite: "", uni: "", ascii: "" };
+    match st.focus {
+        Focus::Now if st.view == View::Browse => vec![("Enter", EXPAND), ("Space", PLAY), ("Up Down", VOL_HIGH), ("?", NONE)],
+        Focus::Now => vec![("Space", PLAY), ("Tab", SWAP), ("b", BACK), ("?", NONE)],
+        Focus::Queue => vec![("Enter", PLAY), ("d", REMOVE), ("J K", QUEUE), ("L", LYRICS), ("b", BACK)],
+        Focus::Lyrics => vec![("j k", LYRICS), ("Enter", CHECK), ("L", QUEUE), ("b", BACK)],
+        Focus::Main if st.search.editing && st.pages.is_empty() => vec![("Enter", SEARCH), ("Tab", SWAP), ("Esc", BACK)],
+        Focus::Main if st.has_track() => vec![("Enter", PLAY), ("o", EXPAND), ("/", SEARCH), ("Tab", SWAP), ("?", NONE)],
+        Focus::Nav => vec![("Enter", CHEVRON), ("Tab", SWAP), ("?", NONE)],
+        Focus::Main => vec![("Enter", PLAY), ("/", SEARCH), ("Tab", SWAP), ("?", NONE)],
+    }
+}
+
+/// Status line: a small mode icon only outside the normal mode (⌕ typing a search, : the palette,
+/// ? the help), then a toast or the context's key hints as dim keycaps + icons, like a console UI.
 fn footer(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     if r.width == 0 || r.height == 0 {
         return;
     }
     use ytune_core::i18n::tr;
+    let t = tier(st);
+    let mut spans = vec![Span::raw(" ")];
+    let mut used = 1u16;
     let mode = match &st.overlay {
-        Overlay::Palette(..) => tr("COMANDO"),
-        Overlay::Help(_) => tr("AJUDA"),
-        Overlay::None if st.search.editing && st.focus == Focus::Main && st.pages.is_empty() => tr("BUSCA"),
-        _ => "NORMAL".to_string(),
-    };
-    let mut spans = vec![Span::styled(format!(" {mode} "), Style::default().fg(th.bg).bg(th.accent).add_modifier(Modifier::BOLD))];
-    match &st.toast {
-        Some((t, _)) => spans.push(Span::styled(format!(" {}", crate::model::clean_text(t)), Style::default().fg(th.accent).add_modifier(Modifier::BOLD))),
-        None => {
-            let hints = match st.focus {
-                Focus::Now if st.view == View::Browse => tr("Enter abrir Tocando · Espaço pausar · ↑↓ volume · ? ajuda"),
-                Focus::Now => tr("Espaço pausar · Tab Fila/Letra · b voltar · ? ajuda"),
-                Focus::Queue => tr("Enter tocar · d remover · J/K mover · L letra · b voltar"),
-                Focus::Lyrics => tr("j/k rolar · Enter seguir · L fila · b voltar"),
-                Focus::Main if st.search.editing && st.pages.is_empty() => tr("Enter buscar · Tab filtro · Esc sair"),
-                Focus::Main if st.has_track() => tr("Enter tocar · o Tocando · / buscar · Tab painel · ? ajuda"),
-                Focus::Nav => tr("Enter abrir · Tab painel · ? ajuda"),
-                Focus::Main => tr("Enter tocar · / buscar · Tab painel · ? ajuda"),
-            };
-            spans.push(Span::styled(format!(" {} · {hints}", st.focus_label()), Style::default().fg(th.dim)));
+        Overlay::Palette(..) => Some(components::key(":", th.accent, t)),
+        Overlay::Help(_) => Some(components::key("?", th.accent, t)),
+        Overlay::None if st.search.editing && st.focus == Focus::Main && st.pages.is_empty() => {
+            let mut p = components::key("/", th.accent, t);
+            p.spans.push(Span::styled(format!(" {}", glyphs::SEARCH.get(t)), Style::default().fg(th.accent)));
+            p.width += 2;
+            Some(p)
         }
+        _ => None,
+    };
+    if let Some(p) = mode {
+        used += p.width + 2;
+        spans.extend(p.spans);
+        spans.push(Span::raw("  "));
     }
     let mut right = st.keymap.pending_label();
     let ps = match &st.player {
@@ -272,19 +320,29 @@ fn footer(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     }
     let rw = if right.is_empty() { 0 } else { right.width() as u16 + 2 };
     let lw = r.width.saturating_sub(rw);
-    let left_text: String = spans.iter().map(|s| s.content.as_ref()).collect();
-    if left_text.width() > lw as usize {
-        // too long: keep the badge, cut the rest
-        let badge_w = spans[0].content.width();
-        let rest = fit(spans[1].content.as_ref(), (lw as usize).saturating_sub(badge_w));
-        spans[1] = Span::styled(rest, spans[1].style);
+    match &st.toast {
+        Some((msg, _)) => {
+            let text = fit(&crate::model::clean_text(msg), lw.saturating_sub(used) as usize);
+            spans.push(Span::styled(text, Style::default().fg(th.accent).add_modifier(Modifier::BOLD)));
+        }
+        None => {
+            // whole hints only: the ones that do not fit are left out
+            for (k, ic) in footer_hints(st) {
+                let p = components::hint(k, ic, th.dim, t);
+                if used + p.width + 2 > lw {
+                    break;
+                }
+                used += p.width + 2;
+                spans.extend(p.spans);
+                spans.push(Span::raw("  "));
+            }
+        }
     }
     put(f, Rect { width: lw, ..r }, Paragraph::new(Line::from(spans)));
     if rw > 0 && rw < r.width {
         put(f, Rect { x: r.right() - rw, width: rw, ..r }, Paragraph::new(format!(" {right} ")).style(Style::default().fg(th.dim)));
     }
 }
-
 fn centered(area: Rect, w: u16, h: u16) -> Rect {
     let w = w.min(area.width.saturating_sub(2));
     let h = h.min(area.height.saturating_sub(2));
@@ -314,10 +372,36 @@ fn help(f: &mut Frame, area: Rect, st: &State, th: &Theme, scroll: usize) {
     ];
     rows.extend(st.keymap.help_rows());
     let kw = 28usize;
+    let t = tier(st);
+    let click = ytune_core::i18n::tr("clique");
     let lines: Vec<Line> = rows
         .iter()
         .skip(scroll.min(rows.len().saturating_sub(1)))
-        .map(|(k, d)| Line::from(vec![Span::styled(pad(k, kw), Style::default().fg(th.accent)), Span::styled(d.clone(), Style::default().fg(th.fg))]))
+        .map(|(k, d)| {
+            // the keys as keycaps (the "clique" row is a word, not a key)
+            let mut spans = vec![];
+            let mut used = 0usize;
+            if *k == click {
+                spans.push(Span::styled(k.clone(), Style::default().fg(th.accent)));
+                used = k.width();
+            } else {
+                for (n, key) in k.split(", ").enumerate() {
+                    let p = components::key(key, th.accent, t);
+                    if used + p.width as usize + 1 > kw {
+                        break;
+                    }
+                    if n > 0 {
+                        spans.push(Span::raw(" "));
+                        used += 1;
+                    }
+                    used += p.width as usize;
+                    spans.extend(p.spans);
+                }
+            }
+            spans.push(Span::raw(" ".repeat(kw.saturating_sub(used))));
+            spans.push(Span::styled(d.clone(), Style::default().fg(th.fg)));
+            Line::from(spans)
+        })
         .collect();
     f.render_widget(Paragraph::new(lines), inner);
 }
@@ -330,7 +414,7 @@ fn palette(f: &mut Frame, area: Rect, text: &str, cursor: usize, sel: usize, th:
     let inner = boxed(f, r, &ytune_core::i18n::tr("Comando"), th);
     let mut lines = vec![Line::from(vec![Span::styled(":", Style::default().fg(th.accent)), Span::raw(text.to_string())])];
     for (i, c) in m.iter().take(10).enumerate() {
-        let style = if i == sel { Style::default().fg(th.bg).bg(th.accent) } else { Style::default().fg(th.fg) };
+        let style = if i == sel { Style::default().fg(th.on(th.accent)).bg(th.accent) } else { Style::default().fg(th.fg) };
         lines.push(Line::from(vec![
             Span::styled(pad(&format!(" {} {}", c.0, c.1), 44), style),
             Span::styled(format!(" {}", ytune_core::i18n::tr(c.2)), Style::default().fg(th.dim)),

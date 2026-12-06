@@ -26,29 +26,9 @@ pub fn parse_hex(s: &str) -> Option<Rgb> {
     (s.len() == 6).then(|| u32::from_str_radix(s, 16).ok().map(hex)).flatten()
 }
 
-pub fn preset(name: &str) -> Palette {
-    match name {
-        "light" => Palette {
-            accent: hex(0xb4532f),
-            accent2: hex(0x8a6a2a),
-            fg: hex(0x1b2621),
-            dim: hex(0x5b6a5f),
-            bg: hex(0xf3ead4),
-            panel: hex(0xe8dcc0),
-        },
-        "mono" => Palette {
-            accent: hex(0xffffff),
-            accent2: hex(0xc0c0c0),
-            fg: hex(0xdddddd),
-            dim: hex(0x8a8a8a),
-            bg: hex(0x101010),
-            panel: hex(0x202020),
-        },
-        _ => {
-            let p = ytune_core::color::palette(ytune_core::color::PRESETS[0].1);
-            from_core(&p)
-        }
-    }
+/// Mono: the fixed theme, and what the cover theme shows while there is no cover.
+pub fn mono() -> Palette {
+    Palette { accent: hex(0xffffff), accent2: hex(0xc0c0c0), fg: hex(0xdddddd), dim: hex(0x8a8a8a), bg: hex(0x101010), panel: hex(0x202020) }
 }
 
 /// Core palette (a1, a2, a3, bg, panel, panel2, paper, paper2, ink, inkmute, text, muted, onacc, edge).
@@ -110,6 +90,63 @@ pub struct Theme {
     pub bg: Color,
     pub panel: Color,
     pub sel_bg: Color,
+    /// side panels (nav, the Tocando strip, Fila / Letra): one tone lighter than the centre
+    pub side: Color,
+    /// the palette's background as a real colour, even over the terminal's own (`bg` is then Reset):
+    /// a candidate for text on filled pills
+    pub ink: Color,
+}
+
+impl Theme {
+    /// Text colour for a filled element (pill, chip, selected option): the theme's background or
+    /// foreground, whichever contrasts more with `fill`; black / white when neither reaches 4.5:1.
+    pub fn on(&self, fill: Color) -> Color {
+        let Some(f) = rgb_of(fill) else { return self.ink };
+        let mut best = (0.0, self.ink);
+        for c in [self.ink, self.fg] {
+            if let Some(v) = rgb_of(c) {
+                let k = contrast(v, f);
+                if k > best.0 {
+                    best = (k, c);
+                }
+            }
+        }
+        if best.0 >= 4.5 {
+            return best.1;
+        }
+        let (b, w) = (Rgb([0.0; 3]), Rgb([255.0; 3]));
+        if contrast(b, f) >= contrast(w, f) { Color::Rgb(0, 0, 0) } else { Color::Rgb(255, 255, 255) }
+    }
+}
+
+/// RGB of a terminal colour (true colour or the xterm 256 palette); None for Reset / named colours.
+pub fn rgb_of(c: Color) -> Option<Rgb> {
+    match c {
+        Color::Rgb(r, g, b) => Some(Rgb([r as f32, g as f32, b as f32])),
+        Color::Indexed(i) if i >= 232 => {
+            let v = 8.0 + 10.0 * (i - 232) as f32;
+            Some(Rgb([v; 3]))
+        }
+        Color::Indexed(i) if i >= 16 => {
+            let lv = [0.0, 95.0, 135.0, 175.0, 215.0, 255.0];
+            let i = (i - 16) as usize;
+            Some(Rgb([lv[i / 36], lv[(i / 6) % 6], lv[i % 6]]))
+        }
+        Color::Black => Some(Rgb([0.0; 3])),
+        Color::White => Some(Rgb([255.0; 3])),
+        _ => None,
+    }
+}
+
+/// `p` with its secondary text kept readable: dim moves towards fg until it has 3:1 on the background.
+pub fn readable(mut p: Palette) -> Palette {
+    for _ in 0..16 {
+        if contrast(p.dim, p.bg) >= 3.0 {
+            break;
+        }
+        p.dim = mix(p.dim, p.fg, 0.2);
+    }
+    p
 }
 
 pub fn truecolor() -> bool {
@@ -173,7 +210,12 @@ impl ThemeState {
     }
 
     pub fn theme(&self) -> Theme {
-        let p = self.current_palette();
+        let p = readable(self.current_palette());
+        // the selection tint: lighter when the text on it would get hard to read
+        let mut k = 0.35;
+        while k > 0.12 && contrast(p.fg, mix(p.bg, p.accent, k)) < 4.5 {
+            k -= 0.05;
+        }
         let tc = self.truecolor;
         Theme {
             accent: to_color(p.accent, tc),
@@ -184,7 +226,9 @@ impl ThemeState {
             // pills, slider tracks and overlays need a real colour even over the terminal's own
             // background (Reset as a fill would draw their caps in the default foreground)
             panel: to_color(p.panel, tc),
-            sel_bg: to_color(mix(p.bg, p.accent, 0.35), tc),
+            sel_bg: to_color(mix(p.bg, p.accent, k), tc),
+            ink: to_color(p.bg, tc),
+            side: if self.terminal_bg { Color::Reset } else { to_color(mix(p.bg, p.panel, 0.45), tc) },
         }
     }
 }

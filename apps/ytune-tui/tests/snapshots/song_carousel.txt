@@ -1,0 +1,40 @@
+  YTune  ┄┄┄┄┄┄┄ │  Início  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/13
+ ▸ ⌂  Início     │   Quick picks
+   ⌕  Buscar     │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+   ▤  Biblioteca │
+   ✱  Configuraç…│
+   →  Entrar     │
+ Playlists ┄┄┄┄┄ │
+  :login         │
+                 │
+                 │    ▔▔▔▔▔▔▔▔▔▔
+                 │   Song 0          Song 2          Song 4          Song 6          Song 8
+                 │   Artist 0        Artist 2        Artist 4        Artist 6        Artist 8
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │   Song 1          Song 3          Song 5          Song 7
+                 │   Artist 1        Artist 3        Artist 5        Artist 7
+                 │
+                 │   More songs
+                 │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                 │      ♪  Other 0                                                            2:00
+                 │         B · Album X
+                 │      ♪  Other 1                                                            2:00
+                 │         B · Album X
+                 │      ♪  Other 2                                                            2:00
+                 │         B · Album X
+                 │      ♪  Other 3                                                            2:00
+                 │         B · Album X
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+ [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]

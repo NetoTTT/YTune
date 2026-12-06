@@ -1,30 +1,30 @@
-╭ Tocando  ▐← Início▌ b ─────────────────────────╮╭ ▐Fila▌  Letra ─────────────────────────────────╮
-│                                                ││ ‖  ♪  Song A     Artist One  Album X       3:41│
-│           ╭ Teclas  (qualquer tecla fecha, j/k rolam) ───────────────────────────────╮       2:59│
-│           │Tab, Shift-Tab              próximo / anterior painel (Tocando: player, Fi│           │
-│           │clique                      foca um painel; clique duplo toca; a faixa Toc│           │
-│           │Esc, b, 1-3                 Tocando: volta a navegar                      │           │
-│           │j, Down                     descer (uma fileira de cards é um passo)      │           │
-│           │k, Up                       subir                                         │           │
-│           │h, Esc, Backspace           voltar                                        │           │
-│           │Left                        card anterior (fileira de cards), senão voltar│           │
-│           │l, Enter                    abrir / tocar                                 │           │
-│           │Right                       próximo card (fileira de cards), senão abrir  │           │
-│           │g g, Home                   topo                                          │           │
-│           │G, End                      fim                                           │           │
-│           │Ctrl-d                      meia página abaixo                            │           │
-│           │Ctrl-u                      meia página acima                             │           │
-│           │PgDn                        página abaixo                                 │           │
-│           │PgUp                        página acima                                  │           │
-│           │1                           ir para Início                                │           │
-│           │2                           ir para Buscar                                │           │
-│           │3                           ir para Biblioteca                            │           │
-│           │4                           Tocando: Fila                                 │           │
-│ Song A    │5                           Tocando: Letra                                │           │
-│ Artist One│6                           Tocando: Tocando                              │           │
-│ Album X   │Tab                         próximo painel                                │           │
-│           │Shift-Tab                   painel anterior                               │           │
-│ ⇤  ▶  ⇥   │]                           próximo filtro da busca / aba da biblioteca   │           │
-│ ▐» Pular▌ ╰──────────────────────────────────────────────────────────────────────────╯           │
-╰────────────────────────────────────────────────╯╰─────────────────────────────────────────── 1/2 ╯
- AJUDA  Tocando · Espaço pausar · Tab Fila/Letra · b voltar · ? ajuda
+  Tocando  ▐← Início▌ [b]  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │ ▐Fila▌  Letra  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/2
+                                                  │ ‖  ♪  Song A            Artist One         3:41
+            ╭ Teclas  (qualquer tecla fecha, j/k rolam) ───────────────────────────────╮       2:59
+            │[Tab] [Shift-Tab]           próximo / anterior painel (Tocando: player, Fi│
+            │clique                      foca um painel; clique duplo toca; a faixa Toc│
+            │[Esc] [b] [1-3]             Tocando: volta a navegar                      │
+            │[j] [↓]                     descer (uma fileira de cards é um passo)      │
+            │[k] [↑]                     subir                                         │
+            │[h] [Esc] [Backspace]       voltar                                        │
+            │[←]                         card anterior (fileira de cards), senão voltar│
+            │[l] [Enter]                 abrir / tocar                                 │
+            │[→]                         próximo card (fileira de cards), senão abrir  │
+            │[g] [g] [Home]              topo                                          │
+            │[G] [End]                   fim                                           │
+            │[Ctrl-d]                    meia página abaixo                            │
+            │[Ctrl-u]                    meia página acima                             │
+            │[PgDn]                      página abaixo                                 │
+            │[PgUp]                      página acima                                  │
+            │[1]                         ir para Início                                │
+            │[2]                         ir para Buscar                                │
+            │[3]                         ir para Biblioteca                            │
+            │[4]                         Tocando: Fila                                 │
+            │[5]                         Tocando: Letra                                │
+   ▐◆ AD 0:1│[6]                         Tocando: Tocando                              │
+   Artist On│[Tab]                       próximo painel                                │
+   Album X  │[Shift-Tab]                 painel anterior                               │
+            │[]]                         próximo filtro da busca / aba da biblioteca   │
+   ⇤  ▶  ⇥  ╰──────────────────────────────────────────────────────────────────────────╯
+   AD ●─────── ▐» Pular▌ [S]  ◀  ━━━━━━●──  80%   │
+ [?]  [Space] ▶  [Tab] ⇄  [b] ←  [?]

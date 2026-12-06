@@ -97,7 +97,7 @@ pub fn settings(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
                         spans.push(Span::raw(" "));
                         used += 1;
                     }
-                    let p = components::keycap(key, th);
+                    let p = components::key(key, th.fg, t);
                     used += p.width as usize;
                     spans.extend(p.spans);
                 }
@@ -182,7 +182,7 @@ fn option(label: &str, chosen: bool, active: bool, enabled: bool, th: &Theme, t:
     }
     if chosen {
         let fill = if active { th.accent } else { th.fg };
-        return components::pill(label, th.bg, fill, th.bg, t, true);
+        return components::pill(label, th.on(fill), fill, th.bg, t, true);
     }
     components::pill(label, th.dim, th.panel, th.bg, t, false)
 }

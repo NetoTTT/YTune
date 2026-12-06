@@ -384,7 +384,10 @@ fn run(cfg: config::Config, cfg_err: Option<String>) -> Result<(), String> {
             while let Some(m) = next.take().or_else(|| rx.try_recv().ok()) {
                 if let Msg::Player(v) = &m {
                     if v["ev"] == "tui-cookies" {
-                        ytune_core::log::log("p:tui-cookies", json!({ "ok": v["p"]["ok"] }));
+                        // whether the shared profile had a session: names and values are never logged
+                        let n = v["p"]["cookies"].as_object().map(|o| o.len()).unwrap_or(0);
+                        let logged = serde_json::from_value::<ytune_core::player::Cookies>(v["p"]["cookies"].clone()).map(|c| ytune_core::player::is_logged(&c)).unwrap_or(false);
+                        ytune_core::log::log("p:tui-cookies", json!({ "ok": v["p"]["ok"], "count": n, "logged": logged, "e": v["p"]["e"] }));
                     } else if v["ev"] != "yt-time" || v["p"]["t"].as_f64().map_or(false, |t| t.fract() < 0.26) {
                         ytune_core::log::log(&format!("p:{}", v["ev"].as_str().unwrap_or("?")), v["p"].clone());
                     }

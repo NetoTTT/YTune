@@ -174,6 +174,13 @@ impl State {
         if let Some(v) = p["m"].as_bool() {
             self.now.muted = v;
         }
+        if ad {
+            self.now.ad_pos = (p["at"].as_f64().unwrap_or(0.0).max(0.0), p["ad_d"].as_f64().unwrap_or(0.0));
+            // a missed "yt-ad" edge: the time report says ad, so show it (yt-time without ad clears it)
+            if !self.now.ad {
+                fx.extend(self.apply_ad(true, false));
+            }
+        }
         if !ad {
             if self.now.ad {
                 fx.extend(self.apply_ad(false, false));
@@ -199,6 +206,7 @@ impl State {
         if !ad {
             self.now.auto_skip = (0, None);
             self.now.ad_cd = (-1, -1);
+            self.now.ad_pos = (0.0, 0.0);
             return fx;
         }
         if self.cfg.auto_skip_ads && skip {
@@ -296,7 +304,8 @@ impl State {
         if !thumb.is_empty() {
             match self.covers.get(&thumb) {
                 Some(CoverSlot::Ready(p)) => {
-                    if self.cfg.theme == "cover" {
+                    // an open album page / search header keeps its own cover's theme
+                    if self.cfg.theme == "cover" && self.theme_source() == thumb {
                         let pal = theme::from_cover(&p.rgba);
                         self.theme.go(pal, true);
                     }

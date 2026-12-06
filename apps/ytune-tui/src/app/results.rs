@@ -22,6 +22,28 @@ impl State {
             Req::Home => match r {
                 Ok(v) => {
                     let shelves = v.as_array().cloned().unwrap_or_default();
+                    // a showcase: up to 8 rows per section, then "Ver todos"; a song shelf shown as a
+                    // song carousel keeps all its songs (it scrolls sideways)
+                    let mode = self.cfg.song_shelves.as_str();
+                    let mut carousels = 0;
+                    let shelves = shelves
+                        .into_iter()
+                        .flat_map(|sh| {
+                            let items = sh["items"].as_array().map(|a| a.as_slice()).unwrap_or(&[]);
+                            let songs = items.len() >= 3 && items.iter().all(|x| x["kind"] == "song");
+                            let keep = songs && match mode {
+                                "off" | "list" => false,
+                                "grid_all" | "all" => true,
+                                _ => carousels == 0,
+                            };
+                            if keep {
+                                carousels += 1;
+                                vec![sh]
+                            } else {
+                                crate::model::showcase(vec![sh], 8, |_| None)
+                            }
+                        })
+                        .collect();
                     self.home.set(shelves);
                     self.home.msg.clear();
                 }
@@ -37,7 +59,40 @@ impl State {
                 match r {
                     Ok(v) => {
                         let sh = v.as_array().cloned().unwrap_or_default();
-                        let sh = if filter == 0 { group_all(sh) } else { flat_filter(sh, &tr(SEARCH_FILTERS[filter].1)) };
+                        self.search.top = None;
+                        let sh = if filter == 0 {
+                            // "Tudo": up to 5 per section; "Ver todos" switches to that filter
+                            let mut sh = crate::model::showcase(group_all(sh), 5, |t| SEARCH_FILTERS.iter().position(|(_, l)| tr(l) == t).filter(|i| *i > 0));
+                            // the top result becomes the header: its buttons are the first rows
+                            if sh.first().map(|s| s["title"] == tr("Melhor resultado")).unwrap_or(false) {
+                                let mut first = sh.remove(0);
+                                let mut items = first["items"].as_array().cloned().unwrap_or_default();
+                                if !items.is_empty() {
+                                    let top = items.remove(0);
+                                    let acts: Vec<(&str, String)> = match top["kind"].as_str().unwrap_or("") {
+                                        "artist" => vec![("top_radio", format!("▶ {}", tr("Rádio"))), ("top_shuffle", format!("⤮ {}", tr("Aleatório"))), ("top_open", format!("{} ›", tr("Abrir artista")))],
+                                        "song" => vec![("top_play", format!("▶ {}", tr("Tocar")))],
+                                        _ => vec![("top_play", format!("▶ {}", tr("Tocar"))), ("top_open", format!("{} ›", tr("Abrir")))],
+                                    };
+                                    let rows: Vec<Value> = acts.into_iter().map(|(a, t)| json!({ "kind": "action", "action": a, "title": t, "target": top.clone() })).collect();
+                                    let thumb = crate::model::art_thumb(&top);
+                                    if !thumb.is_empty() && !self.covers.contains_key(&thumb) {
+                                        self.covers.insert(thumb.clone(), CoverSlot::Loading);
+                                        fx.push(Effect::Cover(thumb));
+                                    }
+                                    self.search.top = Some(top);
+                                    first["items"] = json!(items);
+                                    let rest = !items.is_empty();
+                                    if rest {
+                                        sh.insert(0, first);
+                                    }
+                                    sh.insert(0, json!({ "title": "", "items": rows }));
+                                }
+                            }
+                            sh
+                        } else {
+                            flat_filter(sh, &tr(SEARCH_FILTERS[filter].1))
+                        };
                         self.search.list.set(sh);
                         self.search.list.msg = if self.search.list.is_empty() { tr("Nada encontrado") } else { String::new() };
                     }
@@ -63,11 +118,16 @@ impl State {
                         pv.tracks = shelves.iter().position(|sh| sh["type"] == "rows" && sh["items"].as_array().map(|a| a.iter().any(|x| x["kind"] == "song")).unwrap_or(false));
                         pv.header = pg["header"].clone();
                         pv.list.set(shelves);
+                        let auto = pv.auto.take();
                         // the header's big cover (also the page's theme)
                         let thumb = pv.header["thumb"].as_str().unwrap_or("").to_string();
                         if !thumb.is_empty() && !self.covers.contains_key(&thumb) {
                             self.covers.insert(thumb.clone(), CoverSlot::Loading);
                             fx.push(Effect::Cover(thumb));
+                        }
+                        // a button pressed on the search's top result (Rádio / Aleatório of an artist)
+                        if let Some(act) = auto {
+                            fx.extend(self.page_action_pub(&act));
                         }
                     }
                     Err(e) => {
@@ -291,7 +351,7 @@ impl State {
     pub fn open_page(&mut self, x: Value) -> Vec<Effect> {
         let Some(_) = x["browseId"].as_str() else { return vec![] };
         let seq = self.next_seq();
-        self.pages.push(PageView { seq, x: x.clone(), header: json!({ "title": x["title"] }), list: ListView { loading: true, msg: tr("Carregando…"), ..Default::default() }, tracks: None });
+        self.pages.push(PageView { seq, x: x.clone(), header: json!({ "title": x["title"] }), list: ListView { loading: true, msg: tr("Carregando…"), ..Default::default() }, tracks: None, auto: None });
         vec![Effect::Fetch(Req::Page { seq, x })]
     }
 }

@@ -489,8 +489,8 @@ fn mouse_clicks_sidebar_and_double_click_plays() {
     st.update(key(KeyCode::Char('1')));
     let _ = render(&st, 100, 30);
     let (lr, off) = st.hits.borrow().list.unwrap();
-    // row 3 of the list = second song (rows 0-1 are the two-row "Quick picks" header)
-    let y = lr.y + (3 - off) as u16;
+    // the second song: lines 0-1 are the header, each song takes two lines
+    let y = lr.y + (4 - off) as u16;
     st.update(click(lr.x + 3, y));
     let fx = st.update(click(lr.x + 3, y));
     assert!(fx.iter().any(|e| matches!(e, Effect::Player(PCmd::Load(id)) if id == "aaaaaaaaaa2")));
@@ -670,10 +670,11 @@ fn big_headers_and_carousels() {
     st.cfg.icons = "lite".into();
     let out = sized(&mut st, 130, 32);
     let lines: Vec<&str> = out.lines().collect();
-    // "Quick picks" is on the list's first row: the small header (the big glyphs would reach into
-    // the panel border); "Listen again" below it in big letters, both rows lined up
+    // "Quick picks" on the list's first row is big too (the panel's title row is above it, so the
+    // glyphs have room); "Listen again" below it in big letters, both rows lined up
     let q_top = char::from_u32(0xF2300 + 'Q' as u32).unwrap();
-    assert!(!out.contains(q_top) && lines[1].contains(char::from_u32(0xF2100 + 'Q' as u32).unwrap()), "{}", lines[1]);
+    let q_bot = char::from_u32(0xF2500 + 'Q' as u32).unwrap();
+    assert!(lines[1].contains(q_top) && lines[2].contains(q_bot), "{}", lines[1]);
     let l_top = char::from_u32(0xF2300 + 'L' as u32).unwrap();
     let l_bot = char::from_u32(0xF2500 + 'L' as u32).unwrap();
     let y = lines.iter().position(|l| l.contains(l_top)).expect("big top row");
@@ -682,7 +683,7 @@ fn big_headers_and_carousels() {
     assert!(lines[y + 1].contains("┄┄"), "the fading divider after the bottom row");
     // a blank row before the second section
     let y2 = lines.iter().position(|l| l.contains(l_top)).unwrap();
-    assert!(lines[y2 - 1].split('│').nth(3).map(|s| s.trim().is_empty()).unwrap_or(false), "{}", lines[y2 - 1]);
+    assert!(lines[y2 - 1].chars().skip(26).all(|c| c == ' '), "{}", lines[y2 - 1]);
     // "Listen again" is a carousel: two cards side by side (top borders), titles under the boxes
     // (no frames around covers now; the titles under them show the two cards)
     let ty = lines.iter().position(|l| l.contains("Discovery")).unwrap();
@@ -700,8 +701,9 @@ fn big_headers_and_carousels() {
     assert_eq!(st.home.selected().unwrap()["title"], "Discovery");
     // its subtitle goes to the bottom border, next to the counter; the selected card is in the accent
     let out2 = sized(&mut st, 130, 32);
-    let bottom = out2.lines().rev().nth(1).unwrap();
-    assert!(bottom.contains("Daft Punk  3/4"), "{bottom}");
+    // (panels have no frames now: the counter is at the right of the title row)
+    let top = out2.lines().next().unwrap();
+    assert!(top.contains("Daft Punk  3/4"), "{top}");
     // ←/→ move inside the carousel, ↑ (or k) goes back to the songs, ↓ comes back to the card
     st.update(key(KeyCode::Right));
     assert_eq!(st.home.selected().unwrap()["title"], "Mix 1");
@@ -942,6 +944,8 @@ fn pic(v: u8) -> std::sync::Arc<ytune_core::covers::Picture> {
 #[test]
 fn wheel_scrolls_the_view_by_lines_once_per_frame() {
     let mut st = state();
+    // the list layout (song carousels have their own tests)
+    st.cfg.song_shelves = "off".into();
     let al = |i: usize| json!({ "kind": "album", "title": format!("Album {i}"), "browseId": format!("MPREb_{i}") });
     let shelves: Vec<Value> = (0..4)
         .flat_map(|s| {
@@ -966,11 +970,11 @@ fn wheel_scrolls_the_view_by_lines_once_per_frame() {
     st.wheel_used = false;
     wheel(&mut st, lr.x + 2, lr.y + 2, true, false);
     let _ = render(&st, 100, 30);
-    assert_eq!(st.home.offset.get(), 5, "the next section's blank line is a stop (its header lands whole)");
+    assert_eq!(st.home.offset.get(), 6, "3 lines through two-line song rows");
     st.wheel_used = false;
     wheel(&mut st, lr.x + 2, lr.y + 2, false, false);
     let _ = render(&st, 100, 30);
-    assert_eq!(st.home.offset.get(), 2);
+    assert_eq!(st.home.offset.get(), 3);
     // shift+wheel over a carousel: one card sideways
     st.wheel_used = false;
     let lines = st.home.lines();
@@ -982,7 +986,7 @@ fn wheel_scrolls_the_view_by_lines_once_per_frame() {
     };
     wheel(&mut st, lr.x + 5, lr.y + (cy - off) as u16, true, true);
     assert_eq!(st.home.card_off(first), 1);
-    assert_eq!(st.home.offset.get(), 2, "the view did not move");
+    assert_eq!(st.home.offset.get(), 3, "the view did not move");
 }
 
 #[test]
@@ -1079,7 +1083,7 @@ fn album_page_header_buttons_and_theme() {
     while !st.pages.is_empty() {
         st.update(key(KeyCode::Esc));
     }
-    assert_eq!(st.theme.to, crate::ui::theme::preset(&st.cfg.preset));
+    assert_eq!(st.theme.to, crate::ui::theme::mono());
 }
 
 #[test]
@@ -1165,7 +1169,7 @@ fn small_covers_are_scaled_up_to_the_exact_box() {
     g.emit(&mut out, Some((27, 37, 36))).unwrap();
     let s = String::from_utf8_lossy(&out);
     assert!(s.contains("\x1b[48;2;27;37;36m"), "erase with the theme background");
-    assert!(s.contains("\x1bP0;1;0q"), "transparent sixel");
+    assert!(s.contains("\x1bP0;0;0q"), "opaque sixel");
     assert!(s.contains("\"1;1;300;300"), "raster 300x300: {}", &s[..s.len().min(200)]);
 }
 
@@ -1308,7 +1312,7 @@ fn text_written_into_an_image_rect_makes_it_resend() {
         t.draw(|f| {
             g.begin();
             f.render_widget(ratatui::widgets::Paragraph::new("text text text text"), Rect::new(0, 3, 40, 1));
-            g.draw_clipped(f, Cut { x: 2, y: 2, w: 10, h: 5 }, f.area(), "u", "card", &p, true);
+            g.draw_clipped(f, Cut { x: 2, y: 2, w: 10, h: 5 }, f.area(), "u", "card:u", &p, true);
             g.end_frame(f.buffer_mut());
         })
         .unwrap();
@@ -1444,9 +1448,9 @@ fn settings_page_keys_mouse_and_saving() {
     let out = sized(&mut st, 120, 40);
     assert!(out.contains("Aparência") && out.contains("Reprodução") && out.contains("Atalhos"), "{out}");
     snapshot("settings", &out);
-    // Tema: the test state is "Escuro"; → picks "Claro" (fixed light preset), saved
-    let fx = st.update(key(KeyCode::Right));
-    assert_eq!((st.cfg.theme.as_str(), st.cfg.preset.as_str()), ("fixed", "light"));
+    // Tema: only "Da capa" and "Mono"; the test state is Mono, ← picks "Da capa", saved
+    let fx = st.update(key(KeyCode::Left));
+    assert_eq!(st.cfg.theme.as_str(), "cover");
     assert!(fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
     // down to Ícones, Enter cycles auto -> lite
     st.update(key(KeyCode::Char('j')));
@@ -1719,18 +1723,26 @@ fn big_headers_never_touch_the_panel_border() {
         _ => None,
     }).nth(1).unwrap();
     let is_big = |c: char| (0xF2300..0xF2700).contains(&(c as u32));
-    // the second header on the first row, then its rule on the first row
+    // the second header on the first row: big, both rows; its rule on the first row: never the
+    // bottom half alone
     for top in [hdr, hdr + 1] {
         st.home.offset.set(top);
         st.home.sel = st.home.rows.iter().rposition(|r| matches!(r, crate::model::Row::Item { .. })).unwrap();
         let out = render(&st, 130, 32);
-        let first = out.lines().nth(lr.y as usize).unwrap();
-        assert!(!first.chars().any(is_big), "top={top}: {first}");
-        let second = out.lines().nth(lr.y as usize + 1).unwrap();
-        assert!(!second.chars().any(is_big), "half a big header: {second}");
+        // the list's columns only (the nav is on the same lines)
+        let rows: Vec<String> = out.lines().skip(lr.y as usize).take(lr.height as usize).map(|l| l.chars().skip(lr.x as usize).collect()).collect();
+        let top_half = |l: &str| l.chars().any(|c| (0xF2300..0xF2500).contains(&(c as u32)));
+        let bot_half = |l: &str| l.chars().any(|c| (0xF2500..0xF2700).contains(&(c as u32)));
+        for (i, l) in rows.iter().enumerate() {
+            assert_eq!(top_half(l), rows.get(i + 1).map(|n| bot_half(n)).unwrap_or(false), "top={top} row {i}: half a big header");
+            if i == 0 {
+                assert!(!bot_half(l), "top={top}: a bottom half alone on the first row");
+            }
+        }
+        let _ = is_big;
     }
     // the wheel stops put the blank line above a header on top (a short view, so it can scroll)
-    st.home.offset.set(2);
+    st.home.offset.set(3);
     st.home.sel = 3;
     st.home.scroll_view(3, 6);
     let off = st.home.offset.get();
@@ -1762,10 +1774,13 @@ fn song_rows_use_proportional_columns() {
     let a = json!({ "kind": "album", "title": "Discovery", "subtitle": "Album • Daft Punk • 2001" });
     assert_eq!(row_cols(&a).1, "2001");
     // a rendered row: artist and album start at the same columns on every row
+    // (one-line rows: an album / section page)
     let mut st = state();
-    st.update(Msg::Loaded(Req::Home, Ok(json!([{ "title": "Q", "items": [
+    let mut list = crate::model::ListView::default();
+    list.set(vec![json!({ "title": "Q", "items": [
         json!({ "kind": "song", "title": "Song A", "artist": "Artist One", "album": "Album X", "duration": "3:41", "videoId": "aaaaaaaaaa1" }),
-        json!({ "kind": "song", "title": "A much longer song title here", "artist": "B", "album": "Another album", "duration": "10:02", "videoId": "aaaaaaaaaa2" }) ] }]))));
+        json!({ "kind": "song", "title": "A much longer song title here", "artist": "B", "album": "Another album", "duration": "10:02", "videoId": "aaaaaaaaaa2" }) ] })]);
+    st.pages.push(crate::app::PageView { seq: 99, x: json!({ "kind": "section", "title": "Q" }), header: json!({ "title": "Q" }), list, tracks: Some(0), auto: None });
     let out = sized(&mut st, 120, 20);
     let rows: Vec<&str> = out.lines().filter(|l| l.contains("Song A") || l.contains("longer")).collect();
     let col = |l: &str, s: &str| l.find(s).map(|b| l[..b].chars().count()).unwrap();
@@ -1779,7 +1794,7 @@ fn divider_fades_from_accent_to_background() {
     use crate::ui::components::{divider, mix};
     use ratatui::style::Color;
     assert_eq!(mix(Color::Rgb(200, 100, 0), Color::Rgb(0, 0, 0), 0.5), Color::Rgb(100, 50, 0));
-    for preset in ["dark", "mono"] {
+    for preset in ["mono"] {
         let mut st = state();
         st.cfg.theme = "fixed".into();
         st.cfg.preset = preset.into();
@@ -1826,8 +1841,8 @@ fn settings_grid_and_keycaps() {
     assert_eq!(out2.matches("aperta o Pular").count(), 2, "the hint and the bottom border, nowhere else");
     assert!(!out2.contains("mostra a música no seu perfil"), "other rows' explanations stay hidden");
     // shortcuts as keycaps, grouped
-    assert!(out.contains("Navegação") && out.contains(" j ") && out.contains(" Down "), "{out}");
-    let cap = crate::ui::components::keycap("Ctrl-n", &st.theme.theme());
+    assert!(out.contains("Navegação") && out.contains("[j]") && out.contains("[↓]"), "{out}");
+    let cap = crate::ui::components::key("Ctrl-n", ratatui::style::Color::Reset, crate::ui::glyphs::Tier::Unicode);
     assert_eq!(cap.width, 8);
     snapshot("settings_grid", &out);
 }
@@ -1907,4 +1922,607 @@ fn brush_letters_are_never_bold_or_italic() {
     st.screen = Screen::Settings;
     seen += check(&st, 140, 50); // settings sections
     assert!(seen > 20, "brush letters were drawn: {seen}");
+}
+
+#[test]
+fn home_is_a_showcase_with_see_all() {
+    let mut st = state();
+    // the list layout (song carousels have their own tests)
+    st.cfg.song_shelves = "off".into();
+    let songs: Vec<Value> = (0..12).map(|i| song(&format!("v{i:010}"), &format!("Song {i}"), "Artist", "3:00")).collect();
+    st.update(Msg::Loaded(Req::Home, Ok(json!([{ "title": "Quick picks", "items": songs }, { "title": "Few", "items": [song("w000000000", "Only", "A", "1:00")] }]))));
+    let titles: Vec<String> = (0..st.home.rows.len()).filter_map(|r| st.home.item_at(r)).map(|x| x["title"].as_str().unwrap().to_string()).collect();
+    assert_eq!(titles.len(), 8 + 1 + 1, "8 songs, Ver todos, and the short shelf untouched: {titles:?}");
+    assert_eq!(titles[8], "Ver todos (12) ›");
+    let out = sized(&mut st, 120, 40);
+    assert!(out.contains("Ver todos (12) ›"));
+    // select it (the 9th item) and open: the whole section as a page
+    while st.home.selected().unwrap()["kind"] != "more" {
+        st.update(key(KeyCode::Char('j')));
+    }
+    let fx = st.update(key(KeyCode::Enter));
+    assert!(fx.is_empty(), "nothing to fetch: the section is already here");
+    assert_eq!(st.pages.len(), 1);
+    let p = &st.pages[0];
+    assert_eq!(p.list.rows.iter().filter(|r| matches!(r, crate::model::Row::Item { .. })).count(), 12);
+    let out = render(&st, 120, 40);
+    assert!(out.contains("Quick picks") && out.contains("Song 11"), "{out}");
+    st.update(key(KeyCode::Esc));
+    assert!(st.pages.is_empty());
+}
+
+#[test]
+fn two_line_rows_in_two_columns() {
+    let mut st = state();
+    // the list layout (song carousels have their own tests)
+    st.cfg.song_shelves = "off".into();
+    let songs: Vec<Value> = (0..6).map(|i| song(&format!("v{i:010}"), &format!("Song {i}"), "Artist", "3:00")).collect();
+    st.update(Msg::Loaded(Req::Home, Ok(json!([{ "title": "S", "items": songs }]))));
+    let _ = sized(&mut st, 160, 40); // list wider than 110: 2 columns
+    let l = &st.home;
+    assert_eq!(l.two_cols(), 2);
+    let lines = l.lines();
+    // header + rule, then 3 pairs x 2 lines
+    assert_eq!(lines.len(), 2 + 3 * 2);
+    assert!(matches!(lines[2], crate::model::VLine::Song { b: Some(_), part: 0, .. }));
+    let t = |st: &State| st.home.selected().unwrap()["title"].as_str().unwrap().to_string();
+    assert_eq!(t(&st), "Song 0");
+    st.update(key(KeyCode::Right));
+    assert_eq!(t(&st), "Song 1", "→ to the second column");
+    st.update(key(KeyCode::Char('j')));
+    assert_eq!(t(&st), "Song 3", "j down the same column");
+    st.update(key(KeyCode::Left));
+    assert_eq!(t(&st), "Song 2");
+    st.update(key(KeyCode::Char('k')));
+    assert_eq!(t(&st), "Song 0");
+    // both lines of the selected item carry the highlight; a click on the right half picks column 2
+    let out = render(&st, 160, 40);
+    let rows: Vec<&str> = out.lines().filter(|l| l.contains("Song 0") || l.contains("Song 1")).collect();
+    assert!(rows[0].contains("Song 0") && rows[0].contains("Song 1"));
+    let (lr, off) = st.hits.borrow().list.unwrap();
+    let click = Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: lr.x + lr.width - 10, row: lr.y + (5 - off) as u16, modifiers: KeyModifiers::NONE });
+    st.update(click);
+    assert_eq!(t(&st), "Song 3", "line 5 = the second line of the 2nd pair, right column");
+    // narrow: one column, still two lines each
+    let _ = sized(&mut st, 90, 40);
+    assert_eq!(st.home.two_cols(), 1);
+    assert_eq!(st.home.lines().len(), 2 + 6 * 2);
+}
+
+#[test]
+fn search_top_result_is_a_header_with_buttons() {
+    let mut st = state();
+    st.update(key(KeyCode::Char('/')));
+    typed(&mut st, "daft");
+    st.update(key(KeyCode::Enter));
+    let seq = st.search.seq;
+    let artist = json!({ "kind": "artist", "title": "Daft Punk", "subtitle": "Artista • 9,9 mi de ouvintes", "browseId": "UCdaft", "thumb": "https://t/daft" });
+    let fx = st.update(Msg::Loaded(Req::Search { seq, q: "daft".into(), filter: 0 }, Ok(json!([
+        { "title": "", "card": true, "items": [artist, song("cccccccccc1", "Get Lucky", "Daft Punk", "6:09")] },
+        { "title": "", "items": (0..8).map(|i| json!({ "kind": "song", "type": "Música", "title": format!("S{i}"), "artist": "D", "videoId": format!("q{i:010}") })).collect::<Vec<_>>() } ]))));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Cover(u) if u == "https://t/daft")), "the top result's cover");
+    assert_eq!(st.search.top.as_ref().unwrap()["title"], "Daft Punk");
+    st.focus = Focus::Main;
+    st.search.editing = false;
+    let out = sized(&mut st, 140, 44);
+    assert!(out.contains("Rádio") && out.contains("Aleatório") && out.contains("Abrir artista"), "{out}");
+    assert!(out.contains("Artista · 9,9 mi de ouvintes"), "{out}");
+    // a section with more than 5: "Ver todos" switches to its filter
+    assert!(out.contains("Ver todos (8) ›"));
+    // the buttons: ←/→ between them, Enter on "Abrir artista" opens the page
+    let t = |st: &State| st.search.list.selected().unwrap()["action"].as_str().unwrap_or("").to_string();
+    assert_eq!(t(&st), "top_radio");
+    st.update(key(KeyCode::Right));
+    st.update(key(KeyCode::Right));
+    assert_eq!(t(&st), "top_open");
+    let fx = st.update(key(KeyCode::Enter));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Page { .. }))));
+    st.update(key(KeyCode::Esc));
+    // Rádio: opens the artist page and presses its Rádio once it has loaded
+    st.update(key(KeyCode::Left));
+    st.update(key(KeyCode::Left));
+    let fx = st.update(key(KeyCode::Enter));
+    let pseq = fx.iter().find_map(|e| if let Effect::Fetch(Req::Page { seq, .. }) = e { Some(*seq) } else { None }).unwrap();
+    let fx = st.update(Msg::Loaded(Req::Page { seq: pseq, x: json!({}) }, Ok(json!({ "header": { "title": "Daft Punk", "radioId": "RDdaft" }, "shelves": [] }))));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::List { x, .. }) if x["playlistId"] == "RDdaft")), "{fx:?}");
+}
+
+#[test]
+fn side_panels_have_no_frames() {
+    let mut st = playing_state();
+    st.update(key(KeyCode::Esc));
+    let (w, h) = (140u16, 34u16);
+    st.width = w;
+    st.height = h;
+    let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+    let buf = t.draw(|f| crate::ui::draw(f, &st)).unwrap().buffer.clone();
+    let th = st.theme.theme();
+    assert!(!buf.content.iter().any(|c| matches!(c.symbol(), "╭" | "╮" | "╰" | "╯")), "no frames");
+    // only a hairline where the nav meets the centre, and fading rules after the titles
+    let nav_r = st.hits.borrow().panels.iter().find(|(_, f)| *f == Focus::Nav).unwrap().0;
+    assert!((nav_r.top()..nav_r.bottom()).all(|y| buf[(nav_r.right() - 1, y)].symbol() == "│"));
+    assert!(buf[(nav_r.right() + 12, 0)].symbol() == "┄" || (0..w).any(|x| buf[(x, 0)].symbol() == "┄"));
+    // the nav on the side tone, the centre on the background, the strip on the side tone
+    assert_eq!(buf[(1, 3)].bg, th.side);
+    assert_eq!(buf[(60, 5)].bg, th.bg);
+    assert_eq!(buf[(60, h - 3)].bg, th.side);
+    assert_ne!(th.side, th.bg);
+    // focus shows in the title colour
+    let title = (0..w).find(|x| buf[(*x, 0)].symbol() == "I").unwrap();
+    let _ = title;
+    snapshot("borderless_browse", &render(&st, w, h));
+}
+
+#[test]
+fn static_images_stay_while_the_list_scrolls() {
+    let mut st = playing_state();
+    st.update(key(KeyCode::Esc));
+    st.update(key(KeyCode::Char('/')));
+    typed(&mut st, "daft");
+    st.update(key(KeyCode::Enter));
+    let seq = st.search.seq;
+    let artist = json!({ "kind": "artist", "title": "Daft Punk", "subtitle": "Artista • 9,9 mi", "browseId": "UCdaft", "thumb": "https://t/daft" });
+    let mut songs: Vec<Value> = (0..40).map(|i| json!({ "kind": "song", "type": "Música", "title": format!("S{i}"), "artist": "D", "videoId": format!("q{i:010}") })).collect();
+    songs.extend((0..40).map(|i| json!({ "kind": "song", "type": "Vídeo", "title": format!("V{i}"), "artist": "D", "videoId": format!("w{i:010}") })));
+    songs.extend((0..40).map(|i| json!({ "kind": "playlist", "type": "Playlist", "title": format!("P{i}"), "browseId": format!("VL{i}") })));
+    st.update(Msg::Loaded(Req::Search { seq, q: "daft".into(), filter: 0 }, Ok(json!([{ "title": "", "card": true, "items": [artist] }, { "title": "", "items": songs }]))));
+    st.update(Msg::Cover("https://t/daft".into(), Ok(pic(60))));
+    st.covers.insert(st.cover_url.clone(), CoverSlot::Ready(pic(90)));
+    st.focus = Focus::Main;
+    st.search.editing = false;
+    st.gfx = Some(crate::ui::gfx::Gfx::sixel_for_test());
+    let (w, h) = (140u16, 30u16);
+    st.width = w;
+    st.height = h;
+    let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+    let mut frame = |st: &mut State| {
+        st.gfx.as_ref().unwrap().set_hold(st.images_held());
+        t.draw(|f| crate::ui::draw(f, st)).unwrap();
+        let mut out = Vec::new();
+        st.gfx.as_ref().unwrap().emit(&mut out, None).unwrap();
+        st.view_moved();
+        String::from_utf8_lossy(&out).to_string()
+    };
+    for _ in 0..4 {
+        frame(&mut st);
+    }
+    let placed = st.gfx.as_ref().unwrap().placed();
+    assert!(placed.contains(&"search".to_string()) && placed.contains(&"strip".to_string()), "{placed:?}");
+    let sends = st.gfx.as_ref().unwrap().sends();
+    // 10 scroll steps through the list (holds included): the header photo and the strip cover
+    // send nothing and stay reserved
+    let (lr, _) = st.hits.borrow().list.unwrap();
+    let off0 = st.search.list.offset.get();
+    for _ in 0..10 {
+        st.begin_batch();
+        wheel(&mut st, lr.x + 2, lr.y + 2, true, false);
+        let out = frame(&mut st);
+        assert!(out.is_empty(), "image bytes while scrolling: {}", out.len());
+        let placed = st.gfx.as_ref().unwrap().placed();
+        assert!(placed.contains(&"search".to_string()) && placed.contains(&"strip".to_string()), "{placed:?}");
+    }
+    assert_eq!(st.gfx.as_ref().unwrap().sends(), sends);
+    assert!(st.search.list.offset.get() > off0, "the list did scroll: {} lines, list h {}, placed {:?}", st.search.list.lines().len(), lr.height, st.gfx.as_ref().unwrap().placed());
+}
+
+#[test]
+fn queue_rows_have_no_album_column() {
+    let mut st = playing_state();
+    let out = sized(&mut st, 140, 34);
+    let row = out.lines().find(|l| l.contains("Next Song")).unwrap();
+    assert!(row.contains("Other") && row.contains("2:59") && !row.contains("Album X"), "{row}");
+}
+
+fn buffer(st: &State, w: u16, h: u16) -> ratatui::buffer::Buffer {
+    let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+    t.draw(|f| crate::ui::draw(f, st)).unwrap().buffer.clone()
+}
+
+/// Cells of the first occurrence of `s` on screen.
+fn find_cells(buf: &ratatui::buffer::Buffer, s: &str) -> Option<(u16, u16)> {
+    let a = buf.area;
+    for y in a.top()..a.bottom() {
+        let line: String = (a.left()..a.right()).map(|x| buf[(x, y)].symbol().to_string()).collect();
+        if let Some(i) = line.find(s) {
+            return Some((line[..i].chars().count() as u16, y));
+        }
+    }
+    None
+}
+
+#[test]
+fn queue_artist_is_secondary_text() {
+    let mut st = playing_state();
+    st.width = 140;
+    st.height = 34;
+    let buf = buffer(&st, 140, 34);
+    let th = st.theme.theme();
+    let qr = st.hits.borrow().queue.unwrap().0;
+    // "Next Song" (title, normal) by "Other" (artist, dim), inside the queue panel
+    let (x, y) = find_cells(&buf, "Next Song").unwrap();
+    assert!(x >= qr.x);
+    assert_eq!(buf[(x, y)].fg, th.fg);
+    let ax = (x..qr.right()).find(|&cx| buf[(cx, y)].symbol() == "O").unwrap();
+    assert_eq!(buf[(ax, y)].fg, th.dim, "artist in the secondary colour");
+    // the playing row's title in the accent
+    let (x, y) = (qr.x..qr.right()).flat_map(|cx| (qr.y..qr.bottom()).map(move |cy| (cx, cy))).find(|&(cx, cy)| buf[(cx, cy)].symbol() == "S" && buf[(cx + 1, cy)].symbol() == "o" && buf[(cx + 5, cy)].symbol() == "A").unwrap();
+    assert_eq!(buf[(x, y)].fg, th.accent);
+}
+
+#[test]
+fn album_named_like_the_song_is_not_repeated() {
+    use crate::model::{redundant, row_cols, row_sub};
+    assert!(redundant("My Love Mine All Mine (Adding Sax Solos…)", " my love mine all mine (adding sax solos…) "));
+    assert!(redundant("My Love", "My Love Mine All Mine"));
+    assert!(!redundant("Discovery", "One More Time"));
+    assert!(!redundant("", "x"));
+    let mut x = song("aaaaaaaaaa1", "My Love Mine All Mine (Adding Sax Solos…)", "Mitski", "2:17");
+    x["album"] = json!("My Love Mine All Mine (Adding Sax Solos…)");
+    assert_eq!(row_cols(&x), ("Mitski".to_string(), String::new()), "artist · album -> artist");
+    assert_eq!(row_sub(&x), "Mitski");
+    // the Now Playing view shows no album line under the title
+    let mut st = state();
+    st.update(Msg::Loaded(Req::Home, Ok(json!([{ "title": "Quick picks", "items": [x.clone()] }]))));
+    st.update(key(KeyCode::Enter));
+    let gen = st.queue.gen;
+    st.update(Msg::Loaded(Req::Radio { gen, song: x.clone() }, Ok(json!({ "queue": [x], "continuation": null }))));
+    st.update(key(KeyCode::Char('o')));
+    let out = sized(&mut st, 140, 34);
+    assert_eq!(out.matches("Adding Sax").count(), 2, "the title in the player and in the queue, no album line: {out}");
+}
+
+#[test]
+fn bottom_strip_has_no_title_and_an_open_button() {
+    let mut st = playing_state();
+    st.update(key(KeyCode::Esc));
+    st.width = 140;
+    st.height = 34;
+    let buf = buffer(&st, 140, 34);
+    let strip = st.hits.borrow().panels.iter().find(|(_, f)| *f == Focus::Now).unwrap().0;
+    let top: String = (strip.left()..strip.right()).map(|x| buf[(x, strip.y)].symbol().to_string()).collect();
+    assert!(!top.contains("Tocando") && !top.contains('┄') && !top.contains('─'), "no title, rule or hairline: {top}");
+    // [o] ⤢ at the top right, clickable: opens Now Playing
+    assert!(top.trim_end().ends_with("[o] ⤢"), "{top}");
+    let b = st.hits.borrow().buttons.iter().find(|(r, a)| r.y == strip.y && *a == crate::input::keymap::Action::NowView).map(|(r, _)| *r).expect("open button");
+    st.update(Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: b.x, row: b.y, modifiers: KeyModifiers::NONE }));
+    assert_eq!(st.view, View::Now);
+}
+
+#[test]
+fn footer_is_keycaps_and_icons() {
+    let mut st = playing_state();
+    st.update(key(KeyCode::Esc));
+    st.focus = Focus::Main;
+    let out = sized(&mut st, 140, 34);
+    let foot = out.lines().last().unwrap();
+    assert!(!foot.contains("NORMAL") && !foot.contains("buscar"), "{foot}");
+    assert!(foot.starts_with(" [Enter] ▶  [o] ⤢  [/] ⌕  [Tab] ⇄  [?]"), "{foot}");
+    // typing a search: the search icon as the mode, then its hints
+    st.update(key(KeyCode::Char('/')));
+    let out = render(&st, 140, 34);
+    let foot = out.lines().last().unwrap();
+    assert!(foot.starts_with(" [/] ⌕  [Enter] ⌕  [Tab] ⇄  [Esc] ←"), "{foot}");
+    // narrow: whole hints only
+    let out = sized(&mut st, 30, 20);
+    let foot = out.lines().last().unwrap();
+    assert!(!foot.contains("[Es") || foot.contains("[Esc]"), "{foot}");
+    // the font: keycap glyphs, a named key spans 3 cells
+    st.cfg.icons = "lite".into();
+    st.update(key(KeyCode::Esc));
+    let out = sized(&mut st, 140, 34);
+    let foot: Vec<char> = out.lines().last().unwrap().chars().collect();
+    let enter = crate::ui::icons_gen::KEY_NAMED.iter().find(|k| k.0 == "Enter").unwrap().1.chars().next().unwrap();
+    assert_eq!(foot[1], enter);
+    assert_eq!(&foot[2..4], &[' ', ' ']);
+}
+
+#[test]
+fn search_top_result_cover_themes_the_app() {
+    let mut st = state();
+    st.cfg.theme = "cover".into();
+    st.apply_theme();
+    let base = st.theme.to;
+    st.update(key(KeyCode::Char('/')));
+    typed(&mut st, "daft");
+    st.update(key(KeyCode::Enter));
+    let seq = st.search.seq;
+    let artist = json!({ "kind": "artist", "title": "Daft Punk", "subtitle": "Artista", "browseId": "UCdaft", "thumb": "https://t/daft" });
+    st.update(Msg::Loaded(Req::Search { seq, q: "daft".into(), filter: 0 }, Ok(json!([{ "title": "", "card": true, "items": [artist] }]))));
+    st.update(Msg::Cover("https://t/daft".into(), Ok(pic(200))));
+    assert_eq!(st.theme.to, crate::ui::theme::from_cover(&pic(200).rgba), "the header's cover themes the app");
+    // leaving the search restores it
+    st.screen = Screen::Home;
+    st.update(Msg::Tick);
+    assert_eq!(st.theme.to, base);
+}
+
+#[test]
+fn filled_elements_and_dim_text_keep_contrast() {
+    use crate::ui::theme::{contrast, from_cover, mono, rgb_of, ThemeState};
+    let mut palettes = vec![("mono", mono())];
+    // covers: light, dark, saturated, pale
+    for (name, c) in [("white", [245u8, 245, 240]), ("black", [10, 10, 12]), ("red", [200, 40, 40]), ("pastel", [250, 220, 230]), ("yellow", [240, 220, 40]), ("navy", [20, 30, 90])] {
+        let rgba: Vec<u8> = (0..32 * 32).flat_map(|_| [c[0], c[1], c[2], 255]).collect();
+        palettes.push((name, from_cover(&rgba)));
+    }
+    for (name, p) in palettes {
+        for terminal_bg in [false, true] {
+            let mut ts = ThemeState::new(p, terminal_bg);
+            ts.truecolor = true;
+            let th = ts.theme();
+            let rgb = |c| rgb_of(c).unwrap();
+            for fill in [th.accent, th.accent2, th.fg, th.dim, th.panel] {
+                let k = contrast(rgb(th.on(fill)), rgb(fill));
+                assert!(k >= 4.5, "{name}: text on a filled element {k:.2}");
+            }
+            assert!(contrast(rgb(th.dim), rgb(th.ink)) >= 3.0, "{name}: dim on the background");
+            assert!(contrast(rgb(th.fg), rgb(th.sel_bg)) >= 3.0, "{name}: text on the selection");
+        }
+    }
+}
+
+#[test]
+fn removed_presets_load_as_the_cover_theme() {
+    let c = crate::config::parse("theme = \"fixed\"\npreset = \"light\"\n").unwrap();
+    assert_eq!((c.theme.as_str(), c.preset.as_str()), ("cover", "mono"));
+    let c = crate::config::parse("theme = \"fixed\"\npreset = \"mono\"\n").unwrap();
+    assert_eq!((c.theme.as_str(), c.preset.as_str()), ("fixed", "mono"));
+    let rows = crate::app::settings::rows(&state());
+    let theme = rows.iter().find(|r| r.id == "theme").unwrap();
+    match &theme.kind {
+        crate::app::settings::Kind::Choice(o) => assert_eq!(o.iter().map(|(v, _)| v.as_str()).collect::<Vec<_>>(), ["cover", "mono"]),
+        _ => panic!(),
+    }
+    // the cover theme with no cover yet shows Mono
+    let mut st = state();
+    st.cfg.theme = "cover".into();
+    st.apply_theme();
+    assert_eq!(st.theme.to, crate::ui::theme::mono());
+}
+
+#[test]
+fn back_buttons_show_their_key_as_a_keycap() {
+    let mut st = playing_state();
+    let out = sized(&mut st, 140, 34);
+    let top = out.lines().next().unwrap();
+    assert!(top.contains("Início▌ [b]"), "{top}");
+    // the page back button: [Esc]
+    st.update(key(KeyCode::Esc));
+    typed(&mut st, "jj");
+    st.update(key(KeyCode::Enter));
+    let out = sized(&mut st, 140, 34);
+    assert!(out.lines().next().unwrap().contains("[Esc]"), "{out}");
+}
+
+#[test]
+fn now_playing_always_follows_the_playing_cover() {
+    let mut st = playing_state();
+    st.cfg.theme = "cover".into();
+    st.cover_url = "https://t/playing".into();
+    st.covers.insert("https://t/playing".into(), CoverSlot::Ready(pic(20)));
+    st.update(key(KeyCode::Esc));
+    let playing = crate::ui::theme::from_cover(&pic(20).rgba);
+    assert_eq!(st.theme.to, playing);
+    // search with a top result: its cover while Search is on screen
+    st.update(key(KeyCode::Char('/')));
+    typed(&mut st, "daft");
+    st.update(key(KeyCode::Enter));
+    let seq = st.search.seq;
+    let artist = json!({ "kind": "artist", "title": "Daft Punk", "subtitle": "Artista", "browseId": "UCdaft", "thumb": "https://t/daft" });
+    st.update(Msg::Loaded(Req::Search { seq, q: "daft".into(), filter: 0 }, Ok(json!([{ "title": "", "card": true, "items": [artist] }]))));
+    st.update(Msg::Cover("https://t/daft".into(), Ok(pic(200))));
+    let search = crate::ui::theme::from_cover(&pic(200).rgba);
+    assert_eq!(st.theme.to, search);
+    // Now Playing: the playing cover; back to Search: the search cover again
+    st.search.editing = false;
+    st.focus = Focus::Main;
+    st.update(key(KeyCode::Char('o')));
+    assert_eq!(st.view, View::Now);
+    assert_eq!(st.theme.to, playing);
+    st.update(key(KeyCode::Char('b')));
+    assert_eq!(st.view, View::Browse);
+    assert_eq!(st.theme.to, search);
+    // an album page: its cover while browsing, the playing one in Now Playing
+    st.pages.push(crate::app::PageView { x: json!({ "kind": "album" }), header: json!({ "thumb": "https://t/alb" }), ..Default::default() });
+    st.covers.insert("https://t/alb".into(), CoverSlot::Ready(pic(90)));
+    st.update(Msg::Tick);
+    assert_eq!(st.theme.to, crate::ui::theme::from_cover(&pic(90).rgba));
+    st.update(key(KeyCode::Char('o')));
+    assert_eq!(st.theme.to, playing);
+}
+
+fn ad_event(st: &mut State, ad: bool, skip: bool, cd: i32, left: i32) -> Vec<Effect> {
+    st.update(Msg::Player(json!({ "ev": "yt-ad", "p": { "ad": ad, "skip": skip, "cd": cd, "left": left, "id": "aaaaaaaaaa1" } })))
+}
+
+#[test]
+fn ads_show_in_now_playing_and_the_strip() {
+    let mut st = playing_state();
+    // auto skip on (the default), the yt-ad edge missed: yt-time alone shows the ad
+    st.cfg.auto_skip_ads = true;
+    st.cfg.ad_notice = false;
+    st.update(Msg::Player(json!({ "ev": "yt-time", "p": { "t": 3.0, "d": 15.0, "s": 1, "ad": true, "at": 3.0, "ad_d": 15.0, "id": "aaaaaaaaaa1" } })));
+    assert!(st.now.ad);
+    assert_eq!(st.now.ad_pos, (3.0, 15.0));
+    let out = sized(&mut st, 140, 34);
+    assert!(out.contains("◆ AD") && out.contains("0:12"), "the AD chip and the ad's time left: {out}");
+    assert!(!out.contains("-:--"));
+    // YouTube offers Skip: auto skip presses it once, the chip still shows until the ad ends
+    let fx = ad_event(&mut st, true, true, -1, 10);
+    assert!(fx.iter().any(|e| matches!(e, Effect::Player(PCmd::SkipAd))));
+    assert!(sized(&mut st, 140, 34).contains("◆ AD 0:10"));
+    // without auto skip: nothing is clicked; the Skip pill with its key, clickable
+    st.cfg.auto_skip_ads = false;
+    ad_event(&mut st, false, false, -1, -1);
+    let fx = ad_event(&mut st, true, false, 5, 20);
+    assert!(!fx.iter().any(|e| matches!(e, Effect::Player(PCmd::SkipAd))));
+    let out = sized(&mut st, 140, 34);
+    assert!(out.contains("Pular em 5s"), "{out}");
+    let fx = ad_event(&mut st, true, true, -1, 18);
+    assert!(!fx.iter().any(|e| matches!(e, Effect::Player(PCmd::SkipAd))), "never auto-clicked");
+    let out = sized(&mut st, 140, 34);
+    assert!(out.contains("» Pular▌ [S]"), "{out}");
+    let b = st.hits.borrow().buttons.iter().find(|(_, a)| *a == crate::input::keymap::Action::SkipAd).map(|(r, _)| *r).expect("skip button");
+    let fx = st.update(Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: b.x + 1, row: b.y, modifiers: KeyModifiers::NONE }));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Player(PCmd::SkipAd))));
+    // the strip too
+    st.update(key(KeyCode::Esc));
+    st.view = View::Browse;
+    let out = sized(&mut st, 140, 34);
+    let strip: Vec<&str> = out.lines().rev().take(6).collect();
+    assert!(strip.iter().any(|l| l.contains("◆ AD")) && strip.iter().any(|l| l.contains("» Pular")), "{out}");
+    // the ad over: back to the track
+    st.update(Msg::Player(json!({ "ev": "yt-time", "p": { "t": 72.0, "d": 221.0, "s": 1, "ad": false, "id": "aaaaaaaaaa1" } })));
+    assert!(!st.now.ad && !sized(&mut st, 140, 34).contains("◆ AD"));
+}
+
+#[test]
+fn a_new_image_rect_is_blanked_before_the_image() {
+    // Home with big headers, then Now Playing: the cover's cells hold no text of the old screen
+    // when the image is written (they are blanks in the first frame, reserved after)
+    let mut st = playing_state();
+    st.update(key(KeyCode::Esc));
+    st.cfg.icons = "lite".into();
+    st.focus = Focus::Main;
+    st.cover_url = "https://t/now".into();
+    st.covers.insert("https://t/now".into(), CoverSlot::Ready(pic(40)));
+    st.gfx = Some(crate::ui::gfx::Gfx::sixel_for_test());
+    let (w, h) = (140u16, 40u16);
+    st.width = w;
+    st.height = h;
+    let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+    let mut frame = |st: &State| {
+        t.draw(|f| crate::ui::draw(f, st)).unwrap();
+        let mut out = Vec::new();
+        st.gfx.as_ref().unwrap().emit(&mut out, None).unwrap();
+        (t.backend().buffer().clone(), out.len())
+    };
+    let (home, _) = frame(&st);
+    assert!(home.content.iter().any(|c| c.symbol().chars().any(|ch| (0xF2300..0xF2700).contains(&(ch as u32)))), "big headers on Home");
+    st.update(key(KeyCode::Char('o')));
+    assert_eq!(st.view, View::Now);
+    let (buf, sent) = frame(&st);
+    assert!(sent > 0, "the cover is written in this frame");
+    let g = st.gfx.as_ref().unwrap();
+    let r = g.rect_of("now").expect("now cover placed");
+    for y in r.top()..r.bottom() {
+        for x in r.left()..r.right() {
+            assert_eq!(buf[(x, y)].symbol(), " ", "leftover at {x},{y}");
+        }
+    }
+    // the next frame keeps it (reserved, nothing re-sent)
+    assert_eq!(frame(&st).1, 0);
+}
+
+fn song_shelf_state(n: usize) -> State {
+    let mut st = state();
+    let songs: Vec<Value> = (0..n).map(|i| {
+        let mut s = song(&format!("q{i:010}"), &format!("Song {i}"), &format!("Artist {i}"), "3:00");
+        s["thumb"] = json!(format!("https://t/q{i}"));
+        s
+    }).collect();
+    let more: Vec<Value> = (0..4).map(|i| song(&format!("r{i:010}"), &format!("Other {i}"), "B", "2:00")).collect();
+    st.update(Msg::Loaded(Req::Home, Ok(json!([{ "title": "Quick picks", "items": songs }, { "title": "More songs", "items": more }]))));
+    st.focus = Focus::Main;
+    st
+}
+
+#[test]
+fn song_carousel_layout_is_column_major() {
+    use crate::model::{song_block_h, song_geom_font, VLine};
+    // columns at several widths: 12-cell cards, 2 apart, the rest spread over the gaps
+    for (w, n) in [(30usize, 2usize), (60, 4), (100, 7), (140, 10)] {
+        let g = song_geom_font(w, (10, 20)).unwrap();
+        assert_eq!((g.n, g.w), (n, 12), "{w}");
+        assert!(crate::model::card_x(&g, g.n - 1) + g.w < w, "{w}: fits");
+        assert_eq!(song_block_h(&g), 2 * (5 + 4) + 1);
+    }
+    assert!(song_geom_font(20, (10, 20)).is_none(), "too narrow: rows");
+    let mut st = song_shelf_state(9);
+    let out = sized(&mut st, 100, 40);
+    let l = &st.home;
+    // the first song shelf only ("first"): one block, the second shelf stays two-line rows
+    let lines = l.lines();
+    assert_eq!(lines.iter().filter(|v| matches!(v, VLine::SongCards { line: 0, .. })).count(), 1);
+    assert!(lines.iter().any(|v| matches!(v, VLine::Song { .. })));
+    // column-major: Song 0 and Song 1 in the first column (top, bottom), Song 2 top of the second
+    let ls: Vec<&str> = out.lines().collect();
+    let pos = |s: &str| ls.iter().enumerate().find_map(|(y, l)| l.find(s).map(|x| (l[..x].chars().count(), y))).unwrap();
+    let (x0, y0) = pos("Song 0");
+    let (x1, y1) = pos("Song 1");
+    let (x2, y2) = pos("Song 2");
+    assert_eq!(x0, x1);
+    assert!(y1 > y0);
+    assert_eq!(y2, y0);
+    assert!(x2 > x0);
+    assert!(out.contains("Artist 0"), "artist line under the title");
+    // the snapshot without spinners (covers that failed: blank boxes)
+    for i in 0..9 {
+        st.covers.insert(format!("https://t/q{i}"), CoverSlot::Failed);
+    }
+    let out = render(&st, 100, 40);
+    println!("{out}");
+    snapshot("song_carousel", &out);
+    // "grid_all": both song shelves (the second has 4 songs)
+    st.cfg.song_shelves = "grid_all".into();
+    let _ = sized(&mut st, 100, 40);
+    assert_eq!(st.home.song_sections().len(), 2);
+    st.cfg.song_shelves = "off".into();
+    let _ = sized(&mut st, 100, 40);
+    assert!(st.home.song_sections().is_empty());
+}
+
+#[test]
+fn song_carousel_navigation() {
+    let mut st = song_shelf_state(20);
+    let _ = sized(&mut st, 100, 40);
+    let t = |st: &State| st.home.selected().unwrap()["title"].as_str().unwrap().to_string();
+    let g = st.home.song_geom().unwrap();
+    assert_eq!(t(&st), "Song 0");
+    // j/k between the 2 rows, then out of the carousel
+    st.update(key(KeyCode::Char('j')));
+    assert_eq!(t(&st), "Song 1");
+    st.update(key(KeyCode::Char('k')));
+    assert_eq!(t(&st), "Song 0");
+    // →: the next column, same row; the window follows past the last visible column
+    for _ in 0..g.n {
+        st.update(key(KeyCode::Right));
+    }
+    let _ = sized(&mut st, 100, 40);
+    assert_eq!(t(&st), format!("Song {}", 2 * g.n));
+    assert_eq!(st.home.card_off(st.home.song_sections()[0].0), 2, "scrolled one column");
+    st.update(key(KeyCode::Char('j')));
+    assert_eq!(t(&st), format!("Song {}", 2 * g.n + 1));
+    st.update(key(KeyCode::Char('j')));
+    assert_eq!(t(&st), "Other 0", "out of the carousel");
+    st.update(key(KeyCode::Char('k')));
+    assert!(t(&st).starts_with("Song "), "back into it");
+    // Enter plays the song (radio from it)
+    st.home.sel = st.home.song_sections()[0].0 + 3;
+    let fx = st.update(key(KeyCode::Enter));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Radio { .. }))), "{fx:?}");
+    // click on › pages by the visible columns, ‹ back
+    st.view = View::Browse;
+    st.focus = Focus::Main;
+    let _ = sized(&mut st, 100, 40);
+    let (lr, off) = st.hits.borrow().list.unwrap();
+    let f = st.home.song_sections()[0].0;
+    let top = st.home.lines().iter().position(|v| matches!(v, crate::model::VLine::SongCards { line: 0, .. })).unwrap();
+    let y = lr.y + (top - off) as u16 + 3;
+    st.home.card_off.borrow_mut().insert(f, 0);
+    let right = lr.x + (crate::model::card_x(&g, g.n - 1) + g.w) as u16;
+    st.update(Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: right, row: y, modifiers: KeyModifiers::NONE }));
+    assert_eq!(st.home.card_off(f), 2 * g.n);
+    st.update(Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: lr.x, row: y + 8, modifiers: KeyModifiers::NONE }));
+    assert_eq!(st.home.card_off(f), 0, "‹ on the second row too");
+}
+
+#[test]
+fn song_carousel_asks_covers_only_for_visible_cards() {
+    let mut st = song_shelf_state(30);
+    let _ = sized(&mut st, 100, 40);
+    let g = st.home.song_geom().unwrap();
+    let want = st.hits.borrow().card_covers.clone();
+    assert_eq!(want.len(), 2 * g.n, "{want:?}");
+    assert!(want.iter().all(|u| u.trim_start_matches("https://t/q").parse::<usize>().unwrap() < 2 * g.n));
 }

@@ -12,7 +12,10 @@
 // - any cell of its rect changed between the previous frame and this one (ratatui wrote there);
 // - after a clear / resize / layout change (`reset`, or the set of placements changed): all of them.
 // An idle screen writes nothing. When an image goes away its cells stop being `skip`, so ratatui
-// repaints them, which also erases the old pixels.
+// repaints them, which also erases the old pixels. A placement that is new or moved (a screen
+// switch) is not `skip` in its first frame: its cells are written as blanks in the background
+// colour, so no text of the previous screen stays under the image; from the next frame on they are
+// `skip`. Images are sent opaque (P2=0).
 //
 // Encoding (crop + scale + quantize) runs on 2 worker threads with a bounded queue; finished
 // encodings live in an LRU cache bounded by entries and bytes. Kitty (unicode placeholders) stays
@@ -224,6 +227,8 @@ pub struct Gfx {
     /// placements reserved in this frame / sent to the terminal
     frame: RefCell<HashMap<String, Placement>>,
     shown: RefCell<HashMap<String, Placement>>,
+    /// placements whose cells are written as blanks this frame (new or moved)
+    blanked: RefCell<HashSet<String>>,
     /// rects whose cells ratatui changed this frame (computed in end_frame from the last buffer)
     damaged: RefCell<HashSet<String>>,
     prev: RefCell<Option<Buffer>>,
@@ -260,6 +265,7 @@ impl Gfx {
             states: RefCell::default(),
             frame: RefCell::default(),
             shown: RefCell::default(),
+            blanked: RefCell::default(),
             damaged: RefCell::default(),
             prev: RefCell::default(),
             hold: Cell::new(false),
@@ -363,6 +369,7 @@ impl Gfx {
     pub fn begin(&self) {
         self.collect();
         self.frame.borrow_mut().clear();
+        self.blanked.borrow_mut().clear();
         self.want.borrow_mut().clear();
         self.budget.set(ENCODES_PER_FRAME);
     }
@@ -378,8 +385,11 @@ impl Gfx {
         }
         let mut frame = self.frame.borrow_mut();
         let covered = |r: &Rect| (r.top()..r.bottom()).any(|y| (r.left()..r.right()).any(|x| buf.cell((x, y)).map(|c| c.diff_option != CellDiffOption::Skip).unwrap_or(true)));
+        // blanked this frame: drawn over when anything but a blank is in it
+        let dirty = |r: &Rect| (r.top()..r.bottom()).any(|y| (r.left()..r.right()).any(|x| buf.cell((x, y)).map(|c| c.symbol() != " ").unwrap_or(true)));
+        let blanked = self.blanked.borrow();
         frame.retain(|p, pl| {
-            let ok = !covered(&pl.rect);
+            let ok = if blanked.contains(p) { !dirty(&pl.rect) } else { !covered(&pl.rect) };
             if !ok {
                 gfx_debug(&format!("overwritten {p}"));
             }
@@ -391,7 +401,13 @@ impl Gfx {
         for (p, pl) in frame.iter() {
             let r = pl.rect;
             let changed = match prev.as_ref() {
-                Some(pb) if pb.area == buf.area => (r.top()..r.bottom()).any(|y| (r.left()..r.right()).any(|x| pb.cell((x, y)) != buf.cell((x, y)))),
+                // what is drawn, not whether it is reserved (a blanked first frame, then skip)
+                Some(pb) if pb.area == buf.area => (r.top()..r.bottom()).any(|y| {
+                    (r.left()..r.right()).any(|x| match (pb.cell((x, y)), buf.cell((x, y))) {
+                        (Some(a), Some(b)) => (a.symbol(), a.fg, a.bg, a.modifier) != (b.symbol(), b.fg, b.bg, b.modifier),
+                        _ => true,
+                    })
+                }),
                 _ => true,
             };
             if changed {
@@ -419,7 +435,9 @@ impl Gfx {
     /// card half scrolled out shows its visible half.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_clipped(&self, f: &mut Frame, full: Cut, clip: Rect, url: &str, place: &str, pic: &Arc<Picture>, fill: bool) {
-        if self.hold.get() {
+        // the hold (scrolling) is for the images that scroll: the list's cards. Static ones (page /
+        // search headers, Now Playing, the strip) stay reserved and untouched.
+        if self.hold.get() && place.starts_with("card:") {
             return;
         }
         let fr = f.area();
@@ -482,7 +500,14 @@ impl Gfx {
                 }
             }
         }
-        reserve(f.buffer_mut(), vis);
+        // first frame of a new / moved placement (or after a reset): blanks that ratatui writes
+        let fresh = self.force.get() || self.shown.borrow().get(place).map(|s| s.rect != vis).unwrap_or(true);
+        if fresh {
+            blank(f.buffer_mut(), vis);
+            self.blanked.borrow_mut().insert(place.to_string());
+        } else {
+            reserve(f.buffer_mut(), vis);
+        }
         self.frame.borrow_mut().insert(place.to_string(), Placement { key, rect: vis });
     }
 
@@ -502,9 +527,10 @@ impl Gfx {
     /// the set of placements changed (a layout change) or after a reset. Returns whether anything
     /// was written. `bg`: the theme background, current while the image is written.
     pub fn emit(&self, out: &mut impl Write, bg: Option<(u8, u8, u8)>) -> std::io::Result<bool> {
-        if !self.direct() || self.hold.get() {
+        if !self.direct() {
             return Ok(false);
         }
+        let held = self.hold.get();
         let frame = self.frame.borrow().clone();
         let mut shown = self.shown.borrow_mut();
         let damaged = self.damaged.borrow();
@@ -513,6 +539,9 @@ impl Gfx {
         let mut cache = self.cache.borrow_mut();
         let mut wrote = false;
         for (place, pl) in &frame {
+            if held && place.starts_with("card:") {
+                continue;
+            }
             let reason = if all {
                 2
             } else {
@@ -564,6 +593,11 @@ impl Gfx {
         self.frame.borrow().values().map(|p| p.rect).collect()
     }
 
+    /// Rect of one place in the last frame.
+    pub fn rect_of(&self, place: &str) -> Option<Rect> {
+        self.frame.borrow().get(place).map(|p| p.rect)
+    }
+
     /// Places reserved in the last frame, sorted.
     pub fn placed(&self) -> Vec<String> {
         let mut v: Vec<String> = self.frame.borrow().keys().cloned().collect();
@@ -573,12 +607,19 @@ impl Gfx {
 }
 
 /// The Sixel as sent: without the erase ratatui-image puts in front (in Windows Terminal a new
-/// image replaces the old pixels; an erase would wipe with the default background), and with P2=1
-/// (pixels the image does not paint keep the cell's background).
+/// image replaces the old pixels; an erase would wipe with the default background), and opaque
+/// (P2=0: pixels the image does not paint get the background set before it, never what was there).
 pub fn sixel_clean(data: &str) -> String {
     let Some(p) = data.find("\x1bP") else { return data.to_string() };
     let Some(q) = data[p..].find('q') else { return data.to_string() };
-    format!("\x1bP0;1;0{}", &data[p + q..])
+    let body = &data[p + q..];
+    // the encoder ends with a graphics newline: a band past the image's last row that a terminal
+    // may paint (in the background colour, P2=0) as a line under the image
+    let body = match body.strip_suffix("-\x1b\\") {
+        Some(b) => format!("{b}\x1b\\"),
+        None => body.to_string(),
+    };
+    format!("\x1bP0;0;0{body}")
 }
 
 /// `img` resized to exactly `w` x `h` pixels (up or down).
@@ -610,8 +651,23 @@ fn reserve(buf: &mut Buffer, r: Rect) {
     for y in r.top()..r.bottom() {
         for x in r.left()..r.right() {
             if let Some(c) = buf.cell_mut((x, y)) {
+                let bg = c.bg;
                 c.reset();
+                c.set_bg(bg);
                 c.set_diff_option(CellDiffOption::Skip);
+            }
+        }
+    }
+}
+
+/// Spaces in the cells' own background (the panel tone), nothing else: what the image covers.
+fn blank(buf: &mut Buffer, r: Rect) {
+    for y in r.top()..r.bottom() {
+        for x in r.left()..r.right() {
+            if let Some(c) = buf.cell_mut((x, y)) {
+                let bg = c.bg;
+                c.reset();
+                c.set_bg(bg);
             }
         }
     }
@@ -631,6 +687,30 @@ mod tests {
 
     fn pic() -> Arc<Picture> {
         Arc::new(Picture { rgba: vec![200; 8 * 8 * 4], side: 8 })
+    }
+
+    #[test]
+    fn sixel_never_paints_outside_its_rect() {
+        // odd cell heights (not a multiple of the 6-pixel sixel band) and clipped cards
+        for (fw, fh) in [(10u16, 20u16), (9, 17), (8, 19), (11, 23)] {
+            #[allow(deprecated)]
+            let mut picker = Picker::from_fontsize((fw, fh));
+            picker.set_protocol_type(ProtocolType::Sixel);
+            let rgba: Vec<u8> = (0..64 * 64).flat_map(|i| [(i % 256) as u8, 255, 40, 255]).collect();
+            let pic = Arc::new(Picture { rgba, side: 64 });
+            for (box_w, box_h, dy, h) in [(14u16, 7u16, 0u16, 7u16), (14, 7, 3, 4), (14, 7, 0, 2), (20, 10, 0, 10)] {
+                let vis = Rect::new(3, 5, box_w, h);
+                let key = EncKey { url: "u".into(), box_w, box_h, dx: 0, dy, w: box_w, h, fill: true };
+                let data = encode_job(&picker, &Job { key, pic: pic.clone(), vis }).expect("encoded");
+                // raster attributes "Pan;Pad;Ph;Pv: the image's pixels, at most the rect's
+                let ra = &data[data.find('"').unwrap() + 1..];
+                let nums: Vec<u32> = ra.split(|c: char| !c.is_ascii_digit()).take(4).map(|n| n.parse().unwrap()).collect();
+                assert!(nums[2] <= box_w as u32 * fw as u32 && nums[3] <= h as u32 * fh as u32, "{fw}x{fh} {box_w}x{h}: {nums:?}");
+                // bands: ceil(h / 6) sixel rows, never more (a stray extra band is a line under the image)
+                let bands = data.matches('-').count() + 1;
+                assert!(bands as u32 <= (h as u32 * fh as u32).div_ceil(6), "{fw}x{fh} {box_w}x{h}: {bands} bands");
+            }
+        }
     }
 
     #[test]
@@ -662,7 +742,7 @@ mod tests {
         let first = frame(Rect::new(2, 1, 20, 6));
         assert!(first.starts_with("\x1b7\x1b[2;"), "{first:?}");
         assert!(first.ends_with("\x1b8"));
-        assert!(first.contains("\x1bP0;1;0q"), "sixel data, transparent");
+        assert!(first.contains("\x1bP0;0;0q"), "sixel data, opaque");
         assert!(!first.contains("X\x1b"), "no erase before the image");
         // same placement: nothing re-sent
         assert!(frame(Rect::new(2, 1, 20, 6)).is_empty());

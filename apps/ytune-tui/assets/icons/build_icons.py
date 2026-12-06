@@ -23,6 +23,9 @@ BIG_TOP = 0xF2300               # big brush headers: top row at BIG_TOP + char, 
 BIG_BOTTOM = 0xF2500
 BIG_BASELINE = 1000             # baseline inside the bottom row: centres the letters over the two rows
 BRUSH_SCALE = 2.55              # caps fill the cell; accents on capitals spill a little above
+KEY_BASE = 0xF2700              # keycaps: single printable ASCII keys at KEY_BASE + char (2 cells: glyph + blank)
+KEY_NAMED = 0xF2780             # named keys (Enter, PgDn, arrows...) from here, in KEYS order
+MONO = r'C:/Windows/Fonts/CascadiaMono.ttf'   # keycap legends: Cascadia Mono outlines (SIL OFL 1.1)
 BASE_BMP = 0xE400               # same glyphs in a free BMP PUA gap (U+E400-E5F9), for terminals that only fall back there
 
 # ---------- geometry (grid units, y down like SVG) ----------
@@ -259,6 +262,28 @@ def dot():
     return [circle(12, 12, 2.4, 20)]
 
 
+def expand():
+    # two corner arrows pointing out (open in full)
+    w = 2.4
+    return [poly([(13.2, 3.2), (20.8, 3.2), (20.8, 10.8)]), stroke([(19.6, 4.4), (14.2, 9.8)], w),
+            poly([(10.8, 20.8), (3.2, 20.8), (3.2, 13.2)]), stroke([(4.4, 19.6), (9.8, 14.2)], w)]
+
+
+def search():
+    # magnifier: ring + handle
+    return [circle(10, 10, 7.2, 32), Hole(circle(10, 10, 4.6, 28)), stroke([(14.6, 14.6), (21, 21)], 3.0)]
+
+
+def swap():
+    # two opposite arrows (switch panel)
+    out = []
+    head, base = arrow_head((21.5, 7.5), (1, 0), 4.6)
+    out += [rounded(head, 0.7), capsule(3, 6.2, base[0] + 0.5, 8.8)]
+    head, base = arrow_head((2.5, 16.5), (-1, 0), 4.6)
+    out += [rounded(head, 0.7), capsule(base[0] - 0.5, 15.2, 21, 17.8)]
+    return out
+
+
 ICONS = [
     ('play', play), ('pause', pause), ('prev', prev_), ('next', next_), ('like', like),
     ('shuffle', shuffle), ('repeat', repeat_), ('repeat_one', lambda: repeat_(True)),
@@ -267,7 +292,62 @@ ICONS = [
     ('track', lambda: track('body')), ('track_left', lambda: track('left')), ('track_right', lambda: track('right')),
     ('knob', lambda: track('knob')),
     ('vol_mute', lambda: speaker(-1)), ('vol_low', lambda: speaker(1)), ('vol_high', lambda: speaker(2)),
+    ('expand', expand), ('search', search), ('swap', swap),
 ]
+
+# ---------- keycaps ----------
+# A filled rounded key with its legend cut out (reads better than an outlined key at 14-18 px).
+# Single-character keys span 2 cells, named keys 3 (the TUI leaves 1 / 2 blank cells after them).
+# (name, legend, cells); a legend '@dir' is an arrow drawn as geometry.
+KEYS = [('Enter', 'Enter', 3), ('Esc', 'Esc', 3), ('Tab', 'Tab', 3), ('Space', 'Space', 3), ('Backspace', 'Bksp', 3),
+        ('Shift', 'Shift', 3), ('Ctrl', 'Ctrl', 3), ('Alt', 'Alt', 3), ('PgUp', 'PgUp', 3), ('PgDn', 'PgDn', 3),
+        ('Home', 'Home', 3), ('End', 'End', 3), ('Del', 'Del', 3)] + \
+       [(f'F{n}', f'F{n}', 3) for n in range(1, 13)] + \
+       [('Up', '@up', 2), ('Down', '@down', 2), ('Left', '@left', 2), ('Right', '@right', 2)]
+KEY_PAD = 70                    # gap from the cell edges
+KEY_Y0, KEY_Y1 = DESC + 230, ASC - 170
+KEY_R = 330
+
+
+def key_glyph(legend, cells, mono_gs, mono_cm):
+    from fontTools.pens.transformPen import TransformPen
+    from fontTools.pens.reverseContourPen import ReverseContourPen
+    from fontTools.pens.boundsPen import BoundsPen
+    pen = TTGlyphPen(None)
+    x0, x1 = KEY_PAD, CELL * cells - KEY_PAD
+    draw([Raw(rounded([(x0, KEY_Y0), (x1, KEY_Y0), (x1, KEY_Y1), (x0, KEY_Y1)], KEY_R))], pen)
+    cx, cy = (x0 + x1) / 2, (KEY_Y0 + KEY_Y1) / 2
+    if len(legend) > 1 and legend[0] == '@':
+        # arrow pointing up, rotated; one polygon so the cut-out has no overlaps
+        a, h = 300, 560
+        pts = [(0, h), (-a * 1.25, h - a * 1.25), (-a * 0.42, h - a * 1.25), (-a * 0.42, -h), (a * 0.42, -h), (a * 0.42, h - a * 1.25), (a * 1.25, h - a * 1.25)]
+        rot = {'up': (1, 0, 0, 1), 'down': (1, 0, 0, -1), 'left': (0, -1, 1, 0), 'right': (0, 1, -1, 0)}[legend[1:]]
+        pts = [(cx + rot[0] * x + rot[1] * y, cy + rot[2] * x + rot[3] * y) for x, y in pts]
+        draw([RawHole(poly(pts))], pen)
+        return pen.glyph()
+    # legend: Cascadia Mono letters, as big as the key allows, centred on their bounds
+    adv = 1200 * len(legend)
+    k = min(0.74, (x1 - x0 - 2 * 150) / adv)
+    bp = BoundsPen(mono_gs)
+    xs = 0
+    for ch in legend:
+        mono_gs[mono_cm[ord(ch)]].draw(TransformPen(bp, (1, 0, 0, 1, xs, 0)))
+        xs += 1200
+    bx0, by0, bx1, by1 = bp.bounds
+    # vertical: a single character centred on its own bounds, words on the cap band
+    lo, hi = (by0, by1) if len(legend) == 1 else (0, 1420)
+    dx = cx - (bx0 + bx1) / 2 * k
+    dy = cy - (lo + hi) / 2 * k
+    from fontTools.pens.recordingPen import DecomposingRecordingPen
+    rev = ReverseContourPen(pen)
+    xs = 0
+    for ch in legend:
+        rec = DecomposingRecordingPen(mono_gs)
+        mono_gs[mono_cm[ord(ch)]].draw(rec)
+        rec.replay(TransformPen(rev, (k, 0, 0, k, dx + xs * k, dy)))
+        xs += 1200
+    return pen.glyph()
+
 
 # ---------- font ----------
 
@@ -284,8 +364,8 @@ def area(c, tf=to_font):
     return sum(pts[i - 1][0] * pts[i][1] - pts[i][0] * pts[i - 1][1] for i in range(len(pts))) / 2
 
 
-def draw(contours):
-    pen = TTGlyphPen(None)
+def draw(contours, into=None):
+    pen = into or TTGlyphPen(None)
     for c in contours:
         # TrueType (non-zero fill): shapes clockwise (negative area in y-up), holes counter-clockwise
         hole = isinstance(c, (Hole, RawHole))
@@ -301,7 +381,7 @@ def draw(contours):
             else:
                 pen.qCurveTo(tf(seg[1]), tf(seg[2]))
         pen.closePath()
-    return pen.glyph()
+    return None if into else pen.glyph()
 
 
 def reverse(c):
@@ -523,6 +603,20 @@ def build():
         cmap[BASE + i] = name
         cmap[BASE_BMP + i] = name
     brush_chars = add_brush(order, glyphs, cmap)
+    from fontTools.ttLib import TTFont
+    mono = TTFont(MONO)
+    mgs = mono.getGlyphSet(location={'wght': 700}) if 'fvar' in mono else mono.getGlyphSet()
+    mcm = mono.getBestCmap()
+    for cp in range(0x21, 0x7F):
+        name = f'key{cp:02X}'
+        order.append(name)
+        glyphs[name] = key_glyph(chr(cp), 2, mgs, mcm)
+        cmap[KEY_BASE + cp] = name
+    for i, (kname, legend, cells) in enumerate(KEYS):
+        name = f'key_{kname.lower()}'
+        order.append(name)
+        glyphs[name] = key_glyph(legend, cells, mgs, mcm)
+        cmap[KEY_NAMED + i] = name
     fb = FontBuilder(UPM, isTTF=True)
     fb.setupGlyphOrder(order)
     fb.setupCharacterMap(cmap)
@@ -556,6 +650,14 @@ def build():
     rs.append(f'pub const BIG_TOP: u32 = 0x{BIG_TOP:X};')
     rs.append(f'pub const BIG_BOTTOM: u32 = 0x{BIG_BOTTOM:X};')
     rs.append('pub const BRUSH_CHARS: &str = ' + json.dumps(''.join(brush_chars), ensure_ascii=False) + ';')
+    rs.append('')
+    rs.append('/// Keycaps: a printable ASCII key at KEY_BASE + the character, 2 cells (glyph + blank).')
+    rs.append(f'pub const KEY_BASE: u32 = 0x{KEY_BASE:X};')
+    rs.append('/// Named keycaps: (keymap label, glyph, cells: the glyph + blanks after it).')
+    rs.append('pub const KEY_NAMED: &[(&str, &str, u16)] = &[')
+    for i, (kname, _, cells) in enumerate(KEYS):
+        rs.append(f'    ("{kname}", "\\u{{{KEY_NAMED + i:X}}}", {cells}),')
+    rs.append('];')
     with open(os.path.join(HERE, '..', '..', 'src', 'ui', 'icons_gen.rs'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('\n'.join(rs) + '\n')
     return out
@@ -564,7 +666,7 @@ def build():
 def preview(ttf):
     from PIL import Image, ImageDraw, ImageFont
     mono = r'C:\Windows\Fonts\CascadiaMono.ttf'
-    img = Image.new('RGB', (1100, 520), (24, 24, 28))
+    img = Image.new('RGB', (1500, 1000), (24, 24, 28))
     d = ImageDraw.Draw(img)
     y = 12
     for sz in (16, 22, 34):
@@ -586,6 +688,17 @@ def preview(ttf):
         x += 120
         if x > 1000:
             x, y = 10, y + 180
+    y += 190
+    for sz in (14, 18, 28):
+        kf = ImageFont.truetype(ttf, sz)
+        x = 12
+        for cp in [ord(c) for c in 'jkG/?:[+'] :
+            d.text((x, y), chr(KEY_BASE + cp), font=kf, fill=(225, 225, 225))
+            x += int(sz * 1.3)
+        for i, (_, _, cells) in enumerate(KEYS):
+            d.text((x, y), chr(KEY_NAMED + i), font=kf, fill=(225, 225, 225))
+            x += int(sz * 0.6 * (cells + 1))
+        y += int(sz * 1.6)
     p = os.path.join(HERE, 'preview.png')
     img.save(p)
     return p

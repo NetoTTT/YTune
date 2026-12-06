@@ -87,7 +87,7 @@ pub const RADIO: Icon = i("≋", "≋", "r");
 
 // ---- navigation ----
 pub const HOME: Icon = i("⌂", "⌂", "h");
-pub const SEARCH: Icon = i("⌕", "⌕", "/");
+pub const SEARCH: Icon = i("\u{F2019}", "⌕", "/");
 pub const LIBRARY: Icon = i("▤", "▤", "L");
 pub const QUEUE: Icon = i("≡", "≡", "=");
 pub const LYRICS: Icon = i("❝", "❝", "\"");
@@ -105,6 +105,8 @@ pub const LINK: Icon = i("⧉", "⧉", "&");
 pub const CLOCK: Icon = i("◷", "◷", "t");
 pub const DOT: Icon = i("•", "•", "*");
 pub const CHEVRON: Icon = i("›", "›", ">");
+pub const EXPAND: Icon = i("\u{F2018}", "⤢", "^");
+pub const SWAP: Icon = i("\u{F201A}", "⇄", "~");
 
 // ---- pill caps (components.rs): fill the whole cell height ----
 pub const CAP_LEFT: Icon = i("\u{F200D}", "▐", "[");
@@ -272,7 +274,7 @@ pub fn explicit_badge() -> Badge {
 /// YouTube's own button).
 pub fn ad_badge(t: Tier, secs_left: Option<u32>, can_skip: bool) -> Badge {
     let text = match (can_skip, secs_left) {
-        (true, _) => format!("{} Pular", SKIP.get(t)),
+        (true, _) => format!("{} {}", SKIP.get(t), ytune_core::i18n::tr("Pular")),
         (false, Some(s)) => format!("{} AD {}:{:02}", AD.get(t), s / 60, s % 60),
         (false, None) => format!("{} AD", AD.get(t)),
     };
@@ -287,7 +289,7 @@ mod tests {
     const ALL: &[Icon] = &[
         PLAY, PAUSE, PREV, NEXT, SEEK_BACK, SEEK_FWD, STOP, SHUFFLE, REPEAT, REPEAT_ONE, LIKE, LIKE_OFF, DISLIKE,
         VOL_MUTE, VOL_LOW, VOL_HIGH, SONG, VIDEO, ALBUM, PLAYLIST, ARTIST, PODCAST, RADIO, HOME, SEARCH, LIBRARY,
-        QUEUE, LYRICS, SETTINGS, BACK, ACCOUNT, SIGN_IN, SIGN_OUT, ADD, REMOVE, CHECK, LINK, CLOCK, DOT, CHEVRON,
+        QUEUE, LYRICS, SETTINGS, BACK, ACCOUNT, SIGN_IN, SIGN_OUT, ADD, REMOVE, CHECK, LINK, CLOCK, DOT, CHEVRON, EXPAND, SWAP,
         AD, SKIP, CAP_LEFT, CAP_RIGHT, SEP, TRACK, TRACK_LEFT, TRACK_RIGHT, KNOB,
     ];
 
