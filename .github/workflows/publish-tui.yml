@@ -68,7 +68,7 @@ jobs:
         if: matrix.target == 'windows'
         shell: pwsh
         run: |
-          $d = "ytune-tui_$env:VERSION_windows_x64"
+          $d = "ytune-tui_$($env:VERSION)_windows_x64"
           New-Item -ItemType Directory -Force "out/$d" | Out-Null
           Copy-Item target/release/ytune-tui.exe "out/$d/ytune-tui.exe"
           Copy-Item apps/ytune-tui/README.md "out/$d/README.md"
@@ -76,7 +76,7 @@ jobs:
           YTune TUI $env:VERSION (Windows 10/11 x64)
 
           1. Extract this folder anywhere (e.g. %LOCALAPPDATA%\Programs\ytune-tui).
-          2. Add that folder to your PATH, then run: ytune-tui
+          2. Run once: ytune-tui --install  (adds the ytune and yt commands; open a new terminal after)
           Requires the Microsoft Edge WebView2 Runtime (preinstalled on Windows 11).
           "@ | Out-File -Encoding utf8 "out/$d/INSTALL.txt"
           Compress-Archive -Path "out/$d" -DestinationPath "out/$d.zip"
