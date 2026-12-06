@@ -1,0 +1,142 @@
+name: Publish YTune TUI
+
+# YTune TUI (apps/ytune-tui) releases: push a tag like `tui-v0.1.0` (same version as
+# apps/ytune-tui/Cargo.toml). Builds Windows (zip) and Linux (tar.gz + .deb) and publishes a separate
+# release that is never marked "Latest".
+on:
+  push:
+    tags:
+      - 'tui-v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build only and upload artifacts (no release)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  CI: 1
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+          - os: ubuntu-22.04
+            target: linux
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      # wry (player) needs WebKitGTK/GTK on Linux
+      - name: System packages
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev libayatana-appindicator3-dev \
+            libdbus-1-dev libssl-dev pkg-config
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+          key: tui
+
+      - name: Check the tag matches Cargo.toml
+        run: |
+          V=$(grep -m1 '^version' apps/ytune-tui/Cargo.toml | cut -d'"' -f2)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then T="${GITHUB_REF_NAME#tui-v}"; else T="$V"; fi
+          if [ "$V" != "$T" ]; then echo "tag $T, Cargo.toml $V"; exit 1; fi
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: cargo build --release --locked -p ytune-tui
+
+      - name: Package (Windows)
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          $d = "ytune-tui_$env:VERSION_windows_x64"
+          New-Item -ItemType Directory -Force "out/$d" | Out-Null
+          Copy-Item target/release/ytune-tui.exe "out/$d/ytune-tui.exe"
+          Copy-Item apps/ytune-tui/README.md "out/$d/README.md"
+          @"
+          YTune TUI $env:VERSION (Windows 10/11 x64)
+
+          1. Extract this folder anywhere (e.g. %LOCALAPPDATA%\Programs\ytune-tui).
+          2. Add that folder to your PATH, then run: ytune-tui
+          Requires the Microsoft Edge WebView2 Runtime (preinstalled on Windows 11).
+          "@ | Out-File -Encoding utf8 "out/$d/INSTALL.txt"
+          Compress-Archive -Path "out/$d" -DestinationPath "out/$d.zip"
+          Remove-Item -Recurse "out/$d"
+          Get-ChildItem out
+
+      - name: Package (Linux)
+        if: matrix.target == 'linux'
+        run: |
+          d="ytune-tui_${VERSION}_linux_x86_64"
+          mkdir -p "out/$d"
+          install -m755 target/release/ytune-tui "out/$d/ytune-tui"
+          cp apps/ytune-tui/README.md "out/$d/README.md"
+          tar -C out -czf "out/$d.tar.gz" "$d"
+          rm -rf "out/$d"
+
+          p=pkg
+          mkdir -p $p/DEBIAN $p/usr/bin $p/usr/share/doc/ytune-tui
+          install -m755 target/release/ytune-tui $p/usr/bin/ytune-tui
+          ln -s ytune-tui $p/usr/bin/ytune
+          ln -s ytune-tui $p/usr/bin/yt
+          cp apps/ytune-tui/README.md $p/usr/share/doc/ytune-tui/README.md
+          cat > $p/DEBIAN/control <<CTRL
+          Package: ytune-tui
+          Version: ${VERSION}
+          Section: sound
+          Priority: optional
+          Architecture: amd64
+          Maintainer: NetoTTT
+          Depends: libwebkit2gtk-4.1-0, libgtk-3-0, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-libav
+          Homepage: https://github.com/NetoTTT/YTune
+          Description: YTune for the terminal
+           YouTube Music through the official web player, driven from a terminal UI.
+          CTRL
+          sed -i 's/^          //' $p/DEBIAN/control
+          dpkg-deb --root-owner-group --build $p "out/ytune-tui_${VERSION}_amd64.deb"
+          dpkg-deb --info "out/ytune-tui_${VERSION}_amd64.deb"
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ytune-tui-${{ matrix.target }}
+          path: out/*
+
+  release:
+    needs: build
+    if: github.event_name == 'push' || inputs.dry_run == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -l out
+          [ "$GITHUB_REF_TYPE" = tag ] || { echo "a real release needs a tui-v* tag"; exit 1; }
+          V="${GITHUB_REF_NAME#tui-v}"
+          gh release create "$GITHUB_REF_NAME" out/* --latest=false --title "YTune TUI ${V}" \
+            --notes "YTune TUI ${V}: Windows zip, Linux tar.gz and .deb (installs ytune-tui with ytune and yt aliases)."

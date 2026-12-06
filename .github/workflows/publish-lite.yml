@@ -8,9 +8,20 @@ on:
   push:
     tags:
       - 'lite-v*'
+  # manual run: builds everything; dry_run (default) only uploads workflow artifacts, never releases
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build only and upload artifacts (no release)'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
+
+env:
+  CI: 1
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
 
 jobs:
   publish:
@@ -39,7 +50,7 @@ jobs:
         run: |
           V=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           P=$(grep -m1 '^version' Packager.toml | cut -d'"' -f2)
-          T="${GITHUB_REF_NAME#lite-v}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then T="${GITHUB_REF_NAME#lite-v}"; else T="$V"; fi
           if [ "$V" != "$T" ] || [ "$P" != "$T" ]; then echo "tag $T, Cargo.toml $V, Packager.toml $P"; exit 1; fi
           echo "VERSION=$V" >> "$GITHUB_ENV"
 
@@ -55,6 +66,7 @@ jobs:
       # signed with Tauri's own signer: it reads YTune's key secrets exactly as publish.yml does
       # (cargo-packager's signer rejects that key's empty password)
       - name: Sign for the updater
+        if: env.DRY_RUN != 'true'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -63,6 +75,7 @@ jobs:
           ls -l out
 
       - name: latest.json for the in-app updater
+        if: env.DRY_RUN != 'true'
         run: |
           node -e '
             const fs = require("fs"), v = process.env.VERSION;
@@ -78,7 +91,15 @@ jobs:
             }, null, 2));'
           cat out/latest.json
 
+      - name: Upload artifacts (dry run)
+        if: env.DRY_RUN == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ytune-lite-windows
+          path: apps/ytune/out/*
+
       - name: Publish the release
+        if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -88,8 +109,68 @@ jobs:
 
       # fixed tag the app reads: lite-updater/latest.json (a pre-release, so it never becomes "Latest")
       - name: Refresh lite-updater/latest.json
+        if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view lite-updater >/dev/null 2>&1 || gh release create lite-updater --prerelease --title "YTune Lite updater" --notes "Update feed for YTune Lite (latest.json). Downloads are in the lite-v* releases."
           gh release upload lite-updater out/latest.json --clobber
+
+  # Linux .deb + AppImage (Packager-linux.toml), attached to the same lite-v* release. Ubuntu 22.04 for
+  # an older glibc baseline. Not wired to the updater (latest.json is Windows-only).
+  linux:
+    runs-on: ubuntu-22.04
+    needs: publish
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/ytune
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev libayatana-appindicator3-dev             libdbus-1-dev libssl-dev pkg-config libfuse2 file desktop-file-utils
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-packager
+
+      - name: Check the tag matches Cargo.toml and Packager-linux.toml
+        run: |
+          V=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          P=$(grep -m1 '^version' Packager-linux.toml | cut -d'"' -f2)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then T="${GITHUB_REF_NAME#lite-v}"; else T="$V"; fi
+          if [ "$V" != "$T" ] || [ "$P" != "$T" ]; then echo "tag $T, Cargo.toml $V, Packager-linux.toml $P"; exit 1; fi
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: cargo build --release --locked -p ytune-lite
+
+      - name: Packages
+        run: |
+          cargo packager --release -c Packager-linux.toml
+          mkdir -p out
+          cp "$(ls ../../target/packages/*.deb | head -1)" "out/ytune-lite_${VERSION}_amd64.deb"
+          cp "$(ls ../../target/packages/*.AppImage | head -1)" "out/ytune-lite_${VERSION}_x86_64.AppImage"
+          ls -l out
+
+      - name: Upload artifacts (dry run)
+        if: env.DRY_RUN == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ytune-lite-linux
+          path: apps/ytune/out/*
+
+      - name: Attach to the release
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" out/ytune-lite_${VERSION}_amd64.deb out/ytune-lite_${VERSION}_x86_64.AppImage --clobber
