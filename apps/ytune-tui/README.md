@@ -19,6 +19,7 @@ commands are its clients.
 | `ytune seek <sec\|m:ss\|+N\|-N>` | Seek. |
 | `ytune status [--json]` | What is playing. |
 | `ytune queue [--json]` | The queue. |
+| `ytune version` / `--version` | Prints the version, without needing the service. |
 | `ytune login` | Opens the sign-in window from the service. |
 | `ytune --standalone` | The terminal UI with its own in-process player (no service), for debugging. |
 

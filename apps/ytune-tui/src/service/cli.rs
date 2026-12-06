@@ -16,6 +16,8 @@ pub enum Cli {
     Queue { json: bool },
     /// a service command with its arguments
     Cmd(String, Value),
+    /// the build version, printed without talking to the service
+    Version,
 }
 
 pub const USAGE: &str = "ytune [--standalone]           terminal UI (client of the background service)
@@ -23,7 +25,8 @@ ytune on [--at-login] | off      start / stop the background service
 ytune play [\"search\"] | pause | toggle | stop | next | prev
 ytune like | dislike | login
 ytune vol <0-100|+N|-N>  |  seek <sec|m:ss|+N|-N>
-ytune status [--json]  |  queue [--json]";
+ytune status [--json]  |  queue [--json]
+ytune version  |  --version     print the version";
 
 fn secs(s: &str) -> Option<f64> {
     match s.split_once(':') {
@@ -59,6 +62,7 @@ pub fn parse(args: &[String]) -> Result<Option<Cli>, String> {
         "service" => Ok(Some(Cli::Service)),
         "status" => Ok(Some(Cli::Status { json: json_out })),
         "queue" => Ok(Some(Cli::Queue { json: json_out })),
+        "version" => Ok(Some(Cli::Version)),
         "play" if !rest.is_empty() => Ok(Some(Cli::Cmd("play_query".into(), json!({ "q": rest.join(" ") })))),
         c @ ("play" | "pause" | "toggle" | "stop" | "next" | "prev" | "like" | "dislike" | "login") => cmd(c),
         "vol" | "volume" => Ok(Some(Cli::Cmd("vol".into(), amount(rest.first(), "v")?))),
@@ -129,6 +133,7 @@ fn not_running(json: bool) -> (i32, String) {
 pub fn run(c: Cli, ep: &str, spawn: &dyn Fn() -> Result<(), String>) -> (i32, String) {
     match c {
         Cli::Service => (2, String::new()),
+        Cli::Version => (0, format!("ytune-tui {}", env!("CARGO_PKG_VERSION"))),
         Cli::On { at_login } => match ensure_running(ep, spawn) {
             Ok(_) if at_login => (0, String::new()),
             Ok(false) => (0, tr("O YTune já está rodando.")),
@@ -194,6 +199,7 @@ mod tests {
         assert_eq!(parse(&a("--standalone --log=x")).unwrap(), None);
         assert_eq!(parse(&a("on --at-login")).unwrap(), Some(Cli::On { at_login: true }));
         assert_eq!(parse(&a("status --json")).unwrap(), Some(Cli::Status { json: true }));
+        assert_eq!(parse(&a("version")).unwrap(), Some(Cli::Version));
         assert_eq!(parse(&a("play daft punk")).unwrap(), Some(Cli::Cmd("play_query".into(), json!({ "q": "daft punk" }))));
         assert_eq!(parse(&a("play")).unwrap(), Some(Cli::Cmd("play".into(), json!({}))));
         assert_eq!(parse(&a("seek +10")).unwrap(), Some(Cli::Cmd("seek".into(), json!({ "rel": 10.0 }))));
@@ -203,6 +209,9 @@ mod tests {
         assert!(parse(&a("vol")).is_err());
         assert!(parse(&a("vol x")).is_err());
         assert!(parse(&a("dance")).is_err());
+        // the version never needs the service
+        let spawn = || Ok(());
+        assert_eq!(run(Cli::Version, "unused", &spawn), (0, format!("ytune-tui {}", env!("CARGO_PKG_VERSION"))));
     }
 
     #[test]

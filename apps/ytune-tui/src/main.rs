@@ -20,7 +20,7 @@ use serde_json::{json, Value};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-const USAGE: &str = "ytune-tui [--log=path] [--smoke] [--play-test VIDEO_ID [seconds]] [--help]
+const USAGE: &str = "ytune-tui [--log=path] [--smoke] [--play-test VIDEO_ID [seconds]] [--version] [--help]
   --standalone       terminal UI with its own player, without the background service
   --install-icons    install the icon font (and a Windows Terminal \"YTune\" shortcut profile)
     --wt-all-profiles  also add the font to every Windows Terminal profile (backup kept)
@@ -38,6 +38,10 @@ fn init_i18n(lang: &str) {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("ytune-tui {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     ytune_core::log::init(&ytune_core::log::arg("log", ""));
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!("{}
