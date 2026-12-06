@@ -2,6 +2,7 @@
 // app: ads play normally and only YouTube's own Skip button is ever pressed (on user action or the
 // opt-in auto skip).
 mod app;
+mod cmd_install;
 mod config;
 mod effects;
 mod fontsetup;
@@ -24,6 +25,8 @@ const USAGE: &str = "ytune-tui [--log=path] [--smoke] [--play-test VIDEO_ID [sec
   --install-icons    install the icon font (and a Windows Terminal \"YTune\" shortcut profile)
     --wt-all-profiles  also add the font to every Windows Terminal profile (backup kept)
   --uninstall-icons  remove them
+  --install          Windows: add the ytune / yt commands (copies them to a per-user folder on the user PATH)
+  --uninstall        remove them
   --unicode          plain Unicode icons for this run
   --smoke            load home + search through InnerTube and print a summary (no terminal UI)
   --play-test ID     start the hidden web player on ID and print its bridge events (default 20 s)";
@@ -44,7 +47,7 @@ fn main() {
     }
     let (cfg, cfg_err) = config::load();
     init_i18n(&cfg.language);
-    for (flag, f) in [("--install-icons", icons_install::install as fn() -> Result<String, String>), ("--uninstall-icons", icons_install::uninstall)] {
+    for (flag, f) in [("--install-icons", icons_install::install as fn() -> Result<String, String>), ("--uninstall-icons", icons_install::uninstall), ("--install", cmd_install::install), ("--uninstall", cmd_install::uninstall)] {
         if args.iter().any(|a| a == flag) {
             match f() {
                 Ok(m) => println!("{m}"),
@@ -136,6 +139,9 @@ fn icon_font_setup(st: &mut State) {
     #[cfg(not(windows))]
     let wt = false;
     st.setup = app::setup::Setup::for_state(state, wt, fontsetup::vscode_settings_path().is_some());
+    if let Some(s) = st.setup.as_mut() {
+        s.cmd = cfg!(windows) && !cmd_install::installed();
+    }
 }
 
 fn summary(shelves: &[Value]) -> String {

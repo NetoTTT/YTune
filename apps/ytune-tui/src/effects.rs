@@ -214,6 +214,7 @@ impl Runner {
                     use crate::app::setup::SetupOp;
                     let (name, r) = match op {
                         SetupOp::InstallFont => ("install", crate::icons_install::install()),
+                        SetupOp::InstallCmd => ("cmd", crate::cmd_install::install()),
                         SetupOp::PatchWt => ("wt", crate::icons_install::patch_wt_all()),
                         SetupOp::PatchVsCode => ("vscode", crate::icons_install::patch_vscode()),
                         SetupOp::Copy(text) => {

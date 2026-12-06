@@ -2576,6 +2576,25 @@ fn icon_font_setup_screen_keys() {
     assert!(out.contains("Feche o terminal e abra de novo") && out.contains("font added"), "{out}");
     st.update(key(KeyCode::Enter));
     assert!(st.quit);
+    // commands not installed (Windows): offered once after the font, yes installs, then Windows Terminal
+    let mut st = state();
+    st.setup = Setup::for_state(FontState::NotInstalled, true, false);
+    st.setup.as_mut().unwrap().cmd = true;
+    st.update(k('i'));
+    st.update(Msg::Player(json!({ "ev": "tui-setup", "p": { "op": "install", "ok": true, "msg": "" } })));
+    assert_eq!(st.setup.as_ref().unwrap().stage, Stage::AskCmd);
+    assert!(render(&st, 100, 30).contains("Instalar os comandos ytune e yt"));
+    assert!(matches!(&st.update(key(KeyCode::Enter))[..], [Effect::Setup(SetupOp::InstallCmd)]));
+    st.update(Msg::Player(json!({ "ev": "tui-setup", "p": { "op": "cmd", "ok": true, "msg": "Installed ytune" } })));
+    assert_eq!(st.setup.as_ref().unwrap().stage, Stage::AskWt);
+    // n skips it
+    let mut st = state();
+    st.setup = Setup::for_state(FontState::NotInstalled, false, false);
+    st.setup.as_mut().unwrap().cmd = true;
+    st.update(k('i'));
+    st.update(Msg::Player(json!({ "ev": "tui-setup", "p": { "op": "install", "ok": true, "msg": "" } })));
+    assert!(st.update(k('n')).is_empty());
+    assert_eq!(st.setup.as_ref().unwrap().stage, Stage::Check);
     // yes after the install: the font right away, remembered with the probe key
     let mut st = state();
     st.icons_key = "k1".into();

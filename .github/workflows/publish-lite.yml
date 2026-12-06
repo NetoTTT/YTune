@@ -117,7 +117,7 @@ jobs:
           gh release view lite-updater >/dev/null 2>&1 || gh release create lite-updater --prerelease --title "YTune Lite updater" --notes "Update feed for YTune Lite (latest.json). Downloads are in the lite-v* releases."
           gh release upload lite-updater out/latest.json --clobber
 
-  # Linux .deb + AppImage (Packager-linux.toml), attached to the same lite-v* release. Ubuntu 22.04 for
+  # Linux .deb (Packager-linux.toml), attached to the same lite-v* release. Ubuntu 22.04 for
   # an older glibc baseline. Not wired to the updater (latest.json is Windows-only).
   linux:
     runs-on: ubuntu-22.04
@@ -157,15 +157,10 @@ jobs:
 
       - name: Packages
         run: |
-          # cargo-packager downloads AppRun as 0744 and the newer appimagetool rejects that: on failure,
-          # fix the cached tools' modes and package again
-          cargo packager --release -c Packager-linux.toml || {
-            chmod a+rx ~/.cache/.cargo-packager/AppImage/*
-            cargo packager --release -c Packager-linux.toml
-          }
+          # .deb only for now: the AppImage plays nothing (bundled WebKit without the GStreamer plugins)
+          cargo packager --release -c Packager-linux.toml -f deb
           mkdir -p out
           cp "$(ls ../../target/packages/*.deb | head -1)" "out/ytune-lite_${VERSION}_amd64.deb"
-          cp "$(ls ../../target/packages/*.AppImage | head -1)" "out/ytune-lite_${VERSION}_x86_64.AppImage"
           ls -l out
 
       - name: Upload artifacts (dry run)
@@ -179,4 +174,4 @@ jobs:
         if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" out/ytune-lite_${VERSION}_amd64.deb out/ytune-lite_${VERSION}_x86_64.AppImage --clobber
+        run: gh release upload "$GITHUB_REF_NAME" out/ytune-lite_${VERSION}_amd64.deb --clobber

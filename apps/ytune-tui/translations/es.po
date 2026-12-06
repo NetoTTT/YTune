@@ -659,3 +659,24 @@ msgstr "Buscando: {}"
 # setup: the "yes" keycap
 msgid "S"
 msgstr "S"
+
+msgid "manual"
+msgstr "manual"
+
+msgid "sincronizada"
+msgstr "sincronizada"
+
+msgid "Instalar os comandos ytune e yt (pasta do usuário + PATH)?"
+msgstr "¿Instalar los comandos ytune y yt (carpeta del usuario + PATH)?"
+
+msgid "Terminais novos passam a achar os comandos; nada precisa de administrador."
+msgstr "Las terminales nuevas encuentran los comandos; nada requiere administrador."
+
+msgid "Artista"
+msgstr "Artista"
+
+msgid "Álbum"
+msgstr "Álbum"
+
+msgid "Playlist"
+msgstr "Lista"

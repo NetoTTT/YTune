@@ -15,6 +15,7 @@ pub fn endpoint() -> String {
     imp::default_endpoint()
 }
 
+#[cfg(windows)]
 fn sanitize(s: &str) -> String {
     s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect()
 }

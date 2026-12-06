@@ -96,11 +96,24 @@ pub fn brush(text: &str, t: Tier) -> String {
         .collect()
 }
 
+/// The terminal draws a glyph wider than its cell into the next cells. Kitty scales / clips
+/// fallback-font glyphs to their cell, which breaks the big two-row letters.
+pub fn glyph_spill_ok() -> bool {
+    static OK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OK.get_or_init(|| {
+        if cfg!(test) {
+            return true;
+        }
+        let kitty = std::env::var_os("KITTY_WINDOW_ID").is_some() || std::env::var("TERM").map(|t| t == "xterm-kitty").unwrap_or(false);
+        !kitty
+    })
+}
+
 /// Big two-row section title in the YTune Brush letters (Lite tier only): each letter is 2 cells
 /// (the glyph + a blank it spills into), top half on the first row, bottom half on the second, same
 /// columns; a space is 2 blank cells. Characters the font lacks stay on the top row. Width = 2*chars.
 pub fn big_title(text: &str, color: Color, t: Tier) -> Option<(Piece, Piece)> {
-    if t != Tier::Lite {
+    if t != Tier::Lite || !glyph_spill_ok() {
         return None;
     }
     use super::icons_gen::{BIG_BOTTOM, BIG_TOP, BRUSH_CHARS};

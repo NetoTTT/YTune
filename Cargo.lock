@@ -8554,7 +8554,7 @@ dependencies = [
 
 [[package]]
 name = "ytune-lite"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "base64 0.22.1",
  "discord-rich-presence",
@@ -8598,6 +8598,7 @@ name = "ytune-tui"
 version = "0.1.0"
 dependencies = [
  "dirs 6.0.0",
+ "gtk",
  "image",
  "libc",
  "ratatui",
@@ -8609,6 +8610,7 @@ dependencies = [
  "unicode-segmentation",
  "unicode-width 0.2.3",
  "ureq",
+ "webkit2gtk",
  "webview2-com",
  "windows 0.62.2",
  "windows-core 0.62.2",

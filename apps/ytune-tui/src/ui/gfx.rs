@@ -18,15 +18,19 @@
 // `skip`. Images are sent opaque (P2=0).
 //
 // Encoding (crop + scale + quantize) runs on 2 worker threads with a bounded queue; finished
-// encodings live in an LRU cache bounded by entries and bytes. Kitty (unicode placeholders) stays
-// in the buffer.
+// encodings live in an LRU cache bounded by entries and bytes.
+//
+// Kitty: the same pass and rules, with its graphics protocol. An encoding is a PNG uploaded once
+// under its own image id (a=T), then only placed (a=p) at the cell position with a placement id per
+// place; a placement that moves, changes image or goes away is deleted (a=d,d=i). Kitty images stay
+// over text, so damage only re-places them.
 use image::imageops::FilterType;
 use ratatui::buffer::{Buffer, CellDiffOption};
 use ratatui::layout::Rect;
 use ratatui::Frame;
 use ratatui_image::picker::{Picker, ProtocolType};
-use ratatui_image::protocol::{Protocol, StatefulProtocol};
-use ratatui_image::{Resize, StatefulImage};
+use ratatui_image::protocol::Protocol;
+use ratatui_image::Resize;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
@@ -197,6 +201,11 @@ fn encode_job(picker: &Picker, job: &Job) -> Option<String> {
     // ratatui-image only scales down: scale ourselves to the box's exact pixels
     let src = scale_to(&src, pw, ph);
     let img = image::imageops::crop_imm(&src, k.dx as u32 * fw, k.dy as u32 * fh, k.w as u32 * fw, k.h as u32 * fh).to_image();
+    if picker.protocol_type() == ProtocolType::Kitty {
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgba8(img).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+        return Some(base64(&png));
+    }
     let r = job.vis;
     let p = picker.new_protocol(image::DynamicImage::ImageRgba8(img), r, Resize::Fit(Some(FilterType::Triangle))).ok()?;
     match p {
@@ -213,11 +222,37 @@ struct Placement {
     rect: Rect,
 }
 
+/// Kitty: image ids per encoding (uploaded or not) and placement ids per place.
+#[derive(Default)]
+struct KittyIds {
+    image: HashMap<EncKey, u32>,
+    uploaded: HashSet<u32>,
+    place: HashMap<String, u32>,
+    next: u32,
+    /// delete everything (and forget the uploads) at the next emit: after a reset
+    wipe: bool,
+}
+
+impl KittyIds {
+    fn id(&mut self, k: &EncKey) -> u32 {
+        if let Some(i) = self.image.get(k) {
+            return *i;
+        }
+        self.next += 1;
+        self.image.insert(k.clone(), self.next);
+        self.next
+    }
+
+    fn pid(&mut self, place: &str) -> u32 {
+        let n = self.place.len() as u32 + 1;
+        *self.place.entry(place.to_string()).or_insert(n)
+    }
+}
+
 pub struct Gfx {
     picker: Picker,
-    /// Kitty only: encoded image per place, drawn through the buffer
-    protos: RefCell<HashMap<String, (EncKey, StatefulProtocol)>>,
-    /// Sixel / iTerm2: finished encodings
+    kitty: RefCell<KittyIds>,
+    /// finished encodings
     cache: RefCell<Lru>,
     /// encodes in flight (sent to the pool, not back yet)
     queued: RefCell<HashSet<EncKey>>,
@@ -259,7 +294,7 @@ impl Gfx {
     fn with_picker(picker: Picker, pool: Option<Pool>) -> Gfx {
         Gfx {
             picker,
-            protos: RefCell::default(),
+            kitty: RefCell::default(),
             cache: RefCell::new(Lru::new(ENC_CACHE_ENTRIES, ENC_CACHE_BYTES)),
             queued: RefCell::default(),
             pool,
@@ -327,7 +362,11 @@ impl Gfx {
     }
 
     fn direct(&self) -> bool {
-        matches!(self.picker.protocol_type(), ProtocolType::Sixel | ProtocolType::Iterm2)
+        self.picker.protocol_type() != ProtocolType::Halfblocks
+    }
+
+    fn is_kitty(&self) -> bool {
+        self.picker.protocol_type() == ProtocolType::Kitty
     }
 
     /// Largest square (in pixels) that fits `area`: top-aligned, centred horizontally, in cells.
@@ -343,7 +382,7 @@ impl Gfx {
     /// After a full clear or a resize: forget what is on screen, re-send everything (encodings stay:
     /// they are keyed by size, a new size simply asks for new ones).
     pub fn reset(&self) {
-        self.protos.borrow_mut().clear();
+        self.kitty.borrow_mut().wipe = true;
         self.frame.borrow_mut().clear();
         self.shown.borrow_mut().clear();
         *self.prev.borrow_mut() = None;
@@ -457,18 +496,6 @@ impl Gfx {
         self.want.borrow_mut().insert(key.clone());
         let job = Job { key: key.clone(), pic: pic.clone(), vis };
         if !self.direct() {
-            let mut protos = self.protos.borrow_mut();
-            if protos.get(place).map(|(k, _)| *k != key).unwrap_or(true) {
-                let (fw, fh) = (self.picker.font_size().0 as u32, self.picker.font_size().1 as u32);
-                let (pw, ph) = (full.w as u32 * fw, full.h as u32 * fh);
-                let Some(src) = (if fill { crop_to(pic, pw, ph) } else { square(pic) }) else { return };
-                let src = scale_to(&src, pw, ph);
-                let img = image::imageops::crop_imm(&src, key.dx as u32 * fw, key.dy as u32 * fh, vis.width as u32 * fw, vis.height as u32 * fh).to_image();
-                protos.insert(place.to_string(), (key.clone(), self.picker.new_resize_protocol(image::DynamicImage::ImageRgba8(img))));
-            }
-            if let Some((_, p)) = protos.get_mut(place) {
-                f.render_stateful_widget(StatefulImage::default().resize(Resize::Fit(Some(FilterType::Triangle))), vis, p);
-            }
             return;
         }
         if !self.cache.borrow().contains(&key) {
@@ -540,6 +567,24 @@ impl Gfx {
         let all = self.force.replace(false);
         let mut cache = self.cache.borrow_mut();
         let mut wrote = false;
+        let kitty = self.is_kitty();
+        let mut ids = self.kitty.borrow_mut();
+        if kitty {
+            if std::mem::take(&mut ids.wipe) {
+                write!(out, "\x1b_Ga=d,d=A,q=2\x1b\\")?;
+                ids.uploaded.clear();
+                wrote = true;
+            } else {
+                // placements that went away, moved or show another image
+                for (place, old) in shown.iter() {
+                    if frame.get(place).map(|n| n != old).unwrap_or(true) {
+                        let (i, p) = (ids.id(&old.key), ids.pid(place));
+                        write!(out, "\x1b_Ga=d,d=i,i={i},p={p},q=2\x1b\\")?;
+                        wrote = true;
+                    }
+                }
+            }
+        }
         for (place, pl) in &frame {
             if held && place.starts_with("card:") {
                 continue;
@@ -559,7 +604,19 @@ impl Gfx {
             if let Some((r, g, b)) = bg {
                 write!(out, "\x1b[48;2;{r};{g};{b}m")?;
             }
-            write!(out, "\x1b[{};{}H{}\x1b[0m\x1b8", pl.rect.y + 1, pl.rect.x + 1, data)?;
+            write!(out, "\x1b[{};{}H", pl.rect.y + 1, pl.rect.x + 1)?;
+            if kitty {
+                let (i, p) = (ids.id(&pl.key), ids.pid(place));
+                let (c, r) = (pl.rect.width, pl.rect.height);
+                if ids.uploaded.insert(i) {
+                    kitty_upload(out, &data, &format!("a=T,f=100,i={i},p={p},q=2,C=1,c={c},r={r}"))?;
+                } else {
+                    write!(out, "\x1b_Ga=p,i={i},p={p},q=2,C=1,c={c},r={r}\x1b\\")?;
+                }
+            } else {
+                write!(out, "{data}")?;
+            }
+            write!(out, "\x1b[0m\x1b8")?;
             self.sends.borrow_mut()[reason] += 1;
             wrote = true;
         }
@@ -569,6 +626,38 @@ impl Gfx {
         }
         Ok(wrote)
     }
+}
+
+/// A Kitty transmission in 4096-byte chunks of the base64 payload (m=1 on all but the last).
+fn kitty_upload(out: &mut impl Write, b64: &str, keys: &str) -> std::io::Result<()> {
+    let chunks: Vec<&[u8]> = b64.as_bytes().chunks(4096).collect();
+    let n = chunks.len().max(1);
+    for i in 0..n {
+        let part = chunks.get(i).map(|c| std::str::from_utf8(c).unwrap_or("")).unwrap_or("");
+        let more = u8::from(i + 1 < n);
+        if i == 0 {
+            write!(out, "\x1b_G{keys},m={more};{part}\x1b\\")?;
+        } else {
+            write!(out, "\x1b_Gm={more};{part}\x1b\\")?;
+        }
+    }
+    Ok(())
+}
+
+fn base64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::with_capacity(data.len().div_ceil(3) * 4);
+    for c in data.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for k in 0..4 {
+            if k <= c.len() {
+                s.push(T[(n >> (18 - 6 * k) & 63) as usize] as char);
+            } else {
+                s.push('=');
+            }
+        }
+    }
+    s
 }
 
 /// One frame as a synchronized update: the terminal shows it all at once (text, then images).
@@ -587,6 +676,14 @@ impl Gfx {
         #[allow(deprecated)]
         let mut picker = Picker::from_fontsize((10, 20));
         picker.set_protocol_type(ProtocolType::Sixel);
+        Gfx::with_picker(picker, None)
+    }
+
+    /// A Kitty Gfx with a 10x20 cell that encodes in the frame, for tests.
+    pub fn kitty_for_test() -> Gfx {
+        #[allow(deprecated)]
+        let mut picker = Picker::from_fontsize((10, 20));
+        picker.set_protocol_type(ProtocolType::Kitty);
         Gfx::with_picker(picker, None)
     }
 
@@ -768,6 +865,53 @@ mod tests {
         // TestBackend applies the diff: skipped cells were never written
         assert_eq!(b[(2, 0)].symbol(), " ");
         assert_eq!(b[(5, 0)].symbol(), "x");
+    }
+
+    #[test]
+    fn base64_matches_the_standard() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn kitty_uploads_once_then_places_and_deletes_on_move() {
+        let g = Gfx::kitty_for_test();
+        let rgba: Vec<u8> = (0..64 * 64).flat_map(|i| [(i * 7 % 256) as u8, (i % 251) as u8, 40, 255]).collect();
+        let p = Arc::new(Picture { rgba, side: 64 });
+        let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 30)).unwrap();
+        let mut frame = |places: &[(&str, Rect)]| {
+            t.draw(|f| {
+                g.begin();
+                for (pl, r) in places {
+                    g.draw_fill(f, *r, "u", pl, &p);
+                }
+                g.end_frame(f.buffer_mut());
+            })
+            .unwrap();
+            let mut out = Vec::new();
+            g.emit(&mut out, None).unwrap();
+            String::from_utf8_lossy(&out).to_string()
+        };
+        let r1 = Rect::new(2, 1, 30, 12);
+        let first = frame(&[("a", r1)]);
+        assert!(first.starts_with("\x1b7\x1b[2;3H\x1b_Ga=T,f=100,i=1,p=1,q=2,C=1,c=30,r=12,m=1;iVBOR"), "{}", &first[..80]);
+        assert!(first.contains("\x1b_Gm=0;") && first.ends_with("\x1b8"), "chunked, last m=0");
+        assert!(first.split("\x1b_G").skip(1).all(|c| c.len() <= 4096 + 64));
+        assert!(frame(&[("a", r1)]).is_empty(), "idle: nothing");
+        // the same encoding at another place: placed, not uploaded again
+        let second = frame(&[("a", r1), ("b", Rect::new(2, 14, 30, 12))]);
+        assert!(second.contains("\x1b_Ga=p,i=1,p=2,q=2,C=1,c=30,r=12\x1b\\") && !second.contains("a=T"), "{second:?}");
+        // b moves (same size, same image): its placement is deleted and placed again
+        let moved = frame(&[("a", r1), ("b", Rect::new(20, 14, 30, 12))]);
+        assert!(moved.starts_with("\x1b_Ga=d,d=i,i=1,p=2,q=2\x1b\\") && moved.contains("a=p,i=1,p=2"), "{moved:?}");
+        // b goes away: deleted only
+        assert_eq!(frame(&[("a", r1)]), "\x1b_Ga=d,d=i,i=1,p=2,q=2\x1b\\");
+        // a reset wipes everything and uploads again
+        g.reset();
+        let again = frame(&[("a", r1)]);
+        assert!(again.starts_with("\x1b_Ga=d,d=A,q=2\x1b\\") && again.contains("a=T,f=100,i=1"), "{}", &again[..60]);
     }
 
     fn key(i: usize) -> EncKey {

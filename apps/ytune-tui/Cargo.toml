@@ -15,14 +15,19 @@ ureq = { version = "3", features = ["json"] }
 unicode-width = "0.2"
 unicode-segmentation = "1"
 ratatui-image = { version = "10", default-features = false, features = ["crossterm"] }
-image = { version = "0.25", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(windows)'.dependencies]
 tao = "0.38"
 wry = "=0.58.2"
 webview2-com = "=0.39.1"
-windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_System_Pipes", "Win32_System_IO", "Win32_Storage_FileSystem", "Win32_Security"] }
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_System_Pipes", "Win32_System_IO", "Win32_Storage_FileSystem", "Win32_Security", "Win32_System_Registry"] }
 windows-core = "=0.62.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+wry = "=0.58.2"
+gtk = "0.19"
+webkit2gtk = { version = "=3.1.0", features = ["v2_38"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

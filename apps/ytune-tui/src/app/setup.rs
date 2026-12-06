@@ -11,6 +11,8 @@ use ytune_core::i18n::tr;
 pub enum Stage {
     /// what is missing and the choices: install, copy the command, Unicode, quit
     Intro,
+    /// add the `ytune` / `yt` commands to the user PATH? (Windows, once, default yes)
+    AskCmd,
     /// add the font to Windows Terminal's profiles? (default yes)
     AskWt,
     /// add it to VS Code's terminal too? (default no)
@@ -24,6 +26,7 @@ pub enum Stage {
 #[derive(Clone, Debug, PartialEq)]
 pub enum SetupOp {
     InstallFont,
+    InstallCmd,
     PatchWt,
     PatchVsCode,
     /// OSC 52 clipboard
@@ -47,6 +50,8 @@ pub struct Setup {
     /// Windows Terminal settings / VS Code settings exist (their questions are asked)
     pub wt: bool,
     pub vscode: bool,
+    /// the commands are not installed yet (Windows): offered after the font
+    pub cmd: bool,
     /// the font was just installed here: a "no" at the check means restart the terminal
     pub installed_now: bool,
 }
@@ -59,10 +64,18 @@ impl Setup {
             FontState::Unsure => Stage::Check,
             FontState::Active | FontState::Basic => return None,
         };
-        Some(Setup { stage, state, notes: vec![], busy: false, wt, vscode, installed_now: false })
+        Some(Setup { stage, state, notes: vec![], busy: false, wt, vscode, cmd: false, installed_now: false })
     }
 
     fn after_install(&self) -> Stage {
+        if self.cmd {
+            Stage::AskCmd
+        } else {
+            self.after_cmd()
+        }
+    }
+
+    fn after_cmd(&self) -> Stage {
         if self.wt {
             Stage::AskWt
         } else if self.vscode {
@@ -108,6 +121,18 @@ impl State {
                 }
                 _ => vec![],
             },
+            Stage::AskCmd => {
+                if yes || c == '\n' {
+                    s.busy = true;
+                    vec![Effect::Setup(SetupOp::InstallCmd)]
+                } else if c == 'n' || c == '\x1b' {
+                    s.cmd = false;
+                    s.stage = s.after_cmd();
+                    vec![]
+                } else {
+                    vec![]
+                }
+            }
             Stage::AskWt => {
                 if yes || c == '\n' {
                     s.busy = true;
@@ -170,6 +195,10 @@ impl State {
             "install" if ok => {
                 s.installed_now = true;
                 s.stage = s.after_install();
+            }
+            "cmd" => {
+                s.cmd = false;
+                s.stage = s.after_cmd();
             }
             "wt" => s.stage = if s.vscode { Stage::AskVsCode } else { Stage::Check },
             "vscode" => s.stage = Stage::Check,

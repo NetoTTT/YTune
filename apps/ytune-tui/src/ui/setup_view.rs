@@ -46,6 +46,13 @@ pub fn draw(f: &mut Frame, area: Rect, st: &State, th: &Theme) {
             choice(&mut lines, "U", tr("usar o modo Unicode (lembrado)"));
             choice(&mut lines, "Q", tr("sair"));
         }
+        Stage::AskCmd => {
+            para(&mut lines, tr("Instalar os comandos ytune e yt (pasta do usuário + PATH)?"), text);
+            para(&mut lines, tr("Terminais novos passam a achar os comandos; nada precisa de administrador."), dim);
+            lines.push(Line::from(""));
+            choice(&mut lines, &crate::app::setup::yes_key(), tr("sim"));
+            choice(&mut lines, "N", tr("não"));
+        }
         Stage::AskWt => {
             para(&mut lines, tr("Adicionar a fonte ao Windows Terminal (padrão e perfis com fonte própria)?"), text);
             para(&mut lines, tr("Sua fonte continua primeiro; um backup do settings.json fica ao lado dele."), dim);

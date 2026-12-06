@@ -9,6 +9,8 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 pub mod fake;
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(windows)]
 mod win;
 
@@ -36,6 +38,7 @@ pub const LOGIN_URL: &str = "https://accounts.google.com/ServiceLogin?continue=h
 
 /// Same browser arguments as the desktop app: every WebView2 on the shared profile must use
 /// identical ones. `gpu_off` follows the desktop app's "player_gpu_off" setting.
+#[cfg(windows)]
 pub fn browser_args(gpu_off: bool) -> String {
     let mut a = String::from(
         "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,SpareRendererForSitePerProcess \
@@ -95,9 +98,18 @@ pub fn start(dir: std::path::PathBuf, gpu_off: bool, emit: Emit) -> Result<Playe
     Ok(PlayerHandle::new(Box::new(move |c| proxy.send_event(c).is_ok())))
 }
 
-#[cfg(not(windows))]
+/// WebKitGTK keeps its own acceleration policy: `gpu_off` is ignored (forcing it off kills its web process).
+#[cfg(target_os = "linux")]
+pub fn start(dir: std::path::PathBuf, _gpu_off: bool, emit: Emit) -> Result<PlayerHandle, String> {
+    if fake_requested() {
+        return Ok(fake::start(emit, None));
+    }
+    let tx = linux::spawn(dir, emit)?;
+    Ok(PlayerHandle::new(Box::new(move |c| tx.send(c).is_ok())))
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn start(_dir: std::path::PathBuf, _gpu_off: bool, emit: Emit) -> Result<PlayerHandle, String> {
-    // WebKitGTK backend goes here
     if fake_requested() {
         return Ok(fake::start(emit, None));
     }
@@ -160,6 +172,10 @@ pub fn gui_running() -> bool {
     }
     #[cfg(not(windows))]
     {
-        false
+        std::process::Command::new("pgrep")
+            .args(["-x", "ytune-lite"])
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
     }
 }

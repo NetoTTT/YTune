@@ -91,6 +91,27 @@ fn activate(path: &std::path::Path, on: bool) {
     }
 }
 
+/// The "YTune" Windows Terminal profile fragment: starts the installed `ytune.exe` when there is one
+/// (`--install`), else this exe.
+#[cfg(windows)]
+pub fn write_fragment() -> Result<(), String> {
+    let exe = match crate::cmd_install::installed_exe() {
+        Some(p) => p,
+        None => std::env::current_exe().map_err(|e| e.to_string())?,
+    };
+    let profile = serde_json::json!({
+        "profiles": [{
+            "guid": crate::fontsetup::PROFILE_GUID,
+            "name": "YTune",
+            // a shell that starts the TUI, so quitting it leaves a prompt that keeps the icon font
+            "commandline": format!("powershell.exe -NoLogo -NoExit -Command \"& '{}'\"", exe.display()),
+            "font": { "face": "Cascadia Mono, YTune TUI Icons" },
+            "hidden": false
+        }]
+    });
+    write(&fragment_path(), serde_json::to_string_pretty(&profile).unwrap().as_bytes())
+}
+
 /// Installs the font for the current user (and the "YTune" Windows Terminal launcher profile).
 pub fn install() -> Result<String, String> {
     let font = font_path();
@@ -104,18 +125,7 @@ pub fn install() -> Result<String, String> {
         let _ = reg(&["delete", REG_KEY, "/v", OLD.1, "/f"]);
         reg(&["add", REG_KEY, "/v", REG_NAME, "/t", "REG_SZ", "/d", &font.to_string_lossy(), "/f"])?;
         activate(&font, true);
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let profile = serde_json::json!({
-            "profiles": [{
-                "guid": crate::fontsetup::PROFILE_GUID,
-                "name": "YTune",
-                // a shell that starts the TUI, so quitting it leaves a prompt that keeps the icon font
-                "commandline": format!("powershell.exe -NoLogo -NoExit -Command \"& '{}'\"", exe.display()),
-                "font": { "face": "Cascadia Mono, YTune TUI Icons" },
-                "hidden": false
-            }]
-        });
-        write(&fragment_path(), serde_json::to_string_pretty(&profile).unwrap().as_bytes())?;
+        write_fragment()?;
         Ok(format!("Font installed: {}\nWindows Terminal profile \"YTune\" added (a shortcut): {}", font.display(), fragment_path().display()))
     }
     #[cfg(not(windows))]

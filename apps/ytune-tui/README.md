@@ -38,3 +38,50 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 service not running.
   request, or automatically with the opt-in setting).
 - `YTUNE_FAKE_PLAYER=1` runs a fake player (no web view, no audio) for tests; `YTUNE_IPC`
   overrides the pipe / socket path.
+
+## Windows commands
+
+`ytune-tui --install` copies the running exe to `%LOCALAPPDATA%\Programs\YTune TUI` as
+`ytune.exe`, `yt.exe` (skipped when `yt` is already a command on `PATH`) and `ytune-tui.exe`, and
+adds that folder to the user `PATH` (new terminals pick it up). The icon font setup screen offers it
+once. The Windows Terminal "YTune" profile then starts the installed `ytune.exe`.
+`ytune-tui --uninstall` removes the copies and the `PATH` entry.
+
+## Linux
+
+The player is WebKitGTK (the same engine and profile folder as the desktop app on Linux, so a
+sign-in made in either one is shared). It runs in its own GTK thread inside the service, in an
+off-screen window that is never shown.
+
+**Runtime dependencies** (Debian / Ubuntu / Mint names):
+`libwebkit2gtk-4.1-0 libgtk-3-0 gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav`
+
+**Install**
+
+- `.deb`: `sudo apt install ./ytune-tui_<version>_amd64.deb` (pulls the dependencies; installs
+  `/usr/bin/ytune-tui` and the `ytune` / `yt` aliases).
+- Tarball: extract it and run `./install.sh` (copies the binary to `~/.local/bin` and links
+  `ytune` and `yt` to it; `yt` is skipped when another command has that name), or copy
+  `ytune-tui` anywhere on your `PATH`.
+
+**Build from source**: `sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev`, then
+`cargo build --release -p ytune-tui`.
+
+**Use**: `ytune on` starts the service, `ytune off` stops it; `ytune` opens the terminal UI. The
+data folder is `~/.local/share/io.github.netottt.ytune-lite/` (`service.log`, `webview/`), the
+socket `$XDG_RUNTIME_DIR/ytune.sock`.
+
+**Icon font**: `ytune-tui --install-icons` copies the font to `~/.local/share/fonts/` and runs
+`fc-cache`; fontconfig then uses it as a fallback in any terminal (restart the terminal once).
+`ytune-tui --uninstall-icons` removes it. Covers are drawn with Sixel / Kitty / iTerm2 graphics
+when the terminal supports them, else with half blocks.
+
+**Known limits**
+
+- Playback needs a graphical session (X11 or Wayland): the service must be started from it, or
+  with `DISPLAY` / `WAYLAND_DISPLAY` (and `XDG_RUNTIME_DIR`, `DBUS_SESSION_BUS_ADDRESS`) set. From a
+  plain SSH shell the service starts but the player fails (`tui-player-error` in `service.log`);
+  browsing still works.
+- Audio goes through GStreamer: without the plugins above, tracks load but stay silent or stall.
+- Running the desktop app and the service at the same time plays two players on one profile; stop
+  one of them.

@@ -891,7 +891,7 @@ pub fn side(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         let l = &st.lyrics;
         if l.synced && !l.lines.is_empty() {
             title.push(Span::raw(" "));
-            title.extend(components::chip(if l.manual { "manual" } else { "sincronizada" }, th.fg, th.panel, th, t).spans);
+            title.extend(components::chip(&tr(if l.manual { "manual" } else { "sincronizada" }), th.fg, th.panel, th, t).spans);
         }
         if l.source.is_empty() { None } else { Some(l.source.clone()) }
     };
