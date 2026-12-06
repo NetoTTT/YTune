@@ -139,8 +139,12 @@ fn icon_font_setup(st: &mut State) {
     #[cfg(not(windows))]
     let wt = false;
     st.setup = app::setup::Setup::for_state(state, wt, fontsetup::vscode_settings_path().is_some());
+    let want_cmd = cfg!(windows) && !st.cfg.cmd_asked && !cmd_install::installed();
     if let Some(s) = st.setup.as_mut() {
-        s.cmd = cfg!(windows) && !cmd_install::installed();
+        s.cmd = want_cmd;
+    } else if want_cmd {
+        // terminals without the font setup (PowerShell's console, basic tier) still get the commands question
+        st.setup = Some(app::setup::Setup::cmd_only());
     }
 }
 
@@ -524,6 +528,11 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
         std::thread::sleep(Duration::from_millis(200));
     }
     ytune_core::log::log("quit", json!({}));
+    if !standalone && result.is_ok() {
+        // closing the UI leaves the service playing: say how to stop it
+        let cmd = if cfg!(windows) && !cmd_install::installed() { "ytune-tui off" } else { "ytune off" };
+        println!("{}", ytune_core::i18n::trf("A música continua em segundo plano. Para parar: {}", &[&cmd]));
+    }
     result
 }
 

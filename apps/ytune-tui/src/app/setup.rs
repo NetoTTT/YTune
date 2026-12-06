@@ -52,6 +52,8 @@ pub struct Setup {
     pub vscode: bool,
     /// the commands are not installed yet (Windows): offered after the font
     pub cmd: bool,
+    /// only the commands question (the font needs no setup here): answering it closes the screen
+    pub cmd_only: bool,
     /// the font was just installed here: a "no" at the check means restart the terminal
     pub installed_now: bool,
 }
@@ -64,7 +66,12 @@ impl Setup {
             FontState::Unsure => Stage::Check,
             FontState::Active | FontState::Basic => return None,
         };
-        Some(Setup { stage, state, notes: vec![], busy: false, wt, vscode, cmd: false, installed_now: false })
+        Some(Setup { stage, state, notes: vec![], busy: false, wt, vscode, cmd: false, cmd_only: false, installed_now: false })
+    }
+
+    /// Just the commands question (Windows, terminals where the font needs no setup).
+    pub fn cmd_only() -> Setup {
+        Setup { stage: Stage::AskCmd, state: FontState::Basic, notes: vec![], busy: false, wt: false, vscode: false, cmd: true, cmd_only: true, installed_now: false }
     }
 
     fn after_install(&self) -> Stage {
@@ -127,8 +134,13 @@ impl State {
                     vec![Effect::Setup(SetupOp::InstallCmd)]
                 } else if c == 'n' || c == '\x1b' {
                     s.cmd = false;
-                    s.stage = s.after_cmd();
-                    vec![]
+                    self.cfg.cmd_asked = true;
+                    if s.cmd_only {
+                        self.setup = None;
+                    } else {
+                        s.stage = s.after_cmd();
+                    }
+                    vec![Effect::SaveConfig]
                 } else {
                     vec![]
                 }
@@ -198,7 +210,17 @@ impl State {
             }
             "cmd" => {
                 s.cmd = false;
-                s.stage = s.after_cmd();
+                self.cfg.cmd_asked = true;
+                if s.cmd_only {
+                    // the result goes to a toast: the screen closes into the app
+                    let note = s.notes.last().cloned().unwrap_or_default();
+                    self.setup = None;
+                    if !note.is_empty() {
+                        self.toast(note);
+                    }
+                } else {
+                    s.stage = s.after_cmd();
+                }
             }
             "wt" => s.stage = if s.vscode { Stage::AskVsCode } else { Stage::Check },
             "vscode" => s.stage = Stage::Check,

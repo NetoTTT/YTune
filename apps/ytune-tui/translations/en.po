@@ -680,3 +680,6 @@ msgstr "Album"
 
 msgid "Playlist"
 msgstr "Playlist"
+
+msgid "A música continua em segundo plano. Para parar: {}"
+msgstr "Music keeps playing in the background. To stop it: {}"

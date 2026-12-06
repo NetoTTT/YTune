@@ -43,6 +43,8 @@ pub struct Config {
     /// icons = "auto" where the font cannot be checked: the answer to "do you see a rounded ▶?"
     /// ("yes" / "no", empty: not asked yet)
     pub icons_check: String,
+    /// Windows: the "install the ytune / yt commands?" question was answered (asked once)
+    pub cmd_asked: bool,
     pub keys: BTreeMap<String, String>,
 }
 
@@ -68,6 +70,7 @@ impl Default for Config {
             sidebar: true,
             song_shelves: "first".into(),
             icons_check: String::new(),
+            cmd_asked: false,
             keys: BTreeMap::new(),
         }
     }
@@ -175,6 +178,7 @@ pub fn merge(old: &str, c: &Config) -> Result<String, String> {
         ("repeat", c.repeat.to_string()),
         ("sidebar", c.sidebar.to_string()),
         ("icons_check", format!("{:?}", c.icons_check)),
+        ("cmd_asked", c.cmd_asked.to_string()),
         // everything Configurações changes
         ("background", format!("{:?}", c.background)),
         ("icons", format!("{:?}", c.icons)),

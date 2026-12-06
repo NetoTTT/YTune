@@ -1,6 +1,6 @@
 [package]
 name = "ytune-tui"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "YTune for the terminal: YouTube Music through the official web player"
 

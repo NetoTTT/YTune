@@ -2593,8 +2593,20 @@ fn icon_font_setup_screen_keys() {
     st.setup.as_mut().unwrap().cmd = true;
     st.update(k('i'));
     st.update(Msg::Player(json!({ "ev": "tui-setup", "p": { "op": "install", "ok": true, "msg": "" } })));
-    assert!(st.update(k('n')).is_empty());
+    assert!(matches!(&st.update(k('n'))[..], [Effect::SaveConfig]));
+    assert!(st.cfg.cmd_asked);
     assert_eq!(st.setup.as_ref().unwrap().stage, Stage::Check);
+    // terminals with no font setup still get the commands question alone; answering closes it
+    let mut st = state();
+    st.setup = Some(Setup::cmd_only());
+    assert!(render(&st, 100, 30).contains("Instalar os comandos ytune e yt"));
+    assert!(matches!(&st.update(key(KeyCode::Enter))[..], [Effect::Setup(SetupOp::InstallCmd)]));
+    st.update(Msg::Player(json!({ "ev": "tui-setup", "p": { "op": "cmd", "ok": true, "msg": "Installed ytune" } })));
+    assert!(st.setup.is_none() && st.cfg.cmd_asked);
+    let mut st = state();
+    st.setup = Some(Setup::cmd_only());
+    st.update(k('n'));
+    assert!(st.setup.is_none() && st.cfg.cmd_asked);
     // yes after the install: the font right away, remembered with the probe key
     let mut st = state();
     st.icons_key = "k1".into();
