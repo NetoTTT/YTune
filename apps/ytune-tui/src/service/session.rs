@@ -96,6 +96,8 @@ pub fn handle(st: &mut State, cmd: &str, a: &Value, cookies: &dyn Fn() -> Value)
             "logout" => st.logout(),
             "reload" => st.reload(),
             "reload_config" => reload_config(st),
+            // the UI picked the badge colour from the cover it shows (the service has no covers)
+            "badge" => st.set_badge_hue_for(a["url"].as_str().unwrap_or(""), a["hue"].as_u64().unwrap_or(0) as usize),
             "shutdown" => {
                 quit = true;
                 vec![]

@@ -86,6 +86,7 @@ pub fn run(opts: Opts) -> Result<(), StartError> {
 
     let (mut st, _) = State::new(opts.cfg, None);
     st.headless = true;
+    st.discord_worker = opts.discord;
     let discord = opts.discord.then(|| ytune_core::discord::Discord::start(st.cfg.discord_presence, ytune_core::discord::Bar::from_str(&st.cfg.discord_bar)));
     let mut runner = Runner::new(mtx, discord);
     runner.headless = true;
@@ -125,7 +126,8 @@ pub fn run(opts: Opts) -> Result<(), StartError> {
                 if s.send(proto::event("state", proto::snapshot(&st))).is_ok() {
                     subs.push(s);
                 }
-                (vec![], false)
+                // a UI is here to read the cover: stop fetching it for the badge colour
+                (st.set_ui_connected(!subs.is_empty()), false)
             }
             Err(mpsc::RecvTimeoutError::Timeout) => (vec![], false),
             Err(mpsc::RecvTimeoutError::Disconnected) => (vec![], true),
@@ -144,6 +146,9 @@ pub fn run(opts: Opts) -> Result<(), StartError> {
         out.extend(diff.events(&st));
         if !out.is_empty() {
             subs.retain(|s| out.iter().all(|l| s.send(l.clone()).is_ok()));
+            // the last UI left: from now on the service picks the badge colour itself
+            let fx = st.set_ui_connected(!subs.is_empty());
+            runner.run(fx, &st.cfg);
         }
         if quit {
             break;

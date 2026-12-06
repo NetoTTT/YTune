@@ -91,6 +91,8 @@ pub enum Msg {
     Update(Result<Option<String>, String>),
     /// client mode: an event from the background service (see service::proto)
     Remote(Value),
+    /// no terminal UI connected: the service fetched the playing cover for the Discord badge colour
+    Badge(String, Result<usize, String>),
 }
 
 /// Which list a ListMore page goes to (stale answers are dropped).
@@ -133,6 +135,8 @@ pub enum Effect {
     CoverHi(String),
     /// a card's cover: small (THUMB_PX), shares the cover cache
     Thumb(String),
+    /// no terminal UI connected: fetch the playing cover only to pick the Discord badge colour
+    BadgeColor(String),
     /// Configurações > Atualizações: check the update feed
     CheckUpdate,
     /// Discord worker on/off and its time bar ("full" | "elapsed" | "none")
@@ -295,6 +299,8 @@ pub const RESIZE_SETTLE: Duration = Duration::from_millis(200);
 
 /// Card thumbnails: pixels per side (bigger than any card box's cover, which is scaled to fit).
 pub const THUMB_PX: u32 = 300;
+/// The cover the service fetches only to pick the Discord badge colour: no UI is open to read it.
+pub const BADGE_PX: u32 = 96;
 /// page / search header covers
 pub const COVER_PX: u32 = 544;
 /// Now Playing's cover (its box is often wider than 544 px)
@@ -369,6 +375,16 @@ pub struct State {
     pub resize_at: Option<Instant>,
     /// badge gradient nearest to the playing cover (Discord liked badge, colour "follow the music")
     pub badge_auto: usize,
+    /// a terminal UI is subscribed to the service: it picks the badge colour from the cover it shows
+    pub ui_connected: bool,
+    /// the service owns a Discord worker (with no UI it picks the badge colour itself)
+    pub discord_worker: bool,
+    /// (cover URL, badge colour) already picked, so going back to a track does not fetch again
+    badge_cache: Vec<(String, usize)>,
+    /// cover URL being fetched for the badge colour
+    badge_pending: Option<String>,
+    /// last (cover URL, colour) the UI sent to the service
+    badge_sent: Option<(String, usize)>,
     /// Configurações: cursor and the last update check
     pub settings: settings::SettingsState,
     /// last time the list view moved (images wait until it rests for SCROLL_SETTLE)
@@ -455,6 +471,11 @@ impl State {
             theme_src: (String::new(), false),
             resize_at: None,
             badge_auto: ytune_core::discord::BADGE_NEUTRAL,
+            ui_connected: false,
+            discord_worker: false,
+            badge_cache: vec![],
+            badge_pending: None,
+            badge_sent: None,
             settings: Default::default(),
             scroll_at: None,
             view_sig: 0,
@@ -749,6 +770,7 @@ impl State {
             Msg::Remote(v) => self.on_remote(v),
             Msg::Loaded(req, r) => self.on_loaded(req, r),
             Msg::Cover(url, r) => self.on_cover(url, r),
+            Msg::Badge(url, r) => self.on_badge(url, r),
             Msg::Update(r) => {
                 if std::mem::take(&mut self.update_quiet) && !matches!(r, Ok(Some(_))) {
                     return vec![];
@@ -860,7 +882,17 @@ impl State {
             Ok(p) if p.side < have => {}
             Ok(p) => {
                 if url == self.cover_url {
-                    fx.extend(self.presence_fx(Some(&p.rgba)));
+                    if self.remote {
+                        // the service owns Discord: hand it the colour picked from the cover the UI shows
+                        let hue = ytune_core::discord::badge_pick(ytune_core::color::two_colours(&p.rgba));
+                        let sent = matches!(&self.badge_sent, Some((u, h)) if u == &url && *h == hue);
+                        if !sent {
+                            self.badge_sent = Some((url.clone(), hue));
+                            fx.extend(self.rc("badge", json!({ "url": url, "hue": hue })));
+                        }
+                    } else {
+                        fx.extend(self.presence_fx(Some(&p.rgba)));
+                    }
                 }
                 self.covers.insert(url, CoverSlot::Ready(p));
             }
@@ -954,11 +986,91 @@ impl State {
         ytune_core::discord::badge_url(style, hue)
     }
 
+    /// The playing track's cover, when it has one.
+    fn badge_cover(&self) -> Option<String> {
+        self.queue.current().map(crate::model::art_thumb).filter(|u| !u.is_empty())
+    }
+
+    fn remember_badge(&mut self, url: &str, hue: usize) {
+        self.badge_cache.retain(|(u, _)| u != url);
+        self.badge_cache.push((url.to_string(), hue));
+        if self.badge_cache.len() > 32 {
+            self.badge_cache.remove(0);
+        }
+    }
+
+    /// With no UI to read the cover, the service fetches a small copy to pick the badge colour.
+    fn badge_fetch_fx(&mut self) -> Vec<Effect> {
+        if !self.headless || !self.discord_worker || self.ui_connected || self.cfg.discord_badge[1] != 0 {
+            return vec![];
+        }
+        let Some(url) = self.badge_cover() else { return vec![] };
+        if self.badge_pending.as_deref() == Some(url.as_str()) || self.badge_cache.iter().any(|(u, _)| u == &url) {
+            return vec![];
+        }
+        self.badge_pending = Some(url.clone());
+        vec![Effect::BadgeColor(url)]
+    }
+
+    fn on_badge(&mut self, url: String, r: Result<usize, String>) -> Vec<Effect> {
+        if self.badge_pending.as_deref() == Some(url.as_str()) {
+            self.badge_pending = None;
+        }
+        let Ok(hue) = r else { return vec![] };
+        self.remember_badge(&url, hue);
+        if self.badge_cover().as_deref() != Some(url.as_str()) {
+            return vec![];
+        }
+        self.set_badge_hue(hue)
+    }
+
+    /// The badge colour picked for the playing cover (by the UI, or by the service itself).
+    pub fn set_badge_hue(&mut self, hue: usize) -> Vec<Effect> {
+        let hue = hue.min(ytune_core::discord::BADGE_GRADIENTS.len() - 1);
+        if let Some(url) = self.badge_cover() {
+            self.remember_badge(&url, hue);
+        }
+        if self.badge_auto == hue {
+            return vec![];
+        }
+        self.badge_auto = hue;
+        self.now.presence = None;
+        self.presence_fx(None)
+    }
+
+    /// A badge colour sent by the UI: only applied while that cover is still the playing one.
+    pub fn set_badge_hue_for(&mut self, url: &str, hue: usize) -> Vec<Effect> {
+        let hue = hue.min(ytune_core::discord::BADGE_GRADIENTS.len() - 1);
+        if !url.is_empty() {
+            self.remember_badge(url, hue);
+        }
+        if self.badge_cover().as_deref() != Some(url) {
+            return vec![];
+        }
+        self.set_badge_hue(hue)
+    }
+
+    /// The service tracks whether a terminal UI is subscribed: with one, the UI supplies the badge
+    /// colour; without one, the service fetches the playing cover itself.
+    pub fn set_ui_connected(&mut self, on: bool) -> Vec<Effect> {
+        if self.ui_connected == on {
+            return vec![];
+        }
+        self.ui_connected = on;
+        self.badge_pending = None;
+        if on {
+            return vec![];
+        }
+        self.now.presence = None;
+        self.presence_fx(None)
+    }
+
     pub fn presence_fx(&mut self, rgba: Option<&[u8]>) -> Vec<Effect> {
         if !self.cfg.discord_presence || self.remote {
             return vec![];
         }
-        let Some(x) = self.queue.current() else { return vec![] };
+        let mut fx = self.badge_fetch_fx();
+        let Some(x) = self.queue.current() else { return fx };
         // the liked badge, as the desktop app: the chosen style, in the chosen gradient or (auto) the
         // one nearest to the playing cover's colours
         if let Some(r) = rgba {
@@ -986,10 +1098,11 @@ impl State {
                 && (!p.playing || (o.start - p.start).abs() <= 2)
         });
         if same == Some(true) {
-            return vec![];
+            return fx;
         }
         self.now.presence = Some(p.clone());
-        vec![Effect::Presence(p)]
+        fx.push(Effect::Presence(p));
+        fx
     }
 
     pub fn save_cfg(&mut self) -> Effect {

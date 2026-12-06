@@ -8,7 +8,9 @@ use crate::app::{PlayerState, State};
 use serde_json::{json, Value};
 
 /// Bumped when a message changes shape; clients refuse a different major.
-pub const PROTO_VERSION: u32 = 1;
+/// Bumped when a message changes shape; clients refuse a different major.
+/// 2: the UI sends the badge colour (`badge`) and the service fetches covers with no UI.
+pub const PROTO_VERSION: u32 = 2;
 
 pub fn hello() -> Value {
     json!({ "app": "ytune", "proto": PROTO_VERSION, "version": env!("CARGO_PKG_VERSION"), "pid": std::process::id() })

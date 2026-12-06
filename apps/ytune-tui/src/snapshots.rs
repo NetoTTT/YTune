@@ -1693,6 +1693,85 @@ fn discord_liked_badge_like_the_desktop_app() {
 }
 
 #[test]
+fn the_service_fetches_the_cover_only_without_a_ui() {
+    use ytune_core::discord::{badge_url, BADGE_GRADIENTS};
+    let setup = || {
+        let mut st = playing_state();
+        st.cfg.discord_presence = true;
+        st.cfg.discord_badge = [0, 0];
+        st.headless = true;
+        st.discord_worker = true;
+        st.now.rating = "like".into();
+        st.now.presence = None;
+        st.queue.items[0]["thumb"] = json!("https://t/badge");
+        st.cover_url = "https://t/badge".into();
+        st
+    };
+    let fetch = |fx: &[Effect]| fx.iter().find_map(|e| if let Effect::BadgeColor(u) = e { Some(u.clone()) } else { None });
+
+    // no UI: the service asks for a small copy of the playing cover, once
+    let mut st = setup();
+    assert_eq!(fetch(&st.presence_fx(None)).as_deref(), Some("https://t/badge"));
+    assert!(fetch(&st.presence_fx(None)).is_none(), "one fetch per cover, not one per call");
+
+    // the answer sets the badge and refreshes the card
+    let fx = st.update(Msg::Badge("https://t/badge".into(), Ok(7)));
+    let p = fx.iter().rev().find_map(|e| if let Effect::Presence(p) = e { Some(p) } else { None }).expect("card refreshed");
+    assert_eq!(st.badge_auto, 7);
+    assert_eq!(p.badge, badge_url(0, 7));
+    assert!(fetch(&st.presence_fx(None)).is_none(), "the colour is cached");
+
+    // a UI is connected: it picks the colour, the service does not download the cover
+    let mut st = setup();
+    st.ui_connected = true;
+    assert!(fetch(&st.presence_fx(None)).is_none());
+
+    // a fixed colour needs no cover either
+    let mut st = setup();
+    st.cfg.discord_badge = [0, 5];
+    assert!(fetch(&st.presence_fx(None)).is_none());
+
+    // a track with no cover: nothing to fetch
+    let mut st = setup();
+    st.queue.items[0].as_object_mut().unwrap().remove("thumb");
+    assert!(fetch(&st.presence_fx(None)).is_none());
+
+    // the last UI leaves: the service takes over and fetches for the current track
+    let mut st = setup();
+    st.ui_connected = true;
+    st.presence_fx(None);
+    assert_eq!(fetch(&st.set_ui_connected(false)).as_deref(), Some("https://t/badge"));
+
+    // a colour sent for a cover that is no longer playing (the track changed meanwhile) is kept
+    // but not applied; the playing cover's colour is
+    let before = st.badge_auto;
+    assert!(st.set_badge_hue_for("https://t/other", 3).is_empty());
+    assert_eq!(st.badge_auto, before);
+    let fx = st.set_badge_hue_for("https://t/badge", 3);
+    assert!(fx.iter().any(|e| matches!(e, Effect::Presence(p) if p.badge == badge_url(0, 3))));
+
+    assert!(BADGE_GRADIENTS.len() > 7);
+}
+
+#[test]
+fn the_ui_hands_the_badge_colour_to_the_service() {
+    use ytune_core::discord::badge_pick;
+    let mut st = playing_state();
+    st.remote = true;
+    st.cfg.discord_presence = true;
+    st.cover_url = "https://t/ui".into();
+    let cover = pic(200);
+    let hue = badge_pick(ytune_core::color::two_colours(&cover.rgba));
+    let fx = st.update(Msg::Cover("https://t/ui".into(), Ok(cover.clone())));
+    let cmd = fx.iter().find_map(|e| if let Effect::Remote(v) = e { Some(v) } else { None }).expect("badge command");
+    assert_eq!(cmd["cmd"], "badge");
+    assert_eq!(cmd["args"]["url"], "https://t/ui");
+    assert_eq!(cmd["args"]["hue"].as_u64(), Some(hue as u64));
+    // the same cover again: no second command
+    assert!(!st.update(Msg::Cover("https://t/ui".into(), Ok(cover))).iter().any(|e| matches!(e, Effect::Remote(_))));
+}
+
+#[test]
 fn skipping_and_the_ad_notice_exclude_each_other() {
     let mut st = state();
     assert!(st.cfg.auto_skip_ads && !st.cfg.ad_notice, "defaults");

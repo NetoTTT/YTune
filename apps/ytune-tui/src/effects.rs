@@ -155,6 +155,17 @@ impl Runner {
                         let _ = tx.send(Msg::Cover(url, r));
                     });
                 }
+                // no UI to read the cover: a small copy, only for the Discord badge colour
+                Effect::BadgeColor(_) if self.offline => {}
+                Effect::BadgeColor(url) => {
+                    let (agent, tx) = (self.agent.clone(), self.tx.clone());
+                    std::thread::spawn(move || {
+                        let r = ytune_core::covers::fetch(&agent, &url, crate::app::BADGE_PX)
+                            .map(|p| ytune_core::discord::badge_pick(ytune_core::color::two_colours(&p.rgba)))
+                            .map_err(|e| e.to_string());
+                        let _ = tx.send(Msg::Badge(url, r));
+                    });
+                }
                 Effect::CheckUpdate => {
                     let (agent, tx) = (self.agent.clone(), self.tx.clone());
                     std::thread::spawn(move || {
