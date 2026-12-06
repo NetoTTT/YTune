@@ -483,6 +483,22 @@
     box-shadow: 10px 12px 0 rgba(0,0,0,.35); background: #0c120f; }
   .tui-hero img { transform: rotate(-.6deg); }
   .tui-two { align-items: start; }
+  /* package managers under the download button: the FAQ's details look, compact and dark */
+  .pm { margin: 30px auto 0; max-width: 760px; text-align: left; }
+  .pm-h { font-weight: 800; text-align: center; margin: 0 0 10px; }
+  .pm details { margin: 8px 0; padding: 0; border: 2px solid rgba(15,21,18,.75); border-radius: 12px; overflow: hidden; background: rgba(15,21,18,.62); }
+  .pm summary { font-size: 21px; padding: 9px 16px; color: var(--paper); }
+  .pm summary::after { line-height: 1.4; }
+  .pm details p { opacity: 1; transform: none; }
+  .pm .term { border-radius: 0; border: 0; border-top: 2px solid rgba(243,234,212,.12); box-shadow: none; }
+  .pm .term pre { font-size: 12.5px; white-space: pre; }
+  .pm .term { position: relative; }
+  .pm .copy { position: absolute; top: 8px; right: 8px; font: 700 12px Nunito, sans-serif; color: var(--paper); background: rgba(243,234,212,.12);
+    border: 1px solid rgba(243,234,212,.3); border-radius: 8px; padding: 4px 10px; cursor: pointer; transition: background .2s; }
+  .pm .copy:hover { background: rgba(243,234,212,.24); } .pm .copy.ok { background: var(--amber); color: #1b1b1b; border-color: transparent; }
+  .pm .term pre { padding-right: 84px; }
+  .pm-n { font-size: 13px; color: var(--paper); opacity: .8; margin: 8px 16px 10px; overflow-wrap: anywhere; }
+  .pm-n code { font-size: 12px; }
   .term { background: #0f1512; border: 2px solid rgba(243,234,212,.22); border-radius: 12px; overflow: hidden; box-shadow: 8px 10px 0 rgba(0,0,0,.3); min-width: 0; }
   .term-bar { display: flex; align-items: center; gap: 6px; padding: 9px 12px; background: rgba(243,234,212,.07); }
   .term-bar i { width: 10px; height: 10px; border-radius: 50%; background: rgba(243,234,212,.25); }
@@ -739,6 +755,23 @@
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span class="dl-lbl">Download for Windows</span></a>
     <div class="os sys" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac" disabled title="macOS: coming later">macOS</button><button data-os="linux">Linux</button></div>
     <div class="dl-meta"><span class="dl-req">Windows 10 / 11 · 64-bit</span> · <a href="https://github.com/NetoTTT/YTune/releases">all releases</a></div>
+    <div class="pm">
+      <p class="pm-h">Or use a package manager</p>
+      <details><summary>Windows · Scoop</summary><div class="term"><pre><span class="p">&gt;</span> scoop bucket add ytune https://github.com/NetoTTT/scoop-ytune
+<span class="p">&gt;</span> scoop install ytune/ytune-tui  <span class="c"># terminal app</span>
+<span class="p">&gt;</span> scoop install ytune/ytune      <span class="c"># desktop app</span></pre></div>
+        <p class="pm-n">winget (<code>NetoTTT.YTune</code>, <code>NetoTTT.YTune.TUI</code>) is under review.</p></details>
+      <details><summary>Debian · Ubuntu · Mint · APT</summary><div class="term"><pre><span class="p">$</span> curl -fsSL https://netottt.github.io/ytune-repo/key.gpg | sudo gpg --dearmor -o /usr/share/keyrings/ytune.gpg
+<span class="p">$</span> echo "deb [arch=amd64 signed-by=/usr/share/keyrings/ytune.gpg] https://netottt.github.io/ytune-repo/apt stable main" | sudo tee /etc/apt/sources.list.d/ytune.list
+<span class="p">$</span> sudo apt update
+<span class="p">$</span> sudo apt install ytune-tui y-tune  <span class="c"># terminal app, desktop app</span></pre></div></details>
+      <details><summary>Arch Linux · pacman</summary><div class="term"><pre><span class="p">$</span> curl -fsSL https://netottt.github.io/ytune-repo/key.gpg -o /tmp/ytune.gpg
+<span class="p">$</span> sudo pacman-key --add /tmp/ytune.gpg
+<span class="p">$</span> sudo pacman-key --lsign-key 1886B311C402E2B245AEEE0483A993B882C5DFB2
+<span class="p">$</span> printf '\n[ytune]\nSigLevel = Required\nServer = https://netottt.github.io/ytune-repo/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+<span class="p">$</span> sudo pacman -Syu ytune-tui-bin ytune-bin</pre></div></details>
+      <p class="pm-n">Updates come with your system updates. Signing key <code>1886 B311 C402 E2B2 45AE EE04 83A9 93B8 82C5 DFB2</code> · <a href="https://netottt.github.io/ytune-repo/">details</a></p>
+    </div>
     <div class="stamp">your music, one click away</div>
   </div></div>
 </section>
@@ -1278,6 +1311,20 @@ addEventListener('scroll', markIndex, { passive: true }); markIndex();
   }
   new IntersectionObserver(es => { on = es[0].isIntersecting; if (on) requestAnimationFrame(frame); }).observe(svg);
 })();
+</script>
+<script>
+// package managers: a Copy button per block, copying only the commands (no prompts, comments or config lines)
+document.querySelectorAll('.pm .term').forEach(t => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = 'Copy';
+  b.addEventListener('click', e => {
+    e.preventDefault();
+    const cmds = t.querySelector('pre').innerText.split(String.fromCharCode(10))
+      .filter(l => /^[$>] /.test(l)).map(l => l.slice(2).replace(/\s+#.*$/, '').trim()).join(String.fromCharCode(10));
+    const done = () => { b.textContent = 'Copied!'; b.classList.add('ok'); setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('ok'); }, 1600); };
+    if (navigator.clipboard) navigator.clipboard.writeText(cmds).then(done, () => {});
+  });
+  t.appendChild(b);
+});
 </script>
 <div class="shot-zoom" id="shotZoom" aria-hidden="true"><img alt=""></div>
 <script>
