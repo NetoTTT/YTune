@@ -727,8 +727,8 @@ msgstr "Disconnetti"
 msgid "Colar token"
 msgstr "Incolla token"
 
-msgid "token em listenbrainz.org/settings"
-msgstr "token su listenbrainz.org/settings"
+msgid "Crie uma conta grátis em listenbrainz.org e copie o token em listenbrainz.org/settings"
+msgstr "Crea un account gratuito su listenbrainz.org e copia il token su listenbrainz.org/settings"
 
 msgid "Sem conexão com o serviço; tentaremos de novo"
 msgstr "Servizio non raggiungibile; riproveremo"
@@ -739,8 +739,8 @@ msgstr "Accesso rifiutato; connettiti di nuovo"
 msgid "Algo deu errado no envio"
 msgstr "Qualcosa è andato storto durante l'invio"
 
-msgid "Cole o token do ListenBrainz (listenbrainz.org/settings) e tecle Enter"
-msgstr "Incolla il tuo token ListenBrainz (listenbrainz.org/settings) e premi Invio"
+msgid "Cole o token de https://listenbrainz.org/settings/ e tecle Enter"
+msgstr "Incolla il token da https://listenbrainz.org/settings/ e premi Invio"
 
 msgid "Verificando o token do ListenBrainz…"
 msgstr "Verifica del token ListenBrainz…"

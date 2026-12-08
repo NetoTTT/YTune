@@ -28,6 +28,12 @@ fn autostart_file() -> PathBuf {
     xdg("XDG_CONFIG_HOME", ".config").join("autostart").join(format!("{APP_ID}.desktop"))
 }
 
+/// Opens a web page in the default browser (xdg-open); the child is reaped off-thread.
+pub fn open_url(url: &str) -> bool {
+    std::process::Command::new("xdg-open").arg(url).stdin(std::process::Stdio::null()).spawn()
+        .map(|mut c| std::thread::spawn(move || c.wait())).is_ok()
+}
+
 pub fn autostart_on() -> bool {
     autostart_file().is_file()
 }

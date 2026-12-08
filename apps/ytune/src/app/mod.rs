@@ -706,6 +706,7 @@ pub fn run() {
     cb!(on_set_scrobble, |a, v: bool| a.set_scrobble(v));
     cb!(on_lb_connect, |a, t: SharedString| a.lb_connect(t.to_string()));
     cb!(on_lb_disconnect, |a| a.lb_disconnect());
+    cb!(on_lb_open_site, |a| a.lb_open_site());
     cb!(on_set_autostart, |a, v: bool| a.set_autostart(v));
     cb!(on_set_hotkeys, |a, v: bool| a.set_hotkeys(v));
     cb!(on_hk_edit, |a, i: i32| a.hk_edit(i));

@@ -189,6 +189,7 @@ export component AppWindow inherits Window {
     callback set-scrobble(bool);
     callback lb-connect(string);
     callback lb-disconnect();
+    callback lb-open-site();
     callback set-autostart(bool);
     callback set-hotkeys(bool);
     callback hk-edit(int);
@@ -532,13 +533,14 @@ export component AppWindow inherits Window {
                                         hint: root.scrobble-info != "" ? root.scrobble-info : @tr("Envia suas músicas para o ListenBrainz");
                                         Toggle { on: root.scrobble-on; toggled(v) => { root.set-scrobble(v); } }
                                     }
-                                    if root.scrobble-on: SettingRow { label: "ListenBrainz"; soon: false;
-                                        hint: root.lb-user != "" ? root.lb-user : @tr("Cole seu token de listenbrainz.org/settings");
+                                    SettingRow { label: "ListenBrainz"; soon: false;
+                                        hint: root.lb-user != "" ? root.lb-user : @tr("Crie uma conta grátis em listenbrainz.org e copie o token em listenbrainz.org/settings");
                                         if root.lb-user != "": VerticalLayout { alignment: center; Btn { label: @tr("Desconectar"); clicked => { root.lb-disconnect(); } } }
                                         if root.lb-user == "": HorizontalLayout {
                                             spacing: 8px; padding-top: 13px; padding-bottom: 13px;
+                                            Btn { label: @tr("Abrir listenbrainz.org"); clicked => { root.lb-open-site(); } }
                                             Rectangle {
-                                                width: 220px; border-radius: 17px; background: Theme.paper; border-width: 2px; border-color: Theme.edge; clip: true;
+                                                width: 180px; border-radius: 17px; background: Theme.paper; border-width: 2px; border-color: Theme.edge; clip: true;
                                                 lbi := TextInput {
                                                     x: 12px; width: parent.width - 24px; height: 100%;
                                                     text <=> root.lb-token; color: Theme.ink; font-size: 13px; selection-background-color: Theme.a2;

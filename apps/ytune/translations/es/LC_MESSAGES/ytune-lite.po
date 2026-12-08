@@ -620,8 +620,11 @@ msgstr "Desconectar"
 msgid "Conectar"
 msgstr "Conectar"
 
-msgid "Cole seu token de listenbrainz.org/settings"
-msgstr "Pega tu token de listenbrainz.org/settings"
+msgid "Crie uma conta grátis em listenbrainz.org e copie o token em listenbrainz.org/settings"
+msgstr "Crea una cuenta gratis en listenbrainz.org y copia el token en listenbrainz.org/settings"
+
+msgid "Abrir listenbrainz.org"
+msgstr "Abrir listenbrainz.org"
 
 msgid "Token"
 msgstr "Token"

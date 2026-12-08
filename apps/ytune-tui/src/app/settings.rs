@@ -43,9 +43,6 @@ pub fn rows(st: &State) -> Vec<Row> {
     if !st.cfg.discord_presence {
         v.retain(|r| !r.id.starts_with("badge_") && r.id != "discord_bar");
     }
-    if !st.cfg.scrobble {
-        v.retain(|r| r.id != "listenbrainz");
-    }
     v
 }
 
@@ -80,7 +77,7 @@ fn all_rows(st: &State) -> Vec<Row> {
             true,
             match &st.scrobble.lb {
                 Some(u) => ytune_core::i18n::trf("conectado como {}", &[u]),
-                None => tr("token em listenbrainz.org/settings"),
+                None => tr("Crie uma conta grátis em listenbrainz.org e copie o token em listenbrainz.org/settings"),
             },
         ),
         row("autostart", "Integrações", "Iniciar com o sistema", Kind::Toggle(false), false, tr("em breve")),

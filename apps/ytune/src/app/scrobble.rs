@@ -69,6 +69,12 @@ impl App {
         self.scrobbler.borrow().lb_connect(token);
     }
 
+    pub fn lb_open_site(&self) {
+        if !crate::os::open_url("https://listenbrainz.org/settings/") {
+            self.toast(&tr("Não deu para abrir o navegador"));
+        }
+    }
+
     pub fn lb_disconnect(&self) {
         self.scrobbler.borrow().lb_disconnect();
     }
@@ -95,6 +101,10 @@ impl App {
             AuthEvent::LbConnected(u) => {
                 self.ui.set_lb_busy(false);
                 self.ui.set_lb_token("".into());
+                // connecting is the opt-in: turn the master toggle on if it was off
+                if !self.ui.get_scrobble_on() {
+                    self.set_scrobble(true);
+                }
                 self.toast(&trf("ListenBrainz conectado: {}", &[&u]));
             }
             AuthEvent::Failed(_, e) => {

@@ -106,15 +106,28 @@ pub fn download(agent: &ureq::Agent, up: &Update, pubkey: &str) -> Result<PathBu
 }
 
 /// Starts the verified installer in passive mode (progress only, no questions). The caller quits.
+/// Runs the installer and, once it has finished, opens the app again (the caller quits right after):
+/// without the reopen the window just disappears and people keep waiting for it.
 pub fn launch(path: &std::path::Path) -> Result<(), String> {
-    let mut c = std::process::Command::new(path);
-    if path.extension().map(|e| e == "msi").unwrap_or(false) {
-        c = std::process::Command::new("msiexec");
-        c.arg("/i").arg(path).arg("/passive");
-    } else {
-        c.arg("/P");
+    let err = |e: std::io::Error| trf("não foi possível iniciar o instalador: {}", &[&e.to_string()]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let me = std::env::current_exe().map_err(err)?;
+        let install = if path.extension().map(|e| e == "msi").unwrap_or(false) {
+            format!("start \"\" /wait msiexec /i \"{}\" /passive", path.display())
+        } else {
+            format!("start \"\" /wait \"{}\" /P", path.display())
+        };
+        // cmd waits for the installer, then starts the (updated) app; /s keeps the inner quotes
+        let line = format!("/s /c \"{install} & start \"\" \"{}\"\"", me.display());
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::process::Command::new("cmd.exe").raw_arg(line).creation_flags(CREATE_NO_WINDOW).spawn().map(|_| ()).map_err(err)
     }
-    c.spawn().map(|_| ()).map_err(|e| trf("não foi possível iniciar o instalador: {}", &[&e.to_string()]))
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new(path).arg("/P").spawn().map(|_| ()).map_err(err)
+    }
 }
 
 #[cfg(test)]

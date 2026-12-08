@@ -727,8 +727,8 @@ msgstr "Trennen"
 msgid "Colar token"
 msgstr "Token einfügen"
 
-msgid "token em listenbrainz.org/settings"
-msgstr "Token unter listenbrainz.org/settings"
+msgid "Crie uma conta grátis em listenbrainz.org e copie o token em listenbrainz.org/settings"
+msgstr "Erstelle ein kostenloses Konto auf listenbrainz.org und kopiere das Token unter listenbrainz.org/settings"
 
 msgid "Sem conexão com o serviço; tentaremos de novo"
 msgstr "Dienst nicht erreichbar; wir versuchen es erneut"
@@ -739,8 +739,8 @@ msgstr "Anmeldung abgelehnt; bitte neu verbinden"
 msgid "Algo deu errado no envio"
 msgstr "Beim Senden ist etwas schiefgelaufen"
 
-msgid "Cole o token do ListenBrainz (listenbrainz.org/settings) e tecle Enter"
-msgstr "Füge dein ListenBrainz-Token ein (listenbrainz.org/settings) und drücke Enter"
+msgid "Cole o token de https://listenbrainz.org/settings/ e tecle Enter"
+msgstr "Füge das Token von https://listenbrainz.org/settings/ ein und drücke Enter"
 
 msgid "Verificando o token do ListenBrainz…"
 msgstr "ListenBrainz-Token wird geprüft…"

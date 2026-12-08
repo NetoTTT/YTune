@@ -57,4 +57,4 @@
                        │
                        │
                        │   ⓘ  conectado como neto
- [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]
+ ListenBrainz conectado como neto

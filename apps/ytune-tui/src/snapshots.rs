@@ -2800,7 +2800,15 @@ fn scrobble_settings_rows_toggle_and_listenbrainz_token() {
     st.screen = Screen::Settings;
     st.focus = Focus::Main;
     let ids = |st: &State| crate::app::settings::rows(st).iter().map(|r| r.id).collect::<Vec<_>>();
-    assert!(ids(&st).contains(&"scrobble") && !ids(&st).contains(&"listenbrainz"), "service row only with scrobbling on");
+    // the ListenBrainz row shows even with scrobbling off, with the setup guide
+    assert!(ids(&st).contains(&"scrobble") && ids(&st).contains(&"listenbrainz"), "service row always visible");
+    let note = |st: &State| crate::app::settings::rows(st).into_iter().find(|r| r.id == "listenbrainz").unwrap().note;
+    assert!(note(&st).contains("listenbrainz.org/settings"));
+    // connecting with the toggle off turns scrobbling on
+    let fx = st.update(Msg::Player(json!({ "ev": "tui-scrobble", "p": { "k": "lb_ok", "name": "neto" } })));
+    assert!(st.cfg.scrobble && fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
+    assert!(scrobble_fx(&fx).contains(&F::Enable(true)));
+    st.cfg.scrobble = false;
     let row = ids(&st).iter().position(|i| *i == "scrobble").unwrap();
     let fx = st.settings_set(row, Some(0));
     assert!(st.cfg.scrobble && fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
@@ -2825,13 +2833,14 @@ fn scrobble_settings_rows_toggle_and_listenbrainz_token() {
     st.scrobble.lb = None;
     assert!(st.settings_set(i, None).is_empty());
     assert!(matches!(&st.overlay, Overlay::Palette(inp, _) if inp.text == "listenbrainz "));
+    assert!(st.toast.as_ref().unwrap().0.contains("https://listenbrainz.org/settings/"));
     typed(&mut st, "tok-123");
     let fx = st.update(key(KeyCode::Enter));
     assert_eq!(scrobble_fx(&fx), [F::LbConnect("tok-123".into())]);
     // results come back as toasts
     st.update(Msg::Player(json!({ "ev": "tui-scrobble", "p": { "k": "failed", "svc": "lb", "code": "auth" } })));
     assert!(st.toast.as_ref().unwrap().0.starts_with("ListenBrainz: "));
-    // off again: the service rows hide, the worker is told
+    // off again: the worker is told (the ListenBrainz row stays)
     let fx = st.settings_set(row, Some(1));
     assert!(!st.cfg.scrobble && scrobble_fx(&fx) == [F::Enable(false)]);
 }

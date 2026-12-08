@@ -158,7 +158,7 @@ impl State {
         let mut inp = crate::input::TextInput::default();
         inp.set("listenbrainz ");
         self.overlay = Overlay::Palette(inp, 0);
-        self.toast(tr("Cole o token do ListenBrainz (listenbrainz.org/settings) e tecle Enter"));
+        self.toast(tr("Cole o token de https://listenbrainz.org/settings/ e tecle Enter"));
         vec![]
     }
 
@@ -176,7 +176,14 @@ impl State {
                 self.scrobble = ScrobbleView::from_json(p);
                 return fx;
             }
-            "lb_ok" => self.toast(trf("ListenBrainz conectado como {}", &[&name])),
+            "lb_ok" => {
+                self.toast(trf("ListenBrainz conectado como {}", &[&name]));
+                // connecting is the opt-in: turn the master toggle on if it was off
+                if !self.cfg.scrobble {
+                    fx.push(self.save_cfg());
+                    fx.extend(self.scrobble_enable(true));
+                }
+            }
             "failed" => self.toast(format!("ListenBrainz: {}", err_text(code_of(p["code"].as_str().unwrap_or(""))))),
             "disconnected" => self.toast(trf("{} desconectado", &["ListenBrainz"])),
             _ => {}

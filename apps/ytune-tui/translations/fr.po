@@ -727,8 +727,8 @@ msgstr "Déconnecter"
 msgid "Colar token"
 msgstr "Coller le jeton"
 
-msgid "token em listenbrainz.org/settings"
-msgstr "jeton sur listenbrainz.org/settings"
+msgid "Crie uma conta grátis em listenbrainz.org e copie o token em listenbrainz.org/settings"
+msgstr "Créez un compte gratuit sur listenbrainz.org et copiez le jeton sur listenbrainz.org/settings"
 
 msgid "Sem conexão com o serviço; tentaremos de novo"
 msgstr "Service injoignable ; nous réessaierons"
@@ -739,8 +739,8 @@ msgstr "Connexion refusée ; reconnectez-vous"
 msgid "Algo deu errado no envio"
 msgstr "Un problème est survenu lors de l'envoi"
 
-msgid "Cole o token do ListenBrainz (listenbrainz.org/settings) e tecle Enter"
-msgstr "Collez votre jeton ListenBrainz (listenbrainz.org/settings) et appuyez sur Entrée"
+msgid "Cole o token de https://listenbrainz.org/settings/ e tecle Enter"
+msgstr "Collez le jeton de https://listenbrainz.org/settings/ et appuyez sur Entrée"
 
 msgid "Verificando o token do ListenBrainz…"
 msgstr "Vérification du jeton ListenBrainz…"

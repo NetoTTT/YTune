@@ -42,6 +42,14 @@ fn reg(args: &[&str]) -> bool {
     std::process::Command::new("reg").args(args).creation_flags(0x0800_0000).output().map(|o| o.status.success()).unwrap_or(false)
 }
 
+/// Opens a web page in the default browser (url.dll, no console window); the child is reaped off-thread.
+pub fn open_url(url: &str) -> bool {
+    use std::os::windows::process::CommandExt;
+    std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).creation_flags(0x0800_0000)
+        .stdin(std::process::Stdio::null()).spawn()
+        .map(|mut c| std::thread::spawn(move || c.wait())).is_ok()
+}
+
 pub fn autostart_on() -> bool {
     reg(&["query", RUN_KEY, "/v", RUN_NAME])
 }
