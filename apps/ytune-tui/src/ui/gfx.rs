@@ -61,6 +61,10 @@ impl Cut {
     }
 }
 
+fn is_konsole() -> bool {
+    std::env::var("KONSOLE_VERSION").is_ok_and(|v| !v.is_empty())
+}
+
 fn debug_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var("YTUNE_GFX_DEBUG").map(|v| v == "1").unwrap_or(false))
@@ -283,7 +287,13 @@ pub struct Gfx {
 impl Gfx {
     /// Asks the terminal what it supports. Must run in raw mode, before the input thread reads events.
     pub fn detect() -> Option<Gfx> {
-        let picker = Picker::from_query_stdio().ok()?;
+        let mut picker = Picker::from_query_stdio().ok()?;
+        // ratatui-image turns Kitty off on Konsole (its unicode placeholders are broken there), but
+        // this app only uploads (a=T) and places (a=p) by cell position, which Konsole draws fine.
+        // Only when the cell size was really answered: the default (10, 20) means no answer.
+        if picker.protocol_type() == ProtocolType::Halfblocks && is_konsole() && picker.font_size() != (10, 20) {
+            picker.set_protocol_type(ProtocolType::Kitty);
+        }
         if picker.protocol_type() == ProtocolType::Halfblocks {
             return None;
         }
