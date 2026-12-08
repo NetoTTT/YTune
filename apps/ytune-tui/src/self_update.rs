@@ -31,7 +31,9 @@ pub fn after_tui(exe: &Path, args: &[String]) -> i32 {
         // the service still runs the old binary: stop it, the new TUI starts it again
         let _ = Command::new(exe).arg("off").status();
     }
-    match Command::new(exe).args(args.iter().skip(1)).status() {
+    // the test driver's keys are not replayed in the new TUI
+    let again: Vec<&String> = args.iter().skip(1).filter(|a| !a.starts_with("--keys")).collect();
+    match Command::new(exe).args(again).status() {
         Ok(st) => st.code().unwrap_or(0),
         Err(e) => {
             eprintln!("Could not reopen YTune: {e}");
