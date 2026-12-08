@@ -404,6 +404,8 @@ pub struct State {
     pub lyrics: Lyrics,
     pub overlay: Overlay,
     pub toast: Option<(String, Instant)>,
+    /// a newer TUI release (the footer and Configurações offer to install it)
+    pub update_ready: Option<String>,
     pub theme: ThemeState,
     pub covers: HashMap<String, CoverSlot>,
     /// card thumbnails being fetched (at most MAX_THUMB_FETCHES at a time)
@@ -498,6 +500,7 @@ impl State {
             lyrics: Lyrics::default(),
             overlay: Overlay::None,
             toast: None,
+            update_ready: None,
             theme: ThemeState::new(palette, cfg.background == "terminal"),
             covers: HashMap::new(),
             thumbs_pending: Default::default(),
@@ -792,8 +795,11 @@ impl State {
                 if std::mem::take(&mut self.update_quiet) && !matches!(r, Ok(Some(_))) {
                     return vec![];
                 }
+                if let Ok(Some(v)) = &r {
+                    self.update_ready = Some(v.clone());
+                }
                 let note = match r {
-                    Ok(Some(v)) => ytune_core::i18n::trf("Nova versão disponível: {} · baixe em {}", &[&v, "github.com/NetoTTT/YTune/releases"]),
+                    Ok(Some(v)) => ytune_core::i18n::trf("Nova versão disponível: {}", &[&v]),
                     Ok(None) => ytune_core::i18n::tr("Você está na versão mais recente."),
                     Err(e) => ytune_core::i18n::trf("Não deu para verificar: {}", &[&e]),
                 };

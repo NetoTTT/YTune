@@ -26,7 +26,8 @@ ytune play [\"search\"] | pause | toggle | stop | next | prev
 ytune like | dislike | login
 ytune vol <0-100|+N|-N>  |  seek <sec|m:ss|+N|-N>
 ytune status [--json]  |  queue [--json]
-ytune version  |  --version     print the version";
+ytune version  |  --version     print the version
+ytune update [--check]           update YTune TUI (the way it was installed)";
 
 fn secs(s: &str) -> Option<f64> {
     match s.split_once(':') {

@@ -329,6 +329,17 @@ fn footer(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     }
     let rw = if right.is_empty() { 0 } else { right.width() as u16 + 2 };
     let lw = r.width.saturating_sub(rw);
+    // a newer release: a clickable "install" button stays on the line until it is installed
+    if let Some(v) = &st.update_ready {
+        let label = format!(" {} ", ytune_core::i18n::trf("Instalar {}", &[v]));
+        let w = label.width() as u16;
+        if used + w + 2 <= lw {
+            st.hits.borrow_mut().buttons.push((Rect { x: r.x + used, y: r.y, width: w, height: 1 }, crate::input::keymap::Action::Command("update".into())));
+            spans.push(Span::styled(label, Style::default().fg(th.ink).bg(th.accent).add_modifier(Modifier::BOLD)));
+            spans.push(Span::raw("  "));
+            used += w + 2;
+        }
+    }
     match &st.toast {
         Some((msg, _)) => {
             let text = fit(&crate::model::clean_text(msg), lw.saturating_sub(used) as usize);

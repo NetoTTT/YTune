@@ -691,6 +691,12 @@ impl State {
                 self.focus = Focus::Main;
                 self.go_screen(Screen::Settings)
             }
+            Command::Update => {
+                // the terminal is given back first (sudo may ask for a password), see self_update
+                crate::self_update::request();
+                self.quit = true;
+                vec![]
+            }
             Command::Login => self.login(),
             Command::Logout => {
                 if self.player != PlayerState::Ready {

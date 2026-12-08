@@ -82,7 +82,10 @@ fn all_rows(st: &State) -> Vec<Row> {
         ),
         row("autostart", "Integrações", "Iniciar com o sistema", Kind::Toggle(false), false, tr("em breve")),
         row("language", "Idioma", "Idioma", Kind::Choice(langs), true, String::new()),
-        row("update", "Atualizações", &format!("{} {}", tr("Versão"), if cfg!(test) { "0.0.0" } else { env!("CARGO_PKG_VERSION") }), Kind::Button(tr("Verificar")), true, st.settings.update_note.clone()),
+        row("update", "Atualizações", &format!("{} {}", tr("Versão"), if cfg!(test) { "0.0.0" } else { env!("CARGO_PKG_VERSION") }), Kind::Button(match &st.update_ready {
+            Some(v) => ytune_core::i18n::trf("Instalar {}", &[v]),
+            None => tr("Verificar"),
+        }), true, st.settings.update_note.clone()),
         row(
             "account",
             "Conta",
@@ -206,6 +209,7 @@ impl State {
                 fx
             }
             Kind::Button(_) => match r.id {
+                "update" if self.update_ready.is_some() => self.run_command(Command::Update),
                 "update" => {
                     self.settings.update_note = tr("Verificando…");
                     vec![Effect::CheckUpdate]

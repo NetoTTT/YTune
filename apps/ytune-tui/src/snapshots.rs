@@ -2885,3 +2885,22 @@ fn scrobble_tracker_in_the_playing_state() {
     assert_eq!(c.scrobble.lb.as_deref(), Some("neto"));
     assert_eq!(c.scrobble.pending, 1);
 }
+
+#[test]
+fn update_ready_offers_install_in_footer_and_settings() {
+    let mut st = state();
+    st.update(Msg::Update(Ok(Some("9.9.9".into()))));
+    let home = render(&st, 100, 30);
+    let foot = home.lines().last().unwrap().to_string();
+    assert!(foot.contains("Instalar 9.9.9"), "{foot}");
+    // the footer button runs :update (the TUI closes, installs, reopens)
+    let hit = st.hits.borrow().buttons.iter().find(|(_, a)| *a == crate::input::keymap::Action::Command("update".into())).map(|(r, _)| *r);
+    assert!(hit.is_some_and(|r| r.y == 29));
+    st.screen = Screen::Settings;
+    let set = render(&st, 100, 30);
+    assert!(set.contains("Instalar 9.9.9"), "{set}");
+    if std::env::var("SHOW").is_ok() {
+        println!("{home}\n{set}");
+    }
+    assert!(!crate::self_update::requested());
+}

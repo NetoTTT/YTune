@@ -41,6 +41,8 @@ pub enum Command {
     Reload,
     /// ListenBrainz user token (Configurações > ListenBrainz)
     LbToken(String),
+    /// install the newer release, then start again
+    Update,
     Help,
     Quit,
 }
@@ -58,6 +60,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("next", "", "próxima música"),
     ("prev", "", "música anterior"),
     ("pause", "", "pausar"),
+    ("update", "", "instalar a versão nova e reabrir"),
     ("resume", "", "continuar"),
     ("shuffle", "", "aleatório liga/desliga"),
     ("repeat", "[off|all|one]", "modo de repetição"),
@@ -179,6 +182,7 @@ pub fn parse(line: &str) -> Result<Command, String> {
             need("token")?;
             Command::LbToken(arg.to_string())
         }
+        "update" => Command::Update,
         "help" => Command::Help,
         "quit" | "q" => Command::Quit,
         "" => return Err("empty command".into()),

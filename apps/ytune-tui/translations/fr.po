@@ -759,3 +759,9 @@ msgstr "Contrôles multimédia du système"
 
 msgid "teclas de mídia e o painel de mídia do sistema"
 msgstr "touches multimédia et le panneau multimédia du système"
+
+msgid "Instalar {}"
+msgstr "Installer {}"
+
+msgid "instalar a versão nova e reabrir"
+msgstr "installer la nouvelle version et rouvrir"

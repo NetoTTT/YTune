@@ -759,3 +759,9 @@ msgstr "System-Mediensteuerung"
 
 msgid "teclas de mídia e o painel de mídia do sistema"
 msgstr "Medientasten und das Medienfeld des Systems"
+
+msgid "Instalar {}"
+msgstr "{} installieren"
+
+msgid "instalar a versão nova e reabrir"
+msgstr "neue Version installieren und neu öffnen"

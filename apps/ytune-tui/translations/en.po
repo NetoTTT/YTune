@@ -759,3 +759,9 @@ msgstr "System media controls"
 
 msgid "teclas de mídia e o painel de mídia do sistema"
 msgstr "media keys and the system media panel"
+
+msgid "Instalar {}"
+msgstr "Install {}"
+
+msgid "instalar a versão nova e reabrir"
+msgstr "install the new version and reopen"

@@ -10,6 +10,7 @@ mod icons_install;
 mod input;
 mod model;
 mod player;
+mod self_update;
 mod service;
 mod ui;
 
@@ -39,6 +40,8 @@ fn init_i18n(lang: &str) {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // before anything can replace the file (an update from inside the TUI reopens this path)
+    let exe = std::env::current_exe().unwrap_or_default();
     if args.iter().any(|a| a == "--version" || a == "-V") {
         println!("ytune-tui {}", env!("CARGO_PKG_VERSION"));
         return;
@@ -52,6 +55,9 @@ fn main() {
     }
     let (cfg, cfg_err) = config::load();
     init_i18n(&cfg.language);
+    if args.iter().skip(1).find(|a| !a.starts_with("--")).is_some_and(|a| a == "update") {
+        std::process::exit(self_update::main(&args));
+    }
     if args.iter().any(|a| a == "--check-icons") {
         // the image query needs raw mode, like at startup
         use std::io::IsTerminal;
@@ -148,6 +154,9 @@ fn main() {
     if let Err(e) = run(cfg, cfg_err, unicode, standalone) {
         eprintln!("ytune-tui: {e}");
         std::process::exit(1);
+    }
+    if self_update::requested() {
+        std::process::exit(self_update::after_tui(&exe, &args));
     }
 }
 
@@ -566,7 +575,7 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
         std::thread::sleep(Duration::from_millis(200));
     }
     ytune_core::log::log("quit", json!({}));
-    if !standalone && result.is_ok() {
+    if !standalone && result.is_ok() && !self_update::requested() {
         // closing the UI leaves the service playing: say how to stop it
         let cmd = if cfg!(windows) && !cmd_install::installed() { "ytune-tui off" } else { "ytune off" };
         println!("{}", ytune_core::i18n::trf("A música continua em segundo plano. Para parar: {}", &[&cmd]));

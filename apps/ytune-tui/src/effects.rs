@@ -324,7 +324,7 @@ impl Runner {
 
 /// The newest published YTune TUI version: the highest `tui-v*` tag in the repo's releases feed
 /// (the Atom feed, not the REST API: that one allows 60 calls an hour per IP without a login).
-fn tui_latest(agent: &ureq::Agent) -> Result<Option<String>, String> {
+pub fn tui_latest(agent: &ureq::Agent) -> Result<Option<String>, String> {
     let url = "https://github.com/NetoTTT/YTune/releases.atom";
     let mut r = agent.get(url).call().map_err(|e| e.to_string())?;
     let feed = r.body_mut().read_to_string().map_err(|e| e.to_string())?;
