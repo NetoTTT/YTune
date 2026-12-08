@@ -175,3 +175,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" out/ytune-lite_${VERSION}_amd64.deb --clobber
+
+      - name: Tell the package channels (APT/pacman repo, Scoop bucket) to update now
+        if: env.DRY_RUN != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.CHANNELS_TOKEN }}
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "no CHANNELS_TOKEN: the channels update on their own schedule"; exit 0; }
+          gh api repos/NetoTTT/ytune-repo/dispatches -f event_type=release
+          gh api repos/NetoTTT/scoop-ytune/dispatches -f event_type=release

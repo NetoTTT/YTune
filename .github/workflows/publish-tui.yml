@@ -141,3 +141,13 @@ jobs:
           V="${GITHUB_REF_NAME#tui-v}"
           gh release create "$GITHUB_REF_NAME" out/* --latest=false --title "YTune TUI ${V}" \
             --notes "YTune TUI ${V}: Windows zip, Linux tar.gz and .deb (installs ytune-tui with ytune and yt aliases)."
+
+      - name: Tell the package channels (APT/pacman repo, Scoop bucket) to update now
+        if: env.DRY_RUN != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.CHANNELS_TOKEN }}
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "no CHANNELS_TOKEN: the channels update on their own schedule"; exit 0; }
+          gh api repos/NetoTTT/ytune-repo/dispatches -f event_type=release
+          gh api repos/NetoTTT/scoop-ytune/dispatches -f event_type=release
