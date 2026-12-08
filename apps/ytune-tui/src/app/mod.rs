@@ -156,7 +156,7 @@ pub enum Effect {
     Setup(setup::SetupOp),
     /// client mode: a command for the background service, `{cmd, args}`
     Remote(Value),
-    /// Last.fm / ListenBrainz worker (see app::scrobble)
+    /// ListenBrainz worker (see app::scrobble)
     Scrobble(scrobble::ScrobbleFx),
 }
 
@@ -443,7 +443,7 @@ pub struct State {
     pub remote: bool,
     /// listening time of the playing track (only where playback happens, with scrobbling on)
     pub tracker: ytune_core::scrobble::Tracker,
-    /// Last.fm / ListenBrainz logins and queue, for Configurações
+    /// ListenBrainz login and queue, for Configurações
     pub scrobble: scrobble::ScrobbleView,
     /// tests: the wall clock the tracker sees (None = Instant::now())
     pub scrobble_now: Option<Instant>,

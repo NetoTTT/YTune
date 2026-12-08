@@ -593,17 +593,11 @@ msgstr "Downloadseite öffnen"
 msgid "Não deu para abrir o navegador"
 msgstr "Der Browser konnte nicht geöffnet werden"
 
-msgid "Last.fm indisponível nesta versão"
-msgstr "Last.fm ist in dieser Version nicht verfügbar"
-
 msgid "Sem conexão com o serviço; tentaremos de novo"
 msgstr "Dienst nicht erreichbar; wir versuchen es erneut"
 
 msgid "Login recusado; conecte de novo"
 msgstr "Anmeldung abgelehnt; bitte neu verbinden"
-
-msgid "A autorização no Last.fm expirou"
-msgstr "Die Last.fm-Autorisierung ist abgelaufen"
 
 msgid "Algo deu errado no envio"
 msgstr "Beim Senden ist etwas schiefgelaufen"
@@ -611,29 +605,14 @@ msgstr "Beim Senden ist etwas schiefgelaufen"
 msgid "{} envios na fila"
 msgstr "{} Übermittlungen in der Warteschlange"
 
-msgid "Autorize o YTune no Last.fm e volte aqui"
-msgstr "Autorisiere YTune bei Last.fm und kehre hierher zurück"
-
-msgid "Last.fm conectado: {}"
-msgstr "Last.fm verbunden: {}"
-
 msgid "ListenBrainz conectado: {}"
 msgstr "ListenBrainz verbunden: {}"
 
 msgid "Registrar o que você ouve"
 msgstr "Gehörtes aufzeichnen (Scrobbling)"
 
-msgid "Envia suas músicas para o Last.fm e o ListenBrainz"
-msgstr "Sendet deine Songs an Last.fm und ListenBrainz"
-
-msgid "Indisponível nesta versão"
-msgstr "In dieser Version nicht verfügbar"
-
-msgid "Aguardando autorização no navegador…"
-msgstr "Warte auf Autorisierung im Browser…"
-
-msgid "Não conectado"
-msgstr "Nicht verbunden"
+msgid "Envia suas músicas para o ListenBrainz"
+msgstr "Sendet deine Songs an ListenBrainz"
 
 msgid "Desconectar"
 msgstr "Trennen"

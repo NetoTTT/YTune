@@ -322,13 +322,13 @@ mod tests {
         let mut st = service_state();
         let o = run(&mut st, "scrobble", json!({ "op": "lb_connect", "token": " tok " }));
         assert!(matches!(o.fx.as_slice(), [Effect::Scrobble(F::LbConnect(t))] if t == "tok"));
-        assert!(matches!(run(&mut st, "scrobble", json!({ "op": "lastfm_connect" })).fx.as_slice(), [Effect::Scrobble(F::LastfmConnect)]));
+        assert!(run(&mut st, "scrobble", json!({ "op": "lb_disconnect" })).result.is_ok());
         assert!(run(&mut st, "scrobble", json!({ "op": "lb_connect" })).result.is_err());
         assert!(run(&mut st, "scrobble", json!({ "op": "nope" })).result.is_err());
         // the status goes out with the session part
-        st.update(Msg::Player(json!({ "ev": "tui-scrobble", "p": { "k": "status", "lastfm": "neto", "lb": null, "auth": false, "pending": 2 } })));
+        st.update(Msg::Player(json!({ "ev": "tui-scrobble", "p": { "k": "status", "lb": "neto", "pending": 2 } })));
         let s = proto::session_part(&st);
-        assert_eq!(s["scrobble"]["lastfm"], "neto");
+        assert_eq!(s["scrobble"]["lb"], "neto");
         assert_eq!(s["scrobble"]["pending"], 2);
         // a client switched scrobbling on in tui.toml
         let c = crate::config::Config { scrobble: true, ..Default::default() };

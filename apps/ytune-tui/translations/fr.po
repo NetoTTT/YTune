@@ -709,29 +709,17 @@ msgstr "Version"
 msgid "Scrobbling"
 msgstr "Scrobbling"
 
-msgid "Last.fm"
-msgstr "Last.fm"
-
 msgid "ListenBrainz"
 msgstr "ListenBrainz"
 
-msgid "envia o que você ouve ao Last.fm e ao ListenBrainz"
-msgstr "envoie ce que vous écoutez à Last.fm et ListenBrainz"
+msgid "envia o que você ouve ao ListenBrainz"
+msgstr "envoie ce que vous écoutez à ListenBrainz"
 
 msgid "{} envios esperando para tentar de novo"
 msgstr "{} écoutes en attente d'un nouvel essai"
 
 msgid "conectado como {}"
 msgstr "connecté en tant que {}"
-
-msgid "esperando a autorização no navegador"
-msgstr "en attente de l'autorisation dans le navigateur"
-
-msgid "indisponível nesta versão"
-msgstr "indisponible dans cette version"
-
-msgid "Conectar"
-msgstr "Connecter"
 
 msgid "Desconectar"
 msgstr "Déconnecter"
@@ -742,35 +730,20 @@ msgstr "Coller le jeton"
 msgid "token em listenbrainz.org/settings"
 msgstr "jeton sur listenbrainz.org/settings"
 
-msgid "Last.fm indisponível nesta versão"
-msgstr "Last.fm est indisponible dans cette version"
-
 msgid "Sem conexão com o serviço; tentaremos de novo"
 msgstr "Service injoignable ; nous réessaierons"
 
 msgid "Login recusado; conecte de novo"
 msgstr "Connexion refusée ; reconnectez-vous"
 
-msgid "A autorização no Last.fm expirou"
-msgstr "L'autorisation Last.fm a expiré"
-
 msgid "Algo deu errado no envio"
 msgstr "Un problème est survenu lors de l'envoi"
-
-msgid "Abrindo o Last.fm no navegador…"
-msgstr "Ouverture de Last.fm dans le navigateur…"
 
 msgid "Cole o token do ListenBrainz (listenbrainz.org/settings) e tecle Enter"
 msgstr "Collez votre jeton ListenBrainz (listenbrainz.org/settings) et appuyez sur Entrée"
 
 msgid "Verificando o token do ListenBrainz…"
 msgstr "Vérification du jeton ListenBrainz…"
-
-msgid "Autorize o YTune no Last.fm (link copiado): {}"
-msgstr "Autorisez YTune sur Last.fm (lien copié) : {}"
-
-msgid "Last.fm conectado como {}"
-msgstr "Last.fm connecté en tant que {}"
 
 msgid "ListenBrainz conectado como {}"
 msgstr "ListenBrainz connecté en tant que {}"

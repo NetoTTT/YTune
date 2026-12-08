@@ -44,7 +44,7 @@ pub fn rows(st: &State) -> Vec<Row> {
         v.retain(|r| !r.id.starts_with("badge_") && r.id != "discord_bar");
     }
     if !st.cfg.scrobble {
-        v.retain(|r| r.id != "lastfm" && r.id != "listenbrainz");
+        v.retain(|r| r.id != "listenbrainz");
     }
     v
 }
@@ -72,7 +72,6 @@ fn all_rows(st: &State) -> Vec<Row> {
         row("badge_color", "Integrações", "Cor do curtido", Kind::Swatch(ytune_core::discord::BADGE_GRADIENTS.to_vec()), true, String::new()),
         row("media_controls", "Integrações", "Controles de mídia do sistema", Kind::Toggle(c.media_controls), true, tr("teclas de mídia e o painel de mídia do sistema")),
         row("scrobble", "Integrações", "Scrobbling", Kind::Toggle(c.scrobble), true, scrobble_note(st)),
-        row("lastfm", "Integrações", "Last.fm", Kind::Button(if st.scrobble.lastfm.is_some() { tr("Desconectar") } else { tr("Conectar") }), st.scrobble.lastfm.is_some() || ytune_core::scrobble::lastfm_available(), lastfm_note(st)),
         row(
             "listenbrainz",
             "Integrações",
@@ -100,20 +99,8 @@ fn all_rows(st: &State) -> Vec<Row> {
 
 fn scrobble_note(st: &State) -> String {
     match st.scrobble.pending {
-        0 => tr("envia o que você ouve ao Last.fm e ao ListenBrainz"),
+        0 => tr("envia o que você ouve ao ListenBrainz"),
         n => ytune_core::i18n::trf("{} envios esperando para tentar de novo", &[&n.to_string()]),
-    }
-}
-
-fn lastfm_note(st: &State) -> String {
-    if let Some(u) = &st.scrobble.lastfm {
-        ytune_core::i18n::trf("conectado como {}", &[u])
-    } else if st.scrobble.authorizing {
-        tr("esperando a autorização no navegador")
-    } else if !ytune_core::scrobble::lastfm_available() {
-        tr("indisponível nesta versão")
-    } else {
-        String::new()
     }
 }
 
@@ -226,7 +213,6 @@ impl State {
                     self.settings.update_note = tr("Verificando…");
                     vec![Effect::CheckUpdate]
                 }
-                "lastfm" => self.lastfm_button(),
                 "listenbrainz" => self.listenbrainz_button(),
                 "account" => self.run_command(if self.logged { Command::Logout } else { Command::Login }),
                 _ => vec![],

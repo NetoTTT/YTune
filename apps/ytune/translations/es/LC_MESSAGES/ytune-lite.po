@@ -593,17 +593,11 @@ msgstr "Abrir página de descarga"
 msgid "Não deu para abrir o navegador"
 msgstr "No se pudo abrir el navegador"
 
-msgid "Last.fm indisponível nesta versão"
-msgstr "Last.fm no disponible en esta versión"
-
 msgid "Sem conexão com o serviço; tentaremos de novo"
 msgstr "Sin conexión con el servicio; lo intentaremos de nuevo"
 
 msgid "Login recusado; conecte de novo"
 msgstr "Inicio de sesión rechazado; vuelve a conectar"
-
-msgid "A autorização no Last.fm expirou"
-msgstr "La autorización en Last.fm caducó"
 
 msgid "Algo deu errado no envio"
 msgstr "Algo salió mal en el envío"
@@ -611,29 +605,14 @@ msgstr "Algo salió mal en el envío"
 msgid "{} envios na fila"
 msgstr "{} envíos en cola"
 
-msgid "Autorize o YTune no Last.fm e volte aqui"
-msgstr "Autoriza YTune en Last.fm y vuelve aquí"
-
-msgid "Last.fm conectado: {}"
-msgstr "Last.fm conectado: {}"
-
 msgid "ListenBrainz conectado: {}"
 msgstr "ListenBrainz conectado: {}"
 
 msgid "Registrar o que você ouve"
 msgstr "Registrar lo que escuchas"
 
-msgid "Envia suas músicas para o Last.fm e o ListenBrainz"
-msgstr "Envía tus canciones a Last.fm y ListenBrainz"
-
-msgid "Indisponível nesta versão"
-msgstr "No disponible en esta versión"
-
-msgid "Aguardando autorização no navegador…"
-msgstr "Esperando la autorización en el navegador…"
-
-msgid "Não conectado"
-msgstr "No conectado"
+msgid "Envia suas músicas para o ListenBrainz"
+msgstr "Envía tus canciones a ListenBrainz"
 
 msgid "Desconectar"
 msgstr "Desconectar"

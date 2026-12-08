@@ -1,5 +1,6 @@
-// Persistent retry queue (data_dir()/scrobble-queue.json). Each entry remembers which services still
-// need it. Shared by both apps: writers take a short lock file and re-load before changing it.
+// Persistent retry queue (data_dir()/scrobble-queue.json). Each entry remembers whether ListenBrainz
+// still needs it (older builds also wrote a `lastfm` flag: ignored, such entries are dropped).
+// Shared by both apps: writers take a short lock file and re-load before changing it.
 use super::Listen;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -10,7 +11,7 @@ pub const CAP: usize = 1000;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Pending {
     pub listen: Listen,
-    pub lastfm: bool,
+    #[serde(default)]
     pub lb: bool,
 }
 
@@ -88,9 +89,9 @@ impl Queue {
         let over = self.items.len().saturating_sub(CAP);
         self.items.drain(..over);
     }
-    /// Removes entries no service needs any more, then writes the file (deleted when empty).
+    /// Removes entries ListenBrainz no longer needs, then writes the file (deleted when empty).
     pub fn save(&mut self) {
-        self.items.retain(|p| p.lastfm || p.lb);
+        self.items.retain(|p| p.lb);
         if self.items.is_empty() {
             let _ = std::fs::remove_file(&self.path);
         } else if let Ok(s) = serde_json::to_vec(&self.items) {
@@ -115,7 +116,7 @@ mod tests {
 
     fn p(i: i64) -> Pending {
         let track = Track { video_id: "v".into(), title: "T".into(), artist: "A".into(), album: String::new(), duration: 100.0 };
-        Pending { listen: Listen { track, started_at: i }, lastfm: true, lb: false }
+        Pending { listen: Listen { track, started_at: i }, lb: true }
     }
 
     #[test]
@@ -137,10 +138,27 @@ mod tests {
         }
         assert!(q2.lock().is_some());
         for it in &mut q2.items {
-            it.lastfm = false;
+            it.lb = false;
         }
         q2.save();
         assert!(!f.exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn reads_files_from_older_builds() {
+        let d = tests_dir("old");
+        let f = d.join("q.json");
+        let l = r#"{"track":{"video_id":"v","title":"T","artist":"A","album":"","duration":100.0},"started_at":1}"#;
+        std::fs::write(&f, format!(r#"[{{"listen":{l},"lastfm":true,"lb":true}},{{"listen":{l},"lastfm":true,"lb":false}}]"#)).unwrap();
+        let mut q = Queue::load(f.clone());
+        assert_eq!(q.items.len(), 2);
+        q.save();
+        assert_eq!(Queue::load(f.clone()).items.len(), 1);
+        let c = d.join("c.json");
+        std::fs::write(&c, r#"{"lastfm":{"sk":"SK","name":"bob"},"listenbrainz":{"token":"t","user":"ann"}}"#).unwrap();
+        let cr = super::super::creds::Creds::load(&c);
+        assert_eq!(cr.listenbrainz.unwrap().user, "ann");
         let _ = std::fs::remove_dir_all(&d);
     }
 }

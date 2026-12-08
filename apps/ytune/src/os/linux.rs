@@ -229,9 +229,3 @@ pub fn check_update(agent: &ureq::Agent, url: &str) -> Result<Option<crate::upda
     let notes = j["notes"].as_str().unwrap_or("").to_string();
     Ok(Some(Update { version, notes, url: DOWNLOAD_PAGE.to_string(), signature: String::new() }))
 }
-
-/// Opens a web page in the default browser.
-pub fn open_url(url: &str) -> bool {
-    std::process::Command::new("xdg-open").arg(url).stdin(std::process::Stdio::null()).spawn()
-        .map(|mut c| { std::thread::spawn(move || c.wait()); }).is_ok()
-}

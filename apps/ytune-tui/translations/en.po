@@ -709,29 +709,17 @@ msgstr "Version"
 msgid "Scrobbling"
 msgstr "Scrobbling"
 
-msgid "Last.fm"
-msgstr "Last.fm"
-
 msgid "ListenBrainz"
 msgstr "ListenBrainz"
 
-msgid "envia o que você ouve ao Last.fm e ao ListenBrainz"
-msgstr "sends what you listen to Last.fm and ListenBrainz"
+msgid "envia o que você ouve ao ListenBrainz"
+msgstr "sends what you listen to ListenBrainz"
 
 msgid "{} envios esperando para tentar de novo"
 msgstr "{} listens waiting to be retried"
 
 msgid "conectado como {}"
 msgstr "connected as {}"
-
-msgid "esperando a autorização no navegador"
-msgstr "waiting for authorization in the browser"
-
-msgid "indisponível nesta versão"
-msgstr "unavailable in this version"
-
-msgid "Conectar"
-msgstr "Connect"
 
 msgid "Desconectar"
 msgstr "Disconnect"
@@ -742,35 +730,20 @@ msgstr "Paste token"
 msgid "token em listenbrainz.org/settings"
 msgstr "token at listenbrainz.org/settings"
 
-msgid "Last.fm indisponível nesta versão"
-msgstr "Last.fm is unavailable in this version"
-
 msgid "Sem conexão com o serviço; tentaremos de novo"
 msgstr "Can't reach the service; we'll try again"
 
 msgid "Login recusado; conecte de novo"
 msgstr "Login rejected; connect again"
 
-msgid "A autorização no Last.fm expirou"
-msgstr "The Last.fm authorization expired"
-
 msgid "Algo deu errado no envio"
 msgstr "Something went wrong while sending"
-
-msgid "Abrindo o Last.fm no navegador…"
-msgstr "Opening Last.fm in the browser…"
 
 msgid "Cole o token do ListenBrainz (listenbrainz.org/settings) e tecle Enter"
 msgstr "Paste your ListenBrainz token (listenbrainz.org/settings) and press Enter"
 
 msgid "Verificando o token do ListenBrainz…"
 msgstr "Checking the ListenBrainz token…"
-
-msgid "Autorize o YTune no Last.fm (link copiado): {}"
-msgstr "Authorize YTune on Last.fm (link copied): {}"
-
-msgid "Last.fm conectado como {}"
-msgstr "Last.fm connected as {}"
 
 msgid "ListenBrainz conectado como {}"
 msgstr "ListenBrainz connected as {}"

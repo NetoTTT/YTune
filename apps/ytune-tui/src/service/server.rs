@@ -21,7 +21,7 @@ pub struct Opts {
     /// volume / shuffle / repeat written to tui.toml
     pub persist: bool,
     pub discord: bool,
-    /// the Last.fm / ListenBrainz worker (off in tests: no network, no shared data folder)
+    /// the ListenBrainz worker (off in tests: no network, no shared data folder)
     pub scrobble: bool,
     /// system media controls (SMTC / MPRIS); off in tests so they never touch the real OS
     pub media: bool,

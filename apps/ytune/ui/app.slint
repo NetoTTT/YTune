@@ -92,9 +92,6 @@ export component AppWindow inherits Window {
     in property <image> account-img;
     in property <bool> discord-on: true;
     in property <bool> scrobble-on;
-    in property <bool> lastfm-available;
-    in property <string> lastfm-user;
-    in property <bool> lastfm-busy;
     in property <string> lb-user;
     in property <bool> lb-busy;
     in-out property <string> lb-token;
@@ -190,8 +187,6 @@ export component AppWindow inherits Window {
     callback set-discord(bool);
     callback set-discord-bar(int);
     callback set-scrobble(bool);
-    callback lastfm-connect();
-    callback lastfm-disconnect();
     callback lb-connect(string);
     callback lb-disconnect();
     callback set-autostart(bool);
@@ -534,16 +529,8 @@ export component AppWindow inherits Window {
                                         }
                                     }
                                     SettingRow { label: @tr("Registrar o que você ouve"); soon: false;
-                                        hint: root.scrobble-info != "" ? root.scrobble-info : @tr("Envia suas músicas para o Last.fm e o ListenBrainz");
+                                        hint: root.scrobble-info != "" ? root.scrobble-info : @tr("Envia suas músicas para o ListenBrainz");
                                         Toggle { on: root.scrobble-on; toggled(v) => { root.set-scrobble(v); } }
-                                    }
-                                    if root.scrobble-on: SettingRow { label: "Last.fm"; soon: !root.lastfm-available;
-                                        hint: !root.lastfm-available ? @tr("Indisponível nesta versão")
-                                            : root.lastfm-user != "" ? root.lastfm-user
-                                            : root.lastfm-busy ? @tr("Aguardando autorização no navegador…") : @tr("Não conectado");
-                                        if root.lastfm-available && root.lastfm-user != "": VerticalLayout { alignment: center; Btn { label: @tr("Desconectar"); clicked => { root.lastfm-disconnect(); } } }
-                                        if root.lastfm-available && root.lastfm-user == "" && root.lastfm-busy: VerticalLayout { alignment: center; Btn { label: @tr("Cancelar"); clicked => { root.lastfm-disconnect(); } } }
-                                        if root.lastfm-available && root.lastfm-user == "" && !root.lastfm-busy: VerticalLayout { alignment: center; Btn { label: @tr("Conectar"); primary: true; clicked => { root.lastfm-connect(); } } }
                                     }
                                     if root.scrobble-on: SettingRow { label: "ListenBrainz"; soon: false;
                                         hint: root.lb-user != "" ? root.lb-user : @tr("Cole seu token de listenbrainz.org/settings");

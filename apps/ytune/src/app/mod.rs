@@ -704,8 +704,6 @@ pub fn run() {
     cb!(on_set_discord, |a, v: bool| a.set_discord(v));
     cb!(on_set_discord_bar, |a, i: i32| a.set_discord_bar(i));
     cb!(on_set_scrobble, |a, v: bool| a.set_scrobble(v));
-    cb!(on_lastfm_connect, |a| a.lastfm_connect());
-    cb!(on_lastfm_disconnect, |a| a.lastfm_disconnect());
     cb!(on_lb_connect, |a, t: SharedString| a.lb_connect(t.to_string()));
     cb!(on_lb_disconnect, |a| a.lb_disconnect());
     cb!(on_set_autostart, |a, v: bool| a.set_autostart(v));

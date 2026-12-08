@@ -5,7 +5,6 @@ use std::time::Duration;
 pub type Resp = Result<(u16, String), String>;
 
 pub trait Http {
-    fn post_form(&self, url: &str, form: &[(String, String)]) -> Resp;
     fn get(&self, url: &str, headers: &[(&str, String)]) -> Resp;
     fn post_json(&self, url: &str, headers: &[(&str, String)], body: &serde_json::Value) -> Resp;
 }
@@ -27,9 +26,6 @@ fn read(r: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Resp {
 }
 
 impl Http for ureq::Agent {
-    fn post_form(&self, url: &str, form: &[(String, String)]) -> Resp {
-        read(self.post(url).send_form(form.iter().map(|(k, v)| (k.as_str(), v.as_str()))))
-    }
     fn get(&self, url: &str, headers: &[(&str, String)]) -> Resp {
         let mut r = self.get(url);
         for (k, v) in headers {

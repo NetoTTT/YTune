@@ -34,7 +34,7 @@ pub struct Config {
     /// Discord liked badge, as the desktop app: [style (0 heart, 1 star), colour (0 = follow the
     /// music, n = discord::BADGE_GRADIENTS[n - 1])].
     pub discord_badge: [usize; 2],
-    /// Scrobbling to Last.fm / ListenBrainz (the logins live in the shared data folder, not here).
+    /// Scrobbling to ListenBrainz (the login lives in the shared data folder, not here).
     pub scrobble: bool,
     /// 0..100
     pub volume: u8,
@@ -101,7 +101,7 @@ discord_bar = "full"     # full | elapsed | none
 prefer_video = false     # play the music video instead of the song when both exist
 ad_notice = false        # show the ad chip instead of skipping (auto_skip_ads and ad_notice exclude each other)
 discord_badge = [0, 0]   # Discord liked badge: [0 heart | 1 star, 0 = colour of the music | 1..75 a gradient]
-scrobble = false         # send what you listen to Last.fm / ListenBrainz (connect them in Settings)
+scrobble = false         # send what you listen to ListenBrainz (connect it in Settings)
 volume = 80
 shuffle = false
 repeat = 0               # 0 off, 1 all, 2 one

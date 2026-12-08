@@ -21,7 +21,7 @@ pub struct Runner {
     pub journal: Option<crate::player::fake::Journal>,
     /// client mode: commands go to the service through this link
     pub remote: Option<crate::service::client::Link>,
-    /// Last.fm / ListenBrainz worker: only where playback happens (service, or --standalone)
+    /// ListenBrainz worker: only where playback happens (service, or --standalone)
     pub scrobbler: Option<ytune_core::scrobble::Scrobbler>,
     /// this process owns the system media controls (the service, or --standalone; never the client)
     pub media_owner: bool,
@@ -42,19 +42,6 @@ impl Runner {
         });
         let _ = self.tx.send(Msg::Player(json!({ "ev": "tui-scrobble", "p": crate::app::scrobble::status_json(&s.status()) })));
         self.scrobbler = Some(s);
-    }
-}
-
-/// Opens a link in the default browser (the Last.fm authorisation page).
-pub fn open_url(url: &str) {
-    #[cfg(windows)]
-    let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
-    #[cfg(target_os = "macos")]
-    let r = std::process::Command::new("open").arg(url).spawn();
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let r = std::process::Command::new("xdg-open").arg(url).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
-    if let Err(e) = r {
-        ytune_core::log::log("error", json!({ "where": "open-url", "e": e.to_string() }));
     }
 }
 
@@ -322,22 +309,15 @@ impl Runner {
         if self.remote.is_some() {
             return;
         }
-        if let F::OpenUrl(u) = &op {
-            open_url(u);
-            return;
-        }
         let Some(s) = self.scrobbler.as_mut() else { return };
         match op {
             F::Ev(ev) => s.send(ev),
             F::Enable(on) => s.set_enabled(on),
-            F::LastfmConnect => s.lastfm_connect(),
-            F::LastfmDisconnect => s.lastfm_disconnect(),
             F::LbConnect(t) => s.lb_connect(t),
             F::LbDisconnect => s.lb_disconnect(),
             F::Refresh => {
                 let _ = self.tx.send(Msg::Player(json!({ "ev": "tui-scrobble", "p": status_json(&s.status()) })));
             }
-            F::OpenUrl(_) => {}
         }
     }
 }
