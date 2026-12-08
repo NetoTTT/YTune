@@ -151,7 +151,7 @@ fn fetch_binary(v: &str) -> Result<PathBuf, String> {
 
 fn update_binary(v: &str, exe: &Path) -> Result<(), String> {
     let new = fetch_binary(v)?;
-    let mut done = vec![];
+    let mut done: Vec<PathBuf> = vec![];
     #[cfg(windows)]
     if crate::cmd_install::installed() {
         let d = crate::cmd_install::dir();
