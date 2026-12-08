@@ -257,3 +257,23 @@ pub fn wt_started_before_install() -> Option<bool> {
     let started = std::time::UNIX_EPOCH + std::time::Duration::from_nanos(earliest?.checked_sub(116_444_736_000_000_000)? * 100);
     Some(started < installed)
 }
+
+/// `--check-icons` details: where the font file is and whether the system sees it.
+pub fn check_lines() -> Vec<(String, bool)> {
+    let mut v = vec![];
+    #[cfg(not(windows))]
+    {
+        let f = font_path();
+        v.push((format!("font file {}", f.display()), f.is_file()));
+        let fc = std::process::Command::new("fc-list").output().map(|o| String::from_utf8_lossy(&o.stdout).contains("YTune TUI Icons"));
+        match fc {
+            Ok(seen) => v.push(("fontconfig sees \"YTune TUI Icons\" (fc-list)".into(), seen)),
+            Err(_) => v.push(("fc-list not found: cannot ask fontconfig".into(), false)),
+        }
+    }
+    #[cfg(windows)]
+    {
+        v.push((format!("font registered for this user ({REG_NAME})"), installed()));
+    }
+    v
+}

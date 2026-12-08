@@ -750,3 +750,36 @@ mod tests {
         assert_eq!(osc52("ytune-tui --install-icons"), "\x1b]52;c;eXR1bmUtdHVpIC0taW5zdGFsbC1pY29ucw==\x07");
     }
 }
+
+/// `--check-icons`: a plain-text report of the icon font setup (and a sample line to look at).
+pub fn check_report(images: Option<&str>) -> (String, bool) {
+    let p = probe();
+    let state = decide(&p);
+    let mut out = String::new();
+    let mark = |ok: bool| if ok { "[ok]  " } else { "[!!]  " };
+    let mut good = true;
+    out += &format!("terminal: {:?}\n", p.term.unwrap_or(Term::Other));
+    out += &format!("{}terminal can draw the icon font\n", mark(p.capable));
+    for (line, ok) in crate::icons_install::check_lines() {
+        out += &format!("{}{line}\n", mark(ok));
+        good &= ok;
+    }
+    if let Some(f) = p.wt_face.as_deref().or(p.vscode_face.as_deref()) {
+        out += &format!("{}profile font: {f}\n", mark(face_has_font(f)));
+    }
+    if let Some(img) = images {
+        out += &format!("album art: {img}\n");
+    }
+    out += &format!("result: {:?} ({})\n", state, reason(&p));
+    let sample: String = (0xe400u32..0xe408).filter_map(char::from_u32).flat_map(|c| [c, ' ']).collect();
+    out += &format!("\nThese should be icons, not boxes or question marks:  {sample}\n");
+    let ok = good && state == FontState::Active;
+    out += match state {
+        FontState::Active => "If they show as boxes, close the terminal (all its windows) and open it again.\n",
+        FontState::Basic => "This terminal cannot draw the icon font: the app uses plain Unicode icons here.\n",
+        FontState::NotInstalled => "Fix: run  ytune-tui --install-icons  then reopen the terminal.\n",
+        FontState::NotInProfile => "Fix: start ytune-tui and accept the font setup, or run  ytune-tui --install-icons --wt-all-profiles\n",
+        FontState::Unsure => "Cannot tell from settings: look at the line above.\n",
+    };
+    (out, ok)
+}

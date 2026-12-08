@@ -17,7 +17,7 @@ M = {
  0xE8E1:"thumb_like",0xE8E0:"thumb_dislike",0xE735:"star*",0xE711:"dismiss",0xE923:"square_multiple",
  0xE922:"maximize",0xE921:"subtract",0xE8F1:"library",0xE8EE:"arrow_repeat_all",0xE8ED:"arrow_repeat_1",
  0xE8D6:"music_note_2",0xE8BB:"dismiss",0xE8B1:"arrow_shuffle",0xE8A7:"open",0xE80F:"home",0xE77B:"person",
- 0xE751:"arrow_enter_left",0xE73E:"checkmark",0xE72B:"arrow_left",0xE713:"settings",
+ 0xE718:"pin",0xE840:"pin*",0xE751:"arrow_enter_left",0xE73E:"checkmark",0xE72B:"arrow_left",0xE713:"settings",
 }
 src = {k:(TTFont(k+'.ttf'), json.load(open(k+'.json'))) for k in ('reg','fill')}
 upm = src['reg'][0]['head'].unitsPerEm

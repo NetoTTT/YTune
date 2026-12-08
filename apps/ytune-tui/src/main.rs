@@ -25,6 +25,7 @@ const USAGE: &str = "ytune-tui [--log=path] [--smoke] [--play-test VIDEO_ID [sec
   --install-icons    install the icon font (and a Windows Terminal \"YTune\" shortcut profile)
     --wt-all-profiles  also add the font to every Windows Terminal profile (backup kept)
   --uninstall-icons  remove them
+  --check-icons      check that the icon font is installed and used, and whether album art can show
   --install          Windows: add the ytune / yt commands (copies them to a per-user folder on the user PATH)
   --uninstall        remove them
   --unicode          plain Unicode icons for this run
@@ -51,6 +52,22 @@ fn main() {
     }
     let (cfg, cfg_err) = config::load();
     init_i18n(&cfg.language);
+    if args.iter().any(|a| a == "--check-icons") {
+        // the image query needs raw mode, like at startup
+        use std::io::IsTerminal;
+        let tty = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+        let images = tty.then(ratatui::crossterm::terminal::enable_raw_mode).and_then(Result::ok).map(|_| {
+            let g = ui::gfx::Gfx::detect();
+            let _ = ratatui::crossterm::terminal::disable_raw_mode();
+            match g {
+                Some(g) => format!("sharp images ({})", g.name()),
+                None => "block characters (this terminal does not support images)".to_string(),
+            }
+        });
+        let (report, ok) = fontsetup::check_report(images.as_deref());
+        print!("{report}");
+        std::process::exit(if ok { 0 } else { 1 });
+    }
     for (flag, f) in [("--install-icons", icons_install::install as fn() -> Result<String, String>), ("--uninstall-icons", icons_install::uninstall), ("--install", cmd_install::install), ("--uninstall", cmd_install::uninstall)] {
         if args.iter().any(|a| a == flag) {
             match f() {

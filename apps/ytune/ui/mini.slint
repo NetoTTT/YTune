@@ -26,6 +26,7 @@ export component MiniPlayer inherits Window {
     in property <string> thumb;
     in property <bool> can-skip;  // YouTube offers "skip ad" right now
     in property <float> volume: 1.0;
+    in property <bool> pinned;    // stays open when another window takes the focus
     callback set-volume(float);
     callback seek(float);        // 0..1 of the track
     property <bool> vol-open;     // compact volume: an icon that opens a slider over the title
@@ -72,7 +73,7 @@ export component MiniPlayer inherits Window {
     }
     // title + artist (also a drag handle)
     Rectangle {
-        x: root.tx; y: root.ty; width: root.tw; height: mode == 2 ? 50px : 38px;
+        x: root.tx; y: root.ty; width: root.tw - (mode == 2 ? 0 : 22px); height: mode == 2 ? 50px : 38px;
         TouchArea { pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.drag(); } if (e.kind == PointerEventKind.up) { root.resize(-1); } }
             moved => { if (self.pressed) { root.resize(0); } } }
         VerticalLayout {
@@ -138,6 +139,13 @@ export component MiniPlayer inherits Window {
             Text { text: @tr("Pular anúncio"); color: ska.has-hover ? Theme.onacc : Theme.ink; font-size: 13px; font-weight: 800; vertical-alignment: center; }
             Icon { text: "\u{E893}"; color: ska.has-hover ? Theme.onacc : Theme.ink; font-size: 12px; }
         }
+    }
+    // pin: keeps the player open when clicking elsewhere
+    Rectangle {
+        x: root.width - 30px; y: 8px; width: 22px; height: 22px; border-radius: 11px;
+        background: root.pinned ? Theme.a1 : (pna.has-hover ? Theme.paper2 : transparent);
+        pna := TouchArea { mouse-cursor: pointer; clicked => { root.act("pin"); } }
+        Icon { text: root.pinned ? "\u{E840}" : "\u{E718}"; color: root.pinned ? Theme.onacc : Theme.inkmute; font-size: 11px; }
     }
     // resize grips on every edge and corner
     property <length> g: 6px;

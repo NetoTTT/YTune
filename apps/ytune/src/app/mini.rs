@@ -25,6 +25,7 @@ impl App {
         };
         match Mini::open(&data_dir(), anchor, on_lost) {
             Ok(m) => {
+                m.win.set_pinned(self.mini_pinned.get());
                 let w = Rc::downgrade(self);
                 m.win.on_act(move |op| {
                     if let Some(a) = w.upgrade() {
@@ -125,6 +126,14 @@ impl App {
             }
             "close" => self.close_mini("esc"),
             "skip" => self.skip_ad(),
+            "pin" => {
+                let on = !self.mini_pinned.get();
+                self.mini_pinned.set(on);
+                let _ = std::fs::write(data_dir().join("mini_pin"), if on { "1" } else { "0" });
+                if let Some(m) = self.mini.borrow().as_ref() {
+                    m.win.set_pinned(on);
+                }
+            }
             _ => {}
         }
     }

@@ -19,3 +19,4 @@ pub enum MediaCmd {
     Raise,
     Quit,
 }
+

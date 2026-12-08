@@ -589,7 +589,7 @@ pub fn run() {
         ad_cd: Cell::new((-1, -1)),
         auto_skip: Cell::new((0, None)),
         mini_closed_at: Cell::new(None),
-        mini_pinned: Cell::new(false),
+        mini_pinned: Cell::new(std::fs::read_to_string(data_dir().join("mini_pin")).is_ok_and(|v| v.trim() == "1")),
     });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
     app.ui.set_home_shelves(ModelRc::from(app.home.model.clone()));

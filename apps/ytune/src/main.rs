@@ -7,6 +7,8 @@ mod i18n;
 mod mini;
 mod os;
 mod player;
+#[cfg(debug_assertions)]
+mod preview;
 mod theme;
 mod updater;
 
@@ -18,6 +20,10 @@ pub use ytune_platform::{chrome, fx, hotkeys, tray};
 fn main() {
     i18n::init();
     log::init(&log::arg("log", ""));
+    #[cfg(debug_assertions)]
+    if let Some(dir) = std::env::args().find_map(|a| a.strip_prefix("--preview-icons=").map(std::path::PathBuf::from)) {
+        return preview::run(dir);
+    }
     player::select_backend();
     log::log("start", serde_json::json!({ "pid": std::process::id(), "args": std::env::args().collect::<Vec<_>>() }));
     app::run();
