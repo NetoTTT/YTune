@@ -56,8 +56,8 @@ pub enum Command {
     Update,
     /// listen together: panel, create, join, leave
     Together(TogetherArg),
-    /// a guest suggests the selected song (or this id) to the host
-    Suggest(Option<String>),
+    /// sends the selected song (or this id) to the listen-together room
+    Send(Option<String>),
     Help,
     Quit,
 }
@@ -89,7 +89,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("covers", "auto|halfblocks|off", "capas"),
     ("reload", "", "recarregar o player"),
     ("together", "[create|join CÓDIGO|leave]", "ouvir junto: criar sala, entrar com código ou sair"),
-    ("suggest", "[id]", "sugerir a música selecionada ao anfitrião"),
+    ("send", "[id]", "enviar a música selecionada para a sala de ouvir junto"),
     ("listenbrainz", "<token>", "conectar ao ListenBrainz com o seu token"),
     ("help", "", "ajuda das teclas"),
     ("quit", "", "sair"),
@@ -211,10 +211,11 @@ pub fn parse(line: &str) -> Result<Command, String> {
                 o => return Err(format!("together: unknown '{o}' (create|join CODE|leave)")),
             })
         }
-        "suggest" | "sugerir" => Command::Suggest(if arg.is_empty() {
+        // "suggest" is the v1 name
+        "send" | "enviar" | "suggest" | "sugerir" => Command::Send(if arg.is_empty() {
             None
         } else {
-            Some(video_id(arg).ok_or(format!("suggest: bad id '{arg}'"))?)
+            Some(video_id(arg).ok_or(format!("send: bad id '{arg}'"))?)
         }),
         "help" => Command::Help,
         "quit" | "q" => Command::Quit,
@@ -291,8 +292,8 @@ mod tests {
         assert_eq!(parse("together join ab23xy").unwrap(), Command::Together(TogetherArg::Join("ab23xy".into())));
         assert_eq!(parse("together leave").unwrap(), Command::Together(TogetherArg::Leave));
         assert!(parse("together join").is_err() && parse("together dance").is_err());
-        assert_eq!(parse("suggest").unwrap(), Command::Suggest(None));
-        assert_eq!(parse("suggest https://youtu.be/dQw4w9WgXcQ").unwrap(), Command::Suggest(Some("dQw4w9WgXcQ".into())));
+        assert_eq!(parse("send").unwrap(), Command::Send(None));
+        assert_eq!(parse("suggest https://youtu.be/dQw4w9WgXcQ").unwrap(), Command::Send(Some("dQw4w9WgXcQ".into())));
         assert!(parse("suggest nope").is_err());
         assert!(parse("vol").is_err());
         assert!(parse("fly").is_err());

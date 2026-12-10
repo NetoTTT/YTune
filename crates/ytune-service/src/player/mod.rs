@@ -41,8 +41,9 @@ pub const LOGIN_URL: &str = "https://accounts.google.com/ServiceLogin?continue=h
 #[cfg(windows)]
 pub fn browser_args(gpu_off: bool) -> String {
     let mut a = String::from(
-        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,SpareRendererForSitePerProcess \
-         --autoplay-policy=no-user-gesture-required --disable-accelerated-video-decode",
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,SpareRendererForSitePerProcess,CalculateNativeWinOcclusion \
+         --autoplay-policy=no-user-gesture-required --disable-accelerated-video-decode \
+         --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows",
     );
     if gpu_off {
         a.push_str(" --disable-gpu --disable-gpu-compositing");

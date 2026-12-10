@@ -38,6 +38,8 @@ pub fn serve_as(ep: String, version: &'static str, fake: bool) -> Result<(), Sta
     let handover = Some(ytune_core::paths::data_dir().join(handover_name(&ep, fake)));
     // a fake-player (test) service never touches the real sign-in memory
     let account_file = (!fake).then(|| ytune_core::paths::data_dir().join(queue_session::ACCOUNT_FILE));
+    #[cfg(windows)]
+    no_power_throttling();
     run(ServeOpts::local(ep), version, move |tx| {
         let mut s = QueueSession::new(tx, QueueOpts { fake, bare: fake, offline: fake, handover, account_file });
         // a service stopped for an update / restart left its playback state: go on from there
@@ -67,5 +69,20 @@ pub fn exe_replaced() -> bool {
     #[cfg(not(target_os = "linux"))]
     {
         false
+    }
+}
+
+/// The service has no foreground window, so Windows may put it (and the player's web processes it
+/// starts) in efficiency mode (EcoQoS), which slows the page down. Opt out for this process.
+#[cfg(windows)]
+fn no_power_throttling() {
+    use windows::Win32::System::Threading::{GetCurrentProcess, ProcessPowerThrottling, SetProcessInformation, PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION, PROCESS_POWER_THROTTLING_STATE};
+    let st = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+        StateMask: 0,
+    };
+    unsafe {
+        let _ = SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &st as *const _ as *const _, std::mem::size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32);
     }
 }

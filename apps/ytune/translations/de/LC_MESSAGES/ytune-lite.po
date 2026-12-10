@@ -758,3 +758,120 @@ msgstr "Raum verlassen"
 
 msgid "Entrar na sala"
 msgstr "Beitreten"
+
+msgid "A fila da sala está vazia"
+msgstr "Die Warteschlange des Raums ist leer"
+
+msgid "Só o anfitrião muda as regras da sala"
+msgstr "Nur der Gastgeber ändert die Raumregeln"
+
+msgid "Só o anfitrião mexe na fila da sala"
+msgstr "Nur der Gastgeber bearbeitet die Warteschlange des Raums"
+
+msgid "A sala não está aceitando músicas"
+msgstr "Der Raum nimmt keine Songs an"
+
+msgid "A fila da sala está cheia"
+msgstr "Die Warteschlange des Raums ist voll"
+
+msgid "A lista de sugestões está cheia"
+msgstr "Die Vorschlagsliste ist voll"
+
+msgid "Você já tem muitas músicas esperando na sala"
+msgstr "Du hast schon zu viele Songs im Raum in der Warteschlange"
+
+msgid "A sala recusou a música: {}"
+msgstr "Der Raum hat den Song abgelehnt: {}"
+
+msgid "{} adicionou: {}"
+msgstr "{} hat hinzugefügt: {}"
+
+msgid "Entre numa sala de ouvir junto para enviar músicas"
+msgstr "Tritt einem Gemeinsam-hören-Raum bei, um Songs zu senden"
+
+msgid "Música enviada para a fila da sala"
+msgstr "Song an die Warteschlange des Raums gesendet"
+
+msgid "Música enviada ao anfitrião"
+msgstr "Song an den Gastgeber gesendet"
+
+msgid "Enviar para a sala"
+msgstr "An den Raum senden"
+
+msgid "Ouça com amigos: cada um toca no próprio player, em sincronia com o anfitrião."
+msgstr "Mit Freunden hören: Jeder spielt im eigenen Player ab, synchron mit dem Gastgeber."
+
+msgid "Você é o anfitrião"
+msgstr "Du bist der Gastgeber"
+
+msgid "Você é convidado"
+msgstr "Du bist Gast"
+
+msgid "Membros"
+msgstr "Mitglieder"
+
+msgid "Regras da sala"
+msgstr "Raumregeln"
+
+msgid "Modo"
+msgstr "Modus"
+
+msgid "Playlist do anfitrião"
+msgstr "Playlist des Gastgebers"
+
+msgid "Só músicas enviadas"
+msgstr "Nur gesendete Songs"
+
+msgid "A sala toca só as músicas enviadas, na ordem em que chegaram."
+msgstr "Der Raum spielt nur die gesendeten Songs, in der Reihenfolge ihres Eingangs."
+
+msgid "O anfitrião toca a própria fila; os outros sugerem músicas."
+msgstr "Der Gastgeber spielt seine eigene Warteschlange; die anderen schlagen Songs vor."
+
+msgid "Aceitar envios"
+msgstr "Einsendungen annehmen"
+
+msgid "Tocar sugestões automaticamente"
+msgstr "Vorschläge automatisch abspielen"
+
+msgid "Só o anfitrião muda as regras da sala."
+msgstr "Nur der Gastgeber ändert die Raumregeln."
+
+msgid "Fila da sala"
+msgstr "Raum-Warteschlange"
+
+msgid "Use o botão de enviar nas músicas para colocar na fila."
+msgstr "Nutze die Senden-Taste bei den Songs, um sie einzureihen."
+
+msgid "A sala não está aceitando envios agora."
+msgstr "Der Raum nimmt gerade keine Einsendungen an."
+
+msgid "Limpar fila"
+msgstr "Warteschlange leeren"
+
+msgid "Nenhuma música na fila da sala"
+msgstr "Keine Songs in der Raum-Warteschlange"
+
+msgid "As sugestões entram direto na sua fila."
+msgstr "Vorschläge landen direkt in deiner Warteschlange."
+
+msgid "Aceite para tocar a seguir, ou descarte."
+msgstr "Annehmen, um als Nächstes abzuspielen, oder verwerfen."
+
+msgid "Use o botão de enviar nas músicas para sugerir ao anfitrião."
+msgstr "Nutze die Senden-Taste bei den Songs, um sie dem Gastgeber vorzuschlagen."
+
+msgid "Você"
+msgstr "Du"
+
+msgid "Na sala: tocam as músicas enviadas, na ordem"
+msgstr "Im Raum: Die gesendeten Songs laufen der Reihe nach"
+
+msgid "Enviada para a sala"
+msgstr "An den Raum gesendet"
+
+msgid "\"{}\" enviada para a sala"
+msgstr "\"{}\" an den Raum gesendet"
+
+msgid "Música adicionada à sua fila"
+msgstr "Song zu deiner Warteschlange hinzugefügt"

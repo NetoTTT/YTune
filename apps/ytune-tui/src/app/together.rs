@@ -1,53 +1,39 @@
-// "Ouvir junto" in the TUI: mirrors the service's `session.together` part and turns the
-// `:together` / `:suggest` commands and the overlay keys into `together_*` service commands
-// (PROTOCOL.md "Listen together"). The room itself lives in the service; nothing here talks to the relay.
+// "Ouvir junto" in the TUI: mirrors the service's `session.together` part (parsed by
+// `ytune_core::together::RoomView`) into the "Ouvir junto" screen, and turns the `:together` /
+// `:send` commands, the screen's keys and the "send to the room" key in track lists into
+// `together_*` service commands (PROTOCOL.md "Listen together"). The room itself lives in the
+// service; nothing here talks to the relay.
 use super::*;
 use crate::input::commands::TogetherArg;
+use crate::input::keymap::Action;
 use ratatui::crossterm::event::KeyCode;
+use std::ops::Deref;
 use ytune_core::i18n::{tr, trf};
+use ytune_core::together::{Entry, RoomView};
 
-/// The service's `together` part, as the TUI shows it.
+/// The service's `together` part, as the TUI shows it, and the screen's cursor.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Together {
-    /// "none" | "host" | "guest"
-    pub role: String,
-    pub code: String,
-    /// (name, is host)
-    pub members: Vec<(String, bool)>,
-    pub connected: bool,
-    pub last_error: String,
-    /// (from, vid, title): the host's incoming suggestions
-    pub suggestions: Vec<(String, String, String)>,
-    /// why the last room ended (empty while in one)
-    pub status: String,
+    pub room: RoomView,
+    /// cursor in the screen's list (the room queue in "requests" mode, else the suggestions)
+    pub sel: usize,
+}
+
+impl Deref for Together {
+    type Target = RoomView;
+    fn deref(&self) -> &RoomView {
+        &self.room
+    }
 }
 
 impl Together {
     pub fn from_part(d: &Value) -> Together {
-        let s = |v: &Value| v.as_str().unwrap_or("").to_string();
-        let list = |k: &str| d[k].as_array().cloned().unwrap_or_default();
-        Together {
-            role: d["role"].as_str().filter(|r| !r.is_empty()).unwrap_or("none").to_string(),
-            code: s(&d["code"]),
-            members: list("members").iter().map(|m| (s(&m["name"]), m["host"] == true)).collect(),
-            connected: d["connected"] == true,
-            last_error: s(&d["last_error"]),
-            suggestions: list("suggestions").iter().map(|x| (s(&x["from"]), s(&x["vid"]), s(&x["title"]))).collect(),
-            status: s(&d["status"]),
-        }
+        Together { room: RoomView::from_part(d), sel: 0 }
     }
 
-    pub fn in_room(&self) -> bool {
-        self.role == "host" || self.role == "guest"
-    }
-
-    pub fn host(&self) -> bool {
-        self.role == "host"
-    }
-
-    /// A guest follows its host: the host owns the transport.
-    pub fn following(&self) -> bool {
-        self.role == "guest"
+    /// The list the screen's cursor moves in.
+    pub fn list(&self) -> &[Entry] {
+        if self.requests() { &self.room_queue } else { &self.suggestions }
     }
 
     /// One status line: connecting, in the room, why it ended, or the link's error.
@@ -63,6 +49,8 @@ impl Together {
         }
         if self.host() {
             trf("Na sala como anfitrião · {} ouvindo", &[self.members.len().to_string().as_str()])
+        } else if self.requests() {
+            tr("Na sala: tocam as músicas enviadas, na ordem")
         } else {
             tr("Na sala: quem escolhe as músicas é o anfitrião")
         }
@@ -73,6 +61,17 @@ impl Together {
         let n = if name.trim().is_empty() { tr("Sem nome") } else { name.to_string() };
         if host { trf("{} (anfitrião)", &[n.as_str()]) } else { n }
     }
+
+    /// Who sent an entry, as shown ("Você" for this member).
+    pub fn sender(&self, e: &Entry) -> String {
+        if !self.me.is_empty() && e.by == self.me {
+            tr("Você")
+        } else if e.from.trim().is_empty() {
+            tr("Sem nome")
+        } else {
+            e.from.clone()
+        }
+    }
 }
 
 impl State {
@@ -80,11 +79,14 @@ impl State {
         if d.is_null() {
             return;
         }
-        let t = Together::from_part(d);
-        if let Overlay::Together(sel) = &mut self.overlay {
-            *sel = (*sel).min(t.suggestions.len().saturating_sub(1));
-        }
+        let mut t = Together::from_part(d);
+        t.sel = self.together.sel.min(t.list().len().saturating_sub(1));
         self.together = t;
+    }
+
+    /// The "Ouvir junto" screen has the keys (its own keys win over the keymap there).
+    pub(super) fn on_together_screen(&self) -> bool {
+        self.focus == Focus::Main && self.screen == Screen::Together && self.pages.is_empty() && self.view == View::Browse
     }
 
     /// Listening together needs the background service (it holds the room).
@@ -96,18 +98,23 @@ impl State {
         true
     }
 
+    /// Opens the "Ouvir junto" screen.
+    fn show_together(&mut self) -> Vec<Effect> {
+        let mut fx = self.go_screen(Screen::Together);
+        fx.extend(self.set_focus(Focus::Main));
+        fx
+    }
+
     pub fn together(&mut self, a: TogetherArg) -> Vec<Effect> {
         if !self.together_ok() {
             return vec![];
         }
         match a {
-            TogetherArg::Show => {
-                self.overlay = Overlay::Together(0);
-                vec![]
-            }
+            TogetherArg::Show => self.show_together(),
             TogetherArg::Create => {
-                self.overlay = Overlay::Together(0);
-                self.rc("together_create", json!({ "name": self.account }))
+                let mut fx = self.show_together();
+                fx.extend(self.rc("together_create", json!({ "name": self.account })));
+                fx
             }
             TogetherArg::Join(code) => {
                 let code = code.trim().to_uppercase();
@@ -115,8 +122,9 @@ impl State {
                     self.toast(tr("Código de sala inválido"));
                     return vec![];
                 }
-                self.overlay = Overlay::Together(0);
-                self.rc("together_join", json!({ "code": code, "name": self.account }))
+                let mut fx = self.show_together();
+                fx.extend(self.rc("together_join", json!({ "code": code, "name": self.account })));
+                fx
             }
             TogetherArg::Leave => {
                 if !self.together.in_room() {
@@ -128,84 +136,140 @@ impl State {
         }
     }
 
-    /// `:suggest [id]`: a guest suggests the selected song (or that id) to the host.
-    pub fn suggest(&mut self, id: Option<String>) -> Vec<Effect> {
+    /// `:send [id]` and the track lists' key: sends the selected song (or that id) to the room.
+    pub fn send_to_room(&mut self, id: Option<String>) -> Vec<Effect> {
         if !self.together_ok() {
             return vec![];
         }
-        if !self.together.following() {
-            self.toast(tr("Só convidados sugerem músicas"));
+        if !self.together.can_send {
+            self.toast(if self.together.in_room() { tr("A sala não está aceitando envios agora") } else { tr("Fora de uma sala") });
             return vec![];
         }
-        let (vid, title) = match id {
-            Some(id) => (id, String::new()),
-            None => match self.selection().filter(|x| x["kind"] == "song" && x["videoId"].is_string()) {
-                Some(x) => (x["videoId"].as_str().unwrap_or("").to_string(), x["title"].as_str().unwrap_or("").to_string()),
+        let args = match id {
+            Some(id) => json!({ "vid": id }),
+            None => match self.selection().and_then(|x| ytune_core::together::send_args(&x)) {
+                Some(a) => a,
                 None => {
                     self.toast(tr("Selecione uma música"));
                     return vec![];
                 }
             },
         };
-        self.rc("together_suggest", json!({ "vid": vid, "title": title }))
+        let title = args["title"].as_str().unwrap_or("").to_string();
+        self.toast(if title.is_empty() { tr("Enviada para a sala") } else { trf("\"{}\" enviada para a sala", &[title.as_str()]) });
+        self.rc("together_send", args)
     }
 
-    /// Keys of the "Ouvir junto" overlay.
-    pub(super) fn together_key(&mut self, code: KeyCode) -> Vec<Effect> {
-        let Overlay::Together(sel) = self.overlay else { return vec![] };
-        let n = self.together.suggestions.len();
-        let host = self.together.host();
-        let in_room = self.together.in_room();
-        let picked = self.together.suggestions.get(sel).map(|s| s.1.clone());
-        match code {
-            KeyCode::Up | KeyCode::Char('k') => self.overlay = Overlay::Together(sel.saturating_sub(1)),
-            KeyCode::Down | KeyCode::Char('j') => self.overlay = Overlay::Together((sel + 1).min(n.saturating_sub(1))),
-            KeyCode::Enter | KeyCode::Char('a') if host => {
-                if let Some(vid) = picked {
-                    return self.rc("together_accept", json!({ "vid": vid }));
-                }
-            }
-            KeyCode::Char('d') | KeyCode::Char('x') | KeyCode::Delete if host => {
-                if let Some(vid) = picked {
-                    return self.rc("together_dismiss", json!({ "vid": vid }));
-                }
-            }
-            KeyCode::Char('c') if !in_room => return self.together(TogetherArg::Create),
+    /// The host changes one room rule; the others keep their value.
+    fn together_settings(&mut self, k: &str, v: Value) -> Vec<Effect> {
+        if !self.together.host() {
+            self.toast(tr("Só o anfitrião muda as regras da sala."));
+            return vec![];
+        }
+        self.rc("together_settings", json!({ k: v }))
+    }
+
+    /// Keys on the "Ouvir junto" screen: raw keys first (create, join, leave, the host's rules),
+    /// None leaves the key to the keymap.
+    pub(super) fn together_raw_key(&mut self, code: KeyCode) -> Option<Vec<Effect>> {
+        let t = &self.together;
+        let (in_room, host) = (t.in_room(), t.host());
+        Some(match code {
+            KeyCode::Char('c') if !in_room => self.together(TogetherArg::Create),
             KeyCode::Char('e') if !in_room => {
                 // "entrar": the command line, ready for the code
                 let mut inp = TextInput::default();
                 inp.set("together join ");
                 self.overlay = Overlay::Palette(inp, 0);
+                vec![]
             }
-            KeyCode::Char('s') if self.together.following() => {
-                self.overlay = Overlay::None;
-                return self.suggest(None);
+            KeyCode::Char('x') if in_room => self.together(TogetherArg::Leave),
+            KeyCode::Char('M') if in_room => {
+                let m = if self.together.requests() { "host" } else { "requests" };
+                self.together_settings("mode", json!(m))
             }
-            KeyCode::Char('l') if in_room => return self.together(TogetherArg::Leave),
-            _ => self.overlay = Overlay::None,
-        }
-        vec![]
+            KeyCode::Char('A') if in_room => {
+                let v = !self.together.settings.accept_sends;
+                self.together_settings("accept_sends", json!(v))
+            }
+            KeyCode::Char('P') if in_room && !self.together.requests() => {
+                let v = !self.together.settings.auto_play;
+                self.together_settings("auto_play", json!(v))
+            }
+            KeyCode::Char('C') if host && self.together.requests() && !self.together.room_queue.is_empty() => {
+                self.rc("together_queue_op", json!({ "op": "clear", "id": "" }))
+            }
+            KeyCode::Char('a') if host && !self.together.requests() => return self.together_action(&Action::Open),
+            _ => return None,
+        })
     }
 
-    /// The overlay's key hints: (key, what it does).
+    /// Keymap actions on the "Ouvir junto" screen (moves, accept, remove, reorder); None leaves
+    /// the action to the usual handling (Tab, screens, playback keys, …).
+    pub(super) fn together_action(&mut self, a: &Action) -> Option<Vec<Effect>> {
+        let n = self.together.list().len();
+        let sel = self.together.sel.min(n.saturating_sub(1));
+        let id = self.together.list().get(sel).map(|e| e.id.clone());
+        let host = self.together.host();
+        let requests = self.together.requests();
+        let step = |d: isize| (sel as isize + d).clamp(0, n.saturating_sub(1) as isize) as usize;
+        match a {
+            Action::Up | Action::HalfUp | Action::PageUp => self.together.sel = step(-1),
+            Action::Down | Action::HalfDown | Action::PageDown => self.together.sel = step(1),
+            Action::Top => self.together.sel = 0,
+            Action::Bottom => self.together.sel = n.saturating_sub(1),
+            Action::Open if host && !requests => return Some(id.map(|id| self.rc("together_accept", json!({ "id": id }))).unwrap_or_default()),
+            Action::Remove if host => {
+                let Some(id) = id else { return Some(vec![]) };
+                return Some(if requests {
+                    self.rc("together_queue_op", json!({ "op": "remove", "id": id }))
+                } else {
+                    self.rc("together_dismiss", json!({ "id": id }))
+                });
+            }
+            Action::MoveUp | Action::MoveDown if host && requests => {
+                let Some(id) = id else { return Some(vec![]) };
+                let to = step(if *a == Action::MoveUp { -1 } else { 1 });
+                if to == sel {
+                    return Some(vec![]);
+                }
+                self.together.sel = to;
+                return Some(self.rc("together_queue_op", json!({ "op": "move", "id": id, "to": to })));
+            }
+            Action::Open | Action::Remove | Action::MoveUp | Action::MoveDown => return Some(vec![]),
+            _ => return None,
+        }
+        Some(vec![])
+    }
+
+    /// The screen's key hints: (key, what it does).
     pub fn together_hints(&self) -> Vec<(&'static str, String)> {
         let t = &self.together;
         let mut v = vec![];
         if !t.in_room() {
             v.push(("c", tr("criar sala")));
             v.push(("e", tr("entrar com código")));
+            return v;
         }
-        if t.host() && !t.suggestions.is_empty() {
-            v.push(("Enter", tr("tocar a seguir")));
-            v.push(("d", tr("descartar")));
+        if t.host() {
+            v.push(("M", tr("modo")));
+            v.push(("A", tr("aceitar envios")));
+            if !t.requests() {
+                v.push(("P", tr("tocar sugestões automaticamente")));
+                if !t.suggestions.is_empty() {
+                    v.push(("Enter", tr("tocar a seguir")));
+                    v.push(("d", tr("descartar")));
+                }
+            } else if !t.room_queue.is_empty() {
+                v.push(("d", tr("remover")));
+                v.push(("J/K", tr("mover")));
+                v.push(("C", tr("limpar fila")));
+            }
         }
-        if t.following() {
-            v.push(("s", tr("sugerir a seleção")));
+        if t.can_send {
+            v.push(("t", tr("enviar a música selecionada (nas listas)")));
         }
-        if t.in_room() {
-            v.push(("l", tr("sair da sala")));
-        }
-        v.push(("Esc", tr("fechar")));
+        v.push(("x", tr("sair da sala")));
         v
     }
 }
@@ -224,6 +288,10 @@ mod tests {
         fx.iter().find_map(|e| if let Effect::Remote(v) = e { Some(v.clone()) } else { None })
     }
 
+    fn session(st: &mut State, t: Value) {
+        st.update(Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "together": t } })));
+    }
+
     #[test]
     fn mirrors_the_part_and_says_where_it_stands() {
         let t = Together::from_part(&json!({ "role": "none", "code": "", "members": [], "connected": false, "last_error": "", "suggestions": [], "status": "" }));
@@ -231,10 +299,12 @@ mod tests {
         assert_eq!(t.status_line(), tr("Fora de uma sala"));
         let t = Together::from_part(&json!({ "role": "host", "code": "", "members": [], "connected": false }));
         assert_eq!(t.status_line(), tr("Conectando…"));
-        let t = Together::from_part(&json!({ "role": "guest", "code": "AB23XY", "connected": true,
-            "members": [{ "id": "1", "name": "Ana", "host": true }, { "id": "2", "name": "", "host": false }] }));
-        assert!(t.following());
-        assert_eq!(t.members, vec![("Ana".to_string(), true), (String::new(), false)]);
+        let t = Together::from_part(&json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "2",
+            "members": [{ "id": "1", "name": "Ana", "host": true }, { "id": "2", "name": "", "host": false }],
+            "settings": { "mode": "requests" }, "room_queue": [{ "id": "q1", "vid": "a0000000000", "by": "2", "from": "Bia" }] }));
+        assert!(t.following() && t.requests());
+        assert_eq!(t.members[0], ("1".to_string(), "Ana".to_string(), true));
+        assert_eq!(t.sender(&t.room_queue[0]), tr("Você"));
         assert_eq!(Together::member_label("", false), tr("Sem nome"));
         let t = Together::from_part(&json!({ "role": "guest", "code": "AB23XY", "connected": false, "last_error": "lost" }));
         assert_eq!(t.status_line(), "lost");
@@ -246,25 +316,39 @@ mod tests {
     fn commands_go_to_the_service() {
         let mut st = remote();
         assert_eq!(cmd(&st.together(TogetherArg::Create)).unwrap()["cmd"], "together_create");
-        assert!(matches!(st.overlay, Overlay::Together(_)));
+        assert_eq!(st.screen, Screen::Together);
         let j = cmd(&st.together(TogetherArg::Join("ab23xy".into()))).unwrap();
         assert_eq!((j["cmd"].as_str(), j["args"]["code"].as_str()), (Some("together_join"), Some("AB23XY")));
         assert!(st.together(TogetherArg::Join("AB01XY".into())).is_empty(), "bad alphabet");
         assert!(st.together(TogetherArg::Leave).is_empty(), "not in a room");
-        // guest: suggest the selection or an id; a host cannot
-        st.update(Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "together": { "role": "guest", "code": "AB23XY", "connected": true } } })));
-        assert!(st.together.following());
-        let s = cmd(&st.suggest(Some("ccccccccccc".into()))).unwrap();
-        assert_eq!(s["args"]["vid"], "ccccccccccc");
+        assert!(st.send_to_room(Some("ccccccccccc".into())).is_empty(), "not in a room: nothing to send to");
+        // guest of a room that takes sends: sends an id or the selection
+        session(&mut st, json!({ "role": "guest", "code": "AB23XY", "connected": true, "can_send": true }));
+        let s = cmd(&st.send_to_room(Some("ccccccccccc".into()))).unwrap();
+        assert_eq!((s["cmd"].as_str(), s["args"]["vid"].as_str()), (Some("together_send"), Some("ccccccccccc")));
+        assert!(cmd(&st.together_raw_key(KeyCode::Char('M')).unwrap()).is_none(), "only the host changes the rules");
+        session(&mut st, json!({ "role": "guest", "code": "AB23XY", "connected": true, "can_send": false }));
+        assert!(st.send_to_room(Some("ccccccccccc".into())).is_empty(), "room not accepting sends");
         assert_eq!(cmd(&st.together(TogetherArg::Leave)).unwrap()["cmd"], "together_leave");
-        // host: accepts / dismisses from the overlay
-        st.update(Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "together": { "role": "host", "code": "AB23XY", "connected": true,
-            "suggestions": [{ "from": "Bia", "vid": "s0000000000", "title": "Sug" }, { "from": "Bia", "vid": "s0000000001", "title": "Two" }] } } })));
-        assert!(st.suggest(None).is_empty());
-        st.overlay = Overlay::Together(0);
-        st.together_key(KeyCode::Down);
-        assert_eq!(cmd(&st.together_key(KeyCode::Enter)).unwrap()["args"]["vid"], "s0000000001");
-        assert_eq!(cmd(&st.together_key(KeyCode::Char('d'))).unwrap()["cmd"], "together_dismiss");
+        // host, playlist mode: accepts / dismisses suggestions, changes the rules
+        session(&mut st, json!({ "role": "host", "code": "AB23XY", "connected": true, "can_send": true,
+            "suggestions": [{ "id": "g1", "from": "Bia", "vid": "s0000000000", "title": "Sug" }, { "id": "g2", "from": "Bia", "vid": "s0000000001", "title": "Two" }] }));
+        st.together_action(&Action::Down);
+        assert_eq!(cmd(&st.together_action(&Action::Open).unwrap()).unwrap()["args"]["id"], "g2");
+        assert_eq!(cmd(&st.together_action(&Action::Remove).unwrap()).unwrap()["cmd"], "together_dismiss");
+        let m = cmd(&st.together_raw_key(KeyCode::Char('M')).unwrap()).unwrap();
+        assert_eq!((m["cmd"].as_str(), m["args"]["mode"].as_str()), (Some("together_settings"), Some("requests")));
+        assert_eq!(cmd(&st.together_raw_key(KeyCode::Char('A')).unwrap()).unwrap()["args"]["accept_sends"], false);
+        assert_eq!(cmd(&st.together_raw_key(KeyCode::Char('P')).unwrap()).unwrap()["args"]["auto_play"], true);
+        // host, requests mode: edits the room queue
+        session(&mut st, json!({ "role": "host", "code": "AB23XY", "connected": true, "can_send": true,
+            "settings": { "mode": "requests", "accept_sends": true, "auto_play": false },
+            "room_queue": [{ "id": "q1", "vid": "a0000000000" }, { "id": "q2", "vid": "b0000000000" }] }));
+        st.together_action(&Action::Top);
+        let mv = cmd(&st.together_action(&Action::MoveDown).unwrap()).unwrap();
+        assert_eq!(mv["args"], json!({ "op": "move", "id": "q1", "to": 1 }));
+        assert_eq!(cmd(&st.together_action(&Action::Remove).unwrap()).unwrap()["args"]["op"], "remove");
+        assert_eq!(cmd(&st.together_raw_key(KeyCode::Char('C')).unwrap()).unwrap()["args"]["op"], "clear");
     }
 
     #[test]
@@ -272,5 +356,6 @@ mod tests {
         let (mut st, _) = State::new(Config::default(), None);
         assert!(st.together(TogetherArg::Create).is_empty());
         assert!(st.toast.is_some());
+        assert!(!st.screens().contains(&Screen::Together), "no Ouvir junto in the nav without the service");
     }
 }

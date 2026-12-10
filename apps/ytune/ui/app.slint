@@ -6,8 +6,8 @@ import { Item, Shelf, LyricLine, ThemeOpt, Theme } from "theme.slint";
 import { Icon, Paper, IconBtn, YIcon, YMark, Toggle, Seg, SizePick, SettingRow, Btn, Avatar, Section, Chip, Bar, Cover } from "base.slint";
 import { HkRow, ShortcutRow, SecRail } from "settings.slint";
 import { QueueRow, ShelfPage, PageHeader } from "lists.slint";
-import { TogetherPanel, TogetherSug } from "together.slint";
-export { TogetherSug }
+import { TogetherPage, TogetherEntry } from "together.slint";
+export { TogetherEntry }
 
 // Exported for the Rust side.
 export { Item, Shelf, LyricLine, ThemeOpt, Theme } from "theme.slint";
@@ -32,7 +32,7 @@ export component AppWindow inherits Window {
     default-font-family: "Segoe UI";
 
     // ----- content -----
-    in property <int> page;                 // 0 home, 1 search, 2 settings, 3 library, 4 album/playlist/artist
+    in property <int> page;                 // 0 home, 1 search, 2 settings, 3 library, 4 album/playlist/artist, 5 together
     in property <[Shelf]> home-shelves;
     in property <[Shelf]> search-shelves;
     in property <string> status;
@@ -176,20 +176,26 @@ export component AppWindow inherits Window {
     in property <int> idle-index: 2;        // service player sleeps after 0 never, 5, 10, 30, 60 min idle
     in property <bool> client-mode;         // the player runs in the background service
     // "Ouvir junto" (client mode): the room the service is in (src/app/together.rs)
-    in-out property <bool> together-open;
+    // (page 5 "Ouvir junto"; song rows get "Enviar para a sala" while together-can-send)
     in property <int> together-role;        // 0 none, 1 host, 2 guest
     in property <string> together-code;
     in property <string> together-status;
     in property <bool> together-connected;
     in property <[string]> together-members;
-    in property <[TogetherSug]> together-sugs;
-    in property <string> together-pick;     // guest: the clicked song to suggest
+    in property <int> together-mode;        // 0 the host's playlist, 1 only sent songs
+    in property <bool> together-accept-sends;
+    in property <bool> together-auto-play;
+    in property <bool> together-can-send;
+    in property <[TogetherEntry]> together-queue;
+    in property <[TogetherEntry]> together-sugs;
     in-out property <string> together-join-code;
     in property <bool> following;           // a guest: the host owns play, skip, seek and the queue
     callback together-create();
     callback together-join(string);
     callback together-leave();
-    callback together-suggest();
+    callback together-settings(int, bool, bool);   // mode, accept sends, auto play
+    callback together-queue-op(string, string, int); // op, entry id, new index
+    callback together-send(int, int, int);  // page, shelf, item; page -1 = queue (item)
     callback together-accept(string);
     callback together-dismiss(string);
     callback together-copy();
@@ -241,7 +247,8 @@ export component AppWindow inherits Window {
                     }
                     Rectangle { height: 18px; }
                     for item[i] in [{ t: @tr("Início"), ic: "\u{E80F}", p: 0 }, { t: @tr("Buscar"), ic: "\u{E721}", p: 1 },
-                                    { t: @tr("Biblioteca"), ic: "\u{E8F1}", p: 3 }, { t: "", ic: "", p: -1 },
+                                    { t: @tr("Biblioteca"), ic: "\u{E8F1}", p: 3 },
+                                    { t: @tr("Ouvir junto"), ic: "\u{E77B}", p: 5 }, { t: "", ic: "", p: -1 },
                                     { t: @tr("Configurações"), ic: "\u{E713}", p: 2 }]: Rectangle {
                         // p < 0 is the flexible spacer that pushes "Configurações" to the bottom
                         min-height: item.p < 0 ? 0 : 40px; max-height: item.p < 0 ? 10000px : 40px; vertical-stretch: item.p < 0 ? 1 : 0;
@@ -347,6 +354,8 @@ export component AppWindow inherits Window {
                             cs: root.card-size == 0 ? 112px : (root.card-size == 2 ? 196px : 144px);
                             activate(s, i) => { root.activate(0, s, i); }
                             copy(s, i) => { root.copy-link(0, s, i); }
+                            can-send: root.together-can-send;
+                            send(s, i) => { root.together-send(0, s, i); }
                             play(s, i) => { root.play-item(0, s, i); }
                         }
                         if root.page == 1: ShelfPage {
@@ -356,6 +365,8 @@ export component AppWindow inherits Window {
                             cs: root.card-size == 0 ? 112px : (root.card-size == 2 ? 196px : 144px);
                             activate(s, i) => { root.activate(1, s, i); }
                             copy(s, i) => { root.copy-link(1, s, i); }
+                            can-send: root.together-can-send;
+                            send(s, i) => { root.together-send(1, s, i); }
                             play(s, i) => { root.play-item(1, s, i); }
                         }
                         if root.page == 3 && root.logged: ShelfPage {
@@ -365,6 +376,8 @@ export component AppWindow inherits Window {
                             cs: root.card-size == 0 ? 112px : (root.card-size == 2 ? 196px : 144px);
                             activate(s, i) => { root.activate(3, s, i); }
                             copy(s, i) => { root.copy-link(3, s, i); }
+                            can-send: root.together-can-send;
+                            send(s, i) => { root.together-send(3, s, i); }
                             play(s, i) => { root.play-item(3, s, i); }
                             more(s) => { root.more(3, s); }
                             if root.lib-msg != "": Text { text: root.lib-msg; color: Theme.muted; font-size: 14px; }
@@ -394,6 +407,8 @@ export component AppWindow inherits Window {
                             content-y <=> root.detail-y;
                             activate(s, i) => { root.activate(4, s, i); }
                             copy(s, i) => { root.copy-link(4, s, i); }
+                            can-send: root.together-can-send;
+                            send(s, i) => { root.together-send(4, s, i); }
                             play(s, i) => { root.play-item(4, s, i); }
                             more(s) => { root.more(4, s); }
                             PageHeader {
@@ -403,6 +418,24 @@ export component AppWindow inherits Window {
                                 play(k) => { root.detail-play(k); }
                             }
                             if root.d-msg != "": Text { text: root.d-msg; color: Theme.muted; font-size: 14px; }
+                        }
+                        if root.page == 5: TogetherPage {
+                            width: 100%; height: 100%;
+                            available: root.client-mode;
+                            role: root.together-role; code: root.together-code; status: root.together-status;
+                            members: root.together-members; mode: root.together-mode;
+                            accept-sends: root.together-accept-sends; auto-play: root.together-auto-play; can-send: root.together-can-send;
+                            queue: root.together-queue; sugs: root.together-sugs;
+                            join-code <=> root.together-join-code;
+                            create => { root.together-create(); }
+                            join(c) => { root.together-join(c); }
+                            leave => { root.together-leave(); }
+                            copy => { root.together-copy(); }
+                            settings(m, a, p) => { root.together-settings(m, a, p); }
+                            queue-op(o, id, to) => { root.together-queue-op(o, id, to); }
+                            accept(id) => { root.together-accept(id); }
+                            dismiss(id) => { root.together-dismiss(id); }
+                            norm(c) => { return root.together-norm(c); }
                         }
                         if root.page == 2: sp := HorizontalLayout {
                           spacing: 8px;
@@ -746,6 +779,8 @@ export component AppWindow inherits Window {
                                             move(d) => { root.queue-move(i, i + d); }
                                             remove => { root.queue-remove(i); }
                                             copy => { root.copy-link(-1, 0, i); }
+                                            can-send: root.together-can-send;
+                                            send => { root.together-send(-1, 0, i); }
                                         }
                                     }
                                 }
@@ -846,7 +881,7 @@ export component AppWindow inherits Window {
                     IconBtn { icon: "\u{E71B}"; size: 32px; on-paper: true; enabled: root.has-track && !root.ad; y: (parent.height - self.height) / 2; clicked => { root.copy-link(-2, 0, 0); } }
                     // "Ouvir junto": accent while in a room
                     if root.client-mode: IconBtn { icon: "\u{E77B}"; size: 32px; on-paper: true; primary: root.together-role != 0; y: (parent.height - self.height) / 2;
-                        clicked => { root.together-open = !root.together-open; } }
+                        clicked => { root.expanded = false; root.nav(5); } }
                     Rectangle { width: 6px; }
                     Icon { text: root.volume <= 0.001 ? "\u{E74F}" : "\u{E767}"; color: Theme.inkmute; font-size: 15px; width: 20px; }
                     vol := Bar { width: 120px; value: root.volume; y: (parent.height - self.height) / 2; moved(f) => { root.set-volume(f); } commit(f) => { root.set-volume(f); } }
@@ -880,22 +915,6 @@ export component AppWindow inherits Window {
         border-radius: 19px; background: Theme.paper; border-width: 2.5px; border-color: Theme.edge;
         drop-shadow-offset-x: 4px; drop-shadow-offset-y: 4px; drop-shadow-blur: 0; drop-shadow-color: #00000066;
         tt := Text { text: root.toast; color: Theme.ink; font-weight: 700; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
-    }
-    // "Ouvir junto": above the player bar, on the right
-    if root.together-open && root.client-mode: TogetherPanel {
-        x: root.width - self.width - 20px; y: root.height - 92px - self.height - 12px;
-        role: root.together-role; code: root.together-code; status: root.together-status; connected: root.together-connected;
-        members: root.together-members; sugs: root.together-sugs; pick: root.together-pick;
-        join-code <=> root.together-join-code;
-        create => { root.together-create(); }
-        join(c) => { root.together-join(c); }
-        leave => { root.together-leave(); }
-        suggest => { root.together-suggest(); }
-        accept(v) => { root.together-accept(v); }
-        dismiss(v) => { root.together-dismiss(v); }
-        copy => { root.together-copy(); }
-        close => { root.together-open = false; }
-        norm(c) => { return root.together-norm(c); }
     }
     // "Pular anúncio": centered over the transport, just above the bar. Only while YouTube offers it.
     if root.can-skip: Rectangle {

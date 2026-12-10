@@ -167,6 +167,8 @@ pub enum Action {
     MoveDown,
     MoveUp,
     SkipAd,
+    /// listen together: send the selected song to the room
+    SendToRoom,
     ToggleSidebar,
     Redraw,
     Quit,
@@ -226,6 +228,7 @@ impl Action {
             "move_down" => Action::MoveDown,
             "move_up" => Action::MoveUp,
             "skip_ad" => Action::SkipAd,
+            "send_to_room" => Action::SendToRoom,
             "toggle_sidebar" => Action::ToggleSidebar,
             "redraw" => Action::Redraw,
             "quit" => Action::Quit,
@@ -279,6 +282,7 @@ impl Action {
             Action::MoveDown => tr("mover item da fila para baixo"),
             Action::MoveUp => tr("mover item da fila para cima"),
             Action::SkipAd => tr("apertar o Pular do YouTube (quando houver)"),
+            Action::SendToRoom => tr("ouvir junto: enviar a seleção para a sala"),
             Action::ToggleSidebar => tr("mostrar / esconder o painel de navegação"),
             Action::Redraw => tr("redesenhar"),
             Action::Quit => tr("sair"),
@@ -346,6 +350,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("J", "move_down"),
     ("K", "move_up"),
     ("S", "skip_ad"),
+    ("t", "send_to_room"),
     ("ctrl+b", "toggle_sidebar"),
     ("ctrl+l", "redraw"),
     ("q", "quit"),
@@ -429,7 +434,7 @@ impl Keymap {
         let area = |a: &Action| match a {
             Action::Up | Action::Down | Action::Left | Action::Right | Action::Back | Action::Open | Action::Top | Action::Bottom | Action::HalfDown | Action::HalfUp | Action::PageDown | Action::PageUp | Action::Screen(_) | Action::FocusNext | Action::FocusPrev | Action::ToggleSidebar => 0,
             Action::Toggle | Action::Next | Action::Prev | Action::SeekFwd | Action::SeekBack | Action::VolUp | Action::VolDown | Action::Mute | Action::Shuffle | Action::Repeat | Action::Like | Action::Dislike | Action::Radio | Action::SkipAd => 1,
-            Action::Enqueue | Action::PlayNext | Action::Remove | Action::MoveDown | Action::MoveUp => 2,
+            Action::Enqueue | Action::PlayNext | Action::Remove | Action::MoveDown | Action::MoveUp | Action::SendToRoom => 2,
             Action::ToggleLyrics | Action::Browse | Action::NowView | Action::FilterNext | Action::FilterPrev | Action::Search | Action::Palette | Action::Help => 3,
             _ => 4,
         };

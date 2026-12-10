@@ -32,10 +32,14 @@ pub enum Screen {
     Search = 1,
     Library = 2,
     Settings = 3,
+    /// "Ouvir junto" (only with the background service: it holds the room)
+    Together = 4,
 }
 
-/// What the center panel shows (the first entries of the nav panel).
+/// What the center panel shows (the first entries of the nav panel), without the service.
 pub const SCREENS: [Screen; 4] = [Screen::Home, Screen::Search, Screen::Library, Screen::Settings];
+/// The same with the background service (client mode): plus "Ouvir junto".
+pub const SCREENS_REMOTE: [Screen; 5] = [Screen::Home, Screen::Search, Screen::Library, Screen::Settings, Screen::Together];
 
 /// The bordered panels of the layout; one has the keyboard focus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +79,7 @@ impl Screen {
             Screen::Search => tr("Buscar"),
             Screen::Library => tr("Biblioteca"),
             Screen::Settings => tr("Configurações"),
+            Screen::Together => tr("Ouvir junto"),
         }
     }
 }
@@ -178,8 +183,6 @@ pub enum Overlay {
     Palette(TextInput, usize),
     ConfirmQuit,
     ConfirmLogout,
-    /// "Ouvir junto": room code, members and suggestions; the selected suggestion
-    Together(usize),
 }
 
 /// Album / playlist / artist page on the back stack.

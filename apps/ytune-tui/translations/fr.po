@@ -843,3 +843,120 @@ msgstr "écouter ensemble : créer un salon, rejoindre avec un code ou quitter"
 
 msgid "sugerir a música selecionada ao anfitrião"
 msgstr "suggérer le titre sélectionné à l'hôte"
+
+msgid "A fila da sala está vazia"
+msgstr "La file de la salle est vide"
+
+msgid "Só o anfitrião muda as regras da sala"
+msgstr "Seul l'hôte change les règles de la salle"
+
+msgid "Só o anfitrião mexe na fila da sala"
+msgstr "Seul l'hôte modifie la file de la salle"
+
+msgid "A sala não está aceitando músicas"
+msgstr "La salle n'accepte pas de titres"
+
+msgid "A fila da sala está cheia"
+msgstr "La file de la salle est pleine"
+
+msgid "A lista de sugestões está cheia"
+msgstr "La liste des suggestions est pleine"
+
+msgid "Você já tem muitas músicas esperando na sala"
+msgstr "Vous avez déjà trop de titres en attente dans la salle"
+
+msgid "A sala recusou a música: {}"
+msgstr "La salle a refusé le titre : {}"
+
+msgid "{} adicionou: {}"
+msgstr "{} a ajouté : {}"
+
+msgid "Entre numa sala de ouvir junto para enviar músicas"
+msgstr "Rejoignez une salle d'écoute commune pour envoyer des titres"
+
+msgid "Música enviada para a fila da sala"
+msgstr "Titre envoyé dans la file de la salle"
+
+msgid "Música enviada ao anfitrião"
+msgstr "Titre envoyé à l'hôte"
+
+msgid "Ouça com amigos: cada um toca no próprio player, em sincronia com o anfitrião."
+msgstr "Écoutez avec des amis : chacun lit sur son propre lecteur, synchronisé avec l'hôte."
+
+msgid "Você é o anfitrião"
+msgstr "Vous êtes l'hôte"
+
+msgid "Você é convidado"
+msgstr "Vous êtes invité"
+
+msgid "Membros"
+msgstr "Membres"
+
+msgid "Regras da sala"
+msgstr "Règles du salon"
+
+msgid "Playlist do anfitrião"
+msgstr "Playlist de l'hôte"
+
+msgid "Só músicas enviadas"
+msgstr "Seulement les titres envoyés"
+
+msgid "Aceitar envios"
+msgstr "Accepter les envois"
+
+msgid "Tocar sugestões automaticamente"
+msgstr "Jouer les suggestions automatiquement"
+
+msgid "Só o anfitrião muda as regras da sala."
+msgstr "Seul l'hôte modifie les règles du salon."
+
+msgid "Fila da sala"
+msgstr "File du salon"
+
+msgid "A sala não está aceitando envios agora"
+msgstr "Le salon n'accepte pas d'envois pour le moment"
+
+msgid "Nenhuma música na fila da sala"
+msgstr "Aucun titre dans la file du salon"
+
+msgid "Você"
+msgstr "Vous"
+
+msgid "Na sala: tocam as músicas enviadas, na ordem"
+msgstr "Dans le salon : les titres envoyés sont joués dans l'ordre"
+
+msgid "Enviada para a sala"
+msgstr "Envoyé au salon"
+
+msgid "\"{}\" enviada para a sala"
+msgstr "\"{}\" envoyé au salon"
+
+msgid "modo"
+msgstr "mode"
+
+msgid "aceitar envios"
+msgstr "accepter les envois"
+
+msgid "tocar sugestões automaticamente"
+msgstr "jouer les suggestions automatiquement"
+
+msgid "remover"
+msgstr "retirer"
+
+msgid "mover"
+msgstr "déplacer"
+
+msgid "limpar fila"
+msgstr "vider la file"
+
+msgid "enviar a música selecionada (nas listas)"
+msgstr "envoyer le titre sélectionné (dans les listes)"
+
+msgid "ouvir junto: enviar a seleção para a sala"
+msgstr "écouter ensemble : envoyer la sélection au salon"
+
+msgid "enviar a música selecionada para a sala de ouvir junto"
+msgstr "envoyer le titre sélectionné au salon d'écoute commune"
+
+msgid "Música adicionada à sua fila"
+msgstr "Titre ajouté à ta file d'attente"

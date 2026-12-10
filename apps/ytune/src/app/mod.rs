@@ -66,6 +66,8 @@ const HOME: i32 = 0;
 const SEARCH: i32 = 1;
 const LIBRARY: i32 = 3;
 const DETAIL: i32 = 4;
+/// the "Ouvir junto" page
+const TOGETHER: i32 = 5;
 const SEARCH_FILTERS: [(&str, &str); 6] =
     [("", "Resultados"), ("songs", "Músicas"), ("videos", "Vídeos"), ("albums", "Álbuns"), ("artists", "Artistas"), ("playlists", "Playlists")];
 /// Library tabs: browse id, shown as a card grid (else rows).
@@ -424,10 +426,8 @@ pub struct App {
     mini_closed_at: Cell<Option<Instant>>,
     /// Test driver: keep the mini player open when it loses the focus.
     mini_pinned: Cell<bool>,
-    /// "Ouvir junto": the room the service is in, as the panel shows it
+    /// "Ouvir junto": the room the service is in, as the page shows it
     together: RefCell<together::TogetherView>,
-    /// a guest's clicked song, offered as a suggestion to the host: (video id, title)
-    together_pick: RefCell<Option<(String, String)>>,
 }
 
 impl App {
@@ -634,7 +634,6 @@ pub fn run() {
         mini_closed_at: Cell::new(None),
         mini_pinned: Cell::new(std::fs::read_to_string(data_dir().join("mini_pin")).is_ok_and(|v| v.trim() == "1")),
         together: RefCell::new(Default::default()),
-        together_pick: RefCell::new(None),
     });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
     app.ui.set_home_shelves(ModelRc::from(app.home.model.clone()));

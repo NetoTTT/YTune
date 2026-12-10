@@ -1,24 +1,24 @@
-  YTune  ┄┄┄┄┄┄┄ │  Início  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/4
- ▸ ⌂  Início     │   Quick picks
-   ⌕  Buscar     │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
-   ▤  Biblioteca │   ▸  ♪  Song A                                                             3:41
-   ✱  Configuraç…│         Artist One · Album X
-   →  Entrar     │      ♪  Song B                                                             4:02
- Playlists ┄┄┄┄┄ │         Artist Two · Album X
+  YTune  ┄┄┄┄┄┄┄ │  Ouvir junto  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+   ⌂  Início     │   Na sala: quem escolhe as músicas é o anfitrião
+   ⌕  Buscar     │
+   ▤  Biblioteca │   Código  A B 2 3 X Y   Você é convidado
+   ✱  Configuraç…│
+ ▸ ●  Ouvir junto│   Membros  Ana (anfitrião), Bia
+   →  Entrar     │   Regras da sala  Playlist do anfitrião · Aceitar envios: sim · Tocar
+ Playlists ┄┄┄┄┄ │   sugestões automaticamente: não
   :login         │
-                 │   Listen again
-            ╭ Ouvir junto ─────────────────────────────────────────────────────────────╮┄┄┄┄┄┄┄┄┄
-            │Na sala: quem escolhe as músicas é o anfitrião                            │
-            │                                                                          │
-            │Código  A B 2 3 X Y                                                       │
-            │                                                                          │
-            │Na sala                                                                   │
-            │  Ana (anfitrião)                                                         │
-            │  Bia                                                                     │
-            │                                                                          │
-            │[s] sugerir a seleção  [l] sair da sala  [Esc] fechar                     │
-            │                                                                          │
-            ╰──────────────────────────────────────────────────────────────────────────╯
+                 │   Sugestões
+                 │    • Song S                                                               Você
+                 │
+                 │   [t] enviar a música selecionada (nas listas)  [x] sair da sala
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
                  │
                  │
                  │

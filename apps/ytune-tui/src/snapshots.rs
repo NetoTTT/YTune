@@ -347,24 +347,37 @@ fn snap_together() {
     let mut st = state();
     st.remote = true;
     let session = |t: Value| Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "together": t } }));
-    // the panel from the command line, outside a room
+    // the screen from the command line, outside a room
     st.update(key(KeyCode::Char(':')));
     typed(&mut st, "together");
     st.update(key(KeyCode::Enter));
-    assert!(matches!(st.overlay, Overlay::Together(_)));
+    assert_eq!(st.screen, Screen::Together);
     snapshot("together_none", &render(&st, 100, 30));
-    // host with two members and a suggestion
-    st.update(session(json!({ "role": "host", "code": "AB23XY", "connected": true, "last_error": "", "status": "",
+    // host in "requests" mode: the shared room queue with who sent each song
+    st.update(session(json!({ "role": "host", "code": "AB23XY", "connected": true, "last_error": "", "status": "", "me": "1", "can_send": true,
         "members": [{ "id": "1", "name": "Ana", "host": true }, { "id": "2", "name": "Bia", "host": false }],
-        "suggestions": [{ "from": "Bia", "vid": "s0000000000", "title": "Song S" }] })));
+        "settings": { "mode": "requests", "accept_sends": true, "auto_play": false },
+        "room_queue": [{ "id": "q1", "vid": "a0000000000", "title": "Song Q", "artist": "Artist", "dur": 200, "from": "Bia", "by": "2" },
+                       { "id": "q2", "vid": "b0000000000", "title": "Mine", "from": "Ana", "by": "1" }],
+        "suggestions": [] })));
     snapshot("together_host", &render(&st, 100, 30));
-    // guest: no suggestions list, "s" suggests the selection
-    st.update(session(json!({ "role": "guest", "code": "AB23XY", "connected": true,
-        "members": [{ "id": "1", "name": "Ana", "host": true }, { "id": "2", "name": "Bia", "host": false }], "suggestions": [] })));
+    // the host's keys edit the queue and the rules
+    let fx = st.update(key(KeyCode::Char('J')));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_queue_op" && v["args"]["op"] == "move")));
+    let fx = st.update(key(KeyCode::Char('M')));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_settings" && v["args"]["mode"] == "host")));
+    // guest in "host" mode: sees the suggestions and who sent them, cannot accept
+    st.update(session(json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "2", "can_send": true,
+        "members": [{ "id": "1", "name": "Ana", "host": true }, { "id": "2", "name": "Bia", "host": false }],
+        "settings": { "mode": "host", "accept_sends": true, "auto_play": false },
+        "suggestions": [{ "id": "g1", "vid": "s0000000000", "title": "Song S", "from": "Bia", "by": "2" }] })));
     snapshot("together_guest", &render(&st, 100, 30));
-    // closed: the code stays in the footer
-    st.update(key(KeyCode::Esc));
-    assert!(matches!(st.overlay, Overlay::None));
+    assert!(st.update(key(KeyCode::Enter)).iter().all(|e| !matches!(e, Effect::Remote(_))), "a guest does not accept");
+    // "t" in a track list sends the selected song
+    st.update(key(KeyCode::Char('1')));
+    let fx = st.update(key(KeyCode::Char('t')));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_send" && v["args"]["vid"] == "aaaaaaaaaa1")), "{fx:?}");
+    // elsewhere, the code stays in the footer
     assert!(render(&st, 100, 30).contains("AB23XY"));
 }
 

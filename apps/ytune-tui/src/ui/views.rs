@@ -11,7 +11,7 @@ fn anim_frame(period_ms: u128) -> usize {
     let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
     (ms / period_ms) as usize
 }
-use crate::app::{CoverSlot, Focus, Overlay, Screen, State, SCREENS};
+use crate::app::{CoverSlot, Focus, Overlay, Screen, State};
 use crate::input::keymap::Action;
 use crate::model::{kind_tag, row_sub, ListView, Row, LIB_TABS, SEARCH_FILTERS};
 use ratatui::layout::Rect;
@@ -93,8 +93,9 @@ fn counter(r: Rect, st: &State, l: &ListView) -> Option<String> {
 // ---------------- nav ----------------
 
 pub fn nav(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
-    let n = SCREENS.len() + st.nav_playlists.len();
-    let count = if st.focus == Focus::Nav && n > SCREENS.len() { Some(format!("{}/{}", st.nav_sel + 1, n)) } else { None };
+    let screens = st.screens();
+    let n = screens.len() + st.nav_playlists.len();
+    let count = if st.focus == Focus::Nav && n > screens.len() { Some(format!("{}/{}", st.nav_sel + 1, n)) } else { None };
     let t = tier(st);
     let inner = panel(f, r, st, th, Focus::Nav, title_line(ptitle("YTune", true, st, th), false), count);
     if inner.width == 0 || inner.height == 0 {
@@ -111,7 +112,7 @@ pub fn nav(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         put(f, rr, Paragraph::new(pad(&format!("{mark} {}  {label}", icon.get(t)), w)).style(style));
         st.hits.borrow_mut().nav.push((rr.intersection(f.area()), i));
     };
-    for (i, s) in SCREENS.iter().enumerate() {
+    for (i, s) in screens.iter().enumerate() {
         if i as u16 >= inner.height {
             return;
         }
@@ -121,11 +122,12 @@ pub fn nav(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
             Screen::Search => glyphs::SEARCH,
             Screen::Library => glyphs::LIBRARY,
             Screen::Settings => glyphs::SETTINGS,
+            Screen::Together => glyphs::ARTIST,
         };
         item(f, row(inner, i as u16), icon, &s.label(), i, active);
     }
     // the account, under Configurações: the name (click: settings) or "Entrar"
-    let acc_y = inner.y + SCREENS.len() as u16;
+    let acc_y = inner.y + screens.len() as u16;
     if acc_y < inner.bottom() {
         let rr = Rect { y: acc_y, height: 1, ..inner };
         let (text, style) = if st.logged {
@@ -139,7 +141,7 @@ pub fn nav(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         st.hits.borrow_mut().buttons.push((rr.intersection(f.area()), a));
     }
     // "├ Playlists ───┤" across the panel's borders
-    let sep_y = inner.y + SCREENS.len() as u16 + 1;
+    let sep_y = inner.y + screens.len() as u16 + 1;
     if sep_y >= inner.bottom() {
         return;
     }
@@ -164,8 +166,8 @@ pub fn nav(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     }
     let h = list_r.height as usize;
     let mut off = st.nav_off.get();
-    let cur = st.nav_sel.saturating_sub(SCREENS.len());
-    if st.nav_sel >= SCREENS.len() {
+    let cur = st.nav_sel.saturating_sub(screens.len());
+    if st.nav_sel >= screens.len() {
         if cur < off {
             off = cur;
         }
@@ -178,7 +180,7 @@ pub fn nav(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     let open_id = st.pages.first().and_then(|p| p.x["browseId"].as_str()).unwrap_or("");
     for (k, p) in st.nav_playlists.iter().enumerate().skip(off).take(h) {
         let active = !open_id.is_empty() && p["browseId"].as_str() == Some(open_id);
-        item(f, row(list_r, (k - off) as u16), glyphs::PLAYLIST, p["title"].as_str().unwrap_or(""), SCREENS.len() + k, active);
+        item(f, row(list_r, (k - off) as u16), glyphs::PLAYLIST, p["title"].as_str().unwrap_or(""), screens.len() + k, active);
     }
 }
 
@@ -234,6 +236,7 @@ pub fn main_panel(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         Screen::Search => search(f, r, st, th),
         Screen::Library => library(f, r, st, th),
         Screen::Settings => super::settings_view::settings(f, r, st, th),
+        Screen::Together => super::together_view::together(f, r, st, th),
     }
 }
 

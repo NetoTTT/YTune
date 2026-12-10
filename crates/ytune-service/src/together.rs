@@ -417,10 +417,64 @@ pub(crate) mod mock {
         kill: Arc<AtomicU64>,
     }
 
-    #[derive(Default)]
     struct Room {
         members: Vec<Member>,
         last: Option<Value>,
+        /// v2 settings `{mode, accept_sends, auto_play}`
+        settings: Value,
+        queue: Vec<Value>,
+        sugg: Vec<Value>,
+        next_entry: u64,
+    }
+
+    impl Default for Room {
+        fn default() -> Self {
+            Room { members: vec![], last: None, settings: json!({ "mode": "host", "accept_sends": true, "auto_play": false }), queue: vec![], sugg: vec![], next_entry: 0 }
+        }
+    }
+
+    fn to_host(r: &Room, v: &Value) {
+        for m in r.members.iter().filter(|m| m.host) {
+            let _ = m.tx.send(v.to_string());
+        }
+    }
+
+    /// A `send` (or v1 `suggest`) by member `id`, routed like the relay does; Some(why) refused.
+    fn send(r: &mut Room, id: u64, host: bool, v: &Value) -> Option<&'static str> {
+        let vid = v["vid"].as_str().filter(|x| x.len() == 11)?;
+        let name = r.members.iter().find(|m| m.id == id).map(|m| m.name.clone()).unwrap_or_default();
+        if r.settings["accept_sends"] == false && !host {
+            return Some("sends off");
+        }
+        r.next_entry += 1;
+        let mut e = json!({ "id": format!("e{}", r.next_entry), "vid": vid, "from": name, "by": id.to_string() });
+        for k in ["title", "artist", "thumb", "dur"] {
+            if !v[k].is_null() {
+                e[k] = v[k].clone();
+            }
+        }
+        if r.settings["mode"] == "requests" {
+            if !host && r.queue.iter().filter(|x| x["by"] == id.to_string()).count() >= 10 {
+                return Some("too many pending");
+            }
+            r.queue.push(e);
+            broadcast(r, &json!({ "t": "queue", "list": r.queue }), None);
+            return None;
+        }
+        if host {
+            return Some("host mode");
+        }
+        let mut sg = e.clone();
+        sg["t"] = json!("suggest");
+        if r.settings["auto_play"] == true {
+            sg["auto"] = json!(true);
+            to_host(r, &sg);
+            return None;
+        }
+        r.sugg.push(e);
+        to_host(r, &sg);
+        broadcast(r, &json!({ "t": "suggestions", "list": r.sugg }), None);
+        None
     }
 
     #[derive(Default)]
@@ -575,6 +629,16 @@ pub(crate) mod mock {
                 if let Some(st) = &r.last {
                     let _ = ws.send(Message::text(st.to_string()));
                 }
+                let mut room = r.settings.clone();
+                room["t"] = json!("room");
+                let _ = ws.send(Message::text(room.to_string()));
+                let _ = ws.send(Message::text(json!({ "t": "queue", "list": r.queue }).to_string()));
+                let _ = ws.send(Message::text(json!({ "t": "suggestions", "list": r.sugg }).to_string()));
+            } else {
+                // a new host starts a fresh room
+                r.queue.clear();
+                r.sugg.clear();
+                r.settings = Room::default().settings;
             }
             r.members.push(Member { id, name, host, tx, kill: kill.clone() });
             broadcast(r, &members(r), None);
@@ -629,10 +693,42 @@ pub(crate) mod mock {
                         "sync" => {
                             let _ = ws.send(Message::text(json!({ "t": "sync", "at": v["at"], "now": now() }).to_string()));
                         }
-                        "suggest" if !host => {
-                            let name = r.members.iter().find(|m| m.id == id).map(|m| m.name.clone()).unwrap_or_default();
-                            for m in r.members.iter().filter(|m| m.host) {
-                                let _ = m.tx.send(json!({ "t": "suggest", "from": name, "vid": v["vid"], "title": v["title"] }).to_string());
+                        t @ ("suggest" | "send") if !(host && t == "suggest") => {
+                            if let Some(why) = send(r, id, host, &v) {
+                                let _ = ws.send(Message::text(json!({ "t": "refused", "what": "send", "why": why }).to_string()));
+                            }
+                        }
+                        "room" if host => {
+                            let mut st = r.settings.clone();
+                            if v["mode"] == "host" || v["mode"] == "requests" {
+                                st["mode"] = v["mode"].clone();
+                            }
+                            for k in ["accept_sends", "auto_play"] {
+                                if v[k].is_boolean() {
+                                    st[k] = v[k].clone();
+                                }
+                            }
+                            r.settings = st.clone();
+                            st["t"] = json!("room");
+                            broadcast(r, &st, None);
+                        }
+                        "queue_op" if host => {
+                            let mut q = std::mem::take(&mut r.queue);
+                            let changed = ytune_core::together::apply_queue_op(&mut q, v["op"].as_str().unwrap_or(""), v["id"].as_str().unwrap_or(""), v["to"].as_i64()).unwrap_or(false);
+                            r.queue = q;
+                            if changed {
+                                broadcast(r, &json!({ "t": "queue", "list": r.queue }), None);
+                            }
+                        }
+                        "sugg_op" if host => {
+                            let before = r.sugg.len();
+                            if v["op"] == "clear" {
+                                r.sugg.clear();
+                            } else {
+                                r.sugg.retain(|x| x["id"] != v["id"]);
+                            }
+                            if r.sugg.len() != before {
+                                broadcast(r, &json!({ "t": "suggestions", "list": r.sugg }), None);
                             }
                         }
                         _ => {}

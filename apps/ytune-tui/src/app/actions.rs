@@ -23,7 +23,7 @@ impl State {
             Screen::Home => &self.home,
             Screen::Search => &self.search.list,
             Screen::Library => &self.library.list,
-            Screen::Settings => return None,
+            Screen::Settings | Screen::Together => return None,
         })
     }
 
@@ -35,8 +35,13 @@ impl State {
             Screen::Home => &mut self.home,
             Screen::Search => &mut self.search.list,
             Screen::Library => &mut self.library.list,
-            Screen::Settings => return None,
+            Screen::Settings | Screen::Together => return None,
         })
+    }
+
+    /// The nav panel's screens ("Ouvir junto" only with the background service).
+    pub fn screens(&self) -> &'static [Screen] {
+        if self.remote { &SCREENS_REMOTE } else { &SCREENS }
     }
 
     /// Selected item of the focused panel.
@@ -44,13 +49,13 @@ impl State {
         match self.focus {
             Focus::Queue => self.queue.items.get(self.qsel).cloned(),
             Focus::Lyrics | Focus::Now => self.queue.current().cloned(),
-            Focus::Nav => self.nav_sel.checked_sub(SCREENS.len()).and_then(|i| self.nav_playlists.get(i)).cloned(),
+            Focus::Nav => self.nav_sel.checked_sub(self.screens().len()).and_then(|i| self.nav_playlists.get(i)).cloned(),
             Focus::Main => self.current_list().and_then(|l| l.selected().cloned()),
         }
     }
 
     pub fn nav_len(&self) -> usize {
-        SCREENS.len() + self.nav_playlists.len()
+        self.screens().len() + self.nav_playlists.len()
     }
 
     pub fn go_screen(&mut self, s: Screen) -> Vec<Effect> {
@@ -66,7 +71,7 @@ impl State {
                 }
                 vec![]
             }
-            Screen::Home | Screen::Settings => vec![],
+            Screen::Home | Screen::Settings | Screen::Together => vec![],
         }
     }
 
@@ -90,12 +95,13 @@ impl State {
 
     /// Enter in the nav panel: a screen, or one of the user's playlists in the center panel.
     fn nav_open(&mut self) -> Vec<Effect> {
-        if self.nav_sel < SCREENS.len() {
-            let mut fx = self.go_screen(SCREENS[self.nav_sel]);
+        let screens = self.screens();
+        if self.nav_sel < screens.len() {
+            let mut fx = self.go_screen(screens[self.nav_sel]);
             fx.extend(self.set_focus(Focus::Main));
             return fx;
         }
-        let Some(p) = self.nav_playlists.get(self.nav_sel - SCREENS.len()).cloned() else { return vec![] };
+        let Some(p) = self.nav_playlists.get(self.nav_sel - screens.len()).cloned() else { return vec![] };
         self.pages.clear();
         let sel = self.nav_sel;
         let mut fx = self.open_page(p);
@@ -182,11 +188,15 @@ impl State {
                 }
                 return vec![];
             }
-            Overlay::Together(_) => return self.together_key(k.code),
             Overlay::None => {}
         }
         if self.screen == Screen::Search && self.search.editing && self.pages.is_empty() && self.focus == Focus::Main {
             return self.search_key(k);
+        }
+        if self.on_together_screen() && k.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
+            if let Some(fx) = self.together_raw_key(k.code) {
+                return fx;
+            }
         }
         match self.keymap.feed(Key::from_event(&k)) {
             Lookup::Action(a) => self.action(a),
@@ -262,6 +272,11 @@ impl State {
         self.queue_free.set(false);
         if self.focus == Focus::Main && self.screen == Screen::Settings && self.pages.is_empty() && self.view == View::Browse {
             if let Some(fx) = self.settings_key(&a) {
+                return fx;
+            }
+        }
+        if self.on_together_screen() {
+            if let Some(fx) = self.together_action(&a) {
                 return fx;
             }
         }
@@ -437,6 +452,7 @@ impl State {
                 vec![]
             }
             Action::SkipAd => self.skip_ad(),
+            Action::SendToRoom => self.send_to_room(None),
             Action::ToggleSidebar => {
                 self.cfg.sidebar = !self.cfg.sidebar;
                 vec![self.save_cfg()]
@@ -715,7 +731,7 @@ impl State {
             Command::Reload => self.reload(),
             Command::LbToken(t) => self.lb_token(t),
             Command::Together(a) => self.together(a),
-            Command::Suggest(id) => self.suggest(id),
+            Command::Send(id) => self.send_to_room(id),
             Command::Help => self.action(Action::Help),
             Command::Quit => self.action(Action::Quit),
         }

@@ -843,3 +843,120 @@ msgstr "listen together: create a room, join with a code or leave"
 
 msgid "sugerir a música selecionada ao anfitrião"
 msgstr "suggest the selected song to the host"
+
+msgid "A fila da sala está vazia"
+msgstr "The room queue is empty"
+
+msgid "Só o anfitrião muda as regras da sala"
+msgstr "Only the host changes the room rules"
+
+msgid "Só o anfitrião mexe na fila da sala"
+msgstr "Only the host edits the room queue"
+
+msgid "A sala não está aceitando músicas"
+msgstr "The room is not accepting songs"
+
+msgid "A fila da sala está cheia"
+msgstr "The room queue is full"
+
+msgid "A lista de sugestões está cheia"
+msgstr "The suggestion list is full"
+
+msgid "Você já tem muitas músicas esperando na sala"
+msgstr "You already have too many songs waiting in the room"
+
+msgid "A sala recusou a música: {}"
+msgstr "The room refused the song: {}"
+
+msgid "{} adicionou: {}"
+msgstr "{} added: {}"
+
+msgid "Entre numa sala de ouvir junto para enviar músicas"
+msgstr "Join a listen-together room to send songs"
+
+msgid "Música enviada para a fila da sala"
+msgstr "Song sent to the room queue"
+
+msgid "Música enviada ao anfitrião"
+msgstr "Song sent to the host"
+
+msgid "Ouça com amigos: cada um toca no próprio player, em sincronia com o anfitrião."
+msgstr "Listen with friends: everyone plays on their own player, in sync with the host."
+
+msgid "Você é o anfitrião"
+msgstr "You are the host"
+
+msgid "Você é convidado"
+msgstr "You are a guest"
+
+msgid "Membros"
+msgstr "Members"
+
+msgid "Regras da sala"
+msgstr "Room rules"
+
+msgid "Playlist do anfitrião"
+msgstr "Host's playlist"
+
+msgid "Só músicas enviadas"
+msgstr "Only sent songs"
+
+msgid "Aceitar envios"
+msgstr "Accept sends"
+
+msgid "Tocar sugestões automaticamente"
+msgstr "Play suggestions automatically"
+
+msgid "Só o anfitrião muda as regras da sala."
+msgstr "Only the host changes the room rules."
+
+msgid "Fila da sala"
+msgstr "Room queue"
+
+msgid "A sala não está aceitando envios agora"
+msgstr "The room is not accepting sends right now"
+
+msgid "Nenhuma música na fila da sala"
+msgstr "No songs in the room queue"
+
+msgid "Você"
+msgstr "You"
+
+msgid "Na sala: tocam as músicas enviadas, na ordem"
+msgstr "In the room: the songs sent play in order"
+
+msgid "Enviada para a sala"
+msgstr "Sent to the room"
+
+msgid "\"{}\" enviada para a sala"
+msgstr "\"{}\" sent to the room"
+
+msgid "modo"
+msgstr "mode"
+
+msgid "aceitar envios"
+msgstr "accept sends"
+
+msgid "tocar sugestões automaticamente"
+msgstr "play suggestions automatically"
+
+msgid "remover"
+msgstr "remove"
+
+msgid "mover"
+msgstr "move"
+
+msgid "limpar fila"
+msgstr "clear queue"
+
+msgid "enviar a música selecionada (nas listas)"
+msgstr "send the selected song (in lists)"
+
+msgid "ouvir junto: enviar a seleção para a sala"
+msgstr "listen together: send the selection to the room"
+
+msgid "enviar a música selecionada para a sala de ouvir junto"
+msgstr "send the selected song to the listen-together room"
+
+msgid "Música adicionada à sua fila"
+msgstr "Song added to your queue"

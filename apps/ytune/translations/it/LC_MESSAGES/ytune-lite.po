@@ -758,3 +758,120 @@ msgstr "Esci dalla stanza"
 
 msgid "Entrar na sala"
 msgstr "Entra"
+
+msgid "A fila da sala está vazia"
+msgstr "La coda della stanza è vuota"
+
+msgid "Só o anfitrião muda as regras da sala"
+msgstr "Solo l'host cambia le regole della stanza"
+
+msgid "Só o anfitrião mexe na fila da sala"
+msgstr "Solo l'host modifica la coda della stanza"
+
+msgid "A sala não está aceitando músicas"
+msgstr "La stanza non accetta brani"
+
+msgid "A fila da sala está cheia"
+msgstr "La coda della stanza è piena"
+
+msgid "A lista de sugestões está cheia"
+msgstr "L'elenco dei suggerimenti è pieno"
+
+msgid "Você já tem muitas músicas esperando na sala"
+msgstr "Hai già troppi brani in attesa nella stanza"
+
+msgid "A sala recusou a música: {}"
+msgstr "La stanza ha rifiutato il brano: {}"
+
+msgid "{} adicionou: {}"
+msgstr "{} ha aggiunto: {}"
+
+msgid "Entre numa sala de ouvir junto para enviar músicas"
+msgstr "Entra in una stanza di ascolto insieme per inviare brani"
+
+msgid "Música enviada para a fila da sala"
+msgstr "Brano inviato alla coda della stanza"
+
+msgid "Música enviada ao anfitrião"
+msgstr "Brano inviato all'host"
+
+msgid "Enviar para a sala"
+msgstr "Invia alla stanza"
+
+msgid "Ouça com amigos: cada um toca no próprio player, em sincronia com o anfitrião."
+msgstr "Ascolta con gli amici: ognuno riproduce sul proprio player, in sincronia con l'host."
+
+msgid "Você é o anfitrião"
+msgstr "Sei l'host"
+
+msgid "Você é convidado"
+msgstr "Sei un ospite"
+
+msgid "Membros"
+msgstr "Membri"
+
+msgid "Regras da sala"
+msgstr "Regole della stanza"
+
+msgid "Modo"
+msgstr "Modalità"
+
+msgid "Playlist do anfitrião"
+msgstr "Playlist dell'host"
+
+msgid "Só músicas enviadas"
+msgstr "Solo brani inviati"
+
+msgid "A sala toca só as músicas enviadas, na ordem em que chegaram."
+msgstr "La stanza riproduce solo i brani inviati, nell'ordine in cui sono arrivati."
+
+msgid "O anfitrião toca a própria fila; os outros sugerem músicas."
+msgstr "L'host riproduce la propria coda; gli altri suggeriscono brani."
+
+msgid "Aceitar envios"
+msgstr "Accetta invii"
+
+msgid "Tocar sugestões automaticamente"
+msgstr "Riproduci i suggerimenti automaticamente"
+
+msgid "Só o anfitrião muda as regras da sala."
+msgstr "Solo l'host cambia le regole della stanza."
+
+msgid "Fila da sala"
+msgstr "Coda della stanza"
+
+msgid "Use o botão de enviar nas músicas para colocar na fila."
+msgstr "Usa il pulsante invia sui brani per metterli in coda."
+
+msgid "A sala não está aceitando envios agora."
+msgstr "La stanza non accetta invii al momento."
+
+msgid "Limpar fila"
+msgstr "Svuota coda"
+
+msgid "Nenhuma música na fila da sala"
+msgstr "Nessun brano nella coda della stanza"
+
+msgid "As sugestões entram direto na sua fila."
+msgstr "I suggerimenti entrano direttamente nella tua coda."
+
+msgid "Aceite para tocar a seguir, ou descarte."
+msgstr "Accetta per riprodurre dopo, o scarta."
+
+msgid "Use o botão de enviar nas músicas para sugerir ao anfitrião."
+msgstr "Usa il pulsante invia sui brani per suggerirli all'host."
+
+msgid "Você"
+msgstr "Tu"
+
+msgid "Na sala: tocam as músicas enviadas, na ordem"
+msgstr "Nella stanza: i brani inviati vengono riprodotti in ordine"
+
+msgid "Enviada para a sala"
+msgstr "Inviato alla stanza"
+
+msgid "\"{}\" enviada para a sala"
+msgstr "\"{}\" inviato alla stanza"
+
+msgid "Música adicionada à sua fila"
+msgstr "Brano aggiunto alla tua coda"

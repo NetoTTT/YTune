@@ -80,12 +80,11 @@ impl App {
             TrayCmd::Together => {
                 self.close_mini("show");
                 self.show_window();
-                if service::client() {
-                    self.ui.set_together_open(true);
-                } else {
-                    // local mode: the room lives in the background service
+                if !service::client() {
+                    // local mode: the room lives in the background service (the page says so too)
                     self.toast(&tr("Ouvir junto precisa do serviço do YTune"));
                 }
+                self.open_together();
             }
             TrayCmd::Quit => quit(),
         }

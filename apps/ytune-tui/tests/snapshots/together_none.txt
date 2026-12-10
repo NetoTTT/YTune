@@ -1,23 +1,23 @@
-  YTune  ┄┄┄┄┄┄┄ │  Início  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/4
- ▸ ⌂  Início     │   Quick picks
-   ⌕  Buscar     │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
-   ▤  Biblioteca │   ▸  ♪  Song A                                                             3:41
-   ✱  Configuraç…│         Artist One · Album X
-   →  Entrar     │      ♪  Song B                                                             4:02
- Playlists ┄┄┄┄┄ │         Artist Two · Album X
+  YTune  ┄┄┄┄┄┄┄ │  Ouvir junto  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+   ⌂  Início     │   Fora de uma sala
+   ⌕  Buscar     │
+   ▤  Biblioteca │   Ouça com amigos: cada um toca no próprio player, em sincronia com o
+   ✱  Configuraç…│   anfitrião.
+ ▸ ●  Ouvir junto│
+   →  Entrar     │   [c] criar sala  [e] entrar com código
+ Playlists ┄┄┄┄┄ │
   :login         │
-                 │   Listen again
-                 │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
                  │
                  │
-            ╭ Ouvir junto ─────────────────────────────────────────────────────────────╮
-            │Fora de uma sala                                                          │
-            │                                                                          │
-            │[c] criar sala  [e] entrar com código  [Esc] fechar                       │
-            │                                                                          │
-            ╰──────────────────────────────────────────────────────────────────────────╯
                  │
-                 │   Discovery          Mix 1
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
                  │
                  │
                  │

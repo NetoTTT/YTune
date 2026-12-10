@@ -3,13 +3,31 @@ import { ScrollView } from "std-widgets.slint";
 import { Item, Shelf, Theme } from "theme.slint";
 import { Icon, Paper, Btn, Cover } from "base.slint";
 
+// "Enviar para a sala" (listen together): a round button with a tooltip on its left.
+export component SendBtn inherits Rectangle {
+    in property <bool> shown: true;
+    callback clicked();
+    out property <bool> hover: sa.has-hover;
+    width: 30px; height: 30px; border-radius: 15px;
+    background: sa.has-hover ? Theme.paper : transparent; opacity: shown ? 1 : 0;
+    sa := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Icon { text: "\u{E8A7}"; color: Theme.ink; font-size: 12px; }
+    if sa.has-hover: Rectangle {
+        x: -self.width - 6px; y: (parent.height - self.height) / 2; width: tip.preferred-width + 20px; height: 24px;
+        border-radius: 12px; background: Theme.ink;
+        tip := Text { text: @tr("Enviar para a sala"); color: Theme.paper; font-size: 11px; font-weight: 700; }
+    }
+}
+
 // Song row, drawn on a paper list.
 export component Row inherits Rectangle {
     in property <Item> it;
     in property <int> index: -1;
+    in property <bool> can-send;      // in a listen-together room that accepts sends
     callback clicked();
     callback copy();
-    property <bool> hot: ta.has-hover || ca.has-hover;
+    callback send();
+    property <bool> hot: ta.has-hover || ca.has-hover || sb.hover;
     height: 60px; border-radius: 10px;
     background: it.playing ? Theme.a1.with-alpha(0.16) : (hot ? Theme.paper2 : transparent);
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
@@ -20,6 +38,11 @@ export component Row inherits Rectangle {
             alignment: center; spacing: 2px;
             Text { text: it.title; color: it.playing ? Theme.a1 : Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
             Text { text: it.subtitle; color: Theme.inkmute; font-size: 12px; overflow: elide; }
+        }
+        // send to the room (listen together; on hover), right before the link
+        Rectangle {
+            width: root.can-send && it.kind == "song" ? 30px : 0px; visible: self.width > 0;
+            sb := SendBtn { x: 0; y: (parent.height - self.height) / 2; shown: root.hot; clicked => { root.send(); } }
         }
         // copy link (on hover)
         Rectangle {
@@ -41,7 +64,9 @@ export component QueueRow inherits Rectangle {
     callback move(int);     // -1 up, +1 down
     callback remove();
     callback copy();
-    property <bool> hot: ta.has-hover || ua.has-hover || da.has-hover || ra.has-hover || ka.has-hover;
+    in property <bool> can-send;      // in a listen-together room that accepts sends
+    callback send();
+    property <bool> hot: ta.has-hover || ua.has-hover || da.has-hover || ra.has-hover || ka.has-hover || qs.hover;
     height: 60px; border-radius: 10px;
     background: it.playing ? Theme.a1.with-alpha(0.16) : (hot ? Theme.paper2 : transparent);
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
@@ -54,8 +79,8 @@ export component QueueRow inherits Rectangle {
             Text { text: it.subtitle; color: Theme.inkmute; font-size: 12px; overflow: elide; }
         }
         Rectangle {
-            width: 129px;
-            Text { visible: !root.hot; text: it.duration; color: Theme.inkmute; font-size: 12px; font-family: "Consolas"; vertical-alignment: center; horizontal-alignment: right; width: 129px; }
+            width: root.can-send ? 162px : 129px;
+            Text { visible: !root.hot; text: it.duration; color: Theme.inkmute; font-size: 12px; font-family: "Consolas"; vertical-alignment: center; horizontal-alignment: right; width: parent.width; }
             Rectangle { x: 0; width: 30px; height: 30px; border-radius: 15px; background: ua.has-hover ? Theme.paper : transparent;
                 visible: root.hot; opacity: root.index > 0 ? 1 : 0.3;
                 ua := TouchArea { mouse-cursor: pointer; clicked => { if (root.index > 0) { root.move(-1); } } }
@@ -68,7 +93,9 @@ export component QueueRow inherits Rectangle {
                 visible: root.hot; opacity: it.playing ? 0.3 : 1;
                 ra := TouchArea { mouse-cursor: pointer; clicked => { if (!it.playing) { root.remove(); } } }
                 Icon { text: "\u{E711}"; color: Theme.ink; font-size: 12px; } }
-            Rectangle { x: 99px; width: 30px; height: 30px; border-radius: 15px; background: ka.has-hover ? Theme.paper : transparent;
+            // send to the room, right before the link
+            qs := SendBtn { x: 99px; visible: root.can-send && root.hot; clicked => { root.send(); } }
+            Rectangle { x: root.can-send ? 132px : 99px; width: 30px; height: 30px; border-radius: 15px; background: ka.has-hover ? Theme.paper : transparent;
                 visible: root.hot;
                 ka := TouchArea { mouse-cursor: pointer; clicked => { root.copy(); } }
                 Icon { text: "\u{E71B}"; color: Theme.ink; font-size: 12px; } }
@@ -112,6 +139,8 @@ export component ShelfPage inherits ScrollView {
     callback play(int, int);
     callback more(int);
     callback copy(int, int);
+    callback send(int, int);
+    in property <bool> can-send;      // song rows offer "Enviar para a sala"
     in property <length> cs: 144px;
     property <length> step: cs + 20px;
     property <int> cols: max(1, floor((self.visible-width - 18px) / step));
@@ -124,7 +153,7 @@ export component ShelfPage inherits ScrollView {
             if sh.rows: Paper {
                 VerticalLayout {
                     padding: 8px; spacing: 2px;
-                    for it[ii] in sh.items: Row { it: it; clicked => { root.activate(si, ii); } copy => { root.copy(si, ii); } }
+                    for it[ii] in sh.items: Row { it: it; can-send: root.can-send; clicked => { root.activate(si, ii); } copy => { root.copy(si, ii); } send => { root.send(si, ii); } }
                 }
             }
             if !sh.rows && !sh.grid: Flickable {

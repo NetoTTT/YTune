@@ -83,6 +83,80 @@ guest.ws.send('{"t":"ping"}');
 await wait(200);
 ok(guest.msgs.some((m) => m.t === "pong"), "ping gets an automatic pong");
 
+// ---- v2: room settings, shared queue, suggestions list ----
+ok(last(guest.msgs, "room")?.mode === "host" && last(guest.msgs, "room")?.accept_sends === true, "guest gets the default room settings on join");
+ok(Array.isArray(last(guest.msgs, "queue")?.list), "guest gets the room queue on join");
+ok(last(guest.msgs, "suggestions")?.list?.some((e) => e.vid === "kJQP7kiw5Fk" && e.from === "Ana"), "suggestions list is visible to everyone, with sender");
+
+// guest cannot change settings
+guest.ws.send(JSON.stringify({ t: "room", mode: "requests" }));
+await wait(200);
+ok(!guest.msgs.some((m) => m.t === "room" && m.mode === "requests"), "guest cannot change room settings");
+
+// host dismisses the suggestion
+const sid = last(host.msgs, "suggest")?.id;
+host.ws.send(JSON.stringify({ t: "sugg_op", op: "dismiss", id: sid }));
+await wait(200);
+ok(last(guest.msgs, "suggestions")?.list?.length === 0, "host dismisses a suggestion, everyone sees it");
+
+// auto_play: suggestion goes straight to the host, not listed
+host.ws.send(JSON.stringify({ t: "room", auto_play: true }));
+await wait(200);
+ok(last(guest.msgs, "room")?.auto_play === true, "settings broadcast to everyone");
+guest.ws.send(JSON.stringify({ t: "send", vid: "OPf0YbXqDm0", title: "Uptown" }));
+await wait(200);
+ok(last(host.msgs, "suggest")?.auto === true && last(host.msgs, "suggest")?.vid === "OPf0YbXqDm0", "auto_play suggestion reaches the host marked auto");
+
+// sends off: refused
+host.ws.send(JSON.stringify({ t: "room", mode: "requests", accept_sends: false, auto_play: false }));
+await wait(200);
+guest.ws.send(JSON.stringify({ t: "send", vid: "aaaaaaaaaaa" }));
+await wait(200);
+ok(last(guest.msgs, "refused")?.why === "sends off", "send refused when the room does not accept sends");
+ok(!(last(guest.msgs, "queue")?.list ?? []).length, "queue unchanged after a refused send");
+
+// requests mode: arrival order, from host and guests
+host.ws.send(JSON.stringify({ t: "room", accept_sends: true }));
+await wait(200);
+guest.ws.send(JSON.stringify({ t: "send", vid: "AAAAAAAAAA1", title: "one", thumb: "https://evil.example.com/x.jpg" }));
+await wait(150);
+host.ws.send(JSON.stringify({ t: "send", vid: "AAAAAAAAAA2", title: "two", thumb: "https://i.ytimg.com/vi/x/a.jpg" }));
+await wait(150);
+guest.ws.send(JSON.stringify({ t: "send", vid: "AAAAAAAAAA3", title: "three" }));
+await wait(300);
+let q = last(guest.msgs, "queue")?.list ?? [];
+ok(q.map((e) => e.vid).join() === "AAAAAAAAAA1,AAAAAAAAAA2,AAAAAAAAAA3", "requests queue keeps arrival order");
+ok(q[0]?.from === "Ana" && q[1]?.from === "Neto", "queue entries carry the sender name");
+ok(q[0] && !("thumb" in q[0]) && q[1]?.thumb?.startsWith("https://i.ytimg.com/"), "thumb host allowlist applies to sends");
+ok(JSON.stringify(last(host.msgs, "queue")?.list) === JSON.stringify(q), "queue broadcast to the host too");
+
+// only the host edits the queue
+guest.ws.send(JSON.stringify({ t: "queue_op", op: "clear" }));
+await wait(200);
+ok((last(guest.msgs, "queue")?.list ?? []).length === 3, "guest cannot edit the queue");
+host.ws.send(JSON.stringify({ t: "queue_op", op: "move", id: q[2].id, to: 0 }));
+await wait(200);
+q = last(guest.msgs, "queue").list;
+ok(q.map((e) => e.vid).join() === "AAAAAAAAAA3,AAAAAAAAAA1,AAAAAAAAAA2", "host moves an entry");
+host.ws.send(JSON.stringify({ t: "queue_op", op: "pop", id: q[0].id }));
+await wait(200);
+host.ws.send(JSON.stringify({ t: "queue_op", op: "remove", id: q[2].id }));
+await wait(200);
+ok(last(guest.msgs, "queue").list.map((e) => e.vid).join() === "AAAAAAAAAA1", "host pops the head and removes an entry");
+
+// a new guest gets the queue and the settings on join
+const guest2 = await connect(code, "guest", "Bia");
+await wait(300);
+ok(last(guest2.msgs, "queue")?.list?.[0]?.vid === "AAAAAAAAAA1", "queue survives a guest join and is sent on join");
+ok(last(guest2.msgs, "room")?.mode === "requests", "new guest gets the current settings");
+
+// per-member pending cap
+for (let i = 0; i < 12; i++) guest2.ws.send(JSON.stringify({ t: "send", vid: "BBBBBBBBBB" + (i % 10) }));
+await wait(500);
+ok(last(guest2.msgs, "queue").list.filter((e) => e.from === "Bia").length === 10, "at most 10 pending entries per member");
+ok(last(guest2.msgs, "refused")?.why === "too many pending", "extra sends refused");
+guest2.ws.close();
+
 host.ws.close();
 await wait(400);
 ok(guest.msgs.some((m) => m.t === "closed"), "guests told the room closed when the host left");

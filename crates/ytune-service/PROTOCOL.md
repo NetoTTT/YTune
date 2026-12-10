@@ -24,7 +24,7 @@ match: newer versions only add commands, fields and caps.
 service too old for the front end (a leftover of a previous release without those caps) is asked to
 `shutdown` and started again, so there is never a second service next to it.
 
-Caps (hello `caps`): `badge`, `config`, `hibernate`, `scrobble`, `player`, `queue`, `lists`, `together`.
+Caps (hello `caps`): `badge`, `config`, `hibernate`, `scrobble`, `player`, `queue`, `lists`, `together`, `together_v2`.
 
 Version history: 2 = `badge` command, service-side covers; 3 = `config` command, hibernation, `caps`;
 4 = one session for every binary (queue host + player link + lists built by the service, cap `lists`).
@@ -272,13 +272,18 @@ Commands (all answer the snapshot, like the other commands):
 | `together_create` | `name?` | becomes host: asks the relay for a room code (`POST /room`) and joins it as host |
 | `together_join` | `code` (6 chars, case ignored), `name?` | becomes guest of that room |
 | `together_leave` | | leaves (a host leaving ends the room for everyone) |
-| `together_suggest` | `vid` (11 chars), `title?` | guest: suggests a track to the host |
-| `together_accept` | `vid` | host: plays that suggestion next (`queue_next`) and drops it from the list |
-| `together_dismiss` | `vid` | host: drops a suggestion |
+| `together_send` | `vid` (11 chars), `title?, artist?, thumb?, dur?` | anyone in a room (v2, see below); `together_suggest` is its v1 name |
+| `together_settings` | `mode?` (`host`\|`requests`), `accept_sends?`, `auto_play?` | host (v2): missing fields keep their value |
+| `together_queue_op` | `op` (`remove`\|`move`\|`clear`), `id`, `to?` (new index for `move`) | host (v2): edits the shared room queue |
+| `together_accept` | `id` (or `vid`) | host: plays that suggestion next (`queue_next`) and drops it from the list |
+| `together_dismiss` | `id` (or `vid`) | host: drops a suggestion |
 
-`session.together`: `{role: "none" | "host" | "guest", code, members: [{id, name, host}], connected,
-last_error (translated, e.g. the reconnect countdown), suggestions: [{from, vid, title}] (host),
-status}`. `status` is empty while in a room; after one ends it says why (translated: the host
+`session.together`: `{role: "none" | "host" | "guest", code, me (this member's id), members: [{id, name, host}],
+connected, last_error (translated, e.g. the reconnect countdown), settings: {mode, accept_sends, auto_play},
+room_queue: [entry], suggestions: [entry], can_send, status}`. An `entry` is `{id, vid, title?, artist?,
+thumb?, dur?, from, by}` (`from`: the sender's name, `by`: its member id, compare with `me`).
+`can_send` is what a front end uses to show a "send to the room" action on songs: connected, and
+the host, or the room accepts sends. `status` is empty while in a room; after one ends it says why (translated: the host
 ended it, room not found, full, ...) until the next room. A room ending also sends a `toast`.
 
 Host: sends `state` (`vid, pos, playing, title, artist, thumb?, dur?`) on real changes only: track
@@ -295,8 +300,35 @@ ad ends. While following, playback and queue commands (`next`, `seek`, `play_tra
 `queue_*`, ...) answer an error; volume and mute stay the guest's own. A track ending on the guest
 waits for the host's next one.
 
-Front ends: the TUI has `:together [create|join CODE|leave]`, `:suggest [id]` and a panel (code,
-members, suggestions); the desktop app a panel from the player bar and the tray. Both only send the
+### Room settings and the room queue (cap `together_v2`)
+
+The host sets the room rules with `together_settings`; the relay shares them with everyone
+(`settings`). Defaults `{mode: "host", accept_sends: true, auto_play: false}` are v1 behavior.
+
+- `host` mode: the host plays their own queue/playlist. A guest's `together_send` becomes a
+  suggestion, listed for everyone in `suggestions` with its sender; the host accepts (played next)
+  or dismisses. With `auto_play` the song goes straight to the end of the host's queue instead.
+  The host's own `together_send` adds to its own queue.
+- `requests` mode: the room plays only sent songs. Every send (guests and host) enters the shared
+  `room_queue` in arrival order. The host's player plays the room queue: when the current track
+  ends (or nothing plays: nothing loaded, or the room queue had run out), it takes the head
+  (relay `queue_op pop`) and plays it; guests follow as usual. `next` by hand on the host takes
+  the next room song (error when the room queue is empty). Switching to `requests` lets the
+  host's current track finish first.
+- `accept_sends: false`: guests cannot send (`can_send` false; `together_send` answers a translated
+  error); the host still can.
+- Only the host edits the room queue (`together_queue_op`) and the settings; guests get an error.
+- A send the relay refuses (sends off, queue full, too many pending for one member) comes back as
+  a translated `toast`.
+- The lists live on the relay with the host's connection: when the host reconnects, the room
+  starts with empty lists and the host restates its settings.
+
+Front ends: both have an "Ouvir junto" screen in the main navigation (code, status, members, the
+room rules, the room queue or the suggestions with each sender; the host's controls) and a "send to
+the room" action on songs while `can_send` (desktop: a button on track rows; TUI: `t` in lists and
+`:send [id]`; `:suggest` is its v1 name). The TUI also has `:together [create|join CODE|leave]`.
+A front end may build the `together_send` arguments from a page item with
+`ytune_core::together::send_args` and read the part with `ytune_core::together::RoomView`. Both only send the
 commands above and draw `session.together`; the shared player link (`remote.rs`) turns a refused
 `together_*` command into a `toast` so a front end can show why.
 
