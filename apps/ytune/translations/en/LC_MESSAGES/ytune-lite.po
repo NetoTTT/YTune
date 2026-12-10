@@ -631,3 +631,28 @@ msgstr "Token"
 
 msgid "Verificando…"
 msgstr "Checking…"
+
+msgid "Suspender o player"
+msgstr "Sleep the player"
+
+msgid "Parado por esse tempo, libera a memória; volta ao dar play"
+msgstr "After this long stopped, frees its memory; comes back on play"
+
+msgid "Nunca"
+msgstr "Never"
+
+msgid "Continuar tocando ao sair"
+msgstr "Keep playing after quitting"
+
+msgid "Sair pela bandeja deixa a música tocando em segundo plano"
+msgstr "Quitting from the tray leaves the music playing in the background"
+
+# shared with the service (any binary may host it)
+msgid "O YouTube ainda não ofereceu o Pular"
+msgstr "YouTube has not offered Skip yet"
+
+msgid "Nenhum anúncio tocando"
+msgstr "No ad playing"
+
+msgid "Não curti: removida das suas recomendações"
+msgstr "Disliked: removed from your recommendations"

@@ -631,3 +631,28 @@ msgstr "Token"
 
 msgid "Verificando…"
 msgstr "Wird geprüft…"
+
+msgid "Suspender o player"
+msgstr "Player schlafen legen"
+
+msgid "Parado por esse tempo, libera a memória; volta ao dar play"
+msgstr "Nach dieser Zeit ohne Wiedergabe wird der Speicher freigegeben; kommt beim Abspielen zurück"
+
+msgid "Nunca"
+msgstr "Nie"
+
+msgid "Continuar tocando ao sair"
+msgstr "Beim Beenden weiterspielen"
+
+msgid "Sair pela bandeja deixa a música tocando em segundo plano"
+msgstr "Beenden über die Taskleiste lässt die Musik im Hintergrund weiterlaufen"
+
+# shared with the service (any binary may host it)
+msgid "O YouTube ainda não ofereceu o Pular"
+msgstr "YouTube bietet Überspringen noch nicht an"
+
+msgid "Nenhum anúncio tocando"
+msgstr "Keine Werbung läuft"
+
+msgid "Não curti: removida das suas recomendações"
+msgstr "Gefällt mir nicht: aus deinen Empfehlungen entfernt"

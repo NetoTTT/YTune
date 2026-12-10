@@ -134,6 +134,12 @@ impl App {
         }
     }
 
+    /// "Continuar tocando ao sair" (client mode): quitting leaves the service playing.
+    pub fn set_keep_playing(&self, on: bool) {
+        self.ui.set_keep_playing(on);
+        self.set_setting(service::KEEP_PLAYING_KEY, json!(on));
+    }
+
     pub fn set_gpu_off(&self, on: bool) {
         self.ui.set_gpu_off(on);
         self.ui.set_gpu_restart(on != pl::GPU_OFF.load(std::sync::atomic::Ordering::Relaxed));

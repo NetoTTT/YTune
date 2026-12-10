@@ -8580,6 +8580,7 @@ dependencies = [
  "ytune-core",
  "ytune-media",
  "ytune-platform",
+ "ytune-service",
 ]
 
 [[package]]
@@ -8603,21 +8604,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "ytune-tui"
-version = "0.1.8"
+name = "ytune-service"
+version = "0.1.0"
 dependencies = [
- "dirs 6.0.0",
  "gtk",
- "image",
  "libc",
- "ratatui",
- "ratatui-image",
- "serde",
  "serde_json",
  "tao",
- "toml 0.9.12+spec-1.1.0",
- "unicode-segmentation",
- "unicode-width 0.2.3",
  "ureq",
  "webkit2gtk",
  "webview2-com",
@@ -8626,6 +8619,26 @@ dependencies = [
  "wry",
  "ytune-core",
  "ytune-media",
+]
+
+[[package]]
+name = "ytune-tui"
+version = "0.1.8"
+dependencies = [
+ "dirs 6.0.0",
+ "image",
+ "ratatui",
+ "ratatui-image",
+ "serde",
+ "serde_json",
+ "toml 0.9.12+spec-1.1.0",
+ "unicode-segmentation",
+ "unicode-width 0.2.3",
+ "ureq",
+ "windows 0.62.2",
+ "ytune-core",
+ "ytune-media",
+ "ytune-service",
 ]
 
 [[package]]

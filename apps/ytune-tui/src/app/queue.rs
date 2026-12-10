@@ -1,7 +1,6 @@
 // Queue and radio rules, a faithful UI-free port of the GUI's queue.rs / queue_edit.rs.
-use crate::model::{is_video, norm_key};
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 #[derive(Default, Debug)]
 pub struct Queue {
@@ -28,16 +27,7 @@ pub enum Step {
     Nothing,
 }
 
-/// Small xorshift shuffle: order only has to look random.
-pub fn shuffle<T>(v: &mut [T]) {
-    let mut x = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) | 1;
-    for i in (1..v.len()).rev() {
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        v.swap(i, (x % (i as u64 + 1)) as usize);
-    }
-}
+pub use ytune_core::queue::shuffle;
 
 fn vid(x: &Value) -> String {
     x["videoId"].as_str().unwrap_or("").to_string()
@@ -46,50 +36,7 @@ fn vid(x: &Value) -> String {
 impl Queue {
     /// Preferred version (song/clip), banned tracks out, duplicates out (same id or same title+artist).
     pub fn prep(&self, q: Vec<Value>, existing: &[Value]) -> Vec<Value> {
-        let pref_video = self.prefer_video;
-        let mut out: Vec<Value> = Vec::new();
-        let mut keys: HashMap<String, usize> = HashMap::new();
-        let mut ids: HashSet<String> = existing.iter().filter_map(|x| x["videoId"].as_str().map(String::from)).collect();
-        let old_keys: HashSet<String> = existing.iter().map(norm_key).collect();
-        for mut x in q {
-            if let Some(alt) = x.get("alt").cloned() {
-                if alt.is_object() && is_video(&alt) == pref_video && is_video(&x) != pref_video {
-                    let mut a = alt;
-                    let mut prim = x.clone();
-                    if let Some(o) = prim.as_object_mut() {
-                        o.remove("alt");
-                    }
-                    a["alt"] = prim;
-                    if a["thumb"].is_null() {
-                        a["thumb"] = x["thumb"].clone();
-                    }
-                    x = a;
-                }
-            }
-            let id = vid(&x);
-            if self.banned.contains(&id) || x["alt"]["videoId"].as_str().map(|a| self.banned.contains(a)).unwrap_or(false) {
-                continue;
-            }
-            if !ids.insert(id) {
-                continue;
-            }
-            let k = norm_key(&x);
-            if k.len() > 1 && old_keys.contains(&k) {
-                continue;
-            }
-            match keys.get(&k) {
-                Some(&j) if k.len() > 1 => {
-                    if is_video(&out[j]) != pref_video && is_video(&x) == pref_video {
-                        out[j] = x;
-                    }
-                }
-                _ => {
-                    keys.insert(k, out.len());
-                    out.push(x);
-                }
-            }
-        }
-        out
+        ytune_core::queue::prep(q, existing, &self.banned, self.prefer_video)
     }
 
     /// New queue; with shuffle on, everything after `idx` is shuffled.

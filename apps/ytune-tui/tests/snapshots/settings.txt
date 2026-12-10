@@ -1,4 +1,4 @@
-  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Configurações  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/18
+  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Configurações  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/19
    ⌂  Início           │   Aparência ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ⌕  Buscar           │   ▸ Tema                       ▐Da capa▌ ▐Mono▌
    ▤  Biblioteca       │     Fundo                      ▐Do tema▌ ▐Do terminal▌
@@ -9,6 +9,7 @@
                        │     Tocar como                 ▐Música▌ ▐Vídeo▌
                        │     Pular anúncios             ▐Ligado▌ ▐Desligado▌
                        │     Aviso de anúncio           ▐Ligado▌ ▐Desligado▌
+                       │     Suspender o player         ▐Nunca▌ ▐5 min▌ ▐10 min▌ ▐30 min▌ ▐1 h▌
                        │
                        │   Integrações ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
                        │     Discord                    ▐Ligado▌ ▐Desligado▌
@@ -34,7 +35,6 @@
                        │
                        │     Navegação
                        │     [j] [↓]                    descer (uma fileira de cards é um passo)
-                       │     [k] [↑]                    subir
                        │
                        │
  [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]

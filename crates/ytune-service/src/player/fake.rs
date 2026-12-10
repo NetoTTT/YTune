@@ -60,8 +60,13 @@ pub fn start(emit: Emit, journal: Option<Journal>) -> PlayerHandle {
 
 impl Fake {
     fn load(&mut self, id: &str, emit: &Emit) {
+        // like a watch URL: `id&t=42s` starts 42 s in
+        let (id, start) = match id.split_once("&t=") {
+            Some((id, t)) => (id, t.trim_end_matches('s').parse::<f64>().unwrap_or(0.0)),
+            None => (id, 0.0),
+        };
         self.id = id.to_string();
-        self.t = 0.0;
+        self.t = start.clamp(0.0, self.d);
         self.playing = true;
         self.ad = if id.starts_with("AD") { (4.0, 0.0) } else { (0.0, 0.0) };
         if self.ad.0 > 0.0 {

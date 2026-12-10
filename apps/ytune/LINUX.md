@@ -51,7 +51,12 @@ The AppImage format downloads linuxdeploy and bundles WebKitGTK; it has not been
   with `--minimized` (an AppImage entry points at the AppImage file).
 - **Copy link**: GTK clipboard.
 - **Updates**: the app checks the same `latest.json` and, when a newer version exists, offers to open
-  the release page in the browser. There is no self-install on Linux.
+  the release page in the browser. There is no self-install on Linux. Installing a newer `.deb`
+  while the background service runs replaces `/usr/bin/ytune-lite` under it (the package has no
+  maintainer scripts that stop it): the running service keeps the old binary only while it plays;
+  once idle (player off or hibernating) it notices within a minute, saves its state and stops, and
+  the next start (the app, the TUI or `ytune-lite service`) runs the new version and resumes.
+  Closing the app (with nobody else connected) or `ytune off` also ends it at once.
 
 ## Known limitations
 

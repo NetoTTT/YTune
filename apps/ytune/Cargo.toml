@@ -7,6 +7,7 @@ edition = "2021"
 [dependencies]
 ytune-core = { path = "../../crates/ytune-core" }
 ytune-platform = { path = "../../crates/ytune-platform" }
+ytune-service = { path = "../../crates/ytune-service" }
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "raw-window-handle-06"] }
 raw-window-handle = "0.6"
 wry = "=0.58.2"

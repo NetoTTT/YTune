@@ -347,7 +347,7 @@ impl Player {
             let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
         }
         self.place();
-        let lean_js = format!("window.__YTL_LEAN_CSS = {};", serde_json::to_string(include_str!("../../lean.css")).unwrap());
+        let lean_js = format!("window.__YTL_LEAN_CSS = {};", serde_json::to_string(ytune_core::player::LEAN_CSS).unwrap());
         let handle = self.host.window().window_handle();
         let on_fail = on_msg.clone();
         let mut ctx = web_ctx(&self.data_dir);
@@ -355,7 +355,7 @@ impl Player {
             .with_url(url)
             .with_additional_browser_args(&browser_args())
             .with_initialization_script(&lean_js)
-            .with_initialization_script(include_str!("../../player_bridge.js"))
+            .with_initialization_script(ytune_core::player::BRIDGE_JS)
             .with_ipc_handler(move |req| on_msg(serde_json::from_str(req.body()).unwrap_or_default()))
             .build(&handle);
         drop(ctx);

@@ -32,6 +32,7 @@ impl App {
         }
         log("queue-move", json!({ "from": from, "to": to, "idx": self.st.borrow().idx }));
         self.mark_playing();
+        self.push_queue(false);
         self.sync_next();
     }
 
@@ -58,6 +59,7 @@ impl App {
         self.queue_model.remove(i);
         log("queue-remove", json!({ "i": i, "title": removed["title"], "idx": self.st.borrow().idx, "len": self.st.borrow().queue.len() }));
         self.mark_playing();
+        self.push_queue(false);
         self.sync_next();
         self.maybe_more();
     }
@@ -104,6 +106,9 @@ impl App {
         self.st.borrow_mut().repeat = r;
         self.ui.set_repeat(r as i32);
         self.set_setting("repeat", json!(r));
+        if service::queue_remote() {
+            self.svc("repeat", json!({ "r": r }));
+        }
         self.sync_next();
         let mode = ["off", "all", "one"][r as usize];
         log("repeat", json!({ "mode": mode }));
@@ -124,6 +129,7 @@ impl App {
             st.cont = cont;
             st.loading_more = false;
         }
+        self.push_queue(false);
         self.sync_next();
     }
 
@@ -244,10 +250,39 @@ impl App {
         );
     }
 
-    /// Plays queue[i]: updates the now-playing UI and loads it in the hidden player.
+    /// Plays queue[i]: updates the now-playing UI and loads it in the hidden player (client mode:
+    /// asks the service, which owns the queue, to play it).
     pub fn play_index(self: &Rc<Self>, i: usize) {
-        let Some(x) = self.st.borrow().queue.get(i).cloned() else { return };
-        let Some(vid) = x["videoId"].as_str().map(String::from) else { return };
+        // fallback with the service back: this track already goes to the service
+        if self.st.borrow().queue.get(i).is_some() {
+            self.hand_back_before_track();
+        }
+        if !self.show_index(i) {
+            return;
+        }
+        let vid = self.st.borrow().want.clone();
+        if service::queue_remote() {
+            if self.link.borrow().is_none() {
+                self.spawn_player("");
+                self.push_queue(true);
+            }
+            self.svc("play_index", json!({ "i": i }));
+        } else {
+            let existing = self.player.borrow().clone();
+            match existing {
+                Some(p) => p.load(&vid),
+                None => self.spawn_player(&vid),
+            }
+        }
+        self.maybe_more();
+        self.sync_next();
+    }
+
+    /// Shows queue[i] as the playing track (state, now-playing UI, rating, lyrics); also what the
+    /// client mode does when the service moved on by itself. False when there is no such track.
+    pub(super) fn show_index(self: &Rc<Self>, i: usize) -> bool {
+        let Some(x) = self.st.borrow().queue.get(i).cloned() else { return false };
+        let Some(vid) = x["videoId"].as_str().map(String::from) else { return false };
         self.resume.borrow_mut().take();
         {
             let mut st = self.st.borrow_mut();
@@ -259,7 +294,9 @@ impl App {
             st.dur = 0.0;
             st.t = 0.0;
         }
-        self.scrobbler.borrow_mut().track_start(scrobble::track_of(&vid, &x));
+        if let Some(s) = self.scrobbler.borrow_mut().as_mut() {
+            s.track_start(scrobble::track_of(&vid, &x));
+        }
         let thumb_s = art_thumb(&x);
         let thumb = thumb_s.as_str();
         self.ui.set_has_track(true);
@@ -300,21 +337,12 @@ impl App {
             });
         }
         log("play", json!({ "i": i, "id": vid, "title": x["title"], "mvt": x["mvt"], "row_rating": x["rating"] }));
-        let existing = self.player.borrow().clone();
-        match existing {
-            Some(p) => p.load(&vid),
-            None => {
-                let m = self.on_msg.borrow().clone().unwrap();
-                *self.player.borrow_mut() = Some(Player::start(data_dir().join("webview"), &vid, m));
-            }
-        }
-        self.maybe_more();
-        self.sync_next();
         self.push_presence();
         self.mini_sync();
         if self.ui.get_np_tab() == 1 {
             self.load_lyrics();
         }
+        true
     }
 
     /// Fetches the next chunk of a radio/playlist when the end of the queue gets close.

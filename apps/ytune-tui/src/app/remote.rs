@@ -1,5 +1,5 @@
 // Client mode: the playback state is the background service's; these events mirror it here. The service
-// side of the same shapes is service::proto::snapshot.
+// side of the same shapes is ytune-service's session (queue_session.rs, PROTOCOL.md).
 use super::*;
 use ytune_core::i18n::tr;
 
@@ -24,12 +24,23 @@ impl State {
             "queue" => self.mirror_queue(d),
             "session" => fx.extend(self.mirror_session(d)),
             "toast" | "error" => self.toast(d["text"].as_str().unwrap_or("?").to_string()),
+            // ListenBrainz results of the service's worker (connected, failed...)
+            "scrobble" => fx.extend(self.on_scrobble(d)),
             "cookies" => {
                 if !d["ytcfg"].is_null() {
                     fx.push(Effect::YtCfg(d["ytcfg"].clone()));
                 }
                 let c: ytune_core::player::Cookies = serde_json::from_value(d["cookies"].clone()).unwrap_or_default();
-                fx.extend(self.apply_cookies(c));
+                // no cookies yet behind a remembered sign-in: keep showing it until the player read them
+                if !(self.logged_remembered && !ytune_core::player::is_logged(&c)) {
+                    fx.extend(self.apply_cookies(c));
+                }
+            }
+            // the service hands its state to the next one (an update): it comes back on its own
+            "restarting" => self.toast(tr("O serviço do YTune está reiniciando…")),
+            "gone" if d["restarting"] == true => {
+                self.player = PlayerState::Starting;
+                self.now.playing = false;
             }
             "gone" => {
                 self.player = PlayerState::BrowseOnly(tr("O serviço do YTune parou"));
@@ -46,15 +57,28 @@ impl State {
             return vec![];
         }
         self.player = match d["player"].as_str().unwrap_or("") {
-            "ready" => PlayerState::Ready,
+            // hibernating / off: the service (re)creates its player on the next play, the client acts as ready
+            "ready" | "hibernating" | "off" | "" => PlayerState::Ready,
             "starting" => PlayerState::Starting,
             "browse" => PlayerState::BrowseOnly(d["reason"].as_str().unwrap_or("").to_string()),
-            _ => PlayerState::Off,
+            _ => PlayerState::Ready,
         };
         self.login_open = d["login_open"] == true;
         let mut fx = self.mirror_scrobble(&d["scrobble"]);
-        let logged = d["logged"] == true;
-        if logged != self.logged {
+        // `logged_live`: what the service's player read (null: not yet, `logged` is then its
+        // memory of the last sign-in); an older service only sends `logged`
+        let live = if d.get("logged_live").is_some() { &d["logged_live"] } else { &d["logged"] };
+        if live.is_null() && d["logged"] == true && (!self.logged || self.logged_remembered) {
+            // signed in as far as the service knows: never show "Entrar" just because its player is off
+            self.logged = true;
+            self.logged_remembered = true;
+            if let Some(n) = d["account"].as_str().filter(|n| !n.is_empty()) {
+                self.account = n.to_string();
+            }
+            return fx;
+        }
+        let logged = *live == true;
+        if logged != self.logged || (logged && self.logged_remembered) {
             // the session changed in the service: fetch its cookies for browsing
             fx.extend(self.rc("get_cookies", json!({})));
         }
@@ -172,6 +196,30 @@ mod tests {
     }
 
     #[test]
+    fn remembered_sign_in_shows_without_the_player() {
+        let mut st = remote_state();
+        let mut snap = snapshot();
+        snap["data"]["session"] = json!({ "player": "hibernating", "logged": true, "logged_live": null, "account": "Someone" });
+        st.update(Msg::Remote(snap));
+        assert!(st.logged, "not \"Entrar\" while the service's player is off");
+        assert_eq!(st.account, "Someone");
+        // the empty cookies of a player that has not read the profile do not sign it out
+        st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": {}, "ytcfg": null } })));
+        assert!(st.logged);
+        // the player read them: real cookies asked for and applied
+        let fx = st.update(Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "logged": true, "logged_live": true, "account": "Someone" } })));
+        assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "get_cookies")));
+        let mut c = ytune_core::player::Cookies::default();
+        c.insert("SAPISID".into(), "x".into());
+        st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": c, "ytcfg": null } })));
+        assert!(st.logged && !st.logged_remembered);
+        // the service says signed out: shown signed out
+        st.update(Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "logged": false, "logged_live": false } })));
+        st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": {}, "ytcfg": null } })));
+        assert!(!st.logged);
+    }
+
+    #[test]
     fn deltas_update_track_and_time() {
         let mut st = remote_state();
         st.update(Msg::Remote(snapshot()));
@@ -186,6 +234,24 @@ mod tests {
         assert_eq!(st.now.t, 3.0);
         st.update(Msg::Remote(json!({ "ev": "gone" })));
         assert!(matches!(st.player, PlayerState::BrowseOnly(_)));
+    }
+
+    #[test]
+    fn a_restart_reconnects_on_the_same_track() {
+        let mut st = remote_state();
+        st.update(Msg::Remote(snapshot()));
+        // an update restarts the service: the TUI waits for it instead of giving up
+        st.update(Msg::Remote(json!({ "ev": "restarting", "data": { "handover": true } })));
+        st.update(Msg::Remote(json!({ "ev": "gone", "data": { "restarting": true } })));
+        assert_eq!(st.player, PlayerState::Starting);
+        st.update(Msg::Remote(json!({ "ev": "reconnecting" })));
+        st.update(Msg::Remote(json!({ "ev": "hello", "data": { "proto": 4 } })));
+        // the next service's first event is its full state: the same track at the same second
+        st.update(Msg::Remote(snapshot()));
+        assert_eq!(st.player, PlayerState::Ready);
+        assert_eq!(st.now.want, "aaaaaaaaaaa");
+        assert_eq!(st.now.t, 12.5);
+        assert!(st.now.playing);
     }
 
     #[test]

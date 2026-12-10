@@ -631,3 +631,28 @@ msgstr "Token"
 
 msgid "Verificando…"
 msgstr "Verificando…"
+
+msgid "Suspender o player"
+msgstr "Suspender el reproductor"
+
+msgid "Parado por esse tempo, libera a memória; volta ao dar play"
+msgstr "Tras este tiempo detenido, libera la memoria; vuelve al dar play"
+
+msgid "Nunca"
+msgstr "Nunca"
+
+msgid "Continuar tocando ao sair"
+msgstr "Seguir reproduciendo al salir"
+
+msgid "Sair pela bandeja deixa a música tocando em segundo plano"
+msgstr "Salir desde la bandeja deja la música sonando en segundo plano"
+
+# shared with the service (any binary may host it)
+msgid "O YouTube ainda não ofereceu o Pular"
+msgstr "YouTube aún no ofreció Saltar"
+
+msgid "Nenhum anúncio tocando"
+msgstr "No hay anuncio sonando"
+
+msgid "Não curti: removida das suas recomendações"
+msgstr "No me gusta: quitada de tus recomendaciones"

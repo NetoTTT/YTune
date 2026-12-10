@@ -8,7 +8,9 @@ impl App {
         let ev = v["ev"].as_str().unwrap_or("?");
         let p = &v["p"];
         match ev {
-            "process-failed" => self.recover_player(),
+            "process-failed" => self.recover_player(p),
+            // client mode: the sign-in window lives in the service
+            "tui-login" => self.service_login_event(p),
             "yt-time" => {
                 let (t, d) = (p["t"].as_f64().unwrap_or(0.0), p["d"].as_f64().unwrap_or(0.0));
                 let ad = p["ad"].as_bool().unwrap_or(false);
@@ -39,7 +41,9 @@ impl App {
                     let on_want = p["id"].as_str() == Some(&self.st.borrow().want);
                     let playing = p["s"].as_i64() == Some(1) && on_want && !stale;
                     let (tt, dd) = if on_want && !ad { (t, d) } else { (self.st.borrow().t, self.st.borrow().dur) };
-                    self.scrobbler.borrow_mut().tick(tt, dd, playing, ad);
+                    if let Some(s) = self.scrobbler.borrow_mut().as_mut() {
+                        s.tick(tt, dd, playing, ad);
+                    }
                 }
                 if !ad {
                     self.push_presence();
@@ -57,7 +61,7 @@ impl App {
                     if p["s"].as_i64() == Some(0) && p["id"].as_str() == Some(&want) && ended_for != want && !fresh {
                         self.st.borrow_mut().ended_for = want.clone();
                         log("ended", json!({ "id": want, "via": "yt-time" }));
-                        self.advance();
+                        self.ended();
                     }
                 }
                 self.mini_sync();
@@ -73,7 +77,7 @@ impl App {
                 if state == 0 && !ad && id == want && ended_for != want && !fresh {
                     self.st.borrow_mut().ended_for = want;
                     log("ended", json!({ "id": id, "early": p["early"] }));
-                    self.advance();
+                    self.ended();
                 }
             }
             "yt-ad" => {
@@ -98,7 +102,7 @@ impl App {
                 log("ad-stale", json!({ "why": p["why"], "near_end": near_end, "t": t, "d": d }));
                 if near_end && ended_for != want {
                     self.st.borrow_mut().ended_for = want;
-                    self.advance();
+                    self.ended();
                 } else if !want.is_empty() {
                     let w = Rc::downgrade(self);
                     Timer::single_shot(Duration::from_secs(4), move || {
@@ -115,6 +119,8 @@ impl App {
                     });
                 }
             }
+            // client mode: the service keeps the player on the queue's track
+            "yt-foreign" | "yt-media" if service::queue_remote() => {}
             "yt-foreign" => {
                 // YouTube Music started its own pick (autoplay): our queue takes over right away.
                 let want = self.st.borrow().want.clone();
@@ -128,7 +134,7 @@ impl App {
                 self.set_volume(vol);
                 // A track picked while the page was still loading.
                 let want = self.st.borrow().want.clone();
-                if !want.is_empty() && p["id"].as_str() != Some(&want) {
+                if !want.is_empty() && p["id"].as_str() != Some(&want) && !service::queue_remote() {
                     self.cmd(&format!("{{op:'load',id:{}}}", serde_json::to_string(&want).unwrap()));
                 }
             }
@@ -166,6 +172,14 @@ impl App {
         }
         // yt-time is logged too (once per second): the test driver reads playback progress from it.
         log(ev, p.clone());
+    }
+
+    /// The track ended by itself: local mode moves on here; in client mode the service does
+    /// (its `now` event brings the next track).
+    fn ended(self: &Rc<Self>) {
+        if !service::queue_remote() {
+            self.advance();
+        }
     }
 
     pub(super) fn apply_ad(self: &Rc<Self>, ad: bool, skip: bool) {
@@ -296,7 +310,8 @@ impl App {
             t.set_can_skip(skip);
             t.set_auto(mode == 2);
         }
-        if mode == 2 && skip && !fake {
+        // client mode: the service presses YouTube's Skip itself ("auto_skip_ads")
+        if mode == 2 && skip && !fake && !service::queue_remote() {
             let (n, last) = self.auto_skip.get();
             if n < 3 && last.map(|t| t.elapsed() > Duration::from_millis(1500)).unwrap_or(true) {
                 self.auto_skip.set((n + 1, Some(Instant::now())));

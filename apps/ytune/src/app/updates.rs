@@ -97,12 +97,21 @@ impl App {
                 let p = p.to_string_lossy().to_string();
                 let _ = slint::invoke_from_event_loop(move || log("update-verified", json!({ "path": p })));
             }
+            // The service may run from this very executable (`ytune-lite service`): it saves its
+            // playback state and stops before the installer replaces the files; the relaunched app
+            // starts it again and it resumes there. A service that will not stop is left to the
+            // installer (it closes running copies), so the update still goes ahead.
+            if r.is_ok() {
+                let st = ytune_service::client::stop_for_update(&ytune_service::ipc::endpoint());
+                let st = st.map_err(|e| e.to_string());
+                let _ = slint::invoke_from_event_loop(move || log("update-service", json!({ "stopped": st })));
+            }
             // Spawning can block (AV scan of a fresh exe): keep it off the UI thread.
             let r = r.and_then(|p| crate::updater::launch(&p).map(|_| p));
             let _ = slint::invoke_from_event_loop(move || with_app(|a| match r {
                 Ok(p) => {
                     log("update-launch", json!({ "path": p.to_string_lossy() }));
-                    quit();
+                    quit_as(true);
                 }
                 Err(e) => {
                     log("update-error", json!({ "stage": "install", "e": e }));

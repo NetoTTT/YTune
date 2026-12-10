@@ -264,8 +264,9 @@ pub fn offer(cfg: &mut crate::config::Config, args: &[String]) -> Option<i32> {
         return None;
     }
     if have {
-        // the service runs the installed exe: stop it so the copy is replaced and the new one starts it
-        let _ = crate::service::cli::run(crate::service::cli::Cli::Off, &crate::service::ipc::endpoint(), &|| Ok(()));
+        // the service runs the installed exe: stop it so the copy is replaced and the new one starts
+        // it, going on with what played (hand-over)
+        let _ = crate::service::cli::run(crate::service::cli::Cli::Off { save: true }, &crate::service::ipc::endpoint(), &|| Ok(()));
         std::thread::sleep(std::time::Duration::from_millis(800));
     }
     match install() {

@@ -9,7 +9,9 @@ use ytune_core::i18n::{tr, trf};
 #[derive(Debug, PartialEq)]
 pub enum Cli {
     On { at_login: bool },
-    Off,
+    /// `save` (`off --save`, updaters and installers): the service hands its playback state to the
+    /// next one, which resumes it (PROTOCOL.md "Hand-over")
+    Off { save: bool },
     /// the service itself (started by `on`)
     Service,
     Status { json: bool },
@@ -59,7 +61,7 @@ pub fn parse(args: &[String]) -> Result<Option<Cli>, String> {
     let cmd = |c: &str| Ok(Some(Cli::Cmd(c.into(), json!({}))));
     match first.as_str() {
         "on" => Ok(Some(Cli::On { at_login: flag("--at-login") })),
-        "off" => Ok(Some(Cli::Off)),
+        "off" => Ok(Some(Cli::Off { save: flag("--save") })),
         "service" => Ok(Some(Cli::Service)),
         "status" => Ok(Some(Cli::Status { json: json_out })),
         "queue" => Ok(Some(Cli::Queue { json: json_out })),
@@ -141,9 +143,10 @@ pub fn run(c: Cli, ep: &str, spawn: &dyn Fn() -> Result<(), String>) -> (i32, St
             Ok(true) => (0, tr("YTune ligado.")),
             Err(e) => (1, e),
         },
-        Cli::Off => {
+        Cli::Off { save } => {
             let Ok(mut cl) = ipc::Client::connect(ep) else { return (0, tr("O YTune não está rodando.")) };
-            if let Err(e) = cl.call("shutdown", json!({})) {
+            let args = if save { json!({ "save": true }) } else { json!({}) };
+            if let Err(e) = cl.call("shutdown", args) {
                 return (1, e);
             }
             drop(cl);
@@ -201,6 +204,8 @@ mod tests {
         assert_eq!(parse(&a("on --at-login")).unwrap(), Some(Cli::On { at_login: true }));
         assert_eq!(parse(&a("status --json")).unwrap(), Some(Cli::Status { json: true }));
         assert_eq!(parse(&a("version")).unwrap(), Some(Cli::Version));
+        assert_eq!(parse(&a("off")).unwrap(), Some(Cli::Off { save: false }));
+        assert_eq!(parse(&a("off --save")).unwrap(), Some(Cli::Off { save: true }));
         assert_eq!(parse(&a("play daft punk")).unwrap(), Some(Cli::Cmd("play_query".into(), json!({ "q": "daft punk" }))));
         assert_eq!(parse(&a("play")).unwrap(), Some(Cli::Cmd("play".into(), json!({}))));
         assert_eq!(parse(&a("seek +10")).unwrap(), Some(Cli::Cmd("seek".into(), json!({ "rel": 10.0 }))));
@@ -232,18 +237,13 @@ mod tests {
         let ep = ipc::test_endpoint("cli");
         let handle: std::sync::Mutex<Option<std::thread::JoinHandle<Result<(), super::super::server::StartError>>>> = Default::default();
         let spawn = || -> Result<(), String> {
-            let mut o = super::super::server::Opts::new(ep.clone(), crate::config::Config::default());
-            o.fake = true;
-            o.offline = true;
-            o.persist = false;
-            o.discord = false;
-            o.media = false;
-            *handle.lock().unwrap() = Some(std::thread::spawn(move || super::super::server::run(o)));
+            let ep2 = ep.clone();
+            *handle.lock().unwrap() = Some(std::thread::spawn(move || super::super::server::run(ep2, true)));
             Ok(())
         };
         assert_eq!(run(Cli::Status { json: true }, &ep, &spawn).0, 3);
         assert_eq!(run(Cli::Cmd("next".into(), json!({})), &ep, &spawn).0, 3);
-        assert_eq!(run(Cli::Off, &ep, &spawn), (0, tr("O YTune não está rodando.")));
+        assert_eq!(run(Cli::Off { save: false }, &ep, &spawn), (0, tr("O YTune não está rodando.")));
         assert_eq!(run(Cli::On { at_login: false }, &ep, &spawn), (0, tr("YTune ligado.")));
         assert_eq!(run(Cli::On { at_login: false }, &ep, &spawn), (0, tr("O YTune já está rodando.")));
         assert_eq!(run(Cli::On { at_login: true }, &ep, &spawn), (0, String::new()));
@@ -253,7 +253,7 @@ mod tests {
         assert_eq!(run(Cli::Status { json: false }, &ep, &spawn).1, tr("Nada tocando."));
         assert_eq!(run(Cli::Queue { json: false }, &ep, &spawn).1, tr("Fila vazia."));
         assert_eq!(run(Cli::Cmd("vol".into(), json!({ "v": 33 })), &ep, &spawn), (0, "vol 33%".into()));
-        assert_eq!(run(Cli::Off, &ep, &spawn), (0, tr("YTune desligado.")));
+        assert_eq!(run(Cli::Off { save: false }, &ep, &spawn), (0, tr("YTune desligado.")));
         handle.lock().unwrap().take().unwrap().join().unwrap().unwrap();
         assert_eq!(run(Cli::Status { json: false }, &ep, &spawn).0, 3);
     }

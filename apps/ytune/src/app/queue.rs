@@ -89,6 +89,7 @@ impl App {
             st.cont = cont;
             st.idx = Some(idx);
         }
+        self.push_queue(true);
         self.sync_next();
     }
 
@@ -114,6 +115,10 @@ impl App {
     /// At the very end of the queue the app restarts the last track with a fresh radio, so
     /// that track is the "next" one.
     pub(super) fn sync_next(&self) {
+        // client mode: the service, which advances the queue, tells the bridge itself
+        if service::queue_remote() {
+            return;
+        }
         let j = self.next_index(true).or(self.st.borrow().idx);
         let id = j.and_then(|j| self.st.borrow().queue.get(j).and_then(|x| x["videoId"].as_str().map(String::from))).unwrap_or_default();
         self.cmd(&format!("{{op:'setNext',id:{}}}", serde_json::to_string(&id).unwrap()));

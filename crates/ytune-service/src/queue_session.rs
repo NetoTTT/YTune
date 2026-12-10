@@ -1,0 +1,2007 @@
+// The YTune service session, the one every binary hosts (`ytune on` / `ytune service` of the TUI,
+// `ytune-lite service` of the desktop app): it owns the queue and plays it on the hidden official
+// player, with the integrations next to it (Discord presence, system media controls, ListenBrainz).
+// Any front end (desktop, TUI, quick commands, later mobile and Termux) sends play / queue commands
+// and mirrors the `now`, `time`, `queue` and `session` events, so whichever binary started it the
+// behaviour is the same and only one player ever plays.
+// Lists come two ways: a front end builds them (InnerTube in ytune-core) and hands them over with
+// `play_tracks` / `queue_set`, or asks the service to build them (`radio`, `play_list`,
+// `play_query`, cap `lists`: the same ytune-core InnerTube calls, on worker threads). The service
+// advances by itself when a track ends, loads more of a radio as it nears its end and, when the
+// queue runs out with repeat off, starts a fresh radio from the last track (as the front ends do).
+// It also offers the player link (`player` command / events) so a front end can still read the raw
+// bridge events (ads countdown, cookies, page state) and run page scripts (likes, lyrics clock).
+// Ads are never skipped by policy: with `auto_skip_ads` the service presses YouTube's own Skip only
+// once YouTube offers it, like the front ends do.
+use crate::integrations::{IntegrationEv, Integrations, ScrobbleOp};
+use crate::player::{self, PCmd, PlayerHandle};
+use crate::policy::{self, IdleAction};
+use crate::{proto, server::Session};
+use serde_json::{json, Value};
+use std::collections::HashSet;
+use std::sync::mpsc::Sender;
+use std::time::{Duration, Instant};
+use ytune_core::discord::{self, Presence};
+use ytune_core::i18n::{tr, trf};
+use ytune_core::innertube::Api;
+use ytune_core::item::{art_thumb, song_sub, track_of};
+use ytune_core::queue::{prep, shuffle, video_id, Queue};
+use ytune_core::scrobble::Tracker;
+
+/// Messages the workers send back to the loop.
+#[derive(Debug)]
+pub enum QMsg {
+    Player(Value),
+    Integration(IntegrationEv),
+    /// An InnerTube request finished.
+    Fetched(Fetch, Result<Value, String>),
+}
+
+/// InnerTube work the service does itself (on a worker thread). `gen`: the request generation
+/// (lists) or the queue generation (more of a radio); late answers for an older one are dropped.
+#[derive(Clone, Debug)]
+pub enum Fetch {
+    Radio { gen: u64, song: Value },
+    List { gen: u64, x: Value },
+    Query { gen: u64, q: String },
+    More { gen: u64, vid: String, cont: String },
+    Rate { vid: String, action: String, undo: String },
+    Rating { vid: String },
+    Account,
+    /// the badge colour of a cover (no front end connected to pick it)
+    Badge { url: String },
+}
+
+/// Cover size fetched to pick the badge colour.
+const BADGE_PX: u32 = 96;
+
+fn run_fetch(api: &Api, f: &Fetch) -> Result<Value, String> {
+    match f {
+        Fetch::Radio { song, .. } => api.next(song["videoId"].as_str(), None, None),
+        Fetch::List { x, .. } => api.list_queue(x),
+        Fetch::Query { q, .. } => api.first_song(q),
+        Fetch::More { vid, cont, .. } => api.next(Some(vid), None, Some(cont)),
+        Fetch::Rate { vid, action, .. } => api.rate(vid, action).map(|_| Value::Null),
+        Fetch::Rating { vid } => api.next(Some(vid), None, None),
+        Fetch::Account => api.account(),
+        Fetch::Badge { .. } => Err("needs the agent".into()),
+    }
+}
+
+/// A failed like / dislike, in words.
+fn rate_error(e: &str, dislike: bool) -> String {
+    let l = e.to_lowercase();
+    tr(if l.contains("401") || l.contains("unauthenticated") || l.contains("signed in") {
+        if dislike { "Entre na sua conta do YouTube Music para marcar como não curti." } else { "Entre na sua conta do YouTube Music para curtir." }
+    } else if l.contains("403") {
+        if dislike { "O YouTube não permitiu marcar como não curti agora. Tente de novo." } else { "O YouTube não permitiu curtir agora. Tente de novo." }
+    } else if dislike {
+        "Não deu para marcar como não curti. Verifique sua conexão."
+    } else {
+        "Não deu para curtir. Verifique sua conexão."
+    })
+}
+
+/// The volume a front end shows (0-100, perceptual) to the page's (squared, like the TUI always did).
+pub fn page_volume(v: i64) -> i64 {
+    let f = v.clamp(0, 100) as f64 / 100.0;
+    (f * f * 100.0).round() as i64
+}
+
+/// The page's volume back to the scale a front end shows.
+pub fn ui_volume(page: f64) -> i64 {
+    (page.clamp(0.0, 100.0) * 100.0).sqrt().round() as i64
+}
+
+/// The settings a front end pushes with `config` (absent keys stay). Persisted next to the data.
+#[derive(Clone, Debug, PartialEq)]
+pub struct QueueCfg {
+    pub discord: bool,
+    pub discord_bar: String,
+    /// [style, colour]: colour 0 follows the cover (`badge_hue`), else hue + 1
+    pub badge: [u64; 2],
+    pub badge_hue: u64,
+    pub scrobble: bool,
+    pub auto_skip_ads: bool,
+    pub idle_minutes: u32,
+    pub media_controls: bool,
+    /// lists the service builds prefer the clip over the song version
+    pub prefer_video: bool,
+    /// language of the service's own texts (toasts); "" or unknown = the system's
+    pub language: String,
+}
+
+impl Default for QueueCfg {
+    fn default() -> Self {
+        QueueCfg {
+            discord: true,
+            discord_bar: "full".into(),
+            badge: [0, 0],
+            badge_hue: 0,
+            scrobble: false,
+            auto_skip_ads: true,
+            idle_minutes: policy::DEFAULT_IDLE_MINUTES,
+            media_controls: true,
+            prefer_video: false,
+            language: String::new(),
+        }
+    }
+}
+
+impl QueueCfg {
+    pub fn to_json(&self) -> Value {
+        json!({ "discord": self.discord, "discord_bar": self.discord_bar, "badge": self.badge, "badge_hue": self.badge_hue,
+            "scrobble": self.scrobble, "auto_skip_ads": self.auto_skip_ads, "idle_minutes": self.idle_minutes, "media_controls": self.media_controls,
+            "prefer_video": self.prefer_video, "language": self.language })
+    }
+
+    /// Applies the keys present in `a`; errors leave everything as it was.
+    pub fn apply(&mut self, a: &Value) -> Result<(), String> {
+        let mut c = self.clone();
+        let b = |k: &str| -> Result<Option<bool>, String> {
+            match a.get(k) {
+                None | Some(Value::Null) => Ok(None),
+                Some(v) => v.as_bool().map(Some).ok_or_else(|| format!("'{k}' must be true or false")),
+            }
+        };
+        if let Some(v) = b("discord")? {
+            c.discord = v;
+        }
+        if let Some(v) = b("scrobble")? {
+            c.scrobble = v;
+        }
+        if let Some(v) = b("auto_skip_ads")? {
+            c.auto_skip_ads = v;
+        }
+        if let Some(v) = b("media_controls")? {
+            c.media_controls = v;
+        }
+        if let Some(v) = b("prefer_video")? {
+            c.prefer_video = v;
+        }
+        if let Some(v) = a.get("language").filter(|v| !v.is_null()) {
+            c.language = v.as_str().ok_or("'language' must be text")?.chars().take(16).collect();
+        }
+        if let Some(v) = a.get("discord_bar").filter(|v| !v.is_null()) {
+            c.discord_bar = discord::Bar::from_str(v.as_str().ok_or("'discord_bar' must be text")?).as_str().to_string();
+        }
+        if let Some(v) = a.get("badge").filter(|v| !v.is_null()) {
+            let s = v[0].as_u64().ok_or("'badge' must be [style, colour]")?;
+            let k = v[1].as_u64().ok_or("'badge' must be [style, colour]")?;
+            c.badge = [s.min(1), k.min(discord::BADGE_GRADIENTS.len() as u64)];
+        }
+        if let Some(v) = a.get("badge_hue").filter(|v| !v.is_null()) {
+            c.badge_hue = v.as_u64().ok_or("'badge_hue' must be a number")? % discord::BADGE_GRADIENTS.len() as u64;
+        }
+        if let Some(v) = a.get("idle_minutes").filter(|v| !v.is_null()) {
+            c.idle_minutes = v.as_u64().filter(|m| *m <= 24 * 60).ok_or("'idle_minutes' must be 0..1440")? as u32;
+        }
+        *self = c;
+        Ok(())
+    }
+
+    pub fn badge_url(&self) -> String {
+        let hue = if self.badge[1] > 0 { self.badge[1] - 1 } else { self.badge_hue };
+        discord::badge_url(self.badge[0] as usize, hue as usize)
+    }
+
+    fn path() -> std::path::PathBuf {
+        ytune_core::paths::data_dir().join("service.json")
+    }
+
+    pub fn load() -> QueueCfg {
+        let mut c = QueueCfg::default();
+        if let Some(v) = std::fs::read_to_string(Self::path()).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
+            let _ = c.apply(&v);
+        }
+        c
+    }
+
+    fn save(&self) {
+        let _ = std::fs::create_dir_all(ytune_core::paths::data_dir());
+        let _ = std::fs::write(Self::path(), self.to_json().to_string());
+    }
+}
+
+/// What the service remembers between runs besides the settings: volume, shuffle and repeat
+/// (`service_state.json` in the data folder).
+#[derive(Clone, Debug, PartialEq)]
+struct Remembered {
+    volume: i64,
+    shuffle: bool,
+    repeat: u8,
+}
+
+impl Remembered {
+    fn path() -> std::path::PathBuf {
+        ytune_core::paths::data_dir().join("service_state.json")
+    }
+
+    fn load() -> Remembered {
+        let v = std::fs::read_to_string(Self::path()).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).unwrap_or(Value::Null);
+        Remembered { volume: v["volume"].as_i64().map(|v| v.clamp(0, 100)).unwrap_or(-1), shuffle: v["shuffle"] == true, repeat: v["repeat"].as_u64().unwrap_or(0).min(2) as u8 }
+    }
+
+    fn save(&self) {
+        let _ = std::fs::create_dir_all(ytune_core::paths::data_dir());
+        let _ = std::fs::write(Self::path(), json!({ "volume": self.volume, "shuffle": self.shuffle, "repeat": self.repeat }).to_string());
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct QueueOpts {
+    /// the fake player instead of the web view (tests)
+    pub fake: bool,
+    /// no integrations and no settings file (tests)
+    pub bare: bool,
+    /// InnerTube requests fail at once (tests: no network)
+    pub offline: bool,
+    /// Where the playback state is handed from a stopping service to the next one (`restart`,
+    /// `shutdown {save: true}`); None: no hand-over (tests that do not need it).
+    pub handover: Option<std::path::PathBuf>,
+    /// Where the last known sign-in (signed in or not, account name) is kept between runs, so a
+    /// service whose player is off or hibernating still reports it; None: not kept (tests).
+    pub account_file: Option<std::path::PathBuf>,
+}
+
+/// File name of the last known sign-in in the data folder.
+pub const ACCOUNT_FILE: &str = "account.json";
+
+/// The last sign-in the player reported: `(logged, account name)`.
+fn load_account(path: Option<&std::path::Path>) -> Option<(bool, String)> {
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(path?).ok()?).ok()?;
+    Some((v["logged"].as_bool()?, v["account"].as_str().unwrap_or("").to_string()))
+}
+
+/// How often an idle service checks whether its binary was replaced.
+const STALE_CHECK_EVERY: Duration = Duration::from_secs(60);
+
+/// File name of the hand-over state in the data folder.
+pub const HANDOVER_FILE: &str = "handover.json";
+
+/// A hand-over older than this is ignored (the service was stopped for good, not replaced).
+pub const HANDOVER_FRESH_SECS: u64 = 120;
+
+/// The hand-over at `path`, read once: the file is removed whether or not it is still fresh.
+pub fn take_handover(path: &std::path::Path, now: u64) -> Option<Value> {
+    let text = std::fs::read_to_string(path).ok();
+    let _ = std::fs::remove_file(path);
+    let v: Value = serde_json::from_str(&text?).ok()?;
+    let at = v["at"].as_u64()?;
+    // fresh, and not from the future (a clock change): within a minute of now at most
+    (at <= now + 60 && now.saturating_sub(at) <= HANDOVER_FRESH_SECS).then_some(v)
+}
+
+pub struct QueueSession {
+    opts: QueueOpts,
+    tx: Sender<QMsg>,
+    agent: ureq::Agent,
+    api: Api,
+    emit: player::Emit,
+    player: Option<PlayerHandle>,
+    ready: bool,
+    q: Queue,
+    want: String,
+    /// end already handled for this load
+    ended_for: String,
+    started: Option<Instant>,
+    /// the queue ran out (repeat off): a front end may start a radio from the last track
+    ended: bool,
+    t: f64,
+    dur: f64,
+    playing: bool,
+    ad: bool,
+    can_skip: bool,
+    ad_cd: [i64; 2],
+    auto_skip: (u32, Option<Instant>),
+    volume: i64,
+    rating: String,
+    hibernated: bool,
+    idle: policy::Idle,
+    cfg: QueueCfg,
+    integ: Option<Integrations>,
+    tracker: Tracker,
+    presence: Option<Presence>,
+    presence_off: bool,
+    out: Vec<(String, Value)>,
+    toast: Option<String>,
+    ui_seen: bool,
+    /// The Google sign-in window (on the service's player, the one web view on the profile) is open.
+    login_open: bool,
+    /// Signed in, as the last cookie read said (None: not read yet).
+    logged: Option<bool>,
+    account: String,
+    /// The last sign-in a player of an earlier run (or this one) reported, shown while `logged`
+    /// is still unknown (player off, hibernating or starting).
+    known_account: Option<(bool, String)>,
+    /// Last time the binary was checked for a package upgrade.
+    stale_check: Instant,
+    quit_now: bool,
+    muted: bool,
+    /// [seconds in, length] of the ad playing
+    ad_pos: [f64; 2],
+    /// the page volume last set here (its reports differ by rounding only)
+    page_vol: i64,
+    /// continuation of a radio the service built (more tracks as it nears the end)
+    cont: Option<String>,
+    loading_more: bool,
+    /// the order before shuffle was switched on
+    unshuffled: Option<Vec<Value>>,
+    /// disliked here: never queued again this run
+    banned: HashSet<String>,
+    /// generation of the list requests (radio, play_list, play_query): a newer one wins
+    req_gen: u64,
+    /// the last ListenBrainz status, mirrored in the session part
+    scrobble_status: Value,
+    remembered: Remembered,
+    /// badge colours picked per cover (by a front end or here), newest last
+    badge_cache: Vec<(String, u64)>,
+    badge_pending: Option<String>,
+    /// this run resumed the state a previous service handed over
+    restored: bool,
+}
+
+/// A `player` command's arguments to the player command it stands for.
+pub fn player_cmd(a: &Value) -> Result<PCmd, String> {
+    let s = |k: &str| a[k].as_str().map(String::from).ok_or_else(|| format!("missing '{k}'"));
+    Ok(match a["op"].as_str().unwrap_or("") {
+        "load" => PCmd::Load(s("id")?),
+        "cmd" => PCmd::Cmd(s("c")?),
+        "eval" => PCmd::Eval(s("js")?),
+        "reload" => PCmd::Reload(s("id")?),
+        "set_ad" => PCmd::SetAd(a["on"].as_bool().ok_or("missing 'on'")?),
+        "skip_ad" => PCmd::SkipAd,
+        "cookies" => PCmd::Cookies,
+        o => return Err(format!("unknown player op '{o}'")),
+    })
+}
+
+fn log_ev(v: Value) {
+    ytune_core::log::log("service", v);
+}
+
+/// Player events the front end never needs.
+fn private_event(ev: &str) -> bool {
+    matches!(ev, "process-failed" | "tui-ready")
+}
+
+/// Track metadata in the `now` part.
+fn now_meta(x: Option<&Value>) -> (String, String, String) {
+    match x {
+        Some(x) => (x["title"].as_str().unwrap_or("").to_string(), song_sub(x), art_thumb(x)),
+        None => Default::default(),
+    }
+}
+
+impl QueueSession {
+    pub fn new(tx: Sender<QMsg>, opts: QueueOpts) -> QueueSession {
+        let tx2 = tx.clone();
+        let tx3 = tx.clone();
+        let emit: player::Emit = std::sync::Arc::new(move |v| {
+            let _ = tx.send(QMsg::Player(v));
+        });
+        let cfg = if opts.bare { QueueCfg::default() } else { QueueCfg::load() };
+        let known_account = load_account(opts.account_file.as_deref());
+        let remembered = if opts.bare { Remembered { volume: -1, shuffle: false, repeat: 0 } } else { Remembered::load() };
+        // the same texts whichever binary started the service
+        if !cfg.language.is_empty() {
+            ytune_core::i18n::set(ytune_core::i18n::resolve(&cfg.language));
+        }
+        let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).build().into();
+        let mut q = Queue::default();
+        q.shuffle = remembered.shuffle;
+        q.repeat = remembered.repeat;
+        let integ = (!opts.bare).then(|| {
+            let mut i = Integrations::new(std::sync::Arc::new(move |e| {
+                let _ = tx2.send(QMsg::Integration(e));
+            }), ytune_media::Config { dbus_name: "ytune", display_name: "YTune" });
+            i.start_discord(cfg.discord, &cfg.discord_bar);
+            i.start_scrobbler(cfg.scrobble);
+            // Windows: the web view's own media session already feeds the system controls
+            i.set_media_owner(!cfg!(windows));
+            i.media_config(cfg.media_controls);
+            i
+        });
+        QueueSession {
+            opts,
+            tx: tx3,
+            agent: agent.clone(),
+            api: Api::new(agent),
+            emit,
+            player: None,
+            ready: false,
+            q,
+            want: String::new(),
+            ended_for: String::new(),
+            started: None,
+            ended: false,
+            t: 0.0,
+            dur: 0.0,
+            playing: false,
+            ad: false,
+            can_skip: false,
+            ad_cd: [-1, -1],
+            auto_skip: (0, None),
+            volume: remembered.volume,
+            rating: "none".into(),
+            hibernated: false,
+            idle: policy::Idle::default(),
+            cfg,
+            integ,
+            tracker: Tracker::new(),
+            presence: None,
+            presence_off: false,
+            out: vec![],
+            toast: None,
+            ui_seen: false,
+            login_open: false,
+            logged: None,
+            account: String::new(),
+            known_account,
+            stale_check: Instant::now(),
+            quit_now: false,
+            muted: false,
+            ad_pos: [0.0, 0.0],
+            page_vol: if remembered.volume >= 0 { page_volume(remembered.volume) } else { -1 },
+            cont: None,
+            loading_more: false,
+            unshuffled: None,
+            banned: HashSet::new(),
+            req_gen: 0,
+            scrobble_status: Value::Null,
+            remembered,
+            badge_cache: vec![],
+            badge_pending: None,
+            restored: false,
+        }
+    }
+
+    /// Everything a following service needs to go on exactly here: queue, playing index and
+    /// track, position, volume, shuffle / repeat and whether it plays.
+    pub fn handover_state(&self) -> Value {
+        json!({
+            "v": 1,
+            "at": discord::now_secs(),
+            "items": self.q.items,
+            "idx": self.q.idx,
+            "want": self.want,
+            "t": self.t,
+            "dur": self.dur,
+            "playing": self.playing && !self.hibernated && !self.want.is_empty() && !self.ended,
+            "volume": self.volume,
+            "shuffle": self.q.shuffle,
+            "repeat": self.q.repeat,
+            "cont": self.cont,
+            "unshuffled": self.unshuffled,
+            "rating": self.rating,
+        })
+    }
+
+    /// Writes the hand-over for the next service (atomic: a temp file renamed over it).
+    fn save_handover(&self) {
+        let Some(path) = &self.opts.handover else { return };
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let tmp = path.with_extension("tmp");
+        let ok = std::fs::write(&tmp, self.handover_state().to_string()).and_then(|_| std::fs::rename(&tmp, path));
+        log_ev(json!({ "handover_saved": ok.is_ok(), "want": self.want, "t": self.t.floor() }));
+    }
+
+    /// At start: resumes the state a stopping service handed over (if any, and fresh).
+    pub fn restore_saved(&mut self) {
+        let Some(path) = self.opts.handover.clone() else { return };
+        if let Some(v) = take_handover(&path, discord::now_secs().max(0) as u64) {
+            self.restore(&v);
+        }
+    }
+
+    /// Takes over a hand-over state: the same queue, and the same track at the same position,
+    /// playing if it played (else paused, the player started on the first play).
+    pub fn restore(&mut self, v: &Value) {
+        let items: Vec<Value> = v["items"].as_array().cloned().unwrap_or_default();
+        if let Some(vol) = v["volume"].as_i64().filter(|v| (0..=100).contains(v)) {
+            self.volume = vol;
+            self.page_vol = page_volume(vol);
+        }
+        self.q.shuffle = v["shuffle"] == true;
+        self.q.repeat = v["repeat"].as_u64().unwrap_or(0).min(2) as u8;
+        self.restored = true;
+        if items.is_empty() {
+            log_ev(json!({ "handover_restored": "empty" }));
+            return;
+        }
+        let idx = v["idx"].as_u64().map(|i| i as usize).filter(|i| *i < items.len());
+        self.q.set(items, idx.unwrap_or(0));
+        self.q.idx = idx;
+        self.cont = v["cont"].as_str().map(String::from);
+        self.unshuffled = v["unshuffled"].as_array().cloned();
+        let Some(i) = idx else { return };
+        let id = video_id(&self.q.items[i]).to_string();
+        if id.is_empty() || v["want"].as_str().is_some_and(|w| !w.is_empty() && w != id) {
+            return;
+        }
+        self.want = id.clone();
+        self.t = v["t"].as_f64().unwrap_or(0.0).max(0.0);
+        self.dur = v["dur"].as_f64().unwrap_or(0.0);
+        self.rating = v["rating"].as_str().unwrap_or("none").to_string();
+        self.ended_for.clear();
+        self.ended = false;
+        self.started = Some(Instant::now());
+        self.tracker.start(track_of(&id, &self.q.items[i]), discord::now_secs());
+        let playing = v["playing"] == true;
+        log_ev(json!({ "handover_restored": id, "t": self.t.floor(), "playing": playing }));
+        if playing {
+            let load = if self.t > 1.0 { format!("{id}&t={}s", self.t as u64) } else { id };
+            if self.send(PCmd::Load(load)).is_ok() {
+                self.sync_next();
+                // again on `yt-ready`; sent now too so the page never reports its own default first
+                if self.volume >= 0 {
+                    let c = format!("{{op:'setVolume',args:[{}]}}", self.page_vol);
+                    self.bridge(&c);
+                }
+            }
+        } else {
+            // paused: like a hibernated player, it comes back on the same track and position at play
+            self.hibernated = true;
+        }
+    }
+
+    /// Runs an InnerTube request on a worker thread; the answer comes back as `QMsg::Fetched`.
+    fn fetch(&self, f: Fetch) {
+        let tx = self.tx.clone();
+        if self.opts.offline {
+            let _ = tx.send(QMsg::Fetched(f, Err("offline".into())));
+            return;
+        }
+        let api = self.api.clone();
+        let agent = self.agent.clone();
+        let _ = std::thread::Builder::new().name("ytune-fetch".into()).spawn(move || {
+            let r = match &f {
+                Fetch::Badge { url } => ytune_core::covers::fetch(&agent, url, BADGE_PX)
+                    .map(|p| json!(discord::badge_pick(ytune_core::color::two_colours(&p.rgba))))
+                    .map_err(|e| e.to_string()),
+                _ => run_fetch(&api, &f),
+            };
+            let _ = tx.send(QMsg::Fetched(f, r));
+        });
+    }
+
+    /// Keeps what the player said about the sign-in, for the next run (and for while it is off).
+    fn remember_account(&mut self) {
+        let Some(logged) = self.logged else { return };
+        let now = (logged, if logged { self.account.clone() } else { String::new() });
+        if self.known_account.as_ref() == Some(&now) {
+            return;
+        }
+        if let Some(p) = &self.opts.account_file {
+            if let Some(d) = p.parent() {
+                let _ = std::fs::create_dir_all(d);
+            }
+            let _ = std::fs::write(p, json!({ "logged": now.0, "account": now.1 }).to_string());
+        }
+        self.known_account = Some(now);
+    }
+
+    /// The sign-in the front ends see: the player's when it was read, else the last known one.
+    /// `logged_live` tells which (null: from memory, the cookies are not readable yet).
+    fn login_status(&self) -> (Value, String) {
+        match (self.logged, &self.known_account) {
+            (Some(l), _) => (json!(l), self.account.clone()),
+            (None, Some((l, n))) => (json!(*l), n.clone()),
+            (None, None) => (Value::Null, String::new()),
+        }
+    }
+
+    /// Saves volume / shuffle / repeat when they changed.
+    fn remember(&mut self) {
+        let now = Remembered { volume: self.volume, shuffle: self.q.shuffle, repeat: self.q.repeat };
+        if now != self.remembered {
+            self.remembered = now;
+            if !self.opts.bare {
+                self.remembered.save();
+            }
+        }
+    }
+
+    /// A new list replaces the queue; with shuffle on, everything after `idx` is shuffled.
+    fn set_list(&mut self, mut items: Vec<Value>, idx: usize, cont: Option<String>) {
+        self.unshuffled = None;
+        if self.q.shuffle && idx + 1 < items.len() {
+            self.unshuffled = Some(items.clone());
+            shuffle(&mut items[idx + 1..]);
+        }
+        self.q.set(items, idx);
+        self.cont = cont;
+        self.loading_more = false;
+    }
+
+    /// Plays a song now; its radio fills the queue when InnerTube answers.
+    fn start_radio(&mut self, song: Value) -> Result<(), String> {
+        if !song["videoId"].is_string() {
+            return Err("missing 'videoId'".into());
+        }
+        self.req_gen += 1;
+        self.set_list(vec![song.clone()], 0, None);
+        self.play_at(0)?;
+        self.fetch(Fetch::Radio { gen: self.req_gen, song });
+        Ok(())
+    }
+
+    /// More of the radio once the queue nears its end.
+    fn maybe_more(&mut self) {
+        let near = self.q.idx.map(|i| i + 4 >= self.q.items.len()).unwrap_or(false);
+        if !near || self.loading_more || self.want.is_empty() {
+            return;
+        }
+        if let Some(cont) = self.cont.clone() {
+            self.loading_more = true;
+            self.fetch(Fetch::More { gen: self.q.gen, vid: self.want.clone(), cont });
+        }
+    }
+
+    /// Shuffle on: everything after the playing track is shuffled; off: the order comes back.
+    fn toggle_shuffle(&mut self, on: bool) {
+        if on == self.q.shuffle {
+            return;
+        }
+        self.q.shuffle = on;
+        if self.q.items.is_empty() {
+            return;
+        }
+        let idx = self.q.idx.unwrap_or(0);
+        let items = self.q.items.clone();
+        if on {
+            let mut nq = items.clone();
+            if idx + 1 < nq.len() {
+                shuffle(&mut nq[idx + 1..]);
+            }
+            self.unshuffled = Some(items);
+            self.q.items = nq;
+        } else if let Some(orig) = self.unshuffled.take() {
+            let have: HashSet<&str> = items.iter().map(video_id).collect();
+            let mut nq: Vec<Value> = orig.into_iter().filter(|x| have.contains(video_id(x))).collect();
+            let inq: HashSet<String> = nq.iter().map(|x| video_id(x).to_string()).collect();
+            nq.extend(items.iter().filter(|x| !inq.contains(video_id(x))).cloned());
+            let want = self.want.clone();
+            self.q.replace_keep(nq, &want, Some(idx));
+        }
+    }
+
+    /// like / dislike / removelike of the playing track (signed in only); dislike also skips it.
+    fn rate(&mut self, action: &str) -> Result<(), String> {
+        if self.want.is_empty() {
+            return Ok(());
+        }
+        if self.logged != Some(true) {
+            self.toast = Some(tr(if action == "dislike" {
+                "Entre na sua conta do YouTube Music para marcar como não curti."
+            } else {
+                "Entre na sua conta do YouTube Music para curtir."
+            }));
+            return Ok(());
+        }
+        let undo = std::mem::replace(
+            &mut self.rating,
+            match action {
+                "like" => "like",
+                "dislike" => "dislike",
+                "removelike" => "none",
+                _ => return Err(format!("unknown rating '{action}'")),
+            }
+            .into(),
+        );
+        self.fetch(Fetch::Rate { vid: self.want.clone(), action: action.into(), undo });
+        if action == "dislike" {
+            self.banned.insert(self.want.clone());
+            self.next(false)?;
+        }
+        Ok(())
+    }
+
+    /// Next by hand (`auto` = the track ended by itself); at the end with repeat off a fresh radio
+    /// from the last track.
+    fn next(&mut self, auto: bool) -> Result<(), String> {
+        match self.q.next_index(auto) {
+            Some(j) => self.play_at(j),
+            None => match self.q.current().cloned() {
+                Some(x) if !self.opts.offline || !auto => {
+                    log_ev(json!({ "queue-end": true, "radio": true }));
+                    self.start_radio(x)
+                }
+                _ => {
+                    // nothing to start a radio from (or no network in tests): the queue ran out
+                    self.ended = true;
+                    self.playing = false;
+                    Ok(())
+                }
+            },
+        }
+    }
+
+    fn on_fetched(&mut self, f: Fetch, r: Result<Value, String>) {
+        match f {
+            Fetch::Radio { gen, song } => {
+                if gen != self.req_gen {
+                    return;
+                }
+                let Ok(info) = r else { return };
+                let mut q = info["queue"].as_array().cloned().unwrap_or_default();
+                let same = q.iter().position(|x| x["videoId"] == song["videoId"]).map(|p| q.remove(p));
+                let mut first = song.clone();
+                if first["title"] == first["videoId"] || first["title"].is_null() {
+                    if let Some(s) = same {
+                        first = s;
+                    }
+                }
+                if first["thumb"].is_null() {
+                    first["thumb"] = q.first().map(|x| x["thumb"].clone()).unwrap_or(Value::Null);
+                }
+                let mut items = prep(q, std::slice::from_ref(&first), &self.banned, self.cfg.prefer_video);
+                items.insert(0, first);
+                if let Some(rt) = info["rating"].as_str() {
+                    if self.want == video_id(&song) {
+                        self.rating = rt.into();
+                    }
+                }
+                // the playing track keeps playing; only the queue around it changes
+                let cont = info["continuation"].as_str().map(String::from);
+                let still = self.q.items.first().map(|x| video_id(x) == video_id(&song)).unwrap_or(false);
+                if !still {
+                    return;
+                }
+                let gen = self.q.gen;
+                self.set_list(items, 0, cont);
+                // same list, filled in: front ends keep their place
+                self.q.gen = gen;
+                self.sync_next();
+                self.maybe_more();
+            }
+            Fetch::List { gen, x } => {
+                if gen != self.req_gen {
+                    return;
+                }
+                match r {
+                    Ok(v) => {
+                        let mut q = v["queue"].as_array().cloned().unwrap_or_default();
+                        for t in q.iter_mut() {
+                            if t["thumb"].is_null() {
+                                t["thumb"] = x["thumb"].clone();
+                            }
+                        }
+                        let q = prep(q, &[], &self.banned, self.cfg.prefer_video);
+                        if q.is_empty() {
+                            self.toast = Some(tr("Nada para tocar aqui"));
+                            return;
+                        }
+                        self.set_list(q, 0, v["cont"].as_str().map(String::from));
+                        let _ = self.play_at(0);
+                    }
+                    Err(e) => self.toast = Some(trf("Não deu para abrir: {}", &[&e])),
+                }
+            }
+            Fetch::Query { gen, q } => {
+                if gen != self.req_gen {
+                    return;
+                }
+                match r {
+                    Ok(song) if song.is_object() => {
+                        let _ = self.start_radio(song);
+                    }
+                    _ => self.toast = Some(format!("{}: {q}", tr("Nada encontrado"))),
+                }
+            }
+            Fetch::More { gen, .. } => {
+                if gen != self.q.gen {
+                    return;
+                }
+                self.loading_more = false;
+                if let Ok(info) = r {
+                    let more = info["queue"].as_array().cloned().unwrap_or_default();
+                    let more = prep(more, &self.q.items, &self.banned, self.cfg.prefer_video);
+                    if let Some(u) = self.unshuffled.as_mut() {
+                        u.extend(more.iter().cloned());
+                    }
+                    self.q.items.extend(more);
+                    self.cont = info["continuation"].as_str().map(String::from);
+                    self.sync_next();
+                }
+            }
+            Fetch::Rate { vid, action, undo } => match r {
+                Err(e) => {
+                    if self.want == vid {
+                        self.rating = undo;
+                    }
+                    self.toast = Some(rate_error(&e, action == "dislike"));
+                }
+                Ok(_) if action == "dislike" => self.toast = Some(tr("Não curti: removida das suas recomendações")),
+                Ok(_) => {}
+            },
+            Fetch::Rating { vid } => {
+                if let Ok(info) = r {
+                    if let Some(rt) = info["rating"].as_str() {
+                        if self.want == vid && !(rt == "none" && self.rating != "none") {
+                            self.rating = rt.into();
+                        }
+                    }
+                }
+            }
+            Fetch::Account => {
+                if let Ok(a) = r {
+                    self.account = a["name"].as_str().unwrap_or("").to_string();
+                    self.remember_account();
+                }
+            }
+            Fetch::Badge { url } => {
+                if self.badge_pending.as_deref() == Some(url.as_str()) {
+                    self.badge_pending = None;
+                }
+                if let Ok(h) = r {
+                    self.set_badge_hue_for(&url, h.as_u64().unwrap_or(0));
+                }
+            }
+        }
+    }
+
+    /// A badge colour for cover `url` (picked by a front end, or here): remembered, and used
+    /// while that cover is the playing one.
+    fn set_badge_hue_for(&mut self, url: &str, hue: u64) {
+        let hue = hue % discord::BADGE_GRADIENTS.len() as u64;
+        if !url.is_empty() {
+            self.badge_cache.retain(|(u, _)| u != url);
+            self.badge_cache.push((url.to_string(), hue));
+            if self.badge_cache.len() > 32 {
+                self.badge_cache.remove(0);
+            }
+        }
+        let cover = now_meta(self.q.current()).2;
+        if (url.is_empty() || url == cover) && hue != self.cfg.badge_hue {
+            self.cfg.badge_hue = hue;
+            self.presence = None;
+        }
+    }
+
+    /// With no front end to read the cover, the service picks the badge colour itself (a small
+    /// copy of the playing cover), once per cover.
+    fn badge_for_cover(&mut self) {
+        if self.cfg.badge[1] != 0 || !self.cfg.discord || self.want.is_empty() {
+            return;
+        }
+        let cover = now_meta(self.q.current()).2;
+        if cover.is_empty() {
+            return;
+        }
+        if let Some(h) = self.badge_cache.iter().find(|(u, _)| *u == cover).map(|(_, h)| *h) {
+            if h != self.cfg.badge_hue {
+                self.cfg.badge_hue = h;
+                self.presence = None;
+            }
+            return;
+        }
+        if self.ui_seen || self.opts.offline || self.badge_pending.as_deref() == Some(cover.as_str()) {
+            return;
+        }
+        self.badge_pending = Some(cover.clone());
+        self.fetch(Fetch::Badge { url: cover });
+    }
+
+    /// `get_cookies`: the session cookies and client context, for a front end's own InnerTube
+    /// browsing (kept in memory only, never logged). The first ask starts the player to read them.
+    fn cookies_answer(&mut self) -> Value {
+        if self.logged.is_none() && !self.hibernated {
+            if self.player.is_none() {
+                let _ = self.ensure_player();
+            } else if self.ready {
+                let _ = self.send(PCmd::Cookies);
+            }
+        }
+        let c = self.api.cookies.lock().unwrap().clone();
+        let cfg = self.api.cfg.lock().unwrap().clone();
+        json!({ "cookies": c, "ytcfg": { "clientVersion": cfg.client_version, "visitorData": cfg.visitor_data } })
+    }
+
+    pub fn queue(&self) -> &Queue {
+        &self.q
+    }
+
+    pub fn cfg(&self) -> &QueueCfg {
+        &self.cfg
+    }
+
+    fn ensure_player(&mut self) -> Result<&PlayerHandle, String> {
+        if self.player.is_none() {
+            let h = if self.opts.fake { player::fake::start(self.emit.clone(), None) } else { player::start(ytune_core::paths::webview_dir(), player::gpu_off_setting(), self.emit.clone())? };
+            self.ready = false;
+            self.player = Some(h);
+        }
+        Ok(self.player.as_ref().unwrap())
+    }
+
+    fn send(&mut self, c: PCmd) -> Result<(), String> {
+        if !self.ensure_player()?.send(c) {
+            self.player = None;
+            return Err("player not running".into());
+        }
+        Ok(())
+    }
+
+    fn bridge(&mut self, c: &str) {
+        if self.player.is_some() {
+            let _ = self.send(PCmd::Cmd(c.to_string()));
+        }
+    }
+
+    /// Plays items[i] from the start.
+    fn play_at(&mut self, i: usize) -> Result<(), String> {
+        let x = self.q.items.get(i).cloned().ok_or("no such track")?;
+        let id = video_id(&x).to_string();
+        if id.is_empty() {
+            return Err("item without videoId".into());
+        }
+        self.q.idx = Some(i);
+        self.want = id.clone();
+        self.ended_for.clear();
+        self.ended = false;
+        self.started = Some(Instant::now());
+        self.t = 0.0;
+        self.dur = ytune_core::item::parse_dur(x["duration"].as_str().unwrap_or(""));
+        self.rating = x["rating"].as_str().unwrap_or("none").to_string();
+        self.hibernated = false;
+        self.idle.reset();
+        self.tracker.start(track_of(&id, &x), discord::now_secs());
+        if self.logged == Some(true) {
+            self.fetch(Fetch::Rating { vid: id.clone() });
+        }
+        self.send(PCmd::Load(id))?;
+        self.sync_next();
+        self.maybe_more();
+        Ok(())
+    }
+
+    /// Tells the bridge which track comes next, so it switches right at the end (before YouTube
+    /// Music's own autoplay); at the very end the current one, like the desktop app.
+    fn sync_next(&mut self) {
+        let j = self.q.next_index(true).or(self.q.idx);
+        let id = j.and_then(|j| self.q.items.get(j)).map(|x| video_id(x).to_string()).unwrap_or_default();
+        self.bridge(&format!("{{op:'setNext',id:{}}}", serde_json::to_string(&id).unwrap()));
+    }
+
+    /// The track ended by itself.
+    fn advance(&mut self) {
+        let _ = self.next(true);
+    }
+
+    /// The account changed: the page plays the current track again with the new session.
+    fn reload_want(&mut self) {
+        if self.want.is_empty() || self.hibernated || self.player.is_none() {
+            return;
+        }
+        let id = if self.t > 1.0 { format!("{}&t={}s", self.want, self.t as u64) } else { self.want.clone() };
+        let _ = self.send(PCmd::Reload(id));
+    }
+
+    /// Recreates the player after hibernation, on the same track and position.
+    fn wake(&mut self) -> Result<(), String> {
+        if !self.hibernated {
+            return Ok(());
+        }
+        self.hibernated = false;
+        self.idle.reset();
+        if self.want.is_empty() {
+            return Ok(());
+        }
+        let id = if self.t > 1.0 { format!("{}&t={}s", self.want, self.t as u64) } else { self.want.clone() };
+        self.send(PCmd::Load(id))?;
+        self.sync_next();
+        Ok(())
+    }
+
+    fn set_playing(&mut self, on: bool) -> Result<(), String> {
+        if self.want.is_empty() {
+            return Ok(());
+        }
+        if on && self.hibernated {
+            return self.wake();
+        }
+        if on && self.ended {
+            let i = self.q.idx.unwrap_or(0);
+            return self.play_at(i);
+        }
+        self.bridge(if on { "{op:'playVideo'}" } else { "{op:'pauseVideo'}" });
+        Ok(())
+    }
+
+    fn items_arg(a: &Value, k: &str) -> Result<Vec<Value>, String> {
+        a[k].as_array().cloned().ok_or_else(|| format!("missing '{k}'"))
+    }
+
+    fn idx_arg(a: &Value, k: &str) -> Result<usize, String> {
+        a[k].as_u64().map(|v| v as usize).ok_or_else(|| format!("missing '{k}'"))
+    }
+
+    fn item_arg(a: &Value) -> Result<Value, String> {
+        let x = a["x"].clone();
+        if x["videoId"].is_string() {
+            Ok(x)
+        } else {
+            Err("missing 'x'".into())
+        }
+    }
+
+    /// An item with something to play (a song, a playlist or a page).
+    fn list_arg(a: &Value, k: &str) -> Result<Value, String> {
+        let x = a[k].clone();
+        if x["videoId"].is_string() || x["playlistId"].is_string() || x["browseId"].is_string() {
+            Ok(x)
+        } else {
+            Err(format!("missing '{k}'"))
+        }
+    }
+
+    fn player_op(&mut self, a: &Value) -> Result<Value, String> {
+        match a["op"].as_str().unwrap_or("") {
+            "close" => return Ok(Value::Null),
+            "delete_cookies" => {
+                let (tx, rx) = std::sync::mpsc::channel();
+                self.send(PCmd::DeleteCookies(tx))?;
+                return rx.recv_timeout(Duration::from_secs(5)).map_err(|e| e.to_string())?.map(|_| Value::Null);
+            }
+            _ => {}
+        }
+        let c = player_cmd(a)?;
+        match &c {
+            // the queue picks the track here: a raw load is a front end's own (e.g. login check)
+            PCmd::Load(_) | PCmd::Reload(_) => {}
+            // a page command on a hibernating player would only start an empty page
+            PCmd::Cmd(_) | PCmd::Eval(_) | PCmd::SetAd(_) | PCmd::SkipAd if self.player.is_none() => return Ok(Value::Null),
+            _ => {}
+        }
+        self.send(c)?;
+        Ok(Value::Null)
+    }
+
+    fn run_cmd(&mut self, cmd: &str, a: &Value) -> Result<Value, String> {
+        match cmd {
+            "status" => {}
+            "queue" => return Ok(self.q.to_json()),
+            "player" => return self.player_op(a),
+            "get_cookies" => return Ok(self.cookies_answer()),
+            "play_tracks" => {
+                let mut tracks: Vec<Value> = Self::items_arg(a, "tracks")?.into_iter().filter(|x| x["videoId"].is_string()).collect();
+                if tracks.is_empty() {
+                    return Err("no tracks".into());
+                }
+                let mut i = (a["i"].as_u64().unwrap_or(0) as usize).min(tracks.len() - 1);
+                if a["shuffled"] == true {
+                    // "shuffle play": the whole list shuffled, from its top
+                    shuffle(&mut tracks);
+                    i = 0;
+                }
+                self.req_gen += 1;
+                self.set_list(tracks, i, None);
+                let i = self.q.idx.unwrap_or(0);
+                self.play_at(i)?;
+            }
+            "radio" => {
+                let song = Self::list_arg(a, "song")?;
+                self.start_radio(song)?;
+            }
+            "play_list" => {
+                let x = Self::list_arg(a, "x")?;
+                self.req_gen += 1;
+                self.toast = Some(trf("Abrindo {}…", &[x["title"].as_str().unwrap_or("")]));
+                self.fetch(Fetch::List { gen: self.req_gen, x });
+            }
+            "play_query" => {
+                let q = a["q"].as_str().unwrap_or("").trim().to_string();
+                if q.is_empty() {
+                    return Err("missing 'q'".into());
+                }
+                self.req_gen += 1;
+                self.fetch(Fetch::Query { gen: self.req_gen, q });
+            }
+            "queue_set" => {
+                // the front end edited the queue (more tracks, reorder, shuffle): no restart
+                let tracks = Self::items_arg(a, "tracks")?;
+                let hint = a["idx"].as_u64().map(|i| i as usize);
+                let want = self.want.clone();
+                self.q.replace_keep(tracks, &want, hint);
+                if let Some(s) = a["shuffle"].as_bool() {
+                    self.q.shuffle = s;
+                }
+                if a["new"] == true {
+                    self.q.gen += 1;
+                    // a front end's own list: its radio continuation is its business
+                    self.req_gen += 1;
+                    self.cont = None;
+                    self.unshuffled = None;
+                }
+                self.sync_next();
+            }
+            "play_index" => {
+                let i = Self::idx_arg(a, "i")?;
+                self.play_at(i)?;
+            }
+            "next" => self.next(false)?,
+            "back" => {
+                if let Some(j) = self.q.prev_index() {
+                    self.play_at(j)?;
+                }
+            }
+            "prev" => {
+                if self.t > 3.0 {
+                    self.bridge("{op:'seek',t:0}");
+                } else if let Some(j) = self.q.prev_index() {
+                    self.play_at(j)?;
+                }
+            }
+            "toggle" => {
+                let on = !self.playing || self.hibernated;
+                self.set_playing(on)?;
+            }
+            "play" => self.set_playing(true)?,
+            "pause" => self.set_playing(false)?,
+            "stop" => {
+                self.set_playing(false)?;
+                self.bridge("{op:'seek',t:0}");
+            }
+            "seek" => {
+                if self.want.is_empty() {
+                    return Err("nothing is playing".into());
+                }
+                let t = a["t"].as_f64().or_else(|| a["rel"].as_f64().map(|d| self.t + d)).ok_or("missing 't'")?.max(0.0);
+                self.t = t;
+                if self.hibernated {
+                    self.wake()?;
+                } else {
+                    self.bridge(&format!("{{op:'seek',t:{}}}", t.floor()));
+                }
+            }
+            "vol" => {
+                let v = a["v"].as_f64().or_else(|| a["rel"].as_f64().map(|d| self.volume.max(0) as f64 + d)).ok_or("missing 'v'")?;
+                self.volume = v.round().clamp(0.0, 100.0) as i64;
+                self.page_vol = page_volume(self.volume);
+                self.bridge(&format!("{{op:'setVolume',args:[{}]}}", self.page_vol));
+            }
+            "mute" => {
+                self.muted = a["on"].as_bool().unwrap_or(!self.muted);
+                self.bridge(if self.muted { "{op:'mute'}" } else { "{op:'unMute'}" });
+            }
+            "shuffle" => {
+                let on = a["on"].as_bool().unwrap_or(!self.q.shuffle);
+                self.toggle_shuffle(on);
+                self.sync_next();
+            }
+            "repeat" => {
+                self.q.repeat = match a["r"].as_u64() {
+                    Some(r) => r.min(2) as u8,
+                    None => (self.q.repeat + 1) % 3,
+                };
+                self.sync_next();
+            }
+            "queue_add" | "queue_next" => {
+                let x = Self::item_arg(a)?;
+                let was_empty = self.q.idx.is_none();
+                self.q.add(x, cmd == "queue_next");
+                if let Some(u) = self.unshuffled.as_mut() {
+                    u.push(a["x"].clone());
+                }
+                if was_empty {
+                    let i = self.q.idx.unwrap_or(0);
+                    self.play_at(i)?;
+                } else {
+                    self.sync_next();
+                }
+            }
+            "queue_remove" => {
+                if !self.q.remove(Self::idx_arg(a, "i")?) {
+                    return Err("cannot remove that track".into());
+                }
+                self.sync_next();
+            }
+            "queue_move" => {
+                if !self.q.move_item(Self::idx_arg(a, "from")?, Self::idx_arg(a, "to")?) {
+                    return Err("cannot move that track".into());
+                }
+                self.sync_next();
+            }
+            "queue_clear" => {
+                self.q.clear();
+                self.cont = None;
+                self.unshuffled = None;
+                self.req_gen += 1;
+                self.want.clear();
+                self.tracker.stop();
+                self.bridge("{op:'pauseVideo'}");
+            }
+            "skip_ad" => {
+                // YouTube's own Skip, only when YouTube offers it
+                if self.ad && self.can_skip && self.player.is_some() {
+                    self.send(PCmd::SkipAd)?;
+                } else if self.ad {
+                    self.toast = Some(tr("O YouTube ainda não ofereceu o Pular"));
+                } else {
+                    self.toast = Some(tr("Nenhum anúncio tocando"));
+                }
+            }
+            "rating" => {
+                // the front end rated the track itself (likes through its own InnerTube)
+                self.rating = a["r"].as_str().unwrap_or("none").to_string();
+            }
+            "like" => self.rate("like")?,
+            "unlike" => self.rate("removelike")?,
+            "dislike" => self.rate("dislike")?,
+            "rate" => self.rate(a["action"].as_str().unwrap_or("like"))?,
+            "reload" => {
+                if !self.want.is_empty() && !self.hibernated {
+                    let id = if self.t > 1.0 { format!("{}&t={}s", self.want, self.t as u64) } else { self.want.clone() };
+                    self.send(PCmd::Reload(id))?;
+                }
+            }
+            // older TUI clients after saving tui.toml; settings now come with `config`
+            "reload_config" => {}
+            // the badge colour a front end picked from the cover it shows (not persisted)
+            "badge" => self.set_badge_hue_for(a["url"].as_str().unwrap_or(""), a["hue"].as_u64().unwrap_or(0)),
+            "login" => {
+                // the sign-in window opens next to the player, on the same profile: the front end
+                // never opens a second web view while the service owns it
+                if self.login_open {
+                    return Ok(self.parts().snapshot());
+                }
+                self.hibernated = false;
+                self.idle.reset();
+                self.send(PCmd::Login)?;
+            }
+            "logout" => {
+                let (tx, rx) = std::sync::mpsc::channel();
+                self.send(PCmd::DeleteCookies(tx))?;
+                rx.recv_timeout(Duration::from_secs(5)).map_err(|e| e.to_string())??;
+                self.logged = Some(false);
+                self.account.clear();
+                self.remember_account();
+                self.api.cookies.lock().unwrap().clear();
+                self.reload_want();
+            }
+            "config" => {
+                let before = self.cfg.clone();
+                self.cfg.apply(a)?;
+                if self.cfg != before {
+                    self.config_changed(&before);
+                }
+                return Ok(self.cfg.to_json());
+            }
+            "scrobble" => {
+                let op = ScrobbleOp::from_remote(a)?;
+                if let Some(i) = self.integ.as_mut() {
+                    i.scrobble(op);
+                }
+            }
+            o => return Err(format!("unknown command '{o}'")),
+        }
+        Ok(self.parts().snapshot())
+    }
+
+    fn config_changed(&mut self, before: &QueueCfg) {
+        if !self.opts.bare {
+            self.cfg.save();
+        }
+        if before.idle_minutes != self.cfg.idle_minutes {
+            self.idle.reset();
+        }
+        if before.language != self.cfg.language {
+            ytune_core::i18n::set(ytune_core::i18n::resolve(&self.cfg.language));
+        }
+        if let Some(i) = self.integ.as_mut() {
+            if before.discord != self.cfg.discord || before.discord_bar != self.cfg.discord_bar {
+                i.discord_config(self.cfg.discord, &self.cfg.discord_bar);
+            }
+            if before.scrobble != self.cfg.scrobble {
+                i.scrobble(ScrobbleOp::Enable(self.cfg.scrobble));
+            }
+            if before.media_controls != self.cfg.media_controls {
+                i.media_config(self.cfg.media_controls);
+            }
+        }
+        // the badge is part of the presence
+        self.presence = None;
+    }
+
+    fn on_player(&mut self, v: Value) {
+        let ev = v["ev"].as_str().unwrap_or("").to_string();
+        let p = &v["p"];
+        let fresh = self.started.is_some_and(|t| t.elapsed() < Duration::from_secs(3));
+        let on_want = p["id"].as_str() == Some(self.want.as_str());
+        match ev.as_str() {
+            "tui-ready" => self.ready = true,
+            "tui-login" => match p["state"].as_str() {
+                Some("open") => self.login_open = true,
+                Some("closed") => {
+                    self.login_open = false;
+                    // read the session the window left (the front ends get the cookies too)
+                    let _ = self.send(PCmd::Cookies);
+                    self.reload_want();
+                }
+                _ => self.login_open = false,
+            },
+            "tui-cookies" => {
+                if p["ok"] == true {
+                    let c: ytune_core::player::Cookies = serde_json::from_value(p["cookies"].clone()).unwrap_or_default();
+                    let logged = ytune_core::player::is_logged(&c);
+                    let was = self.logged;
+                    self.logged = Some(logged);
+                    *self.api.cookies.lock().unwrap() = if logged { c } else { Default::default() };
+                    if !logged {
+                        self.account.clear();
+                        self.remember_account();
+                    } else if was != Some(true) {
+                        // signed in already known: keep the remembered name until the new one comes
+                        if self.account.is_empty() {
+                            if let Some((true, n)) = &self.known_account {
+                                self.account = n.clone();
+                            }
+                        }
+                        self.remember_account();
+                        self.fetch(Fetch::Account);
+                    }
+                }
+            }
+            "yt-cfg" => {
+                let mut c = self.api.cfg.lock().unwrap();
+                c.client_version = p["clientVersion"].as_str().map(String::from).or(c.client_version.take());
+                c.visitor_data = p["visitorData"].as_str().map(String::from).or(c.visitor_data.take());
+            }
+            "process-failed" => {
+                // the browser process died: rebuild the web view on the same track
+                if let Some(h) = &self.player {
+                    self.ready = false;
+                    h.send(PCmd::Recreate(self.want.clone()));
+                }
+            }
+            "yt-ready" => {
+                self.ready = true;
+                // who is signed in on the profile (front ends browse with these cookies)
+                let _ = self.send(PCmd::Cookies);
+                if self.volume >= 0 {
+                    self.page_vol = page_volume(self.volume);
+                    let c = format!("{{op:'setVolume',args:[{}]}}", self.page_vol);
+                    self.bridge(&c);
+                }
+                // a track picked while the page was still loading
+                if !self.want.is_empty() && !on_want && !self.hibernated {
+                    let _ = self.send(PCmd::Load(self.want.clone()));
+                    self.sync_next();
+                }
+            }
+            "yt-foreign" => {
+                // YouTube Music started its own pick (autoplay): the queue takes over right away
+                if !self.want.is_empty() && !on_want {
+                    let _ = self.send(PCmd::Load(self.want.clone()));
+                }
+            }
+            "yt-time" => {
+                let ad = p["ad"] == true;
+                if !ad && on_want {
+                    self.t = p["t"].as_f64().unwrap_or(0.0);
+                    let d = p["d"].as_f64().unwrap_or(0.0);
+                    if d > 0.0 {
+                        self.dur = d;
+                    }
+                }
+                if let Some(v) = p["v"].as_f64() {
+                    // changed on the page itself (a front end's player link): follow it
+                    if (v - self.page_vol as f64).abs() > 1.0 {
+                        self.page_vol = v.round() as i64;
+                        self.volume = ui_volume(v);
+                    }
+                }
+                if let Some(m) = p["m"].as_bool() {
+                    self.muted = m;
+                }
+                if ad {
+                    self.ad_pos = [p["at"].as_f64().unwrap_or(0.0).max(0.0), p["ad_d"].as_f64().unwrap_or(0.0)];
+                }
+                self.playing = p["s"] == 1;
+                let playing = self.playing && on_want && !ad;
+                let evs = self.tracker.tick(self.t, self.dur, playing, ad, Instant::now());
+                if let Some(i) = self.integ.as_mut() {
+                    for e in evs {
+                        i.scrobble(ScrobbleOp::Ev(e));
+                    }
+                }
+                if !ad && self.ad {
+                    // a missed "ad over" edge must not leave the queue in ad mode
+                    self.set_ad(false, false);
+                }
+                // track over while the ad flag was up (its end edge was ignored then)
+                if !ad && p["s"] == 0 && on_want && self.ended_for != self.want && !fresh {
+                    self.ended_for = self.want.clone();
+                    self.advance();
+                }
+            }
+            "yt-state" => {
+                self.playing = p["s"] == 1;
+                if p["s"] == 0 && !self.ad && on_want && self.ended_for != self.want && !fresh {
+                    self.ended_for = self.want.clone();
+                    self.advance();
+                }
+            }
+            "yt-ad" => {
+                let ad = p["ad"] == true;
+                self.ad_cd = [p["cd"].as_i64().unwrap_or(-1), p["left"].as_i64().unwrap_or(-1)];
+                self.set_ad(ad, ad && p["skip"] == true);
+            }
+            "yt-ad-stale" => self.set_ad(false, false),
+            "yt-error" => {
+                if on_want {
+                    self.toast = Some(ytune_core::i18n::tr("Faixa indisponível, pulando…"));
+                }
+            }
+            "yt-media" => match p.as_str() {
+                Some("next") => {
+                    let _ = self.run_cmd("next", &json!({}));
+                }
+                Some("prev") => {
+                    let _ = self.run_cmd("prev", &json!({}));
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+        if !ev.is_empty() && !private_event(&ev) {
+            self.out.push(("player".into(), v));
+        }
+    }
+
+    fn set_ad(&mut self, ad: bool, skip: bool) {
+        if !ad {
+            self.auto_skip = (0, None);
+            self.ad_cd = [-1, -1];
+            self.ad_pos = [0.0, 0.0];
+        }
+        self.ad = ad;
+        self.can_skip = skip;
+        if let Some(h) = &self.player {
+            h.send(PCmd::SetAd(ad));
+        }
+        // "Pular anúncios": YouTube's own Skip once offered, at most 3 tries 1.5 s apart
+        if ad && skip && self.cfg.auto_skip_ads {
+            let (n, last) = self.auto_skip;
+            if n < 3 && last.is_none_or(|t| t.elapsed() > Duration::from_millis(1500)) {
+                self.auto_skip = (n + 1, Some(Instant::now()));
+                let _ = self.send(PCmd::SkipAd);
+            }
+        }
+    }
+
+    fn on_integration(&mut self, e: IntegrationEv) {
+        match e {
+            IntegrationEv::Media(c) => {
+                use ytune_media::MediaCmd as M;
+                let (cmd, a) = match c {
+                    M::Toggle => ("toggle", json!({})),
+                    M::Play => ("play", json!({})),
+                    M::Pause => ("pause", json!({})),
+                    M::Stop => ("stop", json!({})),
+                    M::Next => ("next", json!({})),
+                    M::Prev => ("prev", json!({})),
+                    M::SetPosition(d) => ("seek", json!({ "t": d.as_secs_f64() })),
+                    M::Raise | M::Quit => return,
+                };
+                let _ = self.run_cmd(cmd, &a);
+            }
+            IntegrationEv::Scrobble(v) => {
+                // after any change the front ends also get the new status (user, pending)
+                let changed = v["k"] != "status";
+                if !changed {
+                    self.scrobble_status = json!({ "lb": v["lb"], "pending": v["pending"] });
+                } else if v["k"] == "lb_ok" && !self.cfg.scrobble {
+                    // connecting is the opt-in: scrobbling turns on
+                    let before = self.cfg.clone();
+                    self.cfg.scrobble = true;
+                    self.config_changed(&before);
+                }
+                self.out.push(("scrobble".into(), v));
+                if changed {
+                    if let Some(i) = self.integ.as_mut() {
+                        i.scrobble(ScrobbleOp::Refresh);
+                    }
+                }
+            }
+        }
+    }
+
+    fn presence_now(&self) -> Option<Presence> {
+        let x = self.q.current()?;
+        if self.want.is_empty() {
+            return None;
+        }
+        Some(Presence {
+            video_id: self.want.clone(),
+            title: x["title"].as_str().unwrap_or("").into(),
+            artist: song_sub(x),
+            thumb: art_thumb(x),
+            playing: self.playing && !self.ad,
+            start: discord::now_secs() - self.t.max(0.0) as i64,
+            d: self.dur,
+            liked: self.rating == "like",
+            badge: self.cfg.badge_url(),
+        })
+    }
+}
+
+impl QueueSession {
+    fn handing_over(&mut self) {
+        self.save_handover();
+        self.out.push(("restarting".into(), json!({ "handover": self.opts.handover.is_some() })));
+    }
+}
+
+impl Session for QueueSession {
+    type Msg = QMsg;
+
+    fn handle(&mut self, cmd: &str, a: &Value) -> (Result<Value, String>, bool) {
+        match cmd {
+            "hello" => (Ok(proto::hello_caps(Self::caps())), false),
+            // `restart` (and `shutdown {save: true}`, an updater / installer replacing the service):
+            // the playback state goes to the next service, the clients are told to wait for it
+            "restart" => {
+                self.handing_over();
+                (Ok(Value::Null), true)
+            }
+            "shutdown" => {
+                if a["save"] == true {
+                    self.handing_over();
+                }
+                (Ok(Value::Null), true)
+            }
+            _ => {
+                let r = self.run_cmd(cmd, a);
+                self.remember();
+                (r, false)
+            }
+        }
+    }
+
+    fn message(&mut self, m: QMsg) {
+        match m {
+            QMsg::Player(v) => self.on_player(v),
+            QMsg::Integration(e) => self.on_integration(e),
+            QMsg::Fetched(f, r) => self.on_fetched(f, r),
+        }
+        self.remember();
+    }
+
+    fn tick(&mut self) {
+        // an open sign-in window needs the player (it lives next to it)
+        let active = (self.playing && !self.want.is_empty()) || self.ad || self.login_open;
+        let hib = policy::hibernate_after(self.cfg.idle_minutes);
+        for a in self.idle.step(active, Instant::now(), hib) {
+            match a {
+                IdleAction::ClearPresence => self.presence_off = true,
+                IdleAction::Hibernate => {
+                    if self.player.is_some() {
+                        ytune_core::log::log("service", json!({ "hibernate": true }));
+                        self.player = None;
+                        self.ready = false;
+                        self.hibernated = true;
+                    }
+                }
+            }
+        }
+        if active {
+            self.presence_off = false;
+        }
+        // a package upgrade replaced the binary under a running service (Linux .deb): stop while
+        // nothing plays, handing the state over, so the next start runs the new version
+        if !active && self.player.is_none() && self.stale_check.elapsed() >= STALE_CHECK_EVERY {
+            self.stale_check = Instant::now();
+            if crate::exe_replaced() {
+                ytune_core::log::log("service", json!({ "binary_replaced": true }));
+                self.handing_over();
+                self.quit_now = true;
+            }
+        }
+    }
+
+    fn wants_quit(&mut self) -> bool {
+        self.quit_now
+    }
+
+    fn sync(&mut self) {
+        if self.integ.is_none() {
+            return;
+        }
+        self.badge_for_cover();
+        let p = if self.presence_off { None } else { self.presence_now() };
+        let same = match (&p, &self.presence) {
+            (Some(p), Some(o)) => {
+                o.video_id == p.video_id && o.title == p.title && o.playing == p.playing && o.liked == p.liked && o.badge == p.badge
+                    && (o.d - p.d).abs() < 1.5 && (!p.playing || (o.start - p.start).abs() <= 2)
+            }
+            (None, None) => true,
+            _ => false,
+        };
+        let i = self.integ.as_mut().unwrap();
+        if !same {
+            if let Some(p) = &p {
+                i.presence(p.clone());
+            } else {
+                i.presence(Presence::default());
+            }
+            self.presence = p;
+        }
+        let info = self.q.current().filter(|_| !self.want.is_empty()).map(|x| ytune_media::MediaInfo {
+            track_id: self.want.clone(),
+            title: x["title"].as_str().unwrap_or("").to_string(),
+            artist: song_sub(x),
+            album: x["album"]["name"].as_str().or(x["album"].as_str()).map(String::from),
+            cover_url: art_thumb(x),
+            duration: self.dur,
+            playing: self.playing && !self.ad,
+            position: self.t,
+        });
+        if let Some(i) = self.integ.as_mut() {
+            i.media_sync(info.as_ref());
+        }
+    }
+
+    fn parts(&self) -> proto::Parts {
+        let player = match (&self.player, self.ready) {
+            _ if self.hibernated => "hibernating",
+            (None, _) => "off",
+            (Some(_), false) => "starting",
+            (Some(_), true) => "ready",
+        };
+        let (title, artist, cover) = now_meta(self.q.current().filter(|_| !self.want.is_empty()));
+        let (logged, account) = self.login_status();
+        proto::Parts {
+            now: json!({ "want": self.want, "idx": self.q.idx, "title": title, "artist": artist, "cover": cover, "rating": self.rating,
+                "ad": self.ad, "can_skip": self.can_skip, "ad_cd": self.ad_cd, "ad_pos": [self.ad_pos[0].round(), self.ad_pos[1].round()],
+                "volume": self.volume.max(0), "muted": self.muted }),
+            time: json!({ "t": self.t, "dur": self.dur, "playing": self.playing }),
+            queue: self.q.to_json(),
+            session: json!({ "player": player, "reason": "", "host": "queue", "ended": self.ended, "idle_minutes": self.cfg.idle_minutes,
+                "login_open": self.login_open, "logged": logged, "logged_live": self.logged, "account": account, "scrobble": self.scrobble_status,
+                "restored": self.restored }),
+        }
+    }
+
+    fn take_toast(&mut self) -> Option<String> {
+        self.toast.take()
+    }
+
+    fn ui_connected(&mut self, on: bool) {
+        // a front end arrived: send it the scrobble status (the first one went out before it)
+        if on && !self.ui_seen {
+            if let Some(i) = self.integ.as_mut() {
+                i.scrobble(ScrobbleOp::Refresh);
+            }
+        }
+        self.ui_seen = on;
+    }
+
+    fn take_events(&mut self) -> Vec<(String, Value)> {
+        std::mem::take(&mut self.out)
+    }
+
+    fn shutdown(&mut self) {
+        self.player = None;
+        if let Some(i) = self.integ.as_mut() {
+            i.presence(Presence::default());
+        }
+    }
+
+    fn caps() -> &'static [&'static str] {
+        proto::CAPS
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn song(id: &str) -> Value {
+        json!({ "videoId": id, "title": format!("Song {id}"), "artist": "Artist", "duration": "3:00" })
+    }
+
+    fn session() -> (QueueSession, std::sync::mpsc::Receiver<QMsg>) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        (QueueSession::new(tx, QueueOpts { fake: true, bare: true, offline: true, handover: None, account_file: None }), rx)
+    }
+
+    /// Feeds what the fake player said back into the session until `until` holds.
+    fn pump(s: &mut QueueSession, rx: &std::sync::mpsc::Receiver<QMsg>, until: &dyn Fn(&QueueSession) -> bool) -> bool {
+        let t0 = Instant::now();
+        while t0.elapsed() < Duration::from_secs(10) {
+            if let Ok(m) = rx.recv_timeout(Duration::from_millis(50)) {
+                s.message(m);
+            }
+            s.tick();
+            if until(s) {
+                return true;
+            }
+        }
+        false
+    }
+
+    #[test]
+    fn owns_the_queue_and_advances() {
+        let (mut s, rx) = session();
+        s.handle("play_tracks", &json!({ "tracks": [song("a0000000000"), song("b0000000000")], "i": 0 })).0.unwrap();
+        assert_eq!(s.parts().now["want"], "a0000000000");
+        assert!(pump(&mut s, &rx, &|s| s.playing));
+        // the track ends by itself: the service moves on, no front end involved
+        s.started = None;
+        s.on_player(json!({ "ev": "yt-state", "p": { "s": 0, "id": "a0000000000" } }));
+        assert_eq!(s.parts().now["want"], "b0000000000");
+        assert_eq!(s.parts().queue["idx"], 1);
+        // the last one ends with repeat off: the queue reports it ran out
+        s.started = None;
+        s.on_player(json!({ "ev": "yt-state", "p": { "s": 0, "id": "b0000000000" } }));
+        assert_eq!(s.parts().session["ended"], true);
+        // a front end edit keeps the playing track
+        s.handle("queue_set", &json!({ "tracks": [song("c0000000000"), song("b0000000000")], "idx": 1 })).0.unwrap();
+        assert_eq!(s.parts().queue["idx"], 1);
+        s.handle("queue_move", &json!({ "from": 1, "to": 0 })).0.unwrap();
+        assert_eq!(s.parts().queue["idx"], 0);
+        assert!(s.handle("queue_remove", &json!({ "i": 0 })).0.is_err(), "never the playing one");
+        s.handle("repeat", &json!({ "r": 2 })).0.unwrap();
+        assert_eq!(s.parts().queue["repeat"], 2);
+        assert!(s.handle("nope", &json!({})).0.is_err());
+    }
+
+    #[test]
+    fn config_and_hibernation() {
+        let (mut s, rx) = session();
+        let c = s.handle("config", &json!({ "idle_minutes": 0, "discord": false, "badge": [1, 3], "auto_skip_ads": false })).0.unwrap();
+        assert_eq!(c["idle_minutes"], 0);
+        assert_eq!(c["discord"], false);
+        assert_eq!(c["badge"], json!([1, 3]));
+        assert!(s.handle("config", &json!({ "idle_minutes": 5000 })).0.is_err());
+        assert_eq!(s.cfg().idle_minutes, 0, "a bad value changes nothing");
+        s.handle("play_tracks", &json!({ "tracks": [song("a0000000000")] })).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.ready && s.playing));
+        // hibernating drops the player; play brings it back on the same track
+        s.player = None;
+        s.hibernated = true;
+        s.t = 42.0;
+        assert_eq!(s.parts().session["player"], "hibernating");
+        s.handle("toggle", &json!({})).0.unwrap();
+        assert!(s.player.is_some());
+        assert!(pump(&mut s, &rx, &|s| s.parts().session["player"] == "ready"));
+        assert_eq!(s.parts().now["want"], "a0000000000");
+    }
+
+    #[test]
+    fn login_and_logout_on_the_service_player() {
+        let (mut s, rx) = session();
+        s.handle("play_tracks", &json!({ "tracks": [song("a0000000000")] })).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.ready));
+        // the fake sign-in window opens and closes at once, signed in
+        s.handle("login", &json!({})).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.parts().session["logged"] == true));
+        assert_eq!(s.parts().session["login_open"], false);
+        assert!(s.out.iter().any(|(_, v)| v["ev"] == "tui-login"), "the front end sees the window state");
+        assert!(s.out.iter().any(|(_, v)| v["ev"] == "tui-cookies"), "and the new cookies");
+        s.handle("logout", &json!({})).0.unwrap();
+        assert_eq!(s.parts().session["logged"], false);
+        s.handle("player", &json!({ "op": "cookies" })).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.out.iter().any(|(_, v)| v["ev"] == "tui-cookies" && v["p"]["cookies"].as_object().is_some_and(|c| c.is_empty()))));
+    }
+
+    #[test]
+    fn sign_in_is_known_without_the_player() {
+        let dir = std::env::temp_dir().join(format!("ytune-account-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let file = dir.join(ACCOUNT_FILE);
+        let open = || {
+            let (tx, rx) = std::sync::mpsc::channel();
+            (QueueSession::new(tx, QueueOpts { fake: true, bare: true, offline: true, handover: None, account_file: Some(file.clone()) }), rx)
+        };
+        // nothing known yet: unknown, not "signed out"
+        let (s, _rx) = open();
+        assert!(s.parts().session["logged"].is_null());
+        drop(s);
+        // the player reads the cookies: signed in, remembered with the account name
+        let (mut s, rx) = open();
+        s.handle("play_tracks", &json!({ "tracks": [song("a0000000000")] })).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.ready));
+        s.handle("login", &json!({})).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.parts().session["logged"] == true));
+        s.account = "Someone".into();
+        s.remember_account();
+        drop(s);
+        // next run, player never started: still signed in, with the name
+        let (s, _rx) = open();
+        assert!(s.player.is_none());
+        let p = s.parts();
+        assert_eq!(p.session["logged"], true);
+        assert_eq!(p.session["account"], "Someone");
+        assert!(p.session["logged_live"].is_null(), "from memory: the cookies are not read yet");
+        drop(s);
+        // signing out is remembered too
+        let (mut s, rx) = open();
+        s.handle("play_tracks", &json!({ "tracks": [song("a0000000000")] })).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.ready));
+        s.handle("logout", &json!({})).0.unwrap();
+        drop(s);
+        let (s, _rx) = open();
+        assert_eq!(s.parts().session["logged"], false);
+        assert_eq!(s.parts().session["account"], "");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ads_skip_only_when_offered() {
+        let (mut s, rx) = session();
+        s.handle("play_tracks", &json!({ "tracks": [song("AD000000000")] })).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.ad));
+        assert!(!s.can_skip);
+        // auto skip (on by default) presses YouTube's Skip once it is offered, and the ad ends
+        assert!(pump(&mut s, &rx, &|s| s.out.iter().any(|(_, v)| v["ev"] == "tui-skip" && v["p"]["found"] == true)));
+        assert!(pump(&mut s, &rx, &|s| !s.ad && s.playing));
+    }
+
+    #[test]
+    fn builds_radios_and_lists_itself() {
+        let (mut s, rx) = session();
+        s.handle("radio", &json!({ "song": song("r0000000000") })).0.unwrap();
+        assert_eq!(s.parts().now["want"], "r0000000000");
+        // the radio answers (as InnerTube would): the seed stays first and keeps playing
+        let gen = s.req_gen;
+        let qgen = s.q.gen;
+        let mut dup = song("r0000000000");
+        dup["title"] = json!("Seed");
+        s.on_fetched(Fetch::Radio { gen, song: song("r0000000000") }, Ok(json!({ "queue": [dup, song("s0000000000"), song("s0000000000"), song("t0000000000")], "continuation": "C1" })));
+        let ids: Vec<&str> = s.q.items.iter().map(video_id).collect();
+        assert_eq!(ids, ["r0000000000", "s0000000000", "t0000000000"], "duplicates out");
+        assert_eq!(s.q.gen, qgen, "the same list, filled in");
+        assert_eq!(s.cont.as_deref(), Some("C1"));
+        // near the end: more of it is asked for, and appended once it comes
+        assert!(s.loading_more);
+        s.on_fetched(Fetch::More { gen: s.q.gen, vid: "r0000000000".into(), cont: "C1".into() }, Ok(json!({ "queue": [song("t0000000000"), song("u0000000000")] })));
+        assert_eq!(s.q.items.len(), 4);
+        assert!(!s.loading_more && s.cont.is_none());
+        // a late answer for an older request changes nothing
+        s.on_fetched(Fetch::List { gen: gen - 1, x: json!({}) }, Ok(json!({ "queue": [song("x0000000000")] })));
+        assert_eq!(s.q.items.len(), 4);
+        // a list replaces the queue and plays its first track
+        s.handle("play_list", &json!({ "x": { "playlistId": "PL1", "title": "Mix" } })).0.unwrap();
+        assert!(s.toast.take().is_some_and(|t| t.contains("Mix")));
+        s.on_fetched(Fetch::List { gen: s.req_gen, x: json!({ "thumb": "th" }) }, Ok(json!({ "queue": [song("l0000000000"), song("l1111111111")], "cont": null })));
+        assert_eq!(s.parts().now["want"], "l0000000000");
+        assert_eq!(s.q.items[0]["thumb"], "th", "the list's cover where a track has none");
+        // nothing found: a notice
+        s.handle("play_query", &json!({ "q": "nothing" })).0.unwrap();
+        s.on_fetched(Fetch::Query { gen: s.req_gen, q: "nothing".into() }, Ok(Value::Null));
+        assert!(s.toast.take().is_some());
+        assert!(pump(&mut s, &rx, &|s| s.ready));
+    }
+
+    #[test]
+    fn next_at_the_end_starts_a_radio() {
+        let (mut s, _rx) = session();
+        s.handle("play_tracks", &json!({ "tracks": [song("a0000000000"), song("b0000000000")], "i": 1 })).0.unwrap();
+        let gen = s.q.gen;
+        s.handle("next", &json!({})).0.unwrap();
+        assert_eq!(s.parts().now["want"], "b0000000000", "a fresh radio from the last track");
+        assert!(s.q.gen > gen);
+        assert_eq!(s.parts().session["ended"], false);
+    }
+
+    #[test]
+    fn shuffle_and_shuffled_play() {
+        let (mut s, _rx) = session();
+        let ids: Vec<String> = (0..20).map(|i| format!("a{i:010}")).collect();
+        let tracks: Vec<Value> = ids.iter().map(|i| song(i)).collect();
+        s.handle("play_tracks", &json!({ "tracks": tracks, "i": 0 })).0.unwrap();
+        s.handle("shuffle", &json!({})).0.unwrap();
+        assert!(s.q.shuffle);
+        assert_eq!(video_id(&s.q.items[0]), ids[0], "the playing track stays");
+        s.handle("shuffle", &json!({ "on": false })).0.unwrap();
+        let back: Vec<&str> = s.q.items.iter().map(video_id).collect();
+        assert_eq!(back, ids.iter().map(|s| s.as_str()).collect::<Vec<_>>(), "order restored");
+        s.handle("play_tracks", &json!({ "tracks": tracks, "i": 5, "shuffled": true })).0.unwrap();
+        assert_eq!(s.q.idx, Some(0), "shuffle play starts at the top");
+        assert_eq!(s.q.items.len(), 20);
+    }
+
+    #[test]
+    fn likes_need_a_session_and_dislike_skips() {
+        let (mut s, _rx) = session();
+        s.handle("play_tracks", &json!({ "tracks": [song("a0000000000"), song("b0000000000")] })).0.unwrap();
+        s.handle("like", &json!({})).0.unwrap();
+        assert!(s.toast.take().is_some(), "sign in first");
+        assert_eq!(s.rating, "none");
+        s.logged = Some(true);
+        s.handle("like", &json!({})).0.unwrap();
+        assert_eq!(s.parts().now["rating"], "like");
+        // offline here: the request fails and the rating goes back, with a notice
+        s.on_fetched(Fetch::Rate { vid: "a0000000000".into(), action: "like".into(), undo: "none".into() }, Err("HTTP 403".into()));
+        assert_eq!(s.rating, "none");
+        assert!(s.toast.take().is_some());
+        s.handle("dislike", &json!({})).0.unwrap();
+        assert_eq!(s.parts().now["want"], "b0000000000", "skipped");
+        assert!(s.banned.contains("a0000000000"));
+        assert!(s.handle("rate", &json!({ "action": "nope" })).0.is_err());
+    }
+
+    #[test]
+    fn badge_colour_follows_the_playing_cover() {
+        let (mut s, _rx) = session();
+        let mut a = song("a0000000000");
+        a["thumb"] = json!("https://t/a");
+        s.handle("play_tracks", &json!({ "tracks": [a] })).0.unwrap();
+        s.handle("badge", &json!({ "url": "https://t/other", "hue": 3 })).0.unwrap();
+        assert_eq!(s.cfg.badge_hue, 0, "another cover: kept, not used");
+        s.handle("badge", &json!({ "url": "https://t/a", "hue": 4 })).0.unwrap();
+        assert_eq!(s.cfg.badge_hue, 4);
+        assert!(s.badge_cache.iter().any(|(u, h)| u == "https://t/other" && *h == 3));
+    }
+
+    #[test]
+    fn hands_its_state_over() {
+        let (mut s, rx) = session();
+        s.handle("play_tracks", &json!({ "tracks": [song("a0000000000"), song("b0000000000")], "i": 1 })).0.unwrap();
+        s.handle("vol", &json!({ "v": 30 })).0.unwrap();
+        s.handle("repeat", &json!({ "r": 1 })).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.playing));
+        s.handle("seek", &json!({ "t": 42 })).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.t >= 42.0));
+        let h = s.handover_state();
+        assert_eq!((h["idx"].clone(), h["want"].clone(), h["playing"].clone(), h["volume"].clone(), h["repeat"].clone()), (json!(1), json!("b0000000000"), json!(true), json!(30), json!(1)));
+        // the next service goes on playing the same track from the same second
+        let (mut n, nrx) = session();
+        n.restore(&h);
+        assert_eq!(n.parts().now["want"], "b0000000000");
+        assert_eq!(n.parts().queue["idx"], 1);
+        assert_eq!(n.parts().queue["items"].as_array().unwrap().len(), 2);
+        assert_eq!((n.volume, n.q.repeat), (30, 1));
+        assert_eq!(n.parts().session["restored"], true);
+        assert!(pump(&mut n, &nrx, &|n| n.playing && n.t >= 42.0), "resumed at the same position: t={}", n.t);
+        // paused: restored paused (no player until play), same position
+        s.handle("pause", &json!({})).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| !s.playing));
+        let h = s.handover_state();
+        assert_eq!(h["playing"], false);
+        let (mut p, prx) = session();
+        p.restore(&h);
+        assert!(p.player.is_none() && !p.playing);
+        assert_eq!(p.parts().session["player"], "hibernating");
+        assert!(p.t >= 42.0);
+        p.handle("play", &json!({})).0.unwrap();
+        assert!(pump(&mut p, &prx, &|p| p.playing && p.t >= 42.0), "play resumes where it was");
+    }
+
+    #[test]
+    fn handover_is_read_once_and_only_fresh() {
+        let dir = std::env::temp_dir().join(format!("ytune-handover-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let f = dir.join(HANDOVER_FILE);
+        std::fs::write(&f, json!({ "at": 1000, "items": [] }).to_string()).unwrap();
+        assert!(take_handover(&f, 1000 + HANDOVER_FRESH_SECS + 1).is_none(), "too old");
+        assert!(!f.exists(), "removed anyway");
+        std::fs::write(&f, json!({ "at": 1000, "items": [] }).to_string()).unwrap();
+        assert!(take_handover(&f, 1010).is_some());
+        assert!(take_handover(&f, 1010).is_none(), "only once");
+        std::fs::write(&f, json!({ "at": 5000 }).to_string()).unwrap();
+        assert!(take_handover(&f, 1000).is_none(), "from the future");
+        std::fs::write(&f, "garbage").unwrap();
+        assert!(take_handover(&f, 1000).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn volume_scale_round_trips() {
+        for v in [0, 1, 25, 33, 50, 99, 100] {
+            assert!((ui_volume(page_volume(v) as f64) - v).abs() <= 1, "{v}");
+        }
+        let (mut s, _rx) = session();
+        s.handle("play_tracks", &json!({ "tracks": [song("a0000000000")] })).0.unwrap();
+        s.handle("vol", &json!({ "v": 50 })).0.unwrap();
+        assert_eq!((s.volume, s.page_vol), (50, 25));
+        // the page reports what it was set to: the front ends keep seeing 50
+        s.on_player(json!({ "ev": "yt-time", "p": { "t": 1.0, "d": 180.0, "s": 1, "v": 25.0, "id": "a0000000000" } }));
+        assert_eq!(s.parts().now["volume"], 50);
+    }
+}

@@ -7,6 +7,7 @@ description = "YTune for the terminal: YouTube Music through the official web pl
 [dependencies]
 ytune-core = { path = "../../crates/ytune-core" }
 ytune-media = { path = "../../crates/ytune-media" }
+ytune-service = { path = "../../crates/ytune-service" }
 ratatui = "0.30"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -19,19 +20,7 @@ ratatui-image = { version = "10", default-features = false, features = ["crosste
 image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(windows)'.dependencies]
-tao = "0.38"
-wry = "=0.58.2"
-webview2-com = "=0.39.1"
 windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_System_Pipes", "Win32_System_IO", "Win32_Storage_FileSystem", "Win32_Security", "Win32_System_Registry"] }
-windows-core = "=0.62.2"
-
-[target.'cfg(target_os = "linux")'.dependencies]
-wry = "=0.58.2"
-gtk = "0.19"
-webkit2gtk = { version = "=3.1.0", features = ["v2_38"] }
-
-[target.'cfg(unix)'.dependencies]
-libc = "0.2"
 
 [[bin]]
 name = "ytune-tui"

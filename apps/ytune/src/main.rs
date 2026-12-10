@@ -20,6 +20,10 @@ pub use ytune_platform::{chrome, fx, hotkeys, tray};
 fn main() {
     i18n::init();
     log::init(&log::arg("log", ""));
+    // the background service (started detached in client mode): no window, no Slint
+    if std::env::args().skip(1).any(|a| a == "service" || a == "--service") {
+        std::process::exit(app::service::run_service());
+    }
     #[cfg(debug_assertions)]
     if let Some(dir) = std::env::args().find_map(|a| a.strip_prefix("--preview-icons=").map(std::path::PathBuf::from)) {
         return preview::run(dir);

@@ -3,38 +3,11 @@
 // client, which only forwards the settings buttons to the service and mirrors its status.
 use super::*;
 use ytune_core::i18n::{tr, trf};
-use ytune_core::scrobble::{ErrCode, Track, TrackerEv};
+use ytune_core::scrobble::{ErrCode, Track};
 
-/// Scrobble work for the effect runner (it owns the ytune_core::scrobble::Scrobbler worker).
-#[derive(Debug, Clone, PartialEq)]
-pub enum ScrobbleFx {
-    /// "now playing" / a finished listen from the tracker
-    Ev(TrackerEv),
-    Enable(bool),
-    LbConnect(String),
-    LbDisconnect,
-    /// read the worker's status back (comes as a "tui-scrobble" status event)
-    Refresh,
-}
-
-impl ScrobbleFx {
-    /// Client -> service command args (`scrobble`); None for what stays local.
-    pub fn to_remote(&self) -> Option<Value> {
-        Some(match self {
-            ScrobbleFx::LbConnect(t) => json!({ "op": "lb_connect", "token": t }),
-            ScrobbleFx::LbDisconnect => json!({ "op": "lb_disconnect" }),
-            _ => return None,
-        })
-    }
-
-    pub fn from_remote(a: &Value) -> Result<ScrobbleFx, String> {
-        Ok(match a["op"].as_str().unwrap_or("") {
-            "lb_connect" => ScrobbleFx::LbConnect(a["token"].as_str().filter(|t| !t.trim().is_empty()).ok_or("missing 'token'")?.trim().to_string()),
-            "lb_disconnect" => ScrobbleFx::LbDisconnect,
-            o => return Err(format!("unknown scrobble op '{o}'")),
-        })
-    }
-}
+/// Scrobble work for the effect runner (the worker lives in ytune_service::integrations).
+pub use ytune_service::integrations::ScrobbleOp as ScrobbleFx;
+use ytune_service::integrations::code_of;
 
 /// What the settings page shows (from the worker, or mirrored from the service).
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -44,10 +17,6 @@ pub struct ScrobbleView {
 }
 
 impl ScrobbleView {
-    pub fn to_json(&self) -> Value {
-        json!({ "lb": self.lb, "pending": self.pending })
-    }
-
     pub fn from_json(d: &Value) -> ScrobbleView {
         let s = |k: &str| d[k].as_str().filter(|v| !v.is_empty()).map(String::from);
         ScrobbleView { lb: s("lb"), pending: d["pending"].as_u64().unwrap_or(0) as usize }
@@ -75,22 +44,6 @@ pub fn err_text(e: ErrCode) -> String {
         ErrCode::Network => tr("Sem conexão com o serviço; tentaremos de novo"),
         ErrCode::Auth => tr("Login recusado; conecte de novo"),
         ErrCode::Other => tr("Algo deu errado no envio"),
-    }
-}
-
-pub fn code_key(e: ErrCode) -> &'static str {
-    match e {
-        ErrCode::Network => "network",
-        ErrCode::Auth => "auth",
-        ErrCode::Other => "other",
-    }
-}
-
-fn code_of(s: &str) -> ErrCode {
-    match s {
-        "network" => ErrCode::Network,
-        "auth" => ErrCode::Auth,
-        _ => ErrCode::Other,
     }
 }
 
@@ -200,20 +153,4 @@ impl State {
         self.scrobble = ScrobbleView::from_json(d);
         vec![]
     }
-}
-
-/// Worker event -> the `tui-scrobble` payload State::on_scrobble reads.
-pub fn event_json(ev: &ytune_core::scrobble::AuthEvent) -> Value {
-    use ytune_core::scrobble::AuthEvent as A;
-    match ev {
-        A::LbConnected(n) => json!({ "k": "lb_ok", "name": n }),
-        A::Failed(_, c) => json!({ "k": "failed", "svc": "lb", "code": code_key(*c) }),
-        A::Disconnected(_) => json!({ "k": "disconnected", "svc": "lb" }),
-        A::Status => json!({ "k": "refresh" }),
-    }
-}
-
-/// The worker's status as a `tui-scrobble` status payload.
-pub fn status_json(s: &ytune_core::scrobble::Status) -> Value {
-    json!({ "k": "status", "lb": s.lb_user, "pending": s.pending })
 }

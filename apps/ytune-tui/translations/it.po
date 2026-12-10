@@ -345,15 +345,6 @@ msgstr "Brano non disponibile, salto…"
 msgid "Só navegação: {}"
 msgstr "Solo navigazione: {}"
 
-msgid "O YouTube ainda não ofereceu o Pular"
-msgstr "YouTube non ha ancora offerto Salta"
-
-msgid "Nenhum anúncio tocando"
-msgstr "Nessuna pubblicità in riproduzione"
-
-msgid "Não curti: removida das suas recomendações"
-msgstr "Non mi piace: rimosso dai tuoi consigli"
-
 msgid "subir"
 msgstr "su"
 
@@ -611,6 +602,12 @@ msgstr "Comando copiato (se il terminale consente gli appunti)."
 
 # background service
 
+msgid "O serviço do YTune está reiniciando…"
+msgstr "Il servizio di YTune si sta riavviando…"
+
+msgid "O serviço do YTune não respondeu"
+msgstr "Il servizio di YTune non ha risposto"
+
 msgid "O serviço do YTune parou"
 msgstr "Il servizio di YTune si è fermato"
 
@@ -765,3 +762,12 @@ msgstr "Installa {}"
 
 msgid "instalar a versão nova e reabrir"
 msgstr "installa la nuova versione e riapri"
+
+msgid "Suspender o player"
+msgstr "Sospendi il player"
+
+msgid "parado por esse tempo, libera a memória; volta ao dar play"
+msgstr "dopo questo tempo fermo, libera la memoria; torna premendo play"
+
+msgid "Nunca"
+msgstr "Mai"

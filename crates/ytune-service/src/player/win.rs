@@ -16,8 +16,8 @@ use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Environment;
 use windows::Win32::Foundation::HWND;
 use wry::{WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows, WebViewExtWindows};
 
-const BRIDGE_JS: &str = include_str!("../../../ytune/player_bridge.js");
-const LEAN_CSS: &str = include_str!("../../../ytune/lean.css");
+const BRIDGE_JS: &str = ytune_core::player::BRIDGE_JS;
+const LEAN_CSS: &str = ytune_core::player::LEAN_CSS;
 
 pub fn spawn(dir: PathBuf, gpu_off: bool, emit: Emit) -> Result<EventLoopProxy<PCmd>, String> {
     let (tx, rx) = std::sync::mpsc::channel();

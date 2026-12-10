@@ -7,6 +7,15 @@ impl App {
     /// Sends the current track to the Discord worker when something visible changed (track, play state,
     /// like, duration, or the position jumped more than 2 s from the wall clock, i.e. a seek).
     pub(super) fn push_presence(&self) {
+        if service::client() {
+            // the service shows the presence: it only needs the badge colour picked from the cover
+            let hue = self.st.borrow().badge_auto as u64;
+            if self.sent_hue.get() != Some(hue) {
+                self.sent_hue.set(Some(hue));
+                self.svc("config", json!({ "badge_hue": hue }));
+            }
+            return;
+        }
         let p = {
             let st = self.st.borrow();
             let Some(x) = st.idx.and_then(|i| st.queue.get(i)) else { return };
@@ -31,7 +40,9 @@ impl App {
         }
         self.st.borrow_mut().presence = Some(p.clone());
         crate::os::media_update(&p);
-        self.discord.update(p);
+        if let Some(d) = self.discord.borrow().as_ref() {
+            d.update(p);
+        }
     }
 
     /// Liked badge: chosen style, in the chosen hue or (auto) the hue nearest to the current accent.
@@ -60,7 +71,9 @@ impl App {
             discord::Bar::Elapsed => 1,
             discord::Bar::None => 2,
         });
-        self.discord.config(on, bar);
+        if let Some(d) = self.discord.borrow().as_ref() {
+            d.config(on, bar);
+        }
         log("discord-config", json!({ "on": on, "bar": bar.as_str() }));
     }
 

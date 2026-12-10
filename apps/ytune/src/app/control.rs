@@ -18,6 +18,10 @@ impl App {
         }
         let playing = self.st.borrow().playing;
         log("toggle", json!({ "was_playing": playing }));
+        // client mode: the service also wakes a sleeping player on the same track
+        if service::queue_remote() && self.svc(if playing { "pause" } else { "play" }, json!({})) {
+            return;
+        }
         self.cmd(if playing { "{op:'pauseVideo'}" } else { "{op:'playVideo'}" });
     }
 
@@ -26,7 +30,9 @@ impl App {
         if d > 0.0 && !self.st.borrow().ad {
             let t = (d * f as f64).floor();
             log("seek", json!({ "to": t }));
-            self.cmd(&format!("{{op:'seek',t:{t}}}"));
+            if !(service::queue_remote() && self.svc("seek", json!({ "t": t }))) {
+                self.cmd(&format!("{{op:'seek',t:{t}}}"));
+            }
             // show the new position right away (the player's next tick may still carry the old time)
             {
                 let mut st = self.st.borrow_mut();

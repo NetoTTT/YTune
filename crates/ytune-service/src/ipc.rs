@@ -1,4 +1,4 @@
-// Local transport: a named pipe on Windows (\\.\pipe\ytune-<user>), a unix socket elsewhere
+// Local transport (the only one today; see `Transport` for adding TCP/WebSocket later): a named pipe on Windows (\\.\pipe\ytune-<user>), a unix socket elsewhere
 // ($XDG_RUNTIME_DIR/ytune.sock, else the data folder). Byte streams carrying JSON lines.
 // Windows pipes are synchronous here: a connection is used one direction at a time (request then
 // response, or events only after subscribe), never read and written at once.
@@ -41,6 +41,53 @@ impl Listener {
     }
 }
 
+/// One byte-stream connection carrying JSON lines, whatever the transport underneath.
+pub trait Conn: std::io::Read + std::io::Write + Send {
+    /// A second handle on the same connection (one reads, the other writes).
+    fn split_off(&self) -> std::io::Result<Box<dyn Conn>>;
+}
+
+impl Conn for Stream {
+    fn split_off(&self) -> std::io::Result<Box<dyn Conn>> {
+        Ok(Box::new(self.try_clone()?))
+    }
+}
+
+/// A transport the service listens on and clients dial. `Local` (named pipe / unix socket) is the
+/// default; a network transport (TCP/WebSocket for mobile or Termux front ends) implements the same
+/// trait and the server, the protocol and the clients stay unchanged.
+pub trait Transport: Send + Sync {
+    fn bind(&self, ep: &str) -> Result<Box<dyn Acceptor>, BindError>;
+    fn connect(&self, ep: &str) -> std::io::Result<Box<dyn Conn>>;
+    /// Removes what a listener left behind.
+    fn cleanup(&self, _ep: &str) {}
+}
+
+pub trait Acceptor: Send {
+    fn accept(&mut self) -> std::io::Result<Box<dyn Conn>>;
+}
+
+/// Named pipe on Windows, unix socket elsewhere.
+pub struct Local;
+
+impl Transport for Local {
+    fn bind(&self, ep: &str) -> Result<Box<dyn Acceptor>, BindError> {
+        Ok(Box::new(Listener::bind(ep)?))
+    }
+    fn connect(&self, ep: &str) -> std::io::Result<Box<dyn Conn>> {
+        Ok(Box::new(connect(ep)?))
+    }
+    fn cleanup(&self, ep: &str) {
+        cleanup(ep)
+    }
+}
+
+impl Acceptor for Listener {
+    fn accept(&mut self) -> std::io::Result<Box<dyn Conn>> {
+        Ok(Box::new(Listener::accept(self)?))
+    }
+}
+
 /// Removes what the listener left behind (the socket file on unix).
 pub fn cleanup(ep: &str) {
     imp::cleanup(ep)
@@ -52,15 +99,20 @@ pub fn connect(ep: &str) -> std::io::Result<Stream> {
 
 /// A request/response connection.
 pub struct Client {
-    w: Stream,
-    r: BufReader<Stream>,
+    w: Box<dyn Conn>,
+    r: BufReader<Box<dyn Conn>>,
     id: u64,
 }
 
 impl Client {
+    /// Dials the local transport.
     pub fn connect(ep: &str) -> Result<Client, String> {
-        let s = connect(ep).map_err(|e| e.to_string())?;
-        let r = BufReader::new(s.try_clone().map_err(|e| e.to_string())?);
+        Client::over(Box::new(connect(ep).map_err(|e| e.to_string())?))
+    }
+
+    /// Wraps a connection made by any transport.
+    pub fn over(s: Box<dyn Conn>) -> Result<Client, String> {
+        let r = BufReader::new(s.split_off().map_err(|e| e.to_string())?);
         Ok(Client { w: s, r, id: 0 })
     }
 
@@ -71,19 +123,20 @@ impl Client {
     /// Outer error: the connection failed; inner: the service's answer.
     pub fn call_raw(&mut self, cmd: &str, args: serde_json::Value) -> Result<Result<serde_json::Value, String>, String> {
         self.id += 1;
-        let line = super::proto::request(self.id, cmd, args);
+        let line = crate::proto::request(self.id, cmd, args);
         self.w.write_all(format!("{line}\n").as_bytes()).map_err(|e| e.to_string())?;
         self.w.flush().map_err(|e| e.to_string())?;
         let mut resp = String::new();
         if self.r.read_line(&mut resp).map_err(|e| e.to_string())? == 0 {
             return Err("service closed the connection".into());
         }
-        Ok(super::proto::parse_response(&resp))
+        Ok(crate::proto::parse_response(&resp))
     }
 
     /// Turns the connection into an event stream; returns the hello.
-    pub fn subscribe(mut self) -> Result<(serde_json::Value, BufReader<Stream>), String> {
-        let hello = self.call("subscribe", serde_json::json!({}))?;
+    pub fn subscribe(mut self) -> Result<(serde_json::Value, BufReader<Box<dyn Conn>>), String> {
+        // the pid lets a front end tell its own subscriptions from other clients (`clients`)
+        let hello = self.call("subscribe", serde_json::json!({ "pid": std::process::id() }))?;
         Ok((hello, self.r))
     }
 }
@@ -255,7 +308,8 @@ mod imp {
     }
 }
 
-#[cfg(test)]
+/// A unique throwaway endpoint (tests of this crate and of its users).
+#[doc(hidden)]
 pub fn test_endpoint(tag: &str) -> String {
     let n = format!("ytune-test-{tag}-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos());
     #[cfg(windows)]
@@ -281,7 +335,7 @@ mod tests {
                 let mut line = String::new();
                 while r.read_line(&mut line).unwrap() > 0 {
                     let v: serde_json::Value = serde_json::from_str(&line).unwrap();
-                    let out = super::super::proto::ok(&v["id"], serde_json::json!({ "echo": v["cmd"] }));
+                    let out = crate::proto::ok(&v["id"], serde_json::json!({ "echo": v["cmd"] }));
                     w.write_all(format!("{out}\n").as_bytes()).unwrap();
                     line.clear();
                 }

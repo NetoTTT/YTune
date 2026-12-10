@@ -1,92 +1,62 @@
-// The TUI as a client of the service: one ordered command connection and one event stream, both
-// turned into Msg::Remote for the app loop.
-use super::{ipc, proto};
+// The TUI as a client of the service: events and command errors become Msg::Remote for the app loop.
 use crate::app::Msg;
-use serde_json::{json, Value};
-use std::io::BufRead;
-use std::sync::mpsc::{self, Sender};
+use serde_json::Value;
+use std::sync::mpsc::Sender;
+
+fn sink(app: Sender<Msg>) -> ytune_service::client::Sink {
+    Box::new(move |v| app.send(Msg::Remote(v)).is_ok())
+}
 
 /// Commands go out in order on a worker thread; answers that matter come back as events.
-pub struct Link {
-    tx: Sender<Value>,
-}
+pub struct Link(ytune_service::client::Link);
 
 impl Link {
     pub fn start(ep: String, app: Sender<Msg>) -> Link {
-        let (tx, rx) = mpsc::channel::<Value>();
-        std::thread::Builder::new()
-            .name("ytune-link".into())
-            .spawn(move || {
-                let mut conn: Option<ipc::Client> = None;
-                for v in rx {
-                    let cmd = v["cmd"].as_str().unwrap_or("").to_string();
-                    let mut r = None;
-                    // one reconnect: the service may have been restarted
-                    for _ in 0..2 {
-                        if conn.is_none() {
-                            conn = ipc::Client::connect(&ep).ok();
-                        }
-                        let Some(c) = conn.as_mut() else { break };
-                        match c.call_raw(&cmd, v["args"].clone()) {
-                            Ok(x) => {
-                                r = Some(x);
-                                break;
-                            }
-                            Err(_) => conn = None,
-                        }
-                    }
-                    let ev = match r {
-                        Some(Ok(d)) if cmd == "get_cookies" => json!({ "ev": "cookies", "data": d }),
-                        Some(Ok(_)) => continue,
-                        Some(Err(e)) => json!({ "ev": "error", "data": { "text": e } }),
-                        None => json!({ "ev": "gone" }),
-                    };
-                    if app.send(Msg::Remote(ev)).is_err() {
-                        return;
-                    }
-                }
-            })
-            .expect("link thread");
-        Link { tx }
+        Link(ytune_service::client::Link::start(ep, sink(app)))
     }
 
     pub fn send(&self, v: Value) {
-        let _ = self.tx.send(v);
+        self.0.send(v)
     }
 }
 
-/// Subscribes and forwards every event; `gone` when the service stops.
+/// Subscribes and forwards every event; `gone` when the service stops, then the TUI links up again
+/// by itself as soon as a service answers (after an update's restart: the same track, same second).
 pub fn subscribe(ep: &str, app: Sender<Msg>) -> Result<Value, String> {
-    let (hello, mut r) = ipc::Client::connect(ep)?.subscribe()?;
-    check_version(&hello)?;
-    std::thread::Builder::new()
-        .name("ytune-events".into())
-        .spawn(move || {
-            let mut line = String::new();
-            loop {
-                line.clear();
-                match r.read_line(&mut line) {
-                    Ok(n) if n > 0 => {
-                        if let Ok(v) = serde_json::from_str::<Value>(&line) {
-                            if app.send(Msg::Remote(v)).is_err() {
-                                return;
-                            }
-                        }
-                    }
-                    _ => {
-                        let _ = app.send(Msg::Remote(json!({ "ev": "gone" })));
-                        return;
-                    }
-                }
-            }
-        })
-        .map_err(|e| e.to_string())?;
-    Ok(hello)
+    ytune_service::client::subscribe_auto(ep, NEEDS, Some(Box::new(super::daemon::spawn_detached)), sink(app))
 }
 
-pub fn check_version(hello: &Value) -> Result<(), String> {
-    match hello["proto"].as_u64() {
-        Some(v) if v == proto::PROTO_VERSION as u64 => Ok(()),
-        v => Err(ytune_core::i18n::trf("Versão do serviço incompatível ({}): rode ytune off e tente de novo", &[&v.map(|v| v.to_string()).unwrap_or("?".into())])),
+/// What the TUI needs from the service (it mirrors the queue and has the service build lists).
+pub const NEEDS: &[&str] = &[super::proto::CAP_QUEUE, super::proto::CAP_LISTS];
+
+/// The tui.toml settings the service acts on, for its `config` command (PROTOCOL.md).
+pub fn service_config(c: &crate::config::Config) -> Value {
+    serde_json::json!({
+        "discord": c.discord_presence,
+        "discord_bar": c.discord_bar,
+        "badge": [c.discord_badge[0], c.discord_badge[1]],
+        "scrobble": c.scrobble,
+        "auto_skip_ads": c.auto_skip_ads,
+        "idle_minutes": c.idle_minutes,
+        "media_controls": c.media_controls,
+        "prefer_video": c.prefer_video,
+        "language": c.language,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_reach_the_service() {
+        let c = crate::config::Config { discord_presence: false, scrobble: true, idle_minutes: 30, auto_skip_ads: false, ..Default::default() };
+        let v = service_config(&c);
+        assert_eq!((v["discord"].clone(), v["scrobble"].clone(), v["idle_minutes"].clone(), v["auto_skip_ads"].clone()), (serde_json::json!(false), serde_json::json!(true), serde_json::json!(30), serde_json::json!(false)));
+        // the service accepts every key it gets
+        let mut cfg = ytune_service::queue_session::QueueCfg::default();
+        cfg.apply(&v).unwrap();
+        assert_eq!(cfg.idle_minutes, 30);
+        assert!(!cfg.discord);
     }
 }

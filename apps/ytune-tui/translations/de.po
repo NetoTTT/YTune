@@ -345,15 +345,6 @@ msgstr "Song nicht verfügbar, wird übersprungen…"
 msgid "Só navegação: {}"
 msgstr "Nur Stöbern: {}"
 
-msgid "O YouTube ainda não ofereceu o Pular"
-msgstr "YouTube bietet Überspringen noch nicht an"
-
-msgid "Nenhum anúncio tocando"
-msgstr "Keine Werbung läuft"
-
-msgid "Não curti: removida das suas recomendações"
-msgstr "Gefällt mir nicht: aus deinen Empfehlungen entfernt"
-
 msgid "subir"
 msgstr "nach oben"
 
@@ -611,6 +602,12 @@ msgstr "Befehl kopiert (falls das Terminal die Zwischenablage erlaubt)."
 
 # background service
 
+msgid "O serviço do YTune está reiniciando…"
+msgstr "Der YTune-Dienst startet neu…"
+
+msgid "O serviço do YTune não respondeu"
+msgstr "Der YTune-Dienst hat nicht geantwortet"
+
 msgid "O serviço do YTune parou"
 msgstr "Der YTune-Dienst wurde beendet"
 
@@ -765,3 +762,12 @@ msgstr "{} installieren"
 
 msgid "instalar a versão nova e reabrir"
 msgstr "neue Version installieren und neu öffnen"
+
+msgid "Suspender o player"
+msgstr "Player schlafen legen"
+
+msgid "parado por esse tempo, libera a memória; volta ao dar play"
+msgstr "nach dieser Zeit ohne Wiedergabe wird der Speicher freigegeben; kommt beim Abspielen zurück"
+
+msgid "Nunca"
+msgstr "Nie"

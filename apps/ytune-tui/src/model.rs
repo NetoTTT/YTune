@@ -131,30 +131,6 @@ pub fn art_thumb(x: &Value) -> String {
     x["thumb"].as_str().unwrap_or("").to_string()
 }
 
-/// Dedupe key: title without "(Official Video)" style tags + first artist.
-pub fn norm_key(x: &Value) -> String {
-    let mut t = String::new();
-    let mut depth = 0;
-    for c in x["title"].as_str().unwrap_or("").to_lowercase().chars() {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => depth = (depth - 1).max(0),
-            _ if depth == 0 => t.push(c),
-            _ => {}
-        }
-    }
-    if let Some((_, b)) = t.split_once(" - ") {
-        t = b.to_string();
-    }
-    for w in ["official music video", "official video", "clipe oficial", "videoclipe", "lyric video", "official audio", "ao vivo"] {
-        t = t.replace(w, "");
-    }
-    let a = song_sub(x).to_lowercase();
-    let a = a.split([',', '&', '•']).next().unwrap_or("").to_string();
-    let keep = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>();
-    format!("{}|{}", keep(&t), keep(&a))
-}
-
 /// Label in front of non-song rows.
 pub fn kind_tag(x: &Value) -> &'static str {
     match x["kind"].as_str().unwrap_or("") {
@@ -1370,6 +1346,6 @@ mod tests {
     fn dedupe_key_ignores_tags() {
         let a = json!({"title": "Song (Official Video)", "artist": "Band, Other"});
         let b = json!({"title": "Song", "artist": "Band"});
-        assert_eq!(norm_key(&a), norm_key(&b));
+        assert_eq!(ytune_core::item::norm_key(&a), ytune_core::item::norm_key(&b));
     }
 }

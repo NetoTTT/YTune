@@ -12,8 +12,8 @@ use std::time::Duration;
 use webkit2gtk::{CookieManagerExt, WebViewExt, WebsiteDataManagerExt};
 use wry::{WebContext, WebView, WebViewBuilder, WebViewBuilderExtUnix, WebViewExtUnix};
 
-const BRIDGE_JS: &str = include_str!("../../../ytune/player_bridge.js");
-const LEAN_CSS: &str = include_str!("../../../ytune/lean.css");
+const BRIDGE_JS: &str = ytune_core::player::BRIDGE_JS;
+const LEAN_CSS: &str = ytune_core::player::LEAN_CSS;
 
 pub fn spawn(dir: PathBuf, emit: Emit) -> Result<Sender<PCmd>, String> {
     let (ctx_tx, ctx_rx) = std::sync::mpsc::channel();

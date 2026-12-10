@@ -36,6 +36,9 @@ pub struct Config {
     pub discord_badge: [usize; 2],
     /// Scrobbling to ListenBrainz (the login lives in the shared data folder, not here).
     pub scrobble: bool,
+    /// Background service: minutes with nothing playing before it drops the hidden web player to
+    /// free memory (the next play brings it back on the same track and position); 0 = never.
+    pub idle_minutes: u32,
     /// 0..100
     pub volume: u8,
     pub shuffle: bool,
@@ -72,6 +75,7 @@ impl Default for Config {
             ad_notice: false,
             discord_badge: [0, 0],
             scrobble: false,
+            idle_minutes: ytune_service::policy::DEFAULT_IDLE_MINUTES,
             volume: 80,
             shuffle: false,
             repeat: 0,
@@ -102,6 +106,7 @@ prefer_video = false     # play the music video instead of the song when both ex
 ad_notice = false        # show the ad chip instead of skipping (auto_skip_ads and ad_notice exclude each other)
 discord_badge = [0, 0]   # Discord liked badge: [0 heart | 1 star, 0 = colour of the music | 1..75 a gradient]
 scrobble = false         # send what you listen to ListenBrainz (connect it in Settings)
+idle_minutes = 10        # background service: free the hidden player after this many idle minutes (0 = never)
 volume = 80
 shuffle = false
 repeat = 0               # 0 off, 1 all, 2 one
@@ -185,6 +190,7 @@ pub fn merge(old: &str, c: &Config) -> Result<String, String> {
         ("covers", format!("{:?}", c.covers)),
         ("language", format!("{:?}", c.language)),
         ("volume", c.volume.to_string()),
+        ("idle_minutes", c.idle_minutes.to_string()),
         ("shuffle", c.shuffle.to_string()),
         ("repeat", c.repeat.to_string()),
         ("sidebar", c.sidebar.to_string()),

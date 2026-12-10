@@ -28,8 +28,9 @@ pub fn after_tui(exe: &Path, args: &[String]) -> i32 {
         println!("Press Enter to go back to YTune.");
         let _ = std::io::stdin().read_line(&mut String::new());
     } else {
-        // the service still runs the old binary: stop it, the new TUI starts it again
-        let _ = Command::new(exe).arg("off").status();
+        // the service still runs the old binary: stop it, the new TUI starts it again and it goes
+        // on with what played (hand-over; the desktop app waits for it meanwhile)
+        let _ = Command::new(exe).args(["off", "--save"]).status();
     }
     // the test driver's keys are not replayed in the new TUI
     let again: Vec<&String> = args.iter().skip(1).filter(|a| !a.starts_with("--keys")).collect();

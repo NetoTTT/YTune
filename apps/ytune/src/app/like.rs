@@ -16,6 +16,9 @@ impl App {
             }
         }
         self.ui.set_rating(r.into());
+        if service::queue_remote() {
+            self.svc("rating", json!({ "r": r }));
+        }
         self.push_presence();
         self.mini_sync();
     }

@@ -345,15 +345,6 @@ msgstr "Canción no disponible, saltando…"
 msgid "Só navegação: {}"
 msgstr "Solo navegación: {}"
 
-msgid "O YouTube ainda não ofereceu o Pular"
-msgstr "YouTube aún no ofreció Saltar"
-
-msgid "Nenhum anúncio tocando"
-msgstr "No hay anuncio sonando"
-
-msgid "Não curti: removida das suas recomendações"
-msgstr "No me gusta: quitada de tus recomendaciones"
-
 msgid "subir"
 msgstr "subir"
 
@@ -611,6 +602,12 @@ msgstr "Comando copiado (si la terminal permite el portapapeles)."
 
 # background service
 
+msgid "O serviço do YTune está reiniciando…"
+msgstr "El servicio de YTune se está reiniciando…"
+
+msgid "O serviço do YTune não respondeu"
+msgstr "El servicio de YTune no respondió"
+
 msgid "O serviço do YTune parou"
 msgstr "El servicio de YTune se detuvo"
 
@@ -765,3 +762,12 @@ msgstr "Instalar {}"
 
 msgid "instalar a versão nova e reabrir"
 msgstr "instalar la versión nueva y reabrir"
+
+msgid "Suspender o player"
+msgstr "Suspender el reproductor"
+
+msgid "parado por esse tempo, libera a memória; volta ao dar play"
+msgstr "tras este tiempo detenido, libera la memoria; vuelve al dar play"
+
+msgid "Nunca"
+msgstr "Nunca"

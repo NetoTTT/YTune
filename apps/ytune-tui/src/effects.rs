@@ -11,7 +11,6 @@ pub struct Runner {
     pub agent: ureq::Agent,
     pub tx: Sender<Msg>,
     pub player: Option<PlayerHandle>,
-    pub discord: Option<ytune_core::discord::Discord>,
     /// inside the service: no covers, browsing or setup; config writes only playback settings
     pub headless: bool,
     /// InnerTube requests fail at once (tests)
@@ -21,27 +20,41 @@ pub struct Runner {
     pub journal: Option<crate::player::fake::Journal>,
     /// client mode: commands go to the service through this link
     pub remote: Option<crate::service::client::Link>,
-    /// ListenBrainz worker: only where playback happens (service, or --standalone)
-    pub scrobbler: Option<ytune_core::scrobble::Scrobbler>,
-    /// this process owns the system media controls (the service, or --standalone; never the client)
-    pub media_owner: bool,
-    pub media: Option<ytune_media::Media>,
+    /// Discord presence, system media controls and the ListenBrainz worker (ytune-service): only
+    /// where playback happens (the service, or --standalone; never the client)
+    pub integrations: ytune_service::integrations::Integrations,
 }
 
 impl Runner {
-    pub fn new(tx: Sender<Msg>, discord: Option<ytune_core::discord::Discord>) -> Runner {
+    /// No integration runs yet: see `start_integrations`.
+    pub fn new(tx: Sender<Msg>) -> Runner {
         let agent = agent();
-        Runner { api: Api::new(agent.clone()), agent, tx, player: None, discord, headless: false, offline: false, persist: true, fake_player: false, journal: None, remote: None, scrobbler: None, media_owner: false, media: None }
+        // worker output (media keys, scrobble events) comes back into the loop like any input;
+        // the Mutex makes the Sender usable from the platform threads
+        let etx = std::sync::Mutex::new(tx.clone());
+        let emit: ytune_service::integrations::Emit = Arc::new(move |ev| {
+            use ytune_service::integrations::IntegrationEv as E;
+            let m = match ev {
+                E::Media(c) => Msg::Media(c),
+                E::Scrobble(p) => Msg::Player(json!({ "ev": "tui-scrobble", "p": p })),
+            };
+            let _ = etx.lock().map(|t| t.send(m));
+        });
+        let integrations = ytune_service::integrations::Integrations::new(emit, ytune_media::Config { dbus_name: "ytune_tui", display_name: "YTune TUI" });
+        Runner { api: Api::new(agent.clone()), agent, tx, player: None, headless: false, offline: false, persist: true, fake_player: false, journal: None, remote: None, integrations }
     }
 
-    /// Starts the scrobble worker; its events come back as `tui-scrobble` player events.
-    pub fn start_scrobbler(&mut self, on: bool) {
-        let tx = self.tx.clone();
-        let s = ytune_core::scrobble::Scrobbler::start(on, move |ev| {
-            let _ = tx.send(Msg::Player(json!({ "ev": "tui-scrobble", "p": crate::app::scrobble::event_json(&ev) })));
-        });
-        let _ = self.tx.send(Msg::Player(json!({ "ev": "tui-scrobble", "p": crate::app::scrobble::status_json(&s.status()) })));
-        self.scrobbler = Some(s);
+    /// The process that plays (service or --standalone): Discord, scrobbler and media controls as
+    /// enabled; `media` false keeps the OS media controls untouched (tests).
+    pub fn start_integrations(&mut self, cfg: &crate::config::Config, discord: bool, scrobble: bool, media: bool) {
+        if discord {
+            self.integrations.start_discord(cfg.discord_presence, &cfg.discord_bar);
+        }
+        if scrobble {
+            self.integrations.start_scrobbler(cfg.scrobble);
+        }
+        self.integrations.set_media_owner(media);
+        self.integrations.media_config(cfg.media_controls);
     }
 }
 
@@ -66,30 +79,7 @@ pub fn run_req(api: &Api, req: &Req) -> Result<Value, String> {
         Req::Page { x, .. } => api.page(x["browseId"].as_str().ok_or("no id")?),
         Req::Library { tab } => api.page(crate::model::LIB_TABS[*tab].0),
         Req::Radio { song, .. } => api.next(song["videoId"].as_str(), None, None),
-        Req::List { x, .. } => {
-            let mut pl = x["playlistId"].as_str().map(String::from);
-            let mut page_songs = Vec::new();
-            if pl.is_none() {
-                let id = x["browseId"].as_str().ok_or("no id")?;
-                let page = api.page(id)?;
-                pl = page["header"]["playlistId"].as_str().map(String::from);
-                for sh in page["shelves"].as_array().into_iter().flatten() {
-                    page_songs.extend(sh["items"].as_array().into_iter().flatten().filter(|i| i["kind"] == "song").cloned());
-                }
-            }
-            if let Some(pl) = pl {
-                let info = api.next(None, Some(&pl), None)?;
-                let q = info["queue"].as_array().cloned().unwrap_or_default();
-                if !q.is_empty() {
-                    return Ok(json!({ "queue": q, "cont": info["continuation"] }));
-                }
-            }
-            if page_songs.is_empty() {
-                Err("no tracks".into())
-            } else {
-                Ok(json!({ "queue": page_songs, "cont": null }))
-            }
-        }
+        Req::List { x, .. } => api.list_queue(x),
         Req::More { vid, cont, .. } => api.next(Some(vid), None, Some(cont)),
         Req::ListMore { endpoint, token, .. } => api.more(endpoint, token),
         Req::Lyrics { vid } => match api.lyrics_id(vid)? {
@@ -100,46 +90,22 @@ pub fn run_req(api: &Api, req: &Req) -> Result<Value, String> {
         Req::Rate { vid, action, .. } => api.rate(vid, action).map(|_| Value::Null),
         Req::Account => api.account(),
         Req::NavPlaylists => api.page(crate::model::LIB_TABS[0].0),
-        Req::PlayQuery { q, .. } => {
-            let sh = api.search(q, Some("songs"))?;
-            Ok(sh.iter().flat_map(|s| s["items"].as_array().cloned().unwrap_or_default()).find(|x| x["kind"] == "song").unwrap_or(Value::Null))
-        }
+        Req::PlayQuery { q, .. } => api.first_song(q),
     }
 }
 
 impl Runner {
     /// System media controls on / off; only in the process that owns them.
     pub fn media_config(&mut self, on: bool) {
-        if !self.media_owner || self.remote.is_some() || on == self.media.is_some() {
-            return;
-        }
-        if !on {
-            self.media = None;
-            ytune_core::log::log("media", json!({ "on": false }));
-            return;
-        }
-        // OS commands arrive on a platform thread: into the loop as Msg::Media, like any input
-        let tx = std::sync::Mutex::new(self.tx.clone());
-        let cfg = ytune_media::Config { dbus_name: "ytune_tui", display_name: "YTune TUI" };
-        match ytune_media::Media::start(cfg, move |c| {
-            let _ = tx.lock().map(|t| t.send(Msg::Media(c)));
-        }) {
-            Ok(m) => {
-                self.media = Some(m);
-                ytune_core::log::log("media", json!({ "on": true }));
-            }
-            Err(e) => ytune_core::log::log("error", json!({ "where": "media", "e": e })),
+        if self.remote.is_none() {
+            self.integrations.media_config(on);
         }
     }
 
     /// Pushes the track / play state to the system media controls when it changed.
     pub fn media_sync(&mut self, st: &crate::app::State) {
-        let Some(m) = self.media.as_mut() else { return };
-        match st.media_info() {
-            Some(i) => {
-                m.update_if_changed(&i);
-            }
-            None => m.clear(),
+        if self.integrations.has_media() {
+            self.integrations.media_sync(st.media_info().as_ref());
         }
     }
 
@@ -231,6 +197,7 @@ impl Runner {
                         disk.volume = cfg.volume;
                         disk.shuffle = cfg.shuffle;
                         disk.repeat = cfg.repeat;
+                        disk.idle_minutes = cfg.idle_minutes;
                         if let Err(e) = crate::config::save(&disk) {
                             ytune_core::log::log("error", json!({ "where": "config-save", "e": e }));
                         }
@@ -238,9 +205,9 @@ impl Runner {
                 }
                 Effect::SaveConfig => {
                     if let Some(l) = &self.remote {
-                        // the service picks up auto skip, Discord, language...
+                        // the service takes the settings it acts on (auto skip, Discord, language...)
                         let _ = crate::config::save(cfg);
-                        l.send(json!({ "cmd": "reload_config", "args": {} }));
+                        l.send(json!({ "cmd": "config", "args": crate::service::client::service_config(cfg) }));
                         continue;
                     }
                     if let Err(e) = crate::config::save(cfg) {
@@ -260,19 +227,13 @@ impl Runner {
                     };
                     let _ = self.tx.send(Msg::Player(json!({ "ev": "tui-logout", "p": { "ok": r.is_ok(), "e": r.err() } })));
                 }
-                Effect::Presence(p) => {
-                    if let Some(d) = &self.discord {
-                        d.update(p);
-                    }
-                }
+                Effect::Presence(p) => self.integrations.presence(p),
                 Effect::MediaConfig(on) => self.media_config(on),
                 Effect::DiscordConfig(..) if self.remote.is_some() => {}
-                Effect::DiscordConfig(on, bar) => {
-                    if let Some(d) = &self.discord {
-                        d.config(on, ytune_core::discord::Bar::from_str(&bar));
-                    }
-                }
-                Effect::Scrobble(op) => self.scrobble(op),
+                Effect::DiscordConfig(on, bar) => self.integrations.discord_config(on, &bar),
+                // client mode: the service's worker does it (State sends those as commands)
+                Effect::Scrobble(_) if self.remote.is_some() => {}
+                Effect::Scrobble(op) => self.integrations.scrobble(op),
                 Effect::Clear => clear = true,
                 Effect::Setup(op) => {
                     use crate::app::setup::SetupOp;
@@ -299,26 +260,6 @@ impl Runner {
             }
         }
         clear
-    }
-}
-
-impl Runner {
-    fn scrobble(&mut self, op: crate::app::scrobble::ScrobbleFx) {
-        use crate::app::scrobble::{status_json, ScrobbleFx as F};
-        // client mode: the service's worker does it (State sends those as commands)
-        if self.remote.is_some() {
-            return;
-        }
-        let Some(s) = self.scrobbler.as_mut() else { return };
-        match op {
-            F::Ev(ev) => s.send(ev),
-            F::Enable(on) => s.set_enabled(on),
-            F::LbConnect(t) => s.lb_connect(t),
-            F::LbDisconnect => s.lb_disconnect(),
-            F::Refresh => {
-                let _ = self.tx.send(Msg::Player(json!({ "ev": "tui-scrobble", "p": status_json(&s.status()) })));
-            }
-        }
     }
 }
 

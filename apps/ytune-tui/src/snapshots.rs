@@ -1736,20 +1736,6 @@ fn the_service_fetches_the_cover_only_without_a_ui() {
     st.queue.items[0].as_object_mut().unwrap().remove("thumb");
     assert!(fetch(&st.presence_fx(None)).is_none());
 
-    // the last UI leaves: the service takes over and fetches for the current track
-    let mut st = setup();
-    st.ui_connected = true;
-    st.presence_fx(None);
-    assert_eq!(fetch(&st.set_ui_connected(false)).as_deref(), Some("https://t/badge"));
-
-    // a colour sent for a cover that is no longer playing (the track changed meanwhile) is kept
-    // but not applied; the playing cover's colour is
-    let before = st.badge_auto;
-    assert!(st.set_badge_hue_for("https://t/other", 3).is_empty());
-    assert_eq!(st.badge_auto, before);
-    let fx = st.set_badge_hue_for("https://t/badge", 3);
-    assert!(fx.iter().any(|e| matches!(e, Effect::Presence(p) if p.badge == badge_url(0, 3))));
-
     assert!(BADGE_GRADIENTS.len() > 7);
 }
 
@@ -1788,6 +1774,22 @@ fn skipping_and_the_ad_notice_exclude_each_other() {
     assert!(fx.iter().any(|e| matches!(e, Effect::DiscordConfig(false, _))));
     let fx = st.settings_set(d, Some(0));
     assert!(fx.iter().any(|e| matches!(e, Effect::DiscordConfig(true, _))));
+}
+
+#[test]
+fn idle_minutes_setting_is_saved() {
+    let mut st = state();
+    let rows = crate::app::settings::rows(&st);
+    let r = rows.iter().position(|r| r.id == "idle_minutes").unwrap();
+    assert_eq!(crate::app::settings::current(&st, "idle_minutes"), 2, "10 min by default");
+    let fx = st.settings_set(r, Some(0));
+    assert_eq!(st.cfg.idle_minutes, 0, "never");
+    assert!(fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
+    st.settings_set(r, Some(4));
+    assert_eq!(st.cfg.idle_minutes, 60);
+    // a value set by hand in tui.toml is listed and kept
+    st.cfg.idle_minutes = 15;
+    assert_eq!(crate::app::settings::current(&st, "idle_minutes"), 3);
 }
 
 #[test]

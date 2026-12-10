@@ -112,6 +112,7 @@ export component AppWindow inherits Window {
     in property <string> hk-err;
     in property <bool> prefer-video;        // false = song (ATV), true = clip (OMV)
     in property <bool> gpu-off: true;
+    in property <bool> keep-playing: false;
     in property <bool> gpu-restart;         // GPU option changed: applies after a restart
     // ----- theme -----
     in property <[ThemeOpt]> theme-opts;
@@ -170,6 +171,9 @@ export component AppWindow inherits Window {
     callback set-fx(int, int);          // (0 main / 1 floating, effect)
     callback set-fx-alpha(int, float);  // (0 main / 1 floating, opacity)
     callback set-skip-mode(int);
+    in property <int> idle-index: 2;        // service player sleeps after 0 never, 5, 10, 30, 60 min idle
+    in property <bool> client-mode;         // the player runs in the background service
+    callback set-idle(int);
     callback set-lang(int);
     in-out property <bool> sugg-open;
     callback query-edited(string);
@@ -197,6 +201,7 @@ export component AppWindow inherits Window {
     callback hk-reset();
     callback set-prefer-video(bool);
     callback set-gpu-off(bool);
+    callback set-keep-playing(bool);
 
     VerticalLayout {
         width: 100%; height: 100%;
@@ -455,6 +460,9 @@ export component AppWindow inherits Window {
                                     SettingRow { label: @tr("Pular anúncio automaticamente"); hint: @tr("Assim que o YouTube liberar o Pular (mostra o contador)"); soon: false;
                                         Toggle { on: root.skip-mode == 2; toggled(v) => { root.set-skip-mode(v ? 2 : 0); } }
                                     }
+                                    if root.client-mode: SettingRow { label: @tr("Suspender o player"); hint: @tr("Parado por esse tempo, libera a memória; volta ao dar play"); soon: false;
+                                        Seg { item: 64px; options: [@tr("Nunca"), "5 min", "10 min", "30 min", "1 h"]; selected: root.idle-index; picked(i) => { root.set-idle(i); } }
+                                    }
                                 }
                                 s-acc := Section {
                                     title: @tr("Conta");
@@ -558,6 +566,9 @@ export component AppWindow inherits Window {
                                     title: @tr("Sistema");
                                     SettingRow { label: Platform.os == OperatingSystemType.windows ? @tr("Iniciar com o Windows") : @tr("Iniciar com o sistema"); hint: @tr("Abrir minimizado na bandeja"); soon: false;
                                         Toggle { on: root.autostart; toggled(v) => { root.set-autostart(v); } }
+                                    }
+                                    if root.client-mode: SettingRow { label: @tr("Continuar tocando ao sair"); hint: @tr("Sair pela bandeja deixa a música tocando em segundo plano"); soon: false;
+                                        Toggle { on: root.keep-playing; toggled(v) => { root.set-keep-playing(v); } }
                                     }
                                     // WebKitGTK has no working "GPU off" switch for the player (Linux)
                                     if Platform.os == OperatingSystemType.windows: SettingRow { label: @tr("Player sem GPU"); soon: false;

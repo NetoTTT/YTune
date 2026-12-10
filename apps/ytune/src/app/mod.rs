@@ -8,6 +8,7 @@ use crate::innertube::Api;
 use crate::log::{arg, log};
 use crate::player::{self as pl, Login, Player, Probe};
 use ytune_core::player::PlayerBackend;
+use ytune_core::item::{art_thumb, is_video, song_sub};
 use crate::theme::{self, PRESETS};
 use crate::mini::Mini;
 use crate::i18n::{tr, trf};
@@ -39,6 +40,7 @@ mod covers;
 mod window;
 mod updates;
 mod script;
+pub mod service;
 use crate::os::{autostart_on, compact_heap_soon, data_dir, set_autostart, set_clipboard};
 
 use script::run_script;
@@ -112,15 +114,6 @@ fn fmt_t(s: f64) -> String {
     format!("{}:{:02}", s / 60, s % 60)
 }
 
-/// Byline for a song row; some rows only carry the duration there ("3:05"), which is hidden.
-fn song_sub(x: &Value) -> String {
-    let a = x["artist"].as_str().or(x["subtitle"].as_str()).unwrap_or("");
-    if a.split(':').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit())) {
-        String::new()
-    } else {
-        a.to_string()
-    }
-}
 
 /// Row subtitle: artist plus the album (songs) or the views/plays line (videos, top results).
 fn row_sub(x: &Value) -> String {
@@ -244,20 +237,7 @@ fn norm_key(x: &Value) -> String {
     format!("{}|{}", keep(&t), keep(&a))
 }
 
-fn is_video(x: &Value) -> bool {
-    matches!(x["mvt"].as_str(), Some("OMV") | Some("UGC") | Some("OFFICIAL_SOURCE_MUSIC"))
-}
 
-/// Cover to show for a track: a clip uses the album art of its song version when YouTube gave one
-/// (a square, full-quality picture instead of a cropped video frame).
-fn art_thumb(x: &Value) -> String {
-    if is_video(x) {
-        if let Some(t) = x["alt"]["thumb"].as_str().filter(|t| !t.is_empty() && !is_video(&x["alt"])) {
-            return t.to_string();
-        }
-    }
-    x["thumb"].as_str().unwrap_or("").to_string()
-}
 
 /// Short message for a failed like/dislike (401 = not signed in).
 fn rate_error(e: &str, dislike: bool) -> String {
@@ -395,8 +375,28 @@ pub struct App {
     on_msg: RefCell<Option<Rc<dyn Fn(Value)>>>,
     fade: Timer,
     toast_t: Timer,
-    discord: Discord,
-    scrobbler: RefCell<ytune_core::scrobble::Scrobbler>,
+    /// Local mode, or client mode fallen back to the in-process player: in client mode the
+    /// service runs Discord, scrobbling and the media controls.
+    discord: RefCell<Option<Discord>>,
+    /// The system media controls are ours (local mode or fallback).
+    media_on: Cell<bool>,
+    /// Fallback: looks every so often for a service that came back (`App::watch_service`).
+    svc_watch: Timer,
+    /// Fallback: the service answers again; the app hands back at the next track or when idle.
+    svc_back: Cell<bool>,
+    /// Handed back while idle: an empty service queue takes the app's (once).
+    svc_adopt: Cell<bool>,
+    /// The service went away while playing this app's queue: the commands that hand it back,
+    /// sent only if the service that answers next comes back empty (one that resumed a hand-over
+    /// already has it).
+    svc_resume: RefCell<Vec<(&'static str, Value)>>,
+    scrobbler: RefCell<Option<ytune_core::scrobble::Scrobbler>>,
+    /// Client mode: the service link behind `player` (service commands, queue mirror).
+    link: RefCell<Option<Rc<ytune_service::remote::RemotePlayer>>>,
+    /// The service reported its queue ran out (handled once).
+    ended_seen: Cell<bool>,
+    /// Client mode: the badge hue last sent to the service.
+    sent_hue: Cell<Option<u64>>,
     login: RefCell<Option<Login>>,
     probe: RefCell<Option<Probe>>,
     /// Persisted settings (settings.json), kept whole so unknown keys survive a save.
@@ -500,8 +500,35 @@ thread_local! {
 
 /// Leaves cleanly: the WebView2 is dropped first so its processes exit with us.
 pub fn quit() {
-    log("quit", json!({}));
+    quit_as(false)
+}
+
+/// `update`: the installer replaces this executable, which also runs the service: stop it always.
+pub fn quit_as(update: bool) {
+    log("quit", json!({ "update": update }));
     with_app(|a| {
+        if service::client() {
+            // client mode: stop the service unless another client (TUI) uses it or the user asked
+            // to keep playing; bounded so a stuck service never holds the quit
+            let keep = service::keep_playing(&a.settings.borrow());
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let ep = ytune_service::ipc::endpoint();
+                let r = if update {
+                    // normally already stopped (stop_for_update); a late one still saves its state
+                    if let Ok(mut c) = ytune_service::ipc::Client::connect(&ep) {
+                        let _ = c.call("shutdown", json!({ "save": true }));
+                    }
+                    ytune_service::policy::QuitAction::StopService
+                } else {
+                    ytune_service::client::quit_service(&ep, keep)
+                };
+                let _ = tx.send(r);
+            });
+            let r = rx.recv_timeout(Duration::from_secs(3)).ok();
+            log("quit-service", json!({ "keep": keep, "action": r.map(|r| format!("{r:?}")) }));
+        }
+        a.link.borrow_mut().take();
         a.player.borrow_mut().take();
         a.login.borrow_mut().take();
         a.probe.borrow_mut().take();
@@ -534,9 +561,12 @@ pub fn run() {
     let lang = arg("lang", &lang);
     crate::i18n::set(crate::i18n::resolve(&lang));
     ui.set_lang_index(crate::i18n::LANGS.iter().position(|l| *l == lang).map(|i| i as i32 + 1).unwrap_or(0));
+    service::configure(&settings);
     pl::GPU_OFF.store(settings["player_gpu_off"].as_bool().unwrap_or(true), std::sync::atomic::Ordering::Relaxed);
-    let discord = Discord::start(settings["discord"].as_bool().unwrap_or(true), discord::Bar::from_str(settings["discord_bar"].as_str().unwrap_or("full")));
-    let scrobbler = scrobble::start(settings["scrobble"].as_bool().unwrap_or(false));
+    // client mode: Discord, scrobbling and media controls run in the service, not here
+    let local = !service::client();
+    let discord = local.then(|| Discord::start(settings["discord"].as_bool().unwrap_or(true), discord::Bar::from_str(settings["discord_bar"].as_str().unwrap_or("full"))));
+    let scrobbler = local.then(|| scrobble::start(settings["scrobble"].as_bool().unwrap_or(false)));
     let banned: HashSet<String> = settings["banned"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
     let prefer_video = settings["prefer_video"].as_bool().unwrap_or(false);
     let app = Rc::new(App {
@@ -572,8 +602,16 @@ pub fn run() {
         on_msg: RefCell::new(None),
         fade: Timer::default(),
         toast_t: Timer::default(),
-        discord,
+        discord: RefCell::new(discord),
+        media_on: Cell::new(local),
+        svc_watch: Timer::default(),
+        svc_back: Cell::new(false),
+        svc_adopt: Cell::new(false),
+        svc_resume: RefCell::new(vec![]),
         scrobbler: RefCell::new(scrobbler),
+        link: RefCell::new(None),
+        ended_seen: Cell::new(false),
+        sent_hue: Cell::new(None),
         login: RefCell::new(None),
         probe: RefCell::new(None),
         settings: RefCell::new(if settings.is_object() { settings.clone() } else { json!({}) }),
@@ -653,6 +691,7 @@ pub fn run() {
     cb!(on_seek, |a, f: f32| a.seek(f));
     cb!(on_set_volume, |a, f: f32| a.set_volume(f));
     cb!(on_set_skip_mode, |a, m: i32| a.set_skip_mode(m));
+    cb!(on_set_idle, |a, i: i32| a.set_idle(i));
     cb!(on_set_badge, |a, s: i32, c: i32| a.set_badge(s, c));
     cb!(on_set_lang, |a, i: i32| a.set_lang(i));
     cb!(on_win_drag, |a| {
@@ -714,6 +753,7 @@ pub fn run() {
     cb!(on_hk_reset, |a| a.hk_reset());
     cb!(on_set_prefer_video, |a, v: bool| a.set_prefer_video(v));
     cb!(on_set_gpu_off, |a, v: bool| a.set_gpu_off(v));
+    cb!(on_set_keep_playing, |a, v: bool| a.set_keep_playing(v));
     cb!(on_update_check, |a| a.update_check());
     cb!(on_update_install, |a| a.update_install());
     app.ui.set_app_version(crate::updater::VERSION.into());
@@ -730,7 +770,9 @@ pub fn run() {
         Ok(t) => *app.tray.borrow_mut() = Some(t),
         Err(e) => log("error", json!({ "where": "tray", "e": e })),
     }
-    crate::os::media_start(|c| with_app(|a| a.media_cmd(c)));
+    if local {
+        crate::os::media_start(|c| with_app(|a| a.media_cmd(c)));
+    }
 
     // --minimized (autostart): start hidden in the tray.
     let minimized = std::env::args().any(|a| a == "--minimized");
@@ -794,6 +836,7 @@ pub fn run() {
     }
     app.set_card_size(settings["card_size"].as_i64().unwrap_or(1).clamp(0, 2) as i32);
     app.ui.set_gpu_off(pl::GPU_OFF.load(std::sync::atomic::Ordering::Relaxed));
+    app.ui.set_keep_playing(service::keep_playing(&settings));
     let auto = autostart_on();
     app.ui.set_autostart(auto);
     app.ui.set_hk_supported(hk::supported());
@@ -820,8 +863,11 @@ pub fn run() {
         app.ui.set_badge_c1(ModelRc::from(Rc::new(VecModel::from(col(1)))));
         app.ui.set_badge_c2(ModelRc::from(Rc::new(VecModel::from(col(2)))));
     }
+    app.ui.set_idle_index(service::idle_index(settings["idle_minutes"].as_u64().unwrap_or(ytune_service::policy::DEFAULT_IDLE_MINUTES as u64) as u32));
+    app.ui.set_client_mode(service::client());
     app.discord_config();
     app.scrobble_config();
+    app.link_service();
     // updates: checked quietly 20 s after start, then every 6 hours
     Timer::single_shot(Duration::from_secs(20), || with_app(|a| a.update_auto()));
     {

@@ -9,7 +9,7 @@ mod fontsetup;
 mod icons_install;
 mod input;
 mod model;
-mod player;
+use ytune_service::player;
 mod self_update;
 mod service;
 mod ui;
@@ -128,7 +128,7 @@ fn main() {
 {}", service::cli::USAGE);
             std::process::exit(2);
         }
-        Ok(Some(service::cli::Cli::Service)) => std::process::exit(run_service(cfg)),
+        Ok(Some(service::cli::Cli::Service)) => std::process::exit(run_service()),
         Ok(Some(c)) => {
             let json = matches!(c, service::cli::Cli::Status { json: true } | service::cli::Cli::Queue { json: true });
             let (code, out) = service::cli::run(c, &service::ipc::endpoint(), &service::daemon::spawn_detached);
@@ -312,8 +312,8 @@ fn play_test(id: &str, secs: u64) -> i32 {
 }
 
 /// The background service (`ytune service`, normally started detached by `ytune on`).
-fn run_service(cfg: config::Config) -> i32 {
-    match service::server::run(service::server::Opts::new(service::ipc::endpoint(), cfg)) {
+fn run_service() -> i32 {
+    match service::server::run(service::ipc::endpoint(), player::fake_requested()) {
         Ok(()) => 0,
         // `on` raced another start: that one serves
         Err(service::server::StartError::AlreadyRunning) => 0,
@@ -333,10 +333,14 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
         None
     } else {
         let ep = service::ipc::endpoint();
-        service::cli::ensure_running(&ep, &service::daemon::spawn_detached)?;
+        // whichever binary started the service (this one, `ytune-lite`), it is the one to use
+        ytune_service::client::ensure_service(&ep, &service::daemon::spawn_detached, service::client::NEEDS)?;
         service::client::subscribe(&ep, tx.clone())?;
         st.remote = true;
-        Some(service::client::Link::start(ep, tx.clone()))
+        let link = service::client::Link::start(ep, tx.clone());
+        // the service acts on this front end's settings (shared with the desktop: the last one wins)
+        link.send(json!({ "cmd": "config", "args": service::client::service_config(&st.cfg) }));
+        Some(link)
     };
     if st.cfg.icons == "auto" && !unicode {
         icon_font_setup(&mut st);
@@ -347,17 +351,14 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
         // both can play on the shared profile; only warn
         st.toast("The YTune desktop app is open too: pause it there to avoid two songs at once".to_string());
     }
-    // like the desktop app: the worker always runs; the setting turns it on / off (and it keeps
-    // reconnecting every 15 s while on, so Discord may start later)
-    let discord = standalone.then(|| ytune_core::discord::Discord::start(st.cfg.discord_presence, ytune_core::discord::Bar::from_str(&st.cfg.discord_bar)));
-    let mut runner = effects::Runner::new(tx.clone(), discord);
+    let mut runner = effects::Runner::new(tx.clone());
     runner.remote = link;
+    // standalone: this process plays, so it runs Discord, the scrobbler and the system media
+    // controls (in client mode the service does). Like the desktop app the Discord worker always
+    // runs; the setting turns it on / off.
     if standalone {
-        runner.start_scrobbler(st.cfg.scrobble);
+        runner.start_integrations(&st.cfg, true, true, true);
     }
-    // standalone: this process owns the system media controls (in client mode the service does)
-    runner.media_owner = standalone;
-    runner.media_config(st.cfg.media_controls);
 
     let mut terminal = ratatui::init();
     let _ = execute!(std::io::stdout(), EnableMouseCapture, EnableBracketedPaste);

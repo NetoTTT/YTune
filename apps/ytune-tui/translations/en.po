@@ -345,15 +345,6 @@ msgstr "Song unavailable, skipping…"
 msgid "Só navegação: {}"
 msgstr "Browse only: {}"
 
-msgid "O YouTube ainda não ofereceu o Pular"
-msgstr "YouTube has not offered Skip yet"
-
-msgid "Nenhum anúncio tocando"
-msgstr "No ad playing"
-
-msgid "Não curti: removida das suas recomendações"
-msgstr "Disliked: removed from your recommendations"
-
 msgid "subir"
 msgstr "move up"
 
@@ -611,6 +602,12 @@ msgstr "Command copied (if the terminal allows the clipboard)."
 
 # background service
 
+msgid "O serviço do YTune está reiniciando…"
+msgstr "The YTune service is restarting…"
+
+msgid "O serviço do YTune não respondeu"
+msgstr "The YTune service did not answer"
+
 msgid "O serviço do YTune parou"
 msgstr "The YTune service stopped"
 
@@ -765,3 +762,12 @@ msgstr "Install {}"
 
 msgid "instalar a versão nova e reabrir"
 msgstr "install the new version and reopen"
+
+msgid "Suspender o player"
+msgstr "Sleep the player"
+
+msgid "parado por esse tempo, libera a memória; volta ao dar play"
+msgstr "after this long stopped, frees its memory; comes back on play"
+
+msgid "Nunca"
+msgstr "Never"

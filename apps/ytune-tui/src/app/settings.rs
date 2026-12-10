@@ -62,6 +62,8 @@ fn all_rows(st: &State) -> Vec<Row> {
         row("prefer_video", "Reprodução", "Tocar como", Kind::Choice(opts(&[("music", "Música"), ("video", "Vídeo")])), true, String::new()),
         row("auto_skip_ads", "Reprodução", "Pular anúncios", Kind::Toggle(c.auto_skip_ads), true, tr("aperta o Pular do YouTube quando ele aparece")),
         row("ad_notice", "Reprodução", "Aviso de anúncio", Kind::Toggle(c.ad_notice), true, String::new()),
+        // the background service frees the hidden player after this long with nothing playing
+        row("idle_minutes", "Reprodução", "Suspender o player", Kind::Choice(idle_opts(c.idle_minutes)), true, tr("parado por esse tempo, libera a memória; volta ao dar play")),
         row("discord_presence", "Integrações", "Discord", Kind::Toggle(c.discord_presence), true, tr("mostra a música no seu perfil")),
         // the Discord liked badge (only with Discord on), as the desktop app
         row("discord_bar", "Integrações", "Barra de tempo no Discord", Kind::Choice(opts(&[("full", "Completa"), ("elapsed", "Tempo decorrido"), ("none", "Nenhuma")])), true, String::new()),
@@ -97,6 +99,26 @@ fn all_rows(st: &State) -> Vec<Row> {
     ]
 }
 
+/// Minutes before the idle player sleeps (0 = never); a value set by hand in tui.toml stays listed.
+pub const IDLE_CHOICES: [u32; 5] = [0, 5, 10, 30, 60];
+
+fn idle_label(m: u32) -> String {
+    match m {
+        0 => tr("Nunca"),
+        m if m % 60 == 0 => format!("{} h", m / 60),
+        m => format!("{m} min"),
+    }
+}
+
+fn idle_opts(cur: u32) -> Vec<(String, String)> {
+    let mut v: Vec<u32> = IDLE_CHOICES.to_vec();
+    if !v.contains(&cur) {
+        v.push(cur);
+        v.sort();
+    }
+    v.into_iter().map(|m| (m.to_string(), idle_label(m))).collect()
+}
+
 fn scrobble_note(st: &State) -> String {
     match st.scrobble.pending {
         0 => tr("envia o que você ouve ao ListenBrainz"),
@@ -118,6 +140,7 @@ pub fn current(st: &State, id: &str) -> usize {
         "badge_color" => return c.discord_badge[1].min(ytune_core::discord::BADGE_GRADIENTS.len()),
         "language" => c.language.clone(),
         "prefer_video" => (if c.prefer_video { "video" } else { "music" }).to_string(),
+        "idle_minutes" => c.idle_minutes.to_string(),
         _ => return 0,
     };
     match rows(st).into_iter().find(|r| r.id == id).map(|r| r.kind) {
@@ -156,6 +179,7 @@ impl State {
                         return fx;
                     }
                     "language" => return self.run_command(Command::Lang(v)),
+                    "idle_minutes" => self.cfg.idle_minutes = v.parse().unwrap_or(self.cfg.idle_minutes),
                     "prefer_video" => {
                         self.cfg.prefer_video = v == "video";
                         self.queue.prefer_video = self.cfg.prefer_video;

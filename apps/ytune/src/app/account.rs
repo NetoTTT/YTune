@@ -44,6 +44,10 @@ impl App {
     /// Startup with a saved session: reads the cookies through a short-lived hidden WebView2 (the
     /// player only exists after the first play), then drops it.
     pub(super) fn probe_cookies(self: &Rc<Self>) {
+        if service::client() {
+            // client mode: the service's player owns the profile; ask it, never open a probe
+            return self.service_cookies(1);
+        }
         let t0 = Instant::now();
         let ready = Box::new(move || {
             with_app(|a| {
@@ -79,8 +83,75 @@ impl App {
         }
     }
 
+    /// Client mode: reads the saved session through the service's player (`tries` more after a
+    /// failure, e.g. a web view still starting), then loads Home.
+    pub(super) fn service_cookies(self: &Rc<Self>, tries: u32) {
+        self.link_service();
+        let Some(p) = self.player.borrow().clone() else { return self.load_home() };
+        let t0 = Instant::now();
+        p.cookies(Box::new(move |r| {
+            with_app(|a| {
+                log("probe", json!({ "ms": t0.elapsed().as_millis(), "ok": r.is_ok(), "via": "service" }));
+                match r {
+                    // the service's player has not read the profile yet but remembers a signed-in
+                    // account: keep showing it (the cookies come once `logged_live` turns true)
+                    Ok(c) if !pl::is_logged(&c) && service::ignore_signed_out_cookies() => a.load_home(),
+                    Ok(c) => a.apply_cookies(c, true),
+                    Err(e) if tries > 0 => {
+                        log("error", json!({ "where": "probe", "e": e, "retry": true }));
+                        Timer::single_shot(Duration::from_secs(3), move || with_app(|a| a.service_cookies(tries - 1)));
+                    }
+                    Err(e) => {
+                        log("error", json!({ "where": "probe", "e": e }));
+                        a.load_home();
+                    }
+                }
+            })
+        }));
+    }
+
+    /// Client mode: the service's sign-in window changed state (`tui-login` player event).
+    pub(super) fn service_login_event(self: &Rc<Self>, p: &Value) {
+        match p["state"].as_str() {
+            Some("open") => {
+                self.ui.set_login_open(true);
+                log("login", json!({ "open": true, "via": "service" }));
+            }
+            Some("closed") => {
+                self.ui.set_login_open(false);
+                log("login", json!({ "closed": true, "via": "service" }));
+                let Some(pl) = self.player.borrow().clone() else { return };
+                // the service already reloaded its page with the new session
+                pl.cookies(Box::new(|r| {
+                    with_app(|a| match r {
+                        Ok(c) if pl::is_logged(&c) && !a.st.borrow().logged => {
+                            log("login", json!({ "done": true, "via": "service" }));
+                            a.apply_cookies(c, true);
+                            a.toast(&tr("Conectado à sua conta."));
+                        }
+                        Ok(_) => {}
+                        Err(e) => log("error", json!({ "where": "login-cookies", "e": e })),
+                    })
+                }));
+            }
+            _ => {
+                self.ui.set_login_open(false);
+                log("error", json!({ "where": "login", "e": p["e"], "via": "service" }));
+                self.toast(&tr("Não deu para abrir a janela de login."));
+            }
+        }
+    }
+
     /// Opens the Google sign-in window (the user types their credentials there, never the app).
     pub fn login(self: &Rc<Self>) {
+        if service::client() {
+            // the service owns the profile's web view: its player opens the window
+            self.link_service();
+            if !self.svc("login", json!({})) {
+                self.toast(&tr("Não deu para abrir a janela de login."));
+            }
+            return;
+        }
         if let Some(l) = self.login.borrow().as_ref() {
             let _ = l.host.show();
             log("login", json!({ "focus": true }));
@@ -157,23 +228,39 @@ impl App {
     }
 
     /// The player's WebView2 died: drop it and start a fresh one on the current track.
-    pub(super) fn recover_player(self: &Rc<Self>) {
+    pub(super) fn recover_player(self: &Rc<Self>, p: &Value) {
+        // client mode, the service's stream ended: wait for it (an update restarts it and it goes
+        // on with the same track) instead of playing here
+        if p["service"].is_string() && service::queue_remote() {
+            self.await_service(p["restarting"] == true);
+            return;
+        }
         let Some(old) = self.player.borrow_mut().take() else { return };
+        self.ui.set_login_open(false);
         pl::reset_env();
         self.set_playing(false);
         Timer::single_shot(Duration::from_millis(200), move || drop(old));
         let (want, t) = { let st = self.st.borrow(); (st.want.clone(), st.t) };
         log("player-recover", json!({ "id": want, "t": t }));
+        // the service is gone for good: this app plays, with its own integrations
+        self.fall_back();
         if want.is_empty() {
             return;
         }
-        let Some(m) = self.on_msg.borrow().clone() else { return };
+        self.link.borrow_mut().take();
         let me = self.clone();
         // resume where it stopped (watch URL &t=)
         let first = if t >= 2.0 { format!("{want}&t={}s", t as u64) } else { want };
         Timer::single_shot(Duration::from_millis(600), move || {
-            if me.player.borrow().is_none() {
-                *me.player.borrow_mut() = Some(Player::start(data_dir().join("webview"), &first, m));
+            if me.player.borrow().is_some() {
+                return;
+            }
+            if service::queue_remote() {
+                // the service died: link up again (starting it), and hand it the queue if it
+                // comes back empty
+                me.relink_service();
+            } else {
+                me.spawn_player(&first);
             }
         });
     }
@@ -190,6 +277,16 @@ impl App {
     /// Signs out: deletes the profile's cookies (player WebView2, or a short-lived probe when the player
     /// does not exist), goes back to anonymous.
     pub fn logout(self: &Rc<Self>) {
+        if service::client() {
+            // the service deletes the cookies on its own player and reloads its page
+            self.link_service();
+            let sent = self.svc("logout", json!({}));
+            log("logout", json!({ "sent": sent, "via": "service" }));
+            self.api.cfg.lock().unwrap().visitor_data = None;
+            self.apply_cookies(HashMap::new(), true);
+            self.toast(&tr("Você saiu da conta."));
+            return;
+        }
         let has_player = self.player.borrow().is_some();
         if has_player {
             let r = self.player.borrow().as_ref().map(|p| p.delete_cookies()).unwrap_or(Ok(()));

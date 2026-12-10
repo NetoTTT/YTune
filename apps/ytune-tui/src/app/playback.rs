@@ -39,6 +39,7 @@ impl State {
             }
             "tui-logout" => {
                 self.logged = false;
+                self.logged_remembered = false;
                 self.account.clear();
                 fx.push(Effect::SetCookies(Default::default()));
                 fx.push(Effect::Fetch(Req::Home));
@@ -272,7 +273,8 @@ impl State {
 
     pub fn apply_cookies(&mut self, c: ytune_core::player::Cookies) -> Vec<Effect> {
         let logged = ytune_core::player::is_logged(&c);
-        let was = self.logged;
+        // a remembered sign-in had no cookies: the first real ones count as a change (home, library)
+        let was = self.logged && !std::mem::take(&mut self.logged_remembered);
         self.logged = logged;
         let mut fx = vec![Effect::SetCookies(if logged { c } else { Default::default() })];
         if logged {
@@ -331,10 +333,7 @@ impl State {
         match &self.player {
             PlayerState::Ready => fx.push(Effect::Player(PCmd::Load(vid))),
             PlayerState::Starting => {}
-            PlayerState::Off => {
-                self.player = PlayerState::Starting;
-                fx.push(Effect::StartPlayer);
-            }
+            PlayerState::Off => fx.extend(self.wake_player()),
             PlayerState::BrowseOnly(r) => {
                 let r = r.clone();
                 self.toast(ytune_core::i18n::trf("Só navegação: {}", &[&r]));
@@ -443,7 +442,21 @@ impl State {
         if self.remote {
             return self.rc("toggle", json!({}));
         }
+        if self.hibernating && self.player == PlayerState::Off {
+            // the player comes back on this track; `resume` seeks to where it was
+            return if self.now.playing { self.wake_player() } else { vec![] };
+        }
         vec![Effect::Player(PCmd::Cmd(cmd_str(op, "")))]
+    }
+
+    /// Starts the web player (first play, or waking from hibernation); `tui-ready` loads `want`.
+    fn wake_player(&mut self) -> Vec<Effect> {
+        if self.hibernating {
+            self.hibernating = false;
+            ytune_core::log::log("service", json!({ "hibernate": false }));
+        }
+        self.player = PlayerState::Starting;
+        vec![Effect::StartPlayer]
     }
 
     pub fn seek_to(&mut self, t: f64) -> Vec<Effect> {
@@ -456,6 +469,11 @@ impl State {
         self.now.seek_hold = Some((t, Instant::now()));
         if self.remote {
             return self.rc("seek", json!({ "t": t }));
+        }
+        if self.hibernating && self.player == PlayerState::Off {
+            // no player to seek: the position it wakes up at
+            self.now.resume = Some((self.now.want.clone(), t));
+            return vec![];
         }
         vec![Effect::Player(PCmd::Cmd(format!("{{op:'seek',t:{t}}}")))]
     }
@@ -545,13 +563,6 @@ impl State {
             return self.rc("mute", json!({ "on": self.now.muted }));
         }
         vec![Effect::Player(PCmd::Cmd(cmd_str(if self.now.muted { "mute" } else { "unMute" }, "")))]
-    }
-
-    pub fn set_mute(&mut self, on: bool) -> Vec<Effect> {
-        if self.now.muted == on {
-            return vec![];
-        }
-        self.mute()
     }
 
     pub fn shuffle(&mut self) -> Vec<Effect> {

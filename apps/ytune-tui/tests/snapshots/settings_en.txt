@@ -1,4 +1,4 @@
-  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Settings  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/18
+  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Settings  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/19
    ⌂  Home             │   Appearance ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ⌕  Search           │   ▸ Theme                      ▐From cover▌ ▐Mono▌
    ▤  Library          │     Background                 ▐Theme▌ ▐Terminal▌
@@ -9,6 +9,7 @@
                        │     Play as                    ▐Music▌ ▐Video▌
                        │     Skip ads                   ▐On▌ ▐Off▌
                        │     Ad notice                  ▐On▌ ▐Off▌
+                       │     Sleep the player           ▐Never▌ ▐5 min▌ ▐10 min▌ ▐30 min▌ ▐1 h▌
                        │
                        │   Integrations ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
                        │     Discord                    ▐On▌ ▐Off▌
@@ -34,7 +35,6 @@
                        │
                        │     Navigation
                        │     [j] [↓]                    move down (a row of cards is one step)
-                       │     [k] [↑]                    move up
                        │
                        │
  [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]

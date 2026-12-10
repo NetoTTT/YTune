@@ -416,6 +416,9 @@ pub struct State {
     /// terminal graphics protocol for real cover images (None: half blocks)
     pub gfx: Option<crate::ui::gfx::Gfx>,
     pub logged: bool,
+    /// `logged` comes from the service's memory of the last sign-in (its player has not read the
+    /// cookies yet): shown as signed in, but no session cookies here until it has.
+    pub logged_remembered: bool,
     pub account: String,
     pub player: PlayerState,
     pub width: u16,
@@ -443,6 +446,10 @@ pub struct State {
     pub headless: bool,
     /// client of the background service: playback state is mirrored, actions become commands
     pub remote: bool,
+    /// service hibernation: the web player was dropped while idle; the next play recreates it
+    pub hibernating: bool,
+    /// the Discord presence was cleared after a long pause: stays cleared until playback resumes
+    pub presence_idle: bool,
     /// listening time of the playing track (only where playback happens, with scrobbling on)
     pub tracker: ytune_core::scrobble::Tracker,
     /// ListenBrainz login and queue, for Configurações
@@ -508,6 +515,7 @@ impl State {
             cover_url: String::new(),
             gfx: None,
             logged: false,
+            logged_remembered: false,
             account: String::new(),
             player: match browse_only {
                 Some(r) => PlayerState::BrowseOnly(r),
@@ -530,6 +538,8 @@ impl State {
             update_quiet: false,
             headless: false,
             remote: false,
+            hibernating: false,
+            presence_idle: false,
             tracker: Default::default(),
             scrobble: Default::default(),
             scrobble_now: None,
@@ -1061,33 +1071,6 @@ impl State {
         self.presence_fx(None)
     }
 
-    /// A badge colour sent by the UI: only applied while that cover is still the playing one.
-    pub fn set_badge_hue_for(&mut self, url: &str, hue: usize) -> Vec<Effect> {
-        let hue = hue.min(ytune_core::discord::BADGE_GRADIENTS.len() - 1);
-        if !url.is_empty() {
-            self.remember_badge(url, hue);
-        }
-        if self.badge_cover().as_deref() != Some(url) {
-            return vec![];
-        }
-        self.set_badge_hue(hue)
-    }
-
-    /// The service tracks whether a terminal UI is subscribed: with one, the UI supplies the badge
-    /// colour; without one, the service fetches the playing cover itself.
-    pub fn set_ui_connected(&mut self, on: bool) -> Vec<Effect> {
-        if self.ui_connected == on {
-            return vec![];
-        }
-        self.ui_connected = on;
-        self.badge_pending = None;
-        if on {
-            return vec![];
-        }
-        self.now.presence = None;
-        self.presence_fx(None)
-    }
-
     pub fn presence_fx(&mut self, rgba: Option<&[u8]>) -> Vec<Effect> {
         if !self.cfg.discord_presence || self.remote {
             return vec![];
@@ -1122,6 +1105,13 @@ impl State {
         });
         if same == Some(true) {
             return fx;
+        }
+        // cleared after a long pause: nothing until it plays again
+        if self.presence_idle {
+            if !p.playing {
+                return fx;
+            }
+            self.presence_idle = false;
         }
         self.now.presence = Some(p.clone());
         fx.push(Effect::Presence(p));

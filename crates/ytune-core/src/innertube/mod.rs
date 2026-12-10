@@ -260,6 +260,39 @@ impl Api {
         Ok(json!({ "name": text(&h["accountName"]), "handle": text(&h["channelHandle"]), "photo": photo }))
     }
 
+    /// The tracks a list item plays (a playlist, or an album / artist page): {queue, cont}.
+    /// Its playlist's `next` queue when it has one, else the page's own songs.
+    pub fn list_queue(&self, x: &Value) -> Result<Value, String> {
+        let mut pl = x["playlistId"].as_str().map(String::from);
+        let mut page_songs = Vec::new();
+        if pl.is_none() {
+            let id = x["browseId"].as_str().ok_or("no id")?;
+            let page = self.page(id)?;
+            pl = page["header"]["playlistId"].as_str().map(String::from);
+            for sh in page["shelves"].as_array().into_iter().flatten() {
+                page_songs.extend(sh["items"].as_array().into_iter().flatten().filter(|i| i["kind"] == "song").cloned());
+            }
+        }
+        if let Some(pl) = pl {
+            let info = self.next(None, Some(&pl), None)?;
+            let q = info["queue"].as_array().cloned().unwrap_or_default();
+            if !q.is_empty() {
+                return Ok(json!({ "queue": q, "cont": info["continuation"] }));
+            }
+        }
+        if page_songs.is_empty() {
+            Err("no tracks".into())
+        } else {
+            Ok(json!({ "queue": page_songs, "cont": null }))
+        }
+    }
+
+    /// The first song a search for `q` finds (Null when none).
+    pub fn first_song(&self, q: &str) -> Result<Value, String> {
+        let sh = self.search(q, Some("songs"))?;
+        Ok(sh.iter().flat_map(|s| s["items"].as_array().cloned().unwrap_or_default()).find(|x| x["kind"] == "song").unwrap_or(Value::Null))
+    }
+
     /// Album / playlist / artist page: {header, shelves}.
     pub fn page(&self, browse_id: &str) -> Result<Value, String> {
         let raw = self.call("browse", json!({ "browseId": browse_id }))?;

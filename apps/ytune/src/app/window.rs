@@ -29,6 +29,17 @@ impl App {
             s[k] = v;
         }
         self.write_settings();
+        if service::is_service_key(k) {
+            self.push_service_config();
+        }
+    }
+
+    /// Settings: minutes with nothing playing before the service's player sleeps (index into
+    /// `service::IDLE_CHOICES`).
+    pub fn set_idle(&self, i: i32) {
+        let i = i.clamp(0, service::IDLE_CHOICES.len() as i32 - 1);
+        self.ui.set_idle_index(i);
+        self.set_setting("idle_minutes", json!(service::IDLE_CHOICES[i as usize]));
     }
 
     /// Atomic write (temp file + rename), UTF-8.

@@ -27,3 +27,9 @@ pub trait PlayerBackend {
 pub fn is_logged(c: &Cookies) -> bool {
     c.contains_key("SAPISID") || c.contains_key("__Secure-3PAPISID")
 }
+
+/// The script every hidden player injects into the watch page (`window.__ytl`); shared by the
+/// desktop app and the service so all front ends drive the page the same way.
+pub const BRIDGE_JS: &str = include_str!("../assets/player_bridge.js");
+/// The lean-mode stylesheet the bridge applies (exposed to the page as `window.__YTL_LEAN_CSS`).
+pub const LEAN_CSS: &str = include_str!("../assets/lean.css");
