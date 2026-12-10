@@ -771,3 +771,75 @@ msgstr "after this long stopped, frees its memory; comes back on play"
 
 msgid "Nunca"
 msgstr "Never"
+
+msgid "Ouvir junto"
+msgstr "Listen together"
+
+msgid "Sem nome"
+msgstr "No name"
+
+msgid "{} (anfitrião)"
+msgstr "{} (host)"
+
+msgid "Conectando…"
+msgstr "Connecting…"
+
+msgid "Na sala como anfitrião · {} ouvindo"
+msgstr "In the room as host · {} listening"
+
+msgid "Na sala: quem escolhe as músicas é o anfitrião"
+msgstr "In the room: the host picks the music"
+
+msgid "Código de sala inválido"
+msgstr "Invalid room code"
+
+msgid "Na sala"
+msgstr "In the room"
+
+msgid "Sugestões"
+msgstr "Suggestions"
+
+msgid "Nenhuma sugestão ainda"
+msgstr "No suggestions yet"
+
+msgid "Fora de uma sala"
+msgstr "Not in a room"
+
+msgid "Ouvir junto precisa do serviço do YTune (ytune on)"
+msgstr "Listen together needs the YTune service (ytune on)"
+
+msgid "Só convidados sugerem músicas"
+msgstr "Only guests suggest songs"
+
+msgid "criar sala"
+msgstr "create room"
+
+msgid "entrar com código"
+msgstr "join with a code"
+
+msgid "tocar a seguir"
+msgstr "play next"
+
+msgid "descartar"
+msgstr "dismiss"
+
+msgid "sugerir a seleção"
+msgstr "suggest the selection"
+
+msgid "sair da sala"
+msgstr "leave the room"
+
+msgid "fechar"
+msgstr "close"
+
+msgid "Código"
+msgstr "Code"
+
+msgid "junto: {}"
+msgstr "together: {}"
+
+msgid "ouvir junto: criar sala, entrar com código ou sair"
+msgstr "listen together: create a room, join with a code or leave"
+
+msgid "sugerir a música selecionada ao anfitrião"
+msgstr "suggest the selected song to the host"

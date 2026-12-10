@@ -182,6 +182,7 @@ impl State {
                 }
                 return vec![];
             }
+            Overlay::Together(_) => return self.together_key(k.code),
             Overlay::None => {}
         }
         if self.screen == Screen::Search && self.search.editing && self.pages.is_empty() && self.focus == Focus::Main {
@@ -713,6 +714,8 @@ impl State {
             }
             Command::Reload => self.reload(),
             Command::LbToken(t) => self.lb_token(t),
+            Command::Together(a) => self.together(a),
+            Command::Suggest(id) => self.suggest(id),
             Command::Help => self.action(Action::Help),
             Command::Quit => self.action(Action::Quit),
         }

@@ -280,6 +280,7 @@ pub(super) fn run_script(app: Rc<App>, steps: Rc<Vec<String>>, i: usize) {
             "toggle" => TrayCmd::Toggle,
             "next" => TrayCmd::Next,
             "prev" => TrayCmd::Prev,
+            "together" => TrayCmd::Together,
             "quit" => TrayCmd::Quit,
             _ => TrayCmd::Show,
         }),

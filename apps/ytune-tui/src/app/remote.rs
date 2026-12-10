@@ -64,6 +64,7 @@ impl State {
             _ => PlayerState::Ready,
         };
         self.login_open = d["login_open"] == true;
+        self.mirror_together(&d["together"]);
         let mut fx = self.mirror_scrobble(&d["scrobble"]);
         // `logged_live`: what the service's player read (null: not yet, `logged` is then its
         // memory of the last sign-in); an older service only sends `logged`

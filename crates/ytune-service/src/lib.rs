@@ -13,6 +13,7 @@ pub mod proto;
 pub mod queue_session;
 pub mod remote;
 pub mod server;
+pub mod together;
 
 pub use server::{ServeOpts, Session, StartError};
 

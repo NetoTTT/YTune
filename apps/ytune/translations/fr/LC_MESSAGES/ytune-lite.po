@@ -656,3 +656,105 @@ msgstr "Aucune publicité en cours"
 
 msgid "Não curti: removida das suas recomendações"
 msgstr "Je n'aime pas : retiré de tes recommandations"
+
+msgid "Ouvindo junto: quem escolhe as músicas é o anfitrião"
+msgstr "Écoute partagée : c'est l'hôte qui choisit la musique"
+
+msgid "Você já está numa sessão de ouvir junto"
+msgstr "Vous êtes déjà dans une session d'écoute partagée"
+
+msgid "Código de sala inválido"
+msgstr "Code de salle invalide"
+
+msgid "Sem conexão com a sala"
+msgstr "Pas de connexion à la salle"
+
+msgid "Sugestão enviada ao anfitrião"
+msgstr "Suggestion envoyée à l'hôte"
+
+msgid "Só convidados sugerem músicas"
+msgstr "Seuls les invités suggèrent des titres"
+
+msgid "Só o anfitrião aceita sugestões"
+msgstr "Seul l'hôte accepte les suggestions"
+
+msgid "Conexão perdida ({}); tentando de novo em {} s"
+msgstr "Connexion perdue ({}) ; nouvel essai dans {} s"
+
+msgid "{} sugeriu: {}"
+msgstr "{} a suggéré : {}"
+
+msgid "O anfitrião encerrou a sessão de ouvir junto"
+msgstr "L'hôte a mis fin à la session d'écoute partagée"
+
+msgid "Sala não encontrada"
+msgstr "Salle introuvable"
+
+msgid "A sala está cheia"
+msgstr "La salle est pleine"
+
+msgid "Essa sala já tem um anfitrião"
+msgstr "Cette salle a déjà un hôte"
+
+msgid "A sessão de ouvir junto terminou: {}"
+msgstr "La session d'écoute partagée est terminée : {}"
+
+msgid "Ouvir junto"
+msgstr "Écouter ensemble"
+
+msgid "Sem nome"
+msgstr "Sans nom"
+
+msgid "{} (anfitrião)"
+msgstr "{} (hôte)"
+
+msgid "Conectando…"
+msgstr "Connexion…"
+
+msgid "Na sala como anfitrião · {} ouvindo"
+msgstr "Dans le salon en tant qu'hôte · {} à l'écoute"
+
+msgid "Na sala: quem escolhe as músicas é o anfitrião"
+msgstr "Dans le salon : l'hôte choisit la musique"
+
+msgid "Na sala"
+msgstr "Dans le salon"
+
+msgid "Sugestões"
+msgstr "Suggestions"
+
+msgid "Nenhuma sugestão ainda"
+msgstr "Aucune suggestion pour l'instant"
+
+msgid "Código copiado"
+msgstr "Code copié"
+
+msgid "Não deu para copiar o código"
+msgstr "Impossible de copier le code"
+
+msgid "Ouvir junto precisa do serviço do YTune"
+msgstr "Écouter ensemble nécessite le service YTune"
+
+msgid "Criar sala"
+msgstr "Créer un salon"
+
+msgid "Ou entre com o código de alguém:"
+msgstr "Ou rejoignez avec le code de quelqu'un :"
+
+msgid "Código (6 letras)"
+msgstr "Code (6 lettres)"
+
+msgid "Copiar"
+msgstr "Copier"
+
+msgid "Clique numa música para sugerir ao anfitrião"
+msgstr "Cliquez sur un titre pour le suggérer à l'hôte"
+
+msgid "Sugerir esta música"
+msgstr "Suggérer ce titre"
+
+msgid "Sair da sala"
+msgstr "Quitter le salon"
+
+msgid "Entrar na sala"
+msgstr "Rejoindre"

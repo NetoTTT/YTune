@@ -67,6 +67,9 @@ impl App {
     /// Shuffle on: the upcoming tracks get a random order; off: the original order comes back (the
     /// playing track kept, tracks removed meanwhile left out, tracks added meanwhile at the end).
     pub fn toggle_shuffle(self: &Rc<Self>) {
+        if self.host_owns() {
+            return;
+        }
         let on = !self.st.borrow().shuffle;
         self.st.borrow_mut().shuffle = on;
         self.ui.set_shuffle(on);
@@ -102,6 +105,9 @@ impl App {
 
     /// Repeat: off -> all -> one -> off.
     pub fn cycle_repeat(&self) {
+        if self.host_owns() {
+            return;
+        }
         let r = (self.st.borrow().repeat + 1) % 3;
         self.st.borrow_mut().repeat = r;
         self.ui.set_repeat(r as i32);
@@ -135,6 +141,10 @@ impl App {
 
     /// Plays a song now and replaces the queue with its radio when `next` answers.
     pub fn start_radio(self: &Rc<Self>, song: Value) {
+        // listening together as a guest: the host picks (the clicks became suggestions already)
+        if self.following() {
+            return;
+        }
         let Some(vid) = song["videoId"].as_str().map(String::from) else { return };
         let gen = {
             let mut st = self.st.borrow_mut();
@@ -191,6 +201,9 @@ impl App {
 
     /// Album / playlist / artist: queue from its playlist (`next`), resolving the id via its page if needed.
     pub fn play_list(self: &Rc<Self>, x: Value) {
+        if self.host_owns() {
+            return;
+        }
         let gen = {
             let mut st = self.st.borrow_mut();
             st.gen += 1;
@@ -253,6 +266,9 @@ impl App {
     /// Plays queue[i]: updates the now-playing UI and loads it in the hidden player (client mode:
     /// asks the service, which owns the queue, to play it).
     pub fn play_index(self: &Rc<Self>, i: usize) {
+        if self.host_owns() {
+            return;
+        }
         // fallback with the service back: this track already goes to the service
         if self.st.borrow().queue.get(i).is_some() {
             self.hand_back_before_track();
@@ -377,6 +393,9 @@ impl App {
 
     /// Next (+1) / previous (-1) by the user; repeat all wraps around.
     pub fn step(self: &Rc<Self>, d: isize) {
+        if self.host_owns() {
+            return;
+        }
         self.go(d, false)
     }
 
@@ -415,6 +434,9 @@ impl App {
     }
 
     pub fn prev(self: &Rc<Self>) {
+        if self.host_owns() {
+            return;
+        }
         if self.st.borrow().t > 3.0 {
             self.cmd("{op:'seek',t:0}");
         } else {

@@ -246,6 +246,11 @@ fn worker(ep: String, spawn: Spawn, post: Post, id: u64, rx: mpsc::Receiver<Op>,
                 Ok(r) => {
                     if let Err(e) = r {
                         ytune_core::log::log("error", json!({ "where": "remote-player", "cmd": cmd, "op": op_args(&op)["op"], "e": e }));
+                        // a refused listen-together command says why (bad code, not connected...)
+                        if cmd.starts_with("together_") {
+                            let t = json!({ "ev": "toast", "data": { "text": e } });
+                            post(Box::new(move || dispatch(id, t)));
+                        }
                     }
                     sent = true;
                     break;

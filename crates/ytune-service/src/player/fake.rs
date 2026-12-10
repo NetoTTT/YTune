@@ -141,7 +141,7 @@ impl Fake {
                 emit(json!({ "ev": "yt-ad", "p": { "ad": false } }));
             } else {
                 emit(json!({ "ev": "yt-ad", "p": { "ad": true, "skip": skip, "cd": (2.0 - self.ad.1).max(0.0).ceil(), "left": (self.ad.0 - self.ad.1).ceil() } }));
-                emit(json!({ "ev": "yt-time", "p": { "t": 0.0, "d": self.d, "s": 1, "ad": true, "at": self.ad.1, "ad_d": self.ad.0, "id": self.id, "v": self.vol } }));
+                emit(json!({ "ev": "yt-time", "p": { "t": 0.0, "d": self.d, "s": if self.playing { 1 } else { 2 }, "ad": true, "at": self.ad.1, "ad_d": self.ad.0, "id": self.id, "v": self.vol } }));
                 return;
             }
         }

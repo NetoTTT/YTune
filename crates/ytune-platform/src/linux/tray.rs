@@ -13,6 +13,8 @@ pub enum TrayCmd {
     Toggle,
     Next,
     Prev,
+    /// Show the window with the "Ouvir junto" panel open.
+    Together,
     Quit,
 }
 
@@ -58,6 +60,8 @@ impl ksni::Tray for Sni {
             item(if self.playing { "Pausar" } else { "Tocar" }, TrayCmd::Toggle),
             item("Próxima", TrayCmd::Next),
             item("Anterior", TrayCmd::Prev),
+            MenuItem::Separator,
+            item("Ouvir junto", TrayCmd::Together),
             MenuItem::Separator,
             item("Sair", TrayCmd::Quit),
         ]

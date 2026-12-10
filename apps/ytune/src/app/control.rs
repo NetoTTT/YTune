@@ -11,6 +11,9 @@ impl App {
     }
 
     pub fn toggle(self: &Rc<Self>) {
+        if self.host_owns() {
+            return;
+        }
         let resume = self.resume.borrow_mut().take();
         if let Some(song) = resume {
             log("resume-play", json!({ "id": song["videoId"] }));
@@ -26,6 +29,9 @@ impl App {
     }
 
     pub fn seek(&self, f: f32) {
+        if self.host_owns() {
+            return;
+        }
         let d = self.st.borrow().dur;
         if d > 0.0 && !self.st.borrow().ad {
             let t = (d * f as f64).floor();
@@ -90,13 +96,24 @@ impl App {
 
     pub fn set_volume(&self, f: f32) {
         let f = f.clamp(0.0, 1.0);
+        self.show_volume(f);
+        // client mode: the service owns the volume (wire unit: percent 0-100) and squares it for
+        // the page itself, so every front end shows the same number
+        let pct = (f * 100.0).round() as i64;
+        if !self.svc("vol", json!({ "v": pct })) {
+            // Perceptual curve: YouTube's volume is linear 0..100.
+            self.cmd(&format!("{{op:'setVolume',args:[{}]}}", (f * f * 100.0).round()));
+        }
+    }
+
+    /// The volume on the sliders (main and mini) and in the settings, without touching the player.
+    pub(super) fn show_volume(&self, f: f32) {
+        let f = f.clamp(0.0, 1.0);
         self.st.borrow_mut().volume = f;
         self.ui.set_volume(f);
         if let Some(m) = self.mini.borrow().as_ref() {
             m.win.set_volume(f);
         }
-        // Perceptual curve: YouTube's volume is linear 0..100.
-        self.cmd(&format!("{{op:'setVolume',args:[{}]}}", (f * f * 100.0).round()));
         self.save_settings();
     }
 

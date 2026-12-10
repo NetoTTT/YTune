@@ -16,6 +16,7 @@
 use crate::integrations::{IntegrationEv, Integrations, ScrobbleOp};
 use crate::player::{self, PCmd, PlayerHandle};
 use crate::policy::{self, IdleAction};
+use crate::together::{Link, Role, TEv};
 use crate::{proto, server::Session};
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -35,6 +36,8 @@ pub enum QMsg {
     Integration(IntegrationEv),
     /// An InnerTube request finished.
     Fetched(Fetch, Result<Value, String>),
+    /// The listen-together link of room generation `.0` reported something.
+    Together(u64, TEv),
 }
 
 /// InnerTube work the service does itself (on a worker thread). `gen`: the request generation
@@ -109,6 +112,8 @@ pub struct QueueCfg {
     pub prefer_video: bool,
     /// language of the service's own texts (toasts); "" or unknown = the system's
     pub language: String,
+    /// the listen-together relay (http(s) base URL)
+    pub together_relay: String,
 }
 
 impl Default for QueueCfg {
@@ -124,6 +129,7 @@ impl Default for QueueCfg {
             media_controls: true,
             prefer_video: false,
             language: String::new(),
+            together_relay: ytune_core::together::DEFAULT_RELAY.into(),
         }
     }
 }
@@ -132,7 +138,7 @@ impl QueueCfg {
     pub fn to_json(&self) -> Value {
         json!({ "discord": self.discord, "discord_bar": self.discord_bar, "badge": self.badge, "badge_hue": self.badge_hue,
             "scrobble": self.scrobble, "auto_skip_ads": self.auto_skip_ads, "idle_minutes": self.idle_minutes, "media_controls": self.media_controls,
-            "prefer_video": self.prefer_video, "language": self.language })
+            "prefer_video": self.prefer_video, "language": self.language, "together_relay": self.together_relay })
     }
 
     /// Applies the keys present in `a`; errors leave everything as it was.
@@ -161,6 +167,13 @@ impl QueueCfg {
         }
         if let Some(v) = a.get("language").filter(|v| !v.is_null()) {
             c.language = v.as_str().ok_or("'language' must be text")?.chars().take(16).collect();
+        }
+        if let Some(v) = a.get("together_relay").filter(|v| !v.is_null()) {
+            let u = v.as_str().ok_or("'together_relay' must be text")?.trim().trim_end_matches('/');
+            if !(u.starts_with("https://") || u.starts_with("http://")) || u.len() > 200 {
+                return Err("'together_relay' must be an http(s) URL".into());
+            }
+            c.together_relay = if u.is_empty() { ytune_core::together::DEFAULT_RELAY.into() } else { u.to_string() };
         }
         if let Some(v) = a.get("discord_bar").filter(|v| !v.is_null()) {
             c.discord_bar = discord::Bar::from_str(v.as_str().ok_or("'discord_bar' must be text")?).as_str().to_string();
@@ -322,6 +335,9 @@ pub struct QueueSession {
     ad_pos: [f64; 2],
     /// the page volume last set here (its reports differ by rounding only)
     page_vol: i64,
+    /// the page has reported `page_vol` since it was last set: until then its reports are its own
+    /// default (a fresh page says 100 or 0) and must not overwrite the remembered volume
+    vol_synced: bool,
     /// continuation of a radio the service built (more tracks as it nears the end)
     cont: Option<String>,
     loading_more: bool,
@@ -339,6 +355,52 @@ pub struct QueueSession {
     badge_pending: Option<String>,
     /// this run resumed the state a previous service handed over
     restored: bool,
+    /// the listen-together room this service is in (host or guest)
+    room: Option<Room>,
+    /// generation of the rooms: events of an older room's link are dropped
+    room_gen: u64,
+    /// how the last room ended (shown until the next one starts)
+    room_end: String,
+}
+
+/// A listen-together room (see PROTOCOL.md "Listen together").
+struct Room {
+    role: Role,
+    code: String,
+    gen: u64,
+    link: Option<Link>,
+    members: Value,
+    connected: bool,
+    last_error: String,
+    /// host: suggestions from the guests, `{from, vid, title}`, newest last
+    suggestions: Vec<Value>,
+    /// host: the last state sent (vid, pos, playing, when)
+    sent: Option<(String, f64, bool, Instant)>,
+    /// guest: the host's last state and the clock offset to the relay
+    host: Option<ytune_core::together::HostState>,
+    offset: Option<i64>,
+    /// guest: its own queue, set aside while following (a hand-over state)
+    saved: Option<Value>,
+    /// guest: no correction before this (the player is still taking the last one)
+    calm_until: Option<Instant>,
+}
+
+/// Commands a guest cannot use while it follows the host (the host picks what plays).
+const GUEST_BLOCKED: &[&str] = &[
+    "play_tracks", "radio", "play_list", "play_query", "queue_set", "play_index", "next", "back", "prev", "toggle", "play", "pause", "stop",
+    "seek", "shuffle", "repeat", "queue_add", "queue_next", "queue_remove", "queue_move", "queue_clear", "skip_ad", "dislike",
+];
+
+/// Most suggestions a host keeps.
+const MAX_SUGGESTIONS: usize = 20;
+
+/// "m:ss" for an item's `duration`.
+fn fmt_dur(d: f64) -> String {
+    if d <= 0.0 {
+        return String::new();
+    }
+    let s = d.round() as u64;
+    format!("{}:{:02}", s / 60, s % 60)
 }
 
 /// A `player` command's arguments to the player command it stands for.
@@ -443,6 +505,7 @@ impl QueueSession {
             muted: false,
             ad_pos: [0.0, 0.0],
             page_vol: if remembered.volume >= 0 { page_volume(remembered.volume) } else { -1 },
+            vol_synced: false,
             cont: None,
             loading_more: false,
             unshuffled: None,
@@ -453,6 +516,9 @@ impl QueueSession {
             badge_cache: vec![],
             badge_pending: None,
             restored: false,
+            room: None,
+            room_gen: 0,
+            room_end: String::new(),
         }
     }
 
@@ -503,6 +569,7 @@ impl QueueSession {
         if let Some(vol) = v["volume"].as_i64().filter(|v| (0..=100).contains(v)) {
             self.volume = vol;
             self.page_vol = page_volume(vol);
+            self.vol_synced = false;
         }
         self.q.shuffle = v["shuffle"] == true;
         self.q.repeat = v["repeat"].as_u64().unwrap_or(0).min(2) as u8;
@@ -536,10 +603,7 @@ impl QueueSession {
             if self.send(PCmd::Load(load)).is_ok() {
                 self.sync_next();
                 // again on `yt-ready`; sent now too so the page never reports its own default first
-                if self.volume >= 0 {
-                    let c = format!("{{op:'setVolume',args:[{}]}}", self.page_vol);
-                    self.bridge(&c);
-                }
+                self.push_volume();
             }
         } else {
             // paused: like a hibernated player, it comes back on the same track and position at play
@@ -925,6 +989,37 @@ impl QueueSession {
         Ok(())
     }
 
+    /// Sends the remembered volume (front-end percent) to the page, squared. Nothing while unknown.
+    fn push_volume(&mut self) {
+        if self.volume < 0 {
+            return;
+        }
+        self.page_vol = page_volume(self.volume);
+        self.vol_synced = false;
+        let c = format!("{{op:'setVolume',args:[{}]}}", self.page_vol);
+        self.bridge(&c);
+    }
+
+    /// A volume the page reported (its own linear 0-100). Until it has taken the volume set here its
+    /// reports are its startup default and are ignored; after that a change made on the page itself
+    /// (a front end's player link) is followed.
+    fn page_reported_volume(&mut self, v: f64) {
+        let close = (v - self.page_vol as f64).abs() <= 1.0;
+        if !self.vol_synced {
+            if self.volume >= 0 && !close {
+                return;
+            }
+            self.vol_synced = true;
+            if self.volume >= 0 {
+                return;
+            }
+        } else if close {
+            return;
+        }
+        self.page_vol = v.round() as i64;
+        self.volume = ui_volume(v);
+    }
+
     fn bridge(&mut self, c: &str) {
         if self.player.is_some() {
             let _ = self.send(PCmd::Cmd(c.to_string()));
@@ -933,6 +1028,11 @@ impl QueueSession {
 
     /// Plays items[i] from the start.
     fn play_at(&mut self, i: usize) -> Result<(), String> {
+        self.play_at_from(i, 0.0)
+    }
+
+    /// Plays items[i] from `start` seconds in.
+    fn play_at_from(&mut self, i: usize, start: f64) -> Result<(), String> {
         let x = self.q.items.get(i).cloned().ok_or("no such track")?;
         let id = video_id(&x).to_string();
         if id.is_empty() {
@@ -943,7 +1043,7 @@ impl QueueSession {
         self.ended_for.clear();
         self.ended = false;
         self.started = Some(Instant::now());
-        self.t = 0.0;
+        self.t = start.max(0.0);
         self.dur = ytune_core::item::parse_dur(x["duration"].as_str().unwrap_or(""));
         self.rating = x["rating"].as_str().unwrap_or("none").to_string();
         self.hibernated = false;
@@ -952,7 +1052,7 @@ impl QueueSession {
         if self.logged == Some(true) {
             self.fetch(Fetch::Rating { vid: id.clone() });
         }
-        self.send(PCmd::Load(id))?;
+        self.send(PCmd::Load(if start > 1.0 { format!("{id}&t={}s", start as u64) } else { id }))?;
         self.sync_next();
         self.maybe_more();
         Ok(())
@@ -968,6 +1068,10 @@ impl QueueSession {
 
     /// The track ended by itself.
     fn advance(&mut self) {
+        // a guest waits for the host's next track
+        if self.following() {
+            return;
+        }
         let _ = self.next(true);
     }
 
@@ -1061,6 +1165,13 @@ impl QueueSession {
     }
 
     fn run_cmd(&mut self, cmd: &str, a: &Value) -> Result<Value, String> {
+        if self.following() && GUEST_BLOCKED.contains(&cmd) {
+            return Err(tr("Ouvindo junto: quem escolhe as músicas é o anfitrião"));
+        }
+        if let Some(r) = self.together_cmd(cmd, a) {
+            r?;
+            return Ok(self.parts().snapshot());
+        }
         match cmd {
             "status" => {}
             "queue" => return Ok(self.q.to_json()),
@@ -1160,8 +1271,7 @@ impl QueueSession {
             "vol" => {
                 let v = a["v"].as_f64().or_else(|| a["rel"].as_f64().map(|d| self.volume.max(0) as f64 + d)).ok_or("missing 'v'")?;
                 self.volume = v.round().clamp(0.0, 100.0) as i64;
-                self.page_vol = page_volume(self.volume);
-                self.bridge(&format!("{{op:'setVolume',args:[{}]}}", self.page_vol));
+                self.push_volume();
             }
             "mute" => {
                 self.muted = a["on"].as_bool().unwrap_or(!self.muted);
@@ -1361,11 +1471,7 @@ impl QueueSession {
                 self.ready = true;
                 // who is signed in on the profile (front ends browse with these cookies)
                 let _ = self.send(PCmd::Cookies);
-                if self.volume >= 0 {
-                    self.page_vol = page_volume(self.volume);
-                    let c = format!("{{op:'setVolume',args:[{}]}}", self.page_vol);
-                    self.bridge(&c);
-                }
+                self.push_volume();
                 // a track picked while the page was still loading
                 if !self.want.is_empty() && !on_want && !self.hibernated {
                     let _ = self.send(PCmd::Load(self.want.clone()));
@@ -1388,11 +1494,7 @@ impl QueueSession {
                     }
                 }
                 if let Some(v) = p["v"].as_f64() {
-                    // changed on the page itself (a front end's player link): follow it
-                    if (v - self.page_vol as f64).abs() > 1.0 {
-                        self.page_vol = v.round() as i64;
-                        self.volume = ui_volume(v);
-                    }
+                    self.page_reported_volume(v);
                 }
                 if let Some(m) = p["m"].as_bool() {
                     self.muted = m;
@@ -1464,7 +1566,7 @@ impl QueueSession {
             h.send(PCmd::SetAd(ad));
         }
         // "Pular anúncios": YouTube's own Skip once offered, at most 3 tries 1.5 s apart
-        if ad && skip && self.cfg.auto_skip_ads {
+        if ad && skip && self.cfg.auto_skip_ads && !self.following() {
             let (n, last) = self.auto_skip;
             if n < 3 && last.is_none_or(|t| t.elapsed() > Duration::from_millis(1500)) {
                 self.auto_skip = (n + 1, Some(Instant::now()));
@@ -1529,6 +1631,274 @@ impl QueueSession {
     }
 }
 
+/// Listen together (PROTOCOL.md "Listen together"): the room this service is in, as host or guest.
+impl QueueSession {
+    /// A guest following its host: the host picks what plays.
+    fn following(&self) -> bool {
+        self.room.as_ref().is_some_and(|r| r.role == Role::Guest)
+    }
+
+    fn together_part(&self) -> Value {
+        match &self.room {
+            None => json!({ "role": "none", "code": "", "members": [], "connected": false, "last_error": "", "suggestions": [], "status": self.room_end }),
+            Some(r) => json!({ "role": r.role.as_str(), "code": r.code, "members": r.members, "connected": r.connected, "last_error": r.last_error,
+                "suggestions": r.suggestions, "status": "" }),
+        }
+    }
+
+    fn open_room(&mut self, role: Role, code: Option<String>, name: &str) {
+        self.room_gen += 1;
+        let gen = self.room_gen;
+        let tx = self.tx.clone();
+        let link = Link::start(&self.cfg.together_relay, role, code.clone(), name, std::sync::Arc::new(move |e| {
+            let _ = tx.send(QMsg::Together(gen, e));
+        }));
+        self.room_end.clear();
+        self.room = Some(Room {
+            role,
+            code: code.unwrap_or_default(),
+            gen,
+            link: Some(link),
+            members: json!([]),
+            connected: false,
+            last_error: String::new(),
+            suggestions: vec![],
+            sent: None,
+            host: None,
+            offset: None,
+            saved: None,
+            calm_until: None,
+        });
+        log_ev(json!({ "together": role.as_str() }));
+    }
+
+    /// Leaves the room (closing the link); a guest gets its own queue back. `status`: why, shown
+    /// in the `together` part until the next room.
+    fn close_room(&mut self, status: String) {
+        let Some(mut r) = self.room.take() else { return };
+        r.link = None;
+        self.room_end = status;
+        if r.role == Role::Guest {
+            self.restore_own(r.saved.take());
+        }
+        log_ev(json!({ "together_end": self.room_end }));
+    }
+
+    /// The guest's own queue back, as it was when it joined (paused if it was paused).
+    fn restore_own(&mut self, saved: Option<Value>) {
+        let restored = self.restored;
+        self.bridge("{op:'pauseVideo'}");
+        self.playing = false;
+        self.q.clear();
+        self.want.clear();
+        self.cont = None;
+        self.unshuffled = None;
+        self.tracker.stop();
+        if let Some(mut v) = saved {
+            // the volume set while listening together stays
+            v["volume"] = Value::Null;
+            self.restore(&v);
+        }
+        self.restored = restored;
+    }
+
+    /// The `together_*` commands; None for any other command.
+    fn together_cmd(&mut self, cmd: &str, a: &Value) -> Option<Result<(), String>> {
+        let name = || a["name"].as_str().unwrap_or("").trim().chars().take(32).collect::<String>();
+        Some(match cmd {
+            "together_create" => {
+                if self.room.is_some() {
+                    return Some(Err(tr("Você já está numa sessão de ouvir junto")));
+                }
+                self.open_room(Role::Host, None, &name());
+                Ok(())
+            }
+            "together_join" => {
+                if self.room.is_some() {
+                    return Some(Err(tr("Você já está numa sessão de ouvir junto")));
+                }
+                let code = a["code"].as_str().unwrap_or("").trim().to_uppercase();
+                if !ytune_core::together::valid_code(&code) {
+                    return Some(Err(tr("Código de sala inválido")));
+                }
+                let saved = self.handover_state();
+                self.open_room(Role::Guest, Some(code), &name());
+                if let Some(r) = self.room.as_mut() {
+                    r.saved = Some(saved);
+                }
+                Ok(())
+            }
+            "together_leave" => {
+                self.close_room(String::new());
+                Ok(())
+            }
+            "together_suggest" => {
+                let vid = a["vid"].as_str().unwrap_or("");
+                match &self.room {
+                    Some(r) if r.role == Role::Guest => {
+                        if vid.len() != 11 {
+                            return Some(Err("missing 'vid'".into()));
+                        }
+                        let title: String = a["title"].as_str().unwrap_or("").chars().take(200).collect();
+                        if !r.connected {
+                            return Some(Err(tr("Sem conexão com a sala")));
+                        }
+                        if let Some(l) = &r.link {
+                            l.send(&json!({ "t": "suggest", "vid": vid, "title": title }));
+                        }
+                        self.toast = Some(tr("Sugestão enviada ao anfitrião"));
+                        Ok(())
+                    }
+                    _ => Err(tr("Só convidados sugerem músicas")),
+                }
+            }
+            "together_accept" | "together_dismiss" => {
+                let vid = a["vid"].as_str().unwrap_or("").to_string();
+                let Some(r) = self.room.as_mut().filter(|r| r.role == Role::Host) else { return Some(Err(tr("Só o anfitrião aceita sugestões"))) };
+                let Some(i) = r.suggestions.iter().position(|s| s["vid"] == vid.as_str()) else { return Some(Err("no such suggestion".into())) };
+                let s = r.suggestions.remove(i);
+                if cmd == "together_dismiss" {
+                    return Some(Ok(()));
+                }
+                let x = json!({ "videoId": vid, "title": s["title"].as_str().filter(|t| !t.is_empty()).unwrap_or(&vid) });
+                self.run_cmd("queue_next", &json!({ "x": x })).map(|_| ())
+            }
+            _ => return None,
+        })
+    }
+
+    fn on_together(&mut self, gen: u64, e: TEv) {
+        let Some(r) = self.room.as_mut().filter(|r| r.gen == gen) else { return };
+        match e {
+            TEv::Created(code) => r.code = code,
+            TEv::Up(_) => {
+                r.connected = true;
+                r.last_error.clear();
+                // the host (re)sends its state at once; a guest waits for the relay's
+                r.sent = None;
+            }
+            TEv::Offset(o) => r.offset = Some(o),
+            TEv::Down { error, retry_in } => {
+                r.connected = false;
+                r.last_error = trf("Conexão perdida ({}); tentando de novo em {} s", &[&error, &retry_in.to_string()]);
+            }
+            TEv::Msg(v) => match v["t"].as_str().unwrap_or("") {
+                "members" => r.members = v["list"].clone(),
+                "state" if r.role == Role::Guest => {
+                    if let Some(h) = ytune_core::together::HostState::from_msg(&v) {
+                        r.host = Some(h);
+                        // a fresh host state is followed at once
+                        r.calm_until = None;
+                    }
+                }
+                "suggest" if r.role == Role::Host => {
+                    let vid = v["vid"].as_str().unwrap_or("").to_string();
+                    if vid.is_empty() {
+                        return;
+                    }
+                    let from = v["from"].as_str().unwrap_or("").to_string();
+                    let title = v["title"].as_str().unwrap_or("").to_string();
+                    r.suggestions.retain(|s| s["vid"] != vid.as_str());
+                    r.suggestions.push(json!({ "from": from, "vid": vid, "title": title }));
+                    if r.suggestions.len() > MAX_SUGGESTIONS {
+                        r.suggestions.remove(0);
+                    }
+                    self.toast = Some(trf("{} sugeriu: {}", &[&from, if title.is_empty() { &vid } else { &title }]));
+                }
+                _ => {}
+            },
+            TEv::Ended(why) => {
+                let status = match why.as_str() {
+                    "host left" => tr("O anfitrião encerrou a sessão de ouvir junto"),
+                    "no such room" => tr("Sala não encontrada"),
+                    "room is full" => tr("A sala está cheia"),
+                    "room already has a host" => tr("Essa sala já tem um anfitrião"),
+                    _ => trf("A sessão de ouvir junto terminou: {}", &[&why]),
+                };
+                self.toast = Some(status.clone());
+                self.close_room(status);
+            }
+        }
+    }
+
+    /// Host: sends the playing state on real changes only (track, play/pause, a jump), and once
+    /// on every (re)connection. Never on the clock alone: guests extrapolate.
+    fn host_send_state(&mut self, force: bool) {
+        let playing = self.playing && !self.ad && !self.hibernated && !self.ended;
+        let (title, artist, cover) = now_meta(self.q.current().filter(|_| !self.want.is_empty()));
+        let (want, t, dur) = (self.want.clone(), self.t, self.dur);
+        let Some(r) = self.room.as_mut().filter(|r| r.role == Role::Host && r.connected) else { return };
+        if want.len() != 11 {
+            return;
+        }
+        let changed = match &r.sent {
+            None => true,
+            Some((vid, pos, was, at)) => {
+                let expect = pos + if *was { at.elapsed().as_secs_f64() } else { 0.0 };
+                *vid != want || *was != playing || (t - expect).abs() > ytune_core::together::DRIFT_SECS + 0.5
+            }
+        };
+        if !(changed || force) {
+            return;
+        }
+        let mut m = json!({ "t": "state", "vid": want, "pos": (t * 10.0).round() / 10.0, "playing": playing, "title": title, "artist": artist });
+        let thumb = ytune_core::together::relay_thumb(&cover);
+        if !thumb.is_empty() {
+            m["thumb"] = json!(thumb);
+        }
+        if dur > 0.0 {
+            m["dur"] = json!(dur);
+        }
+        if let Some(l) = &r.link {
+            l.send(&m);
+        }
+        r.sent = Some((want, t, playing, Instant::now()));
+    }
+
+    /// Guest: one step towards the host (load its track, mirror play/pause, seek when more than
+    /// 2 s off). Never during an ad: it catches up when the ad ends.
+    fn guest_follow(&mut self) {
+        use ytune_core::together::{follow, now_ms, Follow, Mine};
+        let Some(r) = self.room.as_ref().filter(|r| r.role == Role::Guest) else { return };
+        let Some(h) = r.host.clone() else { return };
+        if r.calm_until.is_some_and(|c| Instant::now() < c) {
+            return;
+        }
+        let est = h.estimate(now_ms() + r.offset.unwrap_or(0));
+        let me = Mine { want: self.want.clone(), t: self.t, playing: self.playing && !self.hibernated, ad: self.ad };
+        let (step, calm) = match follow(&me, &h, est) {
+            Follow::Stay => return,
+            Follow::Load(vid, at) => {
+                let x = json!({ "videoId": vid, "title": h.title, "artist": h.artist, "thumb": h.thumb, "duration": fmt_dur(h.dur) });
+                self.req_gen += 1;
+                self.set_list(vec![x], 0, None);
+                let _ = self.play_at_from(0, at);
+                if !h.playing {
+                    self.bridge("{op:'pauseVideo'}");
+                }
+                ("load", 4000)
+            }
+            Follow::Seek(t) => {
+                self.t = t;
+                self.bridge(&format!("{{op:'seek',t:{}}}", t.floor()));
+                ("seek", 2000)
+            }
+            Follow::Play => {
+                let _ = self.set_playing(true);
+                ("play", 1500)
+            }
+            Follow::Pause => {
+                let _ = self.set_playing(false);
+                ("pause", 1500)
+            }
+        };
+        log_ev(json!({ "together_follow": step, "est": est.floor() }));
+        if let Some(r) = self.room.as_mut() {
+            r.calm_until = Some(Instant::now() + Duration::from_millis(calm));
+        }
+    }
+}
+
 impl QueueSession {
     fn handing_over(&mut self) {
         self.save_handover();
@@ -1567,6 +1937,7 @@ impl Session for QueueSession {
             QMsg::Player(v) => self.on_player(v),
             QMsg::Integration(e) => self.on_integration(e),
             QMsg::Fetched(f, r) => self.on_fetched(f, r),
+            QMsg::Together(gen, e) => self.on_together(gen, e),
         }
         self.remember();
     }
@@ -1591,6 +1962,8 @@ impl Session for QueueSession {
         if active {
             self.presence_off = false;
         }
+        self.host_send_state(false);
+        self.guest_follow();
         // a package upgrade replaced the binary under a running service (Linux .deb): stop while
         // nothing plays, handing the state over, so the next start runs the new version
         if !active && self.player.is_none() && self.stale_check.elapsed() >= STALE_CHECK_EVERY {
@@ -1662,7 +2035,7 @@ impl Session for QueueSession {
             queue: self.q.to_json(),
             session: json!({ "player": player, "reason": "", "host": "queue", "ended": self.ended, "idle_minutes": self.cfg.idle_minutes,
                 "login_open": self.login_open, "logged": logged, "logged_live": self.logged, "account": account, "scrobble": self.scrobble_status,
-                "restored": self.restored }),
+                "restored": self.restored, "together": self.together_part() }),
         }
     }
 
@@ -1685,6 +2058,8 @@ impl Session for QueueSession {
     }
 
     fn shutdown(&mut self) {
+        // closes the room (guests of a host get `closed`)
+        self.room = None;
         self.player = None;
         if let Some(i) = self.integ.as_mut() {
             i.presence(Presence::default());
@@ -2003,5 +2378,184 @@ mod tests {
         // the page reports what it was set to: the front ends keep seeing 50
         s.on_player(json!({ "ev": "yt-time", "p": { "t": 1.0, "d": 180.0, "s": 1, "v": 25.0, "id": "a0000000000" } }));
         assert_eq!(s.parts().now["volume"], 50);
+        // later, a front end's player link moves the page itself: followed, in front-end percent
+        s.on_player(json!({ "ev": "yt-time", "p": { "t": 2.0, "d": 180.0, "s": 1, "v": 16.0, "id": "a0000000000" } }));
+        assert_eq!(s.parts().now["volume"], 40);
+    }
+
+    #[test]
+    fn fresh_page_default_never_overwrites_the_volume() {
+        // a hand-over restored 40%: the new page first reports its own default (0 or 100)
+        let (mut s, _rx) = session();
+        s.restore(&json!({ "volume": 40, "items": [] }));
+        for v in [0.0, 100.0] {
+            s.on_player(json!({ "ev": "yt-time", "p": { "t": 0.0, "d": 0.0, "s": -1, "v": v, "id": "" } }));
+            assert_eq!(s.parts().now["volume"], 40, "page default {v}");
+        }
+        // it took the squared value: synced, still 40 for every front end
+        s.on_player(json!({ "ev": "yt-time", "p": { "t": 0.0, "d": 0.0, "s": 1, "v": 16.0, "id": "" } }));
+        assert_eq!(s.parts().now["volume"], 40);
+        let h = s.handover_state();
+        assert_eq!(h["volume"], 40, "hand-over keeps the exact percent");
+    }
+
+    // ---- listen together (against an in-process relay) ----
+
+    use crate::together::mock::{MockRelay, SKEW_MS};
+
+    fn room_session(relay: &MockRelay) -> (QueueSession, std::sync::mpsc::Receiver<QMsg>) {
+        let (mut s, rx) = session();
+        s.cfg.together_relay = relay.url.clone();
+        (s, rx)
+    }
+
+    /// Pumps both sessions until `until` holds (20 s at most).
+    fn pump2(a: &mut QueueSession, ar: &std::sync::mpsc::Receiver<QMsg>, b: &mut QueueSession, br: &std::sync::mpsc::Receiver<QMsg>, until: &dyn Fn(&QueueSession, &QueueSession) -> bool) -> bool {
+        let t0 = Instant::now();
+        while t0.elapsed() < Duration::from_secs(20) {
+            while let Ok(m) = ar.try_recv() {
+                a.message(m);
+            }
+            while let Ok(m) = br.try_recv() {
+                b.message(m);
+            }
+            a.tick();
+            b.tick();
+            if until(a, b) {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        false
+    }
+
+    fn tog(s: &QueueSession) -> Value {
+        s.parts().session["together"].clone()
+    }
+
+    /// A host playing `ids` and a guest that joined its room (its own queue was `own`).
+    fn host_and_guest(relay: &MockRelay, ids: &[&str], own: &str) -> (QueueSession, std::sync::mpsc::Receiver<QMsg>, QueueSession, std::sync::mpsc::Receiver<QMsg>) {
+        let (mut h, hr) = room_session(relay);
+        let (mut g, gr) = room_session(relay);
+        let tracks: Vec<Value> = ids.iter().map(|i| song(i)).collect();
+        h.handle("play_tracks", &json!({ "tracks": tracks })).0.unwrap();
+        g.handle("play_tracks", &json!({ "tracks": [song(own)] })).0.unwrap();
+        h.handle("together_create", &json!({ "name": "Host" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, _| tog(h)["connected"] == true && h.playing), "host in its room");
+        let code = tog(&h)["code"].as_str().unwrap().to_string();
+        assert!(ytune_core::together::valid_code(&code), "{code}");
+        assert!(g.handle("together_join", &json!({ "code": "nope!!", "name": "Guest" })).0.is_err());
+        g.handle("together_join", &json!({ "code": code.to_lowercase(), "name": "Guest" })).0.unwrap();
+        (h, hr, g, gr)
+    }
+
+    #[test]
+    fn together_guest_follows_the_host() {
+        let relay = MockRelay::start();
+        let (mut h, hr, mut g, gr) = host_and_guest(&relay, &["a0000000000", "b0000000000"], "g0000000000");
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| g.want == "a0000000000" && g.playing && tog(h)["members"].as_array().is_some_and(|m| m.len() == 2)), "guest loads the host's track");
+        assert_eq!(tog(&g)["role"], "guest");
+        // the clock offset to the relay was measured once
+        let off = g.room.as_ref().unwrap().offset.expect("sync answered");
+        assert!((off - SKEW_MS).abs() < 500, "offset {off}");
+        // the guest picks nothing itself while following
+        assert!(g.handle("next", &json!({})).0.is_err());
+        assert!(g.handle("vol", &json!({ "v": 20 })).0.is_ok(), "its own volume is its own");
+        // host seeks: the guest jumps there
+        h.handle("seek", &json!({ "t": 90 })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.t >= 89.0 && g.t < 95.0), "guest at {}", g.t);
+        // host pauses: the guest pauses
+        h.handle("pause", &json!({})).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| !g.playing));
+        h.handle("play", &json!({})).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.playing));
+        // host's next track: the guest loads it
+        h.handle("next", &json!({})).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.want == "b0000000000" && g.playing));
+        // steady playback: the host sends nothing on the clock alone, and its heartbeat is the exact ping
+        let before = relay.log().iter().filter(|(host, m)| *host && m.contains("\"state\"")).count();
+        let t0 = Instant::now();
+        assert!(!pump2(&mut h, &hr, &mut g, &gr, &|_, _| t0.elapsed() > Duration::from_secs(3)) || true);
+        let log = relay.log();
+        let after = log.iter().filter(|(host, m)| *host && m.contains("\"state\"")).count();
+        assert_eq!(before, after, "no state on time ticks");
+        assert!(log.iter().any(|(host, m)| *host && m == r#"{"t":"ping"}"#), "heartbeat");
+        assert!(log.iter().all(|(_, m)| !m.contains("ping") || m == r#"{"t":"ping"}"#));
+        // a suggestion reaches the host, who queues it next
+        g.handle("together_suggest", &json!({ "vid": "s0000000000", "title": "Sug" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, _| tog(h)["suggestions"].as_array().is_some_and(|s| s.len() == 1)));
+        assert_eq!(tog(&h)["suggestions"][0]["from"], "Guest");
+        h.handle("together_accept", &json!({ "vid": "s0000000000" })).0.unwrap();
+        let ids: Vec<&str> = h.q.items.iter().map(video_id).collect();
+        assert_eq!(ids, ["a0000000000", "b0000000000", "s0000000000"]);
+        assert!(tog(&h)["suggestions"].as_array().unwrap().is_empty());
+        // the guest leaves: its own queue is back
+        g.handle("together_leave", &json!({})).0.unwrap();
+        assert_eq!(tog(&g)["role"], "none");
+        assert_eq!(g.parts().now["want"], "g0000000000");
+        assert_eq!(video_id(&g.q.items[0]), "g0000000000");
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.playing), "it was playing: it plays again");
+        assert!(g.handle("next", &json!({})).0.is_ok(), "free again");
+    }
+
+    #[test]
+    fn together_host_leaving_ends_the_guest_session() {
+        let relay = MockRelay::start();
+        let (mut h, hr, mut g, gr) = host_and_guest(&relay, &["a0000000000"], "g0000000000");
+        g.handle("pause", &json!({})).0.unwrap_err();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.want == "a0000000000"));
+        h.handle("together_leave", &json!({})).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.room.is_none()), "closed reaches the guest");
+        assert!(!tog(&g)["status"].as_str().unwrap().is_empty(), "with a clear status");
+        assert!(g.toast.is_some());
+        assert_eq!(g.parts().now["want"], "g0000000000", "own queue back");
+        // a guest cannot join a room with no host
+        let (mut x, xr) = room_session(&relay);
+        x.handle("together_join", &json!({ "code": "ZZZZZZ" })).0.unwrap();
+        assert!(pump(&mut x, &xr, &|x| x.room.is_none()));
+        assert_eq!(tog(&x)["status"], tr("Sala não encontrada"));
+    }
+
+    #[test]
+    fn together_guest_never_skips_ads_and_catches_up() {
+        let relay = MockRelay::start();
+        // "AD..." ids play a 4 s ad first in the fake player; Skip is offered after 2 s
+        let (mut h, hr, mut g, gr) = host_and_guest(&relay, &["AD000000000"], "g0000000000");
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.want == "AD000000000" && g.ad));
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| !g.ad), "the ad plays out");
+        assert!(!g.out.iter().any(|(_, v)| v["ev"] == "tui-skip"), "the guest never pressed Skip");
+        // after the ad it catches up with the host (who skipped its own ad when offered)
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| g.playing && (g.t - h.t).abs() <= 2.5 && h.t > 3.0), "guest {} host {}", g.t, h.t);
+    }
+
+    #[test]
+    fn together_guest_reconnects() {
+        let relay = MockRelay::start();
+        let (mut h, hr, mut g, gr) = host_and_guest(&relay, &["a0000000000"], "g0000000000");
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.want == "a0000000000" && tog(g)["connected"] == true));
+        relay.drop_guests();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| tog(g)["connected"] == false), "loss noticed");
+        assert!(!tog(&g)["last_error"].as_str().unwrap().is_empty());
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| tog(g)["connected"] == true && relay.guests() == 1), "back in the room");
+        assert_eq!(tog(&g)["role"], "guest");
+        h.handle("seek", &json!({ "t": 120 })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.t >= 119.0), "still following");
+    }
+
+    /// Against the deployed relay (network): a host room and a guest in it.
+    #[test]
+    #[ignore]
+    fn together_real_relay() {
+        let (mut h, hr) = session();
+        let (mut g, gr) = session();
+        h.handle("play_tracks", &json!({ "tracks": [song("a0000000000")] })).0.unwrap();
+        h.handle("together_create", &json!({ "name": "test host" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, _| tog(h)["connected"] == true), "{}", tog(&h));
+        let code = tog(&h)["code"].as_str().unwrap().to_string();
+        g.handle("together_join", &json!({ "code": code, "name": "test guest" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.want == "a0000000000"), "{}", tog(&g));
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.room.as_ref().is_some_and(|r| r.offset.is_some())), "clock offset measured");
+        h.handle("together_leave", &json!({})).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.room.is_none()));
     }
 }

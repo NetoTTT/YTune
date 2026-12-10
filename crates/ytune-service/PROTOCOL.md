@@ -24,7 +24,7 @@ match: newer versions only add commands, fields and caps.
 service too old for the front end (a leftover of a previous release without those caps) is asked to
 `shutdown` and started again, so there is never a second service next to it.
 
-Caps (hello `caps`): `badge`, `config`, `hibernate`, `scrobble`, `player`, `queue`, `lists`.
+Caps (hello `caps`): `badge`, `config`, `hibernate`, `scrobble`, `player`, `queue`, `lists`, `together`.
 
 Version history: 2 = `badge` command, service-side covers; 3 = `config` command, hibernation, `caps`;
 4 = one session for every binary (queue host + player link + lists built by the service, cap `lists`).
@@ -61,7 +61,7 @@ On subscribe the service sends `state` (all four parts), then only what changed:
 - `state`: `{"now", "time", "queue", "session"}`
 - `now`: `want` (video id playing), `idx` (its queue index), `title`, `artist`, `cover` (thumbnail
   URL), `rating` (`like` / `dislike` / `none`), `ad`, `can_skip`, `ad_cd` [countdown, left],
-  `ad_pos` [seconds in, length], `volume` (0-100 as front ends show it; the page gets it squared),
+  `ad_pos` [seconds in, length], `volume` (see Volume below),
   `muted`
 - `time`: `t`, `dur`, `playing` (at most every 250 ms, at once on play state changes and jumps)
 - `queue`: `items` (InnerTube item objects), `idx`, `shuffle`, `repeat` (0 off, 1 all, 2 one), `gen`
@@ -73,7 +73,7 @@ On subscribe the service sends `state` (all four parts), then only what changed:
   folder; null only when neither is known), `logged_live` (what the player read; null while it has
   not read the cookies, e.g. off or hibernating: `logged` is then remembered and `get_cookies` may
   still answer empty), `account` (signed-in name, also remembered), `scrobble` (`{lb, pending}`: ListenBrainz status),
-  `restored` (this run resumed a hand-over, see "Hand-over")
+  `restored` (this run resumed a hand-over, see "Hand-over"), `together` (see "Listen together")
 - `toast`: `{"text": "..."}` (already translated, in the service's `language`)
 - `player`: `{ev, p}`, a raw bridge event (see "Player link")
 - `scrobble`: the integrations payloads (`{k: "lb_ok", name}`, `{k: "failed", svc, code}`,
@@ -141,7 +141,7 @@ Any of `discord` (bool), `discord_bar` (`full` / `elapsed` / `none`), `badge` ([
 (bool), `auto_skip_ads` (bool: press YouTube's Skip once offered, never anything else),
 `idle_minutes` (0..1440, 0 = never hibernate), `media_controls` (bool), `prefer_video` (bool: lists
 built by the service prefer the clip over the song version), `language` (code of the service's own
-texts; empty = the system's). Absent keys stay; no args only reads; a bad value changes nothing.
+texts; empty = the system's), `together_relay` (http(s) base URL of the listen-together relay). Absent keys stay; no args only reads; a bad value changes nothing.
 Answers every setting. Persisted in `service.json` in the data folder (shared by every binary).
 Front ends push theirs when they link up and when the user changes one (desktop: from
 settings.json; TUI: from tui.toml); with two front ends open the last change wins.
@@ -210,9 +210,10 @@ the playing cover; with one, the front end sends it (`badge` / `config` `badge_h
   `client::quit_service`, `client::other_clients`.
 - Reconnect: when the event stream ends the front end links up again on its own as soon as a
   service answers (`client::subscribe_auto`: polls every 500 ms; the desktop's `await_service`),
-  with no command or track change needed. After a `restarting` notice it waits up to 20 s for the
-  next service before starting one itself (which then resumes the hand-over); with no notice, a few
-  seconds.
+  with no command or track change needed. After a `restarting` notice it waits about 2.5 s for the
+  next service before starting one itself (which then resumes the hand-over); with no notice, about
+  3 s. Several front ends may start one at once: only one process binds the endpoint, the others
+  exit (`AlreadyRunning`) and everyone links up with the winner.
 - Service died (it came back empty, no hand-over): the front end hands back its mirrored queue and
   position with the commands of `client::resume_plan` (`queue_set`, `play_index`, `seek`), only
   when the service's first `queue` is empty (one that resumed a hand-over already has it).
@@ -223,6 +224,16 @@ the playing cover; with one, the front end sends it (`badge` / `config` `badge_h
   so presence and scrobbles never come from both. A service that resumed a hand-over and plays
   (`session.restored`, `time.playing`) is taken back at once, the in-process player paused first,
   so two players never play together.
+
+## Volume
+
+One unit on the wire: an integer percent 0-100, exactly what a front end's slider shows (`vol {v}`,
+`now.volume`, `handover.json`'s `volume`, `service_state.json`). It is perceptual: the service
+alone converts it for the YouTube page, which gets `round((v/100)^2 * 100)` (linear 0-100); a
+volume the page reports back is converted the other way. Front ends never send `setVolume` to the
+page in client mode; they send `vol` and show `now.volume` as it comes (a 0..1 slider divides by
+100). A fresh page's own startup default is ignored until it has taken the volume the service set,
+so a hand-over or a restart keeps the exact percent.
 
 ## Hand-over
 
@@ -244,3 +255,48 @@ service, which resumes it. On Linux a package upgrade (`.deb`) replaces the file
 service: an idle service (player off or hibernating, nothing playing) notices within a minute that
 its binary was replaced and stops the same way (clients see `restarting`, then start the new
 version); while it plays it keeps the old binary until it goes idle or is stopped.
+
+## Listen together (cap `together`)
+
+The service is a client of the listen-together relay (`relay/PROTOCOL.md`; a Cloudflare Worker that
+only relays small JSON messages). Everyone plays the track on their own hidden official player and
+account, so history and Recap count for each person and ads behave as for any listener. The relay
+base URL is the `config` key `together_relay` (default `https://ytune-relay.foque222.workers.dev`).
+The link runs on a worker thread (`src/together.rs`: WebSocket over rustls, heartbeat, reconnect
+with backoff 1 s, 2 s, 4 s ... 30 s); the follow math is front-end neutral in `ytune_core::together`.
+
+Commands (all answer the snapshot, like the other commands):
+
+| cmd | args | who |
+|---|---|---|
+| `together_create` | `name?` | becomes host: asks the relay for a room code (`POST /room`) and joins it as host |
+| `together_join` | `code` (6 chars, case ignored), `name?` | becomes guest of that room |
+| `together_leave` | | leaves (a host leaving ends the room for everyone) |
+| `together_suggest` | `vid` (11 chars), `title?` | guest: suggests a track to the host |
+| `together_accept` | `vid` | host: plays that suggestion next (`queue_next`) and drops it from the list |
+| `together_dismiss` | `vid` | host: drops a suggestion |
+
+`session.together`: `{role: "none" | "host" | "guest", code, members: [{id, name, host}], connected,
+last_error (translated, e.g. the reconnect countdown), suggestions: [{from, vid, title}] (host),
+status}`. `status` is empty while in a room; after one ends it says why (translated: the host
+ended it, room not found, full, ...) until the next room. A room ending also sends a `toast`.
+
+Host: sends `state` (`vid, pos, playing, title, artist, thumb?, dur?`) on real changes only: track
+change, play/pause (an ad counts as paused), a jump of more than 2.5 s from where the clock says it
+should be, and once on every (re)connection. Never on the clock alone. Heartbeat: exactly
+`{"t":"ping"}` every `hello.heartbeat` seconds.
+
+Guest: on joining its own queue is set aside (restored on leave or when the room ends: same queue,
+track and position, playing if it was). It sends one `sync` after each connection to measure the
+clock offset, then follows the host: loads `vid` when it changes, mirrors play/pause, seeks when
+more than 2 s off the host's estimated position (`pos + (relay_now - rt) / 1000` while playing).
+Ads are never skipped automatically for a guest (even with `auto_skip_ads`): it catches up when the
+ad ends. While following, playback and queue commands (`next`, `seek`, `play_tracks`, `pause`,
+`queue_*`, ...) answer an error; volume and mute stay the guest's own. A track ending on the guest
+waits for the host's next one.
+
+Front ends: the TUI has `:together [create|join CODE|leave]`, `:suggest [id]` and a panel (code,
+members, suggestions); the desktop app a panel from the player bar and the tray. Both only send the
+commands above and draw `session.together`; the shared player link (`remote.rs`) turns a refused
+`together_*` command into a `toast` so a front end can show why.
+

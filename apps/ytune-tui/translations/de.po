@@ -771,3 +771,75 @@ msgstr "nach dieser Zeit ohne Wiedergabe wird der Speicher freigegeben; kommt be
 
 msgid "Nunca"
 msgstr "Nie"
+
+msgid "Ouvir junto"
+msgstr "Gemeinsam hören"
+
+msgid "Sem nome"
+msgstr "Ohne Namen"
+
+msgid "{} (anfitrião)"
+msgstr "{} (Gastgeber)"
+
+msgid "Conectando…"
+msgstr "Verbinde…"
+
+msgid "Na sala como anfitrião · {} ouvindo"
+msgstr "Im Raum als Gastgeber · {} hören zu"
+
+msgid "Na sala: quem escolhe as músicas é o anfitrião"
+msgstr "Im Raum: der Gastgeber wählt die Musik"
+
+msgid "Código de sala inválido"
+msgstr "Ungültiger Raumcode"
+
+msgid "Na sala"
+msgstr "Im Raum"
+
+msgid "Sugestões"
+msgstr "Vorschläge"
+
+msgid "Nenhuma sugestão ainda"
+msgstr "Noch keine Vorschläge"
+
+msgid "Fora de uma sala"
+msgstr "In keinem Raum"
+
+msgid "Ouvir junto precisa do serviço do YTune (ytune on)"
+msgstr "Gemeinsam hören braucht den YTune-Dienst (ytune on)"
+
+msgid "Só convidados sugerem músicas"
+msgstr "Nur Gäste schlagen Songs vor"
+
+msgid "criar sala"
+msgstr "Raum erstellen"
+
+msgid "entrar com código"
+msgstr "mit Code beitreten"
+
+msgid "tocar a seguir"
+msgstr "als Nächstes spielen"
+
+msgid "descartar"
+msgstr "verwerfen"
+
+msgid "sugerir a seleção"
+msgstr "Auswahl vorschlagen"
+
+msgid "sair da sala"
+msgstr "Raum verlassen"
+
+msgid "fechar"
+msgstr "schließen"
+
+msgid "Código"
+msgstr "Code"
+
+msgid "junto: {}"
+msgstr "gemeinsam: {}"
+
+msgid "ouvir junto: criar sala, entrar com código ou sair"
+msgstr "gemeinsam hören: Raum erstellen, mit Code beitreten oder verlassen"
+
+msgid "sugerir a música selecionada ao anfitrião"
+msgstr "den ausgewählten Song dem Gastgeber vorschlagen"

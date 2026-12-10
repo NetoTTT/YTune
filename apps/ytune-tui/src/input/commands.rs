@@ -14,6 +14,17 @@ pub enum PlayTarget {
     Query(String),
 }
 
+/// `:together` arguments ("Ouvir junto").
+#[derive(Clone, Debug, PartialEq)]
+pub enum TogetherArg {
+    /// no argument: the panel
+    Show,
+    Create,
+    /// the code as typed (upper-cased and checked when run)
+    Join(String),
+    Leave,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     Play(PlayTarget),
@@ -43,6 +54,10 @@ pub enum Command {
     LbToken(String),
     /// install the newer release, then start again
     Update,
+    /// listen together: panel, create, join, leave
+    Together(TogetherArg),
+    /// a guest suggests the selected song (or this id) to the host
+    Suggest(Option<String>),
     Help,
     Quit,
 }
@@ -73,6 +88,8 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("skip", "", "apertar o Pular do YouTube (só quando houver)"),
     ("covers", "auto|halfblocks|off", "capas"),
     ("reload", "", "recarregar o player"),
+    ("together", "[create|join CÓDIGO|leave]", "ouvir junto: criar sala, entrar com código ou sair"),
+    ("suggest", "[id]", "sugerir a música selecionada ao anfitrião"),
     ("listenbrainz", "<token>", "conectar ao ListenBrainz com o seu token"),
     ("help", "", "ajuda das teclas"),
     ("quit", "", "sair"),
@@ -183,6 +200,22 @@ pub fn parse(line: &str) -> Result<Command, String> {
             Command::LbToken(arg.to_string())
         }
         "update" => Command::Update,
+        "together" | "junto" => {
+            let (sub, code) = arg.split_once(char::is_whitespace).map(|(a, b)| (a, b.trim())).unwrap_or((arg, ""));
+            Command::Together(match sub {
+                "" => TogetherArg::Show,
+                "create" | "criar" => TogetherArg::Create,
+                "join" | "entrar" if !code.is_empty() => TogetherArg::Join(code.to_string()),
+                "join" | "entrar" => return Err("together join: missing code".into()),
+                "leave" | "sair" => TogetherArg::Leave,
+                o => return Err(format!("together: unknown '{o}' (create|join CODE|leave)")),
+            })
+        }
+        "suggest" | "sugerir" => Command::Suggest(if arg.is_empty() {
+            None
+        } else {
+            Some(video_id(arg).ok_or(format!("suggest: bad id '{arg}'"))?)
+        }),
         "help" => Command::Help,
         "quit" | "q" => Command::Quit,
         "" => return Err("empty command".into()),
@@ -253,6 +286,14 @@ mod tests {
         assert_eq!(parse("listenbrainz  abc-123 ").unwrap(), Command::LbToken("abc-123".into()));
         assert_eq!(parse("lb abc").unwrap(), Command::LbToken("abc".into()));
         assert!(parse("listenbrainz").is_err());
+        assert_eq!(parse("together").unwrap(), Command::Together(TogetherArg::Show));
+        assert_eq!(parse(":together create").unwrap(), Command::Together(TogetherArg::Create));
+        assert_eq!(parse("together join ab23xy").unwrap(), Command::Together(TogetherArg::Join("ab23xy".into())));
+        assert_eq!(parse("together leave").unwrap(), Command::Together(TogetherArg::Leave));
+        assert!(parse("together join").is_err() && parse("together dance").is_err());
+        assert_eq!(parse("suggest").unwrap(), Command::Suggest(None));
+        assert_eq!(parse("suggest https://youtu.be/dQw4w9WgXcQ").unwrap(), Command::Suggest(Some("dQw4w9WgXcQ".into())));
+        assert!(parse("suggest nope").is_err());
         assert!(parse("vol").is_err());
         assert!(parse("fly").is_err());
     }

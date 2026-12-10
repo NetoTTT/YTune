@@ -6,6 +6,8 @@ import { Item, Shelf, LyricLine, ThemeOpt, Theme } from "theme.slint";
 import { Icon, Paper, IconBtn, YIcon, YMark, Toggle, Seg, SizePick, SettingRow, Btn, Avatar, Section, Chip, Bar, Cover } from "base.slint";
 import { HkRow, ShortcutRow, SecRail } from "settings.slint";
 import { QueueRow, ShelfPage, PageHeader } from "lists.slint";
+import { TogetherPanel, TogetherSug } from "together.slint";
+export { TogetherSug }
 
 // Exported for the Rust side.
 export { Item, Shelf, LyricLine, ThemeOpt, Theme } from "theme.slint";
@@ -173,6 +175,25 @@ export component AppWindow inherits Window {
     callback set-skip-mode(int);
     in property <int> idle-index: 2;        // service player sleeps after 0 never, 5, 10, 30, 60 min idle
     in property <bool> client-mode;         // the player runs in the background service
+    // "Ouvir junto" (client mode): the room the service is in (src/app/together.rs)
+    in-out property <bool> together-open;
+    in property <int> together-role;        // 0 none, 1 host, 2 guest
+    in property <string> together-code;
+    in property <string> together-status;
+    in property <bool> together-connected;
+    in property <[string]> together-members;
+    in property <[TogetherSug]> together-sugs;
+    in property <string> together-pick;     // guest: the clicked song to suggest
+    in-out property <string> together-join-code;
+    in property <bool> following;           // a guest: the host owns play, skip, seek and the queue
+    callback together-create();
+    callback together-join(string);
+    callback together-leave();
+    callback together-suggest();
+    callback together-accept(string);
+    callback together-dismiss(string);
+    callback together-copy();
+    pure callback together-norm(string) -> string;
     callback set-idle(int);
     callback set-lang(int);
     in-out property <bool> sugg-open;
@@ -788,15 +809,17 @@ export component AppWindow inherits Window {
                         alignment: center; spacing: 14px;
                         Rectangle {
                             width: 36px; height: 36px; border-radius: 18px; background: sha.has-hover ? Theme.paper2 : transparent;
+                            opacity: root.following ? 0.4 : 1;
                             sha := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-shuffle(); } }
                             Icon { text: "\u{E8B1}"; color: root.shuffle ? Theme.a1 : Theme.inkmute; font-size: 15px; }
                             if root.shuffle: Rectangle { y: 31px; width: 4px; height: 4px; border-radius: 2px; background: Theme.a1; }
                         }
-                        IconBtn { icon: "\u{E892}"; on-paper: true; enabled: root.has-track && !root.ad; clicked => { root.prev(); } }
-                        IconBtn { icon: root.playing ? "\u{E769}" : "\u{E768}"; primary: true; size: 42px; enabled: root.has-track; clicked => { root.toggle(); } }
-                        IconBtn { icon: "\u{E893}"; on-paper: true; enabled: root.has-track && !root.ad; clicked => { root.next(); } }
+                        IconBtn { icon: "\u{E892}"; on-paper: true; enabled: root.has-track && !root.ad; opacity: root.following ? 0.4 : 1; clicked => { root.prev(); } }
+                        IconBtn { icon: root.playing ? "\u{E769}" : "\u{E768}"; primary: true; size: 42px; enabled: root.has-track; opacity: root.following ? 0.4 : 1; clicked => { root.toggle(); } }
+                        IconBtn { icon: "\u{E893}"; on-paper: true; enabled: root.has-track && !root.ad; opacity: root.following ? 0.4 : 1; clicked => { root.next(); } }
                         Rectangle {
                             width: 36px; height: 36px; border-radius: 18px; background: rpa.has-hover ? Theme.paper2 : transparent;
+                            opacity: root.following ? 0.4 : 1;
                             rpa := TouchArea { mouse-cursor: pointer; clicked => { root.cycle-repeat(); } }
                             Icon { text: root.repeat == 2 ? "\u{E8ED}" : "\u{E8EE}"; color: root.repeat > 0 ? Theme.a1 : Theme.inkmute; font-size: 15px; }
                             if root.repeat > 0: Rectangle { y: 31px; width: 4px; height: 4px; border-radius: 2px; background: Theme.a1; }
@@ -805,7 +828,7 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         spacing: 10px;
                         Text { text: seek.dragging ? "" : root.t-text; color: Theme.inkmute; font-size: 11px; font-family: "Consolas"; width: 38px; horizontal-alignment: right; vertical-alignment: center; }
-                        seek := Bar { value: root.progress; enabled: root.has-track && !root.ad; commit(f) => { root.seek(f); } }
+                        seek := Bar { value: root.progress; enabled: root.has-track && !root.ad && !root.following; commit(f) => { root.seek(f); } }
                         Text { text: root.d-text; color: Theme.inkmute; font-size: 11px; font-family: "Consolas"; width: 38px; vertical-alignment: center; }
                     }
                 }
@@ -821,6 +844,9 @@ export component AppWindow inherits Window {
                     }
                     IconBtn { icon: "\u{E8E0}"; size: 32px; on-paper: true; enabled: root.has-track && !root.ad; y: (parent.height - self.height) / 2; clicked => { root.dislike(); } }
                     IconBtn { icon: "\u{E71B}"; size: 32px; on-paper: true; enabled: root.has-track && !root.ad; y: (parent.height - self.height) / 2; clicked => { root.copy-link(-2, 0, 0); } }
+                    // "Ouvir junto": accent while in a room
+                    if root.client-mode: IconBtn { icon: "\u{E77B}"; size: 32px; on-paper: true; primary: root.together-role != 0; y: (parent.height - self.height) / 2;
+                        clicked => { root.together-open = !root.together-open; } }
                     Rectangle { width: 6px; }
                     Icon { text: root.volume <= 0.001 ? "\u{E74F}" : "\u{E767}"; color: Theme.inkmute; font-size: 15px; width: 20px; }
                     vol := Bar { width: 120px; value: root.volume; y: (parent.height - self.height) / 2; moved(f) => { root.set-volume(f); } commit(f) => { root.set-volume(f); } }
@@ -854,6 +880,22 @@ export component AppWindow inherits Window {
         border-radius: 19px; background: Theme.paper; border-width: 2.5px; border-color: Theme.edge;
         drop-shadow-offset-x: 4px; drop-shadow-offset-y: 4px; drop-shadow-blur: 0; drop-shadow-color: #00000066;
         tt := Text { text: root.toast; color: Theme.ink; font-weight: 700; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
+    }
+    // "Ouvir junto": above the player bar, on the right
+    if root.together-open && root.client-mode: TogetherPanel {
+        x: root.width - self.width - 20px; y: root.height - 92px - self.height - 12px;
+        role: root.together-role; code: root.together-code; status: root.together-status; connected: root.together-connected;
+        members: root.together-members; sugs: root.together-sugs; pick: root.together-pick;
+        join-code <=> root.together-join-code;
+        create => { root.together-create(); }
+        join(c) => { root.together-join(c); }
+        leave => { root.together-leave(); }
+        suggest => { root.together-suggest(); }
+        accept(v) => { root.together-accept(v); }
+        dismiss(v) => { root.together-dismiss(v); }
+        copy => { root.together-copy(); }
+        close => { root.together-open = false; }
+        norm(c) => { return root.together-norm(c); }
     }
     // "Pular anúncio": centered over the transport, just above the bar. Only while YouTube offers it.
     if root.can-skip: Rectangle {

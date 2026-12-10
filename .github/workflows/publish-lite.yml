@@ -160,7 +160,9 @@ jobs:
           # .deb only for now: the AppImage plays nothing (bundled WebKit without the GStreamer plugins)
           cargo packager --release -c Packager-linux.toml -f deb
           mkdir -p out
-          cp "$(ls ../../target/packages/*.deb | head -1)" "out/ytune-lite_${VERSION}_amd64.deb"
+          # cargo-packager names the package "y-tune" without a Maintainer: rename it to ytune-lite
+          # (taking over an installed y-tune) and fill in Maintainer and Description
+          bash tools/fix-deb.sh "$(ls ../../target/packages/*.deb | head -1)" "out/ytune-lite_${VERSION}_amd64.deb"
           ls -l out
 
       - name: Upload artifacts (dry run)

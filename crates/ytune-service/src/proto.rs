@@ -18,7 +18,11 @@ pub const PROTO_VERSION: u32 = 4;
 pub const CAP_LISTS: &str = "lists";
 
 /// Optional features the service offers (hello `caps`).
-pub const CAPS: &[&str] = &["badge", "config", "hibernate", "scrobble", CAP_PLAYER, CAP_QUEUE, CAP_LISTS];
+pub const CAPS: &[&str] = &["badge", "config", "hibernate", "scrobble", CAP_PLAYER, CAP_QUEUE, CAP_LISTS, CAP_TOGETHER];
+
+/// The cap of a service that can listen together through the relay (`together_*` commands,
+/// `session.together`; see PROTOCOL.md "Listen together").
+pub const CAP_TOGETHER: &str = "together";
 
 /// The cap of a service that hosts the player for a front end that keeps its own queue
 /// (`player` command, `player` events; see PROTOCOL.md "Player link").

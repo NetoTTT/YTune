@@ -342,6 +342,32 @@ fn snap_ad_and_overlays() {
     snapshot("palette", &render(&st, 100, 20));
 }
 
+#[test]
+fn snap_together() {
+    let mut st = state();
+    st.remote = true;
+    let session = |t: Value| Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "together": t } }));
+    // the panel from the command line, outside a room
+    st.update(key(KeyCode::Char(':')));
+    typed(&mut st, "together");
+    st.update(key(KeyCode::Enter));
+    assert!(matches!(st.overlay, Overlay::Together(_)));
+    snapshot("together_none", &render(&st, 100, 30));
+    // host with two members and a suggestion
+    st.update(session(json!({ "role": "host", "code": "AB23XY", "connected": true, "last_error": "", "status": "",
+        "members": [{ "id": "1", "name": "Ana", "host": true }, { "id": "2", "name": "Bia", "host": false }],
+        "suggestions": [{ "from": "Bia", "vid": "s0000000000", "title": "Song S" }] })));
+    snapshot("together_host", &render(&st, 100, 30));
+    // guest: no suggestions list, "s" suggests the selection
+    st.update(session(json!({ "role": "guest", "code": "AB23XY", "connected": true,
+        "members": [{ "id": "1", "name": "Ana", "host": true }, { "id": "2", "name": "Bia", "host": false }], "suggestions": [] })));
+    snapshot("together_guest", &render(&st, 100, 30));
+    // closed: the code stays in the footer
+    st.update(key(KeyCode::Esc));
+    assert!(matches!(st.overlay, Overlay::None));
+    assert!(render(&st, 100, 30).contains("AB23XY"));
+}
+
 // ---------------- update loop ----------------
 
 #[test]

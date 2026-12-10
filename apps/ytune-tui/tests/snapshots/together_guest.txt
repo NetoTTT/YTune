@@ -1,0 +1,30 @@
+  YTune  ┄┄┄┄┄┄┄ │  Início  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/4
+ ▸ ⌂  Início     │   Quick picks
+   ⌕  Buscar     │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+   ▤  Biblioteca │   ▸  ♪  Song A                                                             3:41
+   ✱  Configuraç…│         Artist One · Album X
+   →  Entrar     │      ♪  Song B                                                             4:02
+ Playlists ┄┄┄┄┄ │         Artist Two · Album X
+  :login         │
+                 │   Listen again
+            ╭ Ouvir junto ─────────────────────────────────────────────────────────────╮┄┄┄┄┄┄┄┄┄
+            │Na sala: quem escolhe as músicas é o anfitrião                            │
+            │                                                                          │
+            │Código  A B 2 3 X Y                                                       │
+            │                                                                          │
+            │Na sala                                                                   │
+            │  Ana (anfitrião)                                                         │
+            │  Bia                                                                     │
+            │                                                                          │
+            │[s] sugerir a seleção  [l] sair da sala  [Esc] fechar                     │
+            │                                                                          │
+            ╰──────────────────────────────────────────────────────────────────────────╯
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+ [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]                                                       junto: AB23XY

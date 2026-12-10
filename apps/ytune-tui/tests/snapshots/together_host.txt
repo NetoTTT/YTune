@@ -1,0 +1,30 @@
+  YTune  ┄┄┄┄┄┄┄ │  Início  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/4
+ ▸ ⌂  Início     │   Quick picks
+   ⌕  Buscar     │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+   ▤  Biblioteca │   ▸  ♪  Song A                                                             3:41
+   ✱  Configuraç…│         Artist One · Album X
+   →  Entrar     │      ♪  Song B                                                             4:02
+ Playlists ┄┄┄┄┄ │         Artist Two · Album X
+  :login    ╭ Ouvir junto ─────────────────────────────────────────────────────────────╮
+            │Na sala como anfitrião · 2 ouvindo                                        │
+            │                                                                          │┄┄┄┄┄┄┄┄┄
+            │Código  A B 2 3 X Y                                                       │
+            │                                                                          │
+            │Na sala                                                                   │
+            │  Ana (anfitrião)                                                         │
+            │  Bia                                                                     │
+            │                                                                          │
+            │Sugestões                                                                 │
+            │ Song S   Bia                                                             │
+            │                                                                          │
+            │[Enter] tocar a seguir  [d] descartar  [l] sair da sala  [Esc] fechar     │
+            │                                                                          │
+            ╰──────────────────────────────────────────────────────────────────────────╯
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+ [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]                                                       junto: AB23XY

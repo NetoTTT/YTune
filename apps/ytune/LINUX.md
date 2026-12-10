@@ -33,7 +33,9 @@ Output goes to `target/packages/`. `binaries-dir` and `out-dir` in the config ar
 `apps/ytune`; with a custom `CARGO_TARGET_DIR`, point them at that folder in a copy of the file (the
 command-line flags do not override them). The `.deb` installs `/usr/bin/ytune-lite`, a desktop entry
 and the icons, and depends on WebKitGTK 4.1 and the GStreamer plugins YouTube's audio needs. cargo-packager
-names the Debian package after `product-name` (`y-tune`).
+names the Debian package after `product-name` (`y-tune`) and writes no Maintainer, so the release job
+runs `tools/fix-deb.sh <in.deb> <out.deb>`: the package becomes `ytune-lite` with Maintainer and
+Description, and `Replaces/Conflicts/Provides: y-tune` lets it upgrade an old `y-tune` install in place.
 
 The AppImage format downloads linuxdeploy and bundles WebKitGTK; it has not been tried yet.
 

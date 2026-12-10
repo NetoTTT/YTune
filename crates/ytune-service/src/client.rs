@@ -92,8 +92,10 @@ pub fn subscribe(ep: &str, app: Sink) -> Result<Value, String> {
 pub const RECONNECT_EVERY: Duration = Duration::from_millis(500);
 
 /// After a `restarting` notice, how long the next service may take before the front end starts
-/// one itself (it then resumes the hand-over the old one saved).
-pub const RESTART_WAIT: Duration = Duration::from_secs(20);
+/// one itself (it then resumes the hand-over the old one saved). Short: after `ytune off --save` or
+/// an update nobody else starts one, and starting is race-free (only one process binds the
+/// endpoint, the others exit with `AlreadyRunning` and link up with the winner).
+pub const RESTART_WAIT: Duration = Duration::from_millis(2500);
 
 /// Like `subscribe`, but the stream outlives the service: when it goes away the sink gets `gone`
 /// (`data.restarting`: it announced a hand-over), then the front end is linked again as soon as a
@@ -294,6 +296,12 @@ pub fn resume_plan(tracks: &[Value], idx: Option<usize>, shuffle: bool, t: f64) 
 mod tests {
     use super::*;
     use crate::proto;
+
+    #[test]
+    fn restart_wait_is_short() {
+        // after `ytune off --save` the desktop must start the next service within ~3 s
+        assert!(RESTART_WAIT + RECONNECT_EVERY <= Duration::from_secs(3));
+    }
 
     #[test]
     fn accepts_minimum_and_newer() {

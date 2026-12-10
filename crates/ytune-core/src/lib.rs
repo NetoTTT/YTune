@@ -11,4 +11,5 @@ pub mod paths;
 pub mod player;
 pub mod queue;
 pub mod scrobble;
+pub mod together;
 pub mod updater;

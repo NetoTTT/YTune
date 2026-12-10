@@ -13,14 +13,16 @@ pub enum TrayCmd {
     Toggle,
     Next,
     Prev,
+    /// Show the window with the "Ouvir junto" panel open.
+    Together,
     Quit,
 }
 
 pub struct Tray {
     icon: TrayIcon,
     toggle: MenuItem,
-    /// show, mini, next, prev, quit: relabeled on a language change.
-    items: [MenuItem; 5],
+    /// show, mini, next, prev, together, quit: relabeled on a language change.
+    items: [MenuItem; 6],
     playing: std::cell::Cell<bool>,
 }
 
@@ -36,9 +38,10 @@ impl Tray {
         let toggle = MenuItem::with_id("toggle", tr("Tocar"), true, None);
         let next = MenuItem::with_id("next", tr("Próxima"), true, None);
         let prev = MenuItem::with_id("prev", tr("Anterior"), true, None);
+        let together = MenuItem::with_id("together", tr("Ouvir junto"), true, None);
         let quit = MenuItem::with_id("quit", tr("Sair"), true, None);
         let menu = Menu::new();
-        menu.append_items(&[&show, &mini, &PredefinedMenuItem::separator(), &toggle, &next, &prev, &PredefinedMenuItem::separator(), &quit])
+        menu.append_items(&[&show, &mini, &PredefinedMenuItem::separator(), &toggle, &next, &prev, &PredefinedMenuItem::separator(), &together, &PredefinedMenuItem::separator(), &quit])
             .map_err(|e| e.to_string())?;
         let s1 = send.clone();
         MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e: MenuEvent| {
@@ -48,6 +51,7 @@ impl Tray {
                 "toggle" => TrayCmd::Toggle,
                 "next" => TrayCmd::Next,
                 "prev" => TrayCmd::Prev,
+                "together" => TrayCmd::Together,
                 "quit" => TrayCmd::Quit,
                 _ => return,
             };
@@ -70,7 +74,7 @@ impl Tray {
             .with_icon(make_icon(ytune_core::color::PRESETS[0].1))
             .build()
             .map_err(|e| e.to_string())?;
-        Ok(Tray { icon, toggle, items: [show, mini, next, prev, quit], playing: std::cell::Cell::new(false) })
+        Ok(Tray { icon, toggle, items: [show, mini, next, prev, together, quit], playing: std::cell::Cell::new(false) })
     }
 
     pub fn set_accents(&self, acc: [u32; 3]) {
@@ -84,7 +88,7 @@ impl Tray {
 
     /// Menu labels again in the current language.
     pub fn relabel(&self) {
-        for (it, t) in self.items.iter().zip(["Mostrar YTune", "Mini player", "Próxima", "Anterior", "Sair"]) {
+        for (it, t) in self.items.iter().zip(["Mostrar YTune", "Mini player", "Próxima", "Anterior", "Ouvir junto", "Sair"]) {
             it.set_text(tr(t));
         }
         self.set_playing(self.playing.get());

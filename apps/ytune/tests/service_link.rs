@@ -275,9 +275,20 @@ fn restart_hands_the_playback_over() {
     next(&|v| v["ev"] == "time" && v["data"]["playing"] == true && v["data"]["t"].as_f64().unwrap_or(0.0) >= 50.0);
     // a front end that needs a cap this service lacks replaces it, through the same hand-over
     let (ep2, data2) = (ep.clone(), data.clone());
-    let spawned: std::sync::Mutex<Option<std::process::Child>> = Default::default();
+    /// kills the service it holds if the test panics, so no orphan keeps cargo's output pipe open
+    #[derive(Default)]
+    struct Reap(std::sync::Mutex<Option<std::process::Child>>);
+    impl Drop for Reap {
+        fn drop(&mut self) {
+            if let Some(mut c) = self.0.lock().map(|mut g| g.take()).unwrap_or(None) {
+                let _ = c.kill();
+                let _ = c.wait();
+            }
+        }
+    }
+    let spawned = Reap::default();
     let spawn = || -> Result<(), String> {
-        *spawned.lock().unwrap() = Some(std::process::Command::new(env!("CARGO_BIN_EXE_ytune-lite"))
+        *spawned.0.lock().unwrap() = Some(std::process::Command::new(env!("CARGO_BIN_EXE_ytune-lite"))
             .arg("--service")
             .env("YTUNE_IPC", &ep2)
             .env("YTUNE_FAKE_PLAYER", "1")
@@ -290,11 +301,14 @@ fn restart_hands_the_playback_over() {
     };
     assert!(client::ensure_service(&ep, &spawn, &["not-a-cap"]).is_err(), "the new one lacks it too");
     wait_exit(&mut b);
-    let st = ipc::Client::connect(&ep).unwrap().call("status", json!({})).unwrap();
+    // the replacement may still be binding the endpoint: wait for it instead of failing at once
+    let mut conn = None;
+    assert!(ipc::wait_until(|| { conn = ipc::Client::connect(&ep).ok(); conn.is_some() }, Duration::from_secs(10)), "the replacement service never came up");
+    let st = conn.unwrap().call("status", json!({})).unwrap();
     assert_eq!(st["now"]["want"], "b0000000000");
     assert_eq!(st["session"]["restored"], true);
     ipc::Client::connect(&ep).unwrap().call("shutdown", json!({})).unwrap();
-    let mut d = spawned.lock().unwrap().take().unwrap();
+    let mut d = spawned.0.lock().unwrap().take().unwrap();
     wait_exit(&mut d);
     let _ = std::fs::remove_dir_all(&data);
 }

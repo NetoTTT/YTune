@@ -180,6 +180,13 @@ pub fn queue_sync(mine: &[Value], theirs: &Queue) -> QueueSync {
     }
 }
 
+/// The service's volume (wire unit: integer percent 0-100, as front ends show it) as the app's
+/// slider value (0..1), when it differs from what the slider shows.
+pub fn mirror_volume(now: &Value, cur: f32) -> Option<f32> {
+    let v = now["volume"].as_i64()?.clamp(0, 100);
+    (v != (cur * 100.0).round() as i64).then(|| v as f32 / 100.0)
+}
+
 /// A mirrored `now` part: the track that plays now, when it is another than the app shows.
 pub fn now_changed(now: &Value, want: &str) -> Option<(usize, String)> {
     let w = now["want"].as_str().filter(|w| !w.is_empty())?;
@@ -428,6 +435,13 @@ impl App {
         let d = &v["data"];
         if v["ev"] == "session" {
             self.mirror_login(d);
+            self.mirror_together(&d["together"]);
+        }
+        if v["ev"] == "now" {
+            let cur = self.st.borrow().volume;
+            if let Some(f) = mirror_volume(d, cur) {
+                self.show_volume(f);
+            }
         }
         match v["ev"].as_str().unwrap_or("") {
             "hello" => {
@@ -526,6 +540,15 @@ mod tests {
 
     fn song(id: &str) -> Value {
         json!({ "videoId": id, "title": id })
+    }
+
+    #[test]
+    fn volume_mirrors_the_percent_the_tui_set() {
+        // "ytune vol 40" in the TUI: the desktop bar shows 40% too (not the page's squared 16)
+        assert_eq!(mirror_volume(&json!({ "volume": 40 }), 0.8), Some(0.4));
+        assert_eq!(mirror_volume(&json!({ "volume": 40 }), 0.4), None, "already there");
+        assert_eq!(mirror_volume(&json!({ "want": "x" }), 0.4), None, "no volume in the event");
+        assert_eq!(mirror_volume(&json!({ "volume": 0 }), 0.4), Some(0.0));
     }
 
     #[test]

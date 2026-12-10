@@ -8,6 +8,7 @@ pub mod remote;
 pub mod results;
 pub mod scrobble;
 pub mod setup;
+pub mod together;
 
 use crate::config::Config;
 use crate::input::keymap::{Action, Keymap};
@@ -177,6 +178,8 @@ pub enum Overlay {
     Palette(TextInput, usize),
     ConfirmQuit,
     ConfirmLogout,
+    /// "Ouvir junto": room code, members and suggestions; the selected suggestion
+    Together(usize),
 }
 
 /// Album / playlist / artist page on the back stack.
@@ -456,6 +459,8 @@ pub struct State {
     pub scrobble: scrobble::ScrobbleView,
     /// tests: the wall clock the tracker sees (None = Instant::now())
     pub scrobble_now: Option<Instant>,
+    /// "Ouvir junto": the room the service is in (client mode)
+    pub together: together::Together,
 }
 
 pub fn cmd_str(op: &str, extra: &str) -> String {
@@ -543,6 +548,7 @@ impl State {
             tracker: Default::default(),
             scrobble: Default::default(),
             scrobble_now: None,
+            together: Default::default(),
             cfg,
         };
         (st, errors)

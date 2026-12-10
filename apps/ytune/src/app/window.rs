@@ -77,6 +77,16 @@ impl App {
             TrayCmd::Toggle => self.toggle(),
             TrayCmd::Next => self.step(1),
             TrayCmd::Prev => self.prev(),
+            TrayCmd::Together => {
+                self.close_mini("show");
+                self.show_window();
+                if service::client() {
+                    self.ui.set_together_open(true);
+                } else {
+                    // local mode: the room lives in the background service
+                    self.toast(&tr("Ouvir junto precisa do serviço do YTune"));
+                }
+            }
             TrayCmd::Quit => quit(),
         }
     }

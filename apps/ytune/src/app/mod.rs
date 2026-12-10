@@ -41,6 +41,7 @@ mod window;
 mod updates;
 mod script;
 pub mod service;
+pub mod together;
 use crate::os::{autostart_on, compact_heap_soon, data_dir, set_autostart, set_clipboard};
 
 use script::run_script;
@@ -423,6 +424,10 @@ pub struct App {
     mini_closed_at: Cell<Option<Instant>>,
     /// Test driver: keep the mini player open when it loses the focus.
     mini_pinned: Cell<bool>,
+    /// "Ouvir junto": the room the service is in, as the panel shows it
+    together: RefCell<together::TogetherView>,
+    /// a guest's clicked song, offered as a suggestion to the host: (video id, title)
+    together_pick: RefCell<Option<(String, String)>>,
 }
 
 impl App {
@@ -628,6 +633,8 @@ pub fn run() {
         auto_skip: Cell::new((0, None)),
         mini_closed_at: Cell::new(None),
         mini_pinned: Cell::new(std::fs::read_to_string(data_dir().join("mini_pin")).is_ok_and(|v| v.trim() == "1")),
+        together: RefCell::new(Default::default()),
+        together_pick: RefCell::new(None),
     });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
     app.ui.set_home_shelves(ModelRc::from(app.home.model.clone()));
@@ -756,6 +763,7 @@ pub fn run() {
     cb!(on_set_keep_playing, |a, v: bool| a.set_keep_playing(v));
     cb!(on_update_check, |a| a.update_check());
     cb!(on_update_install, |a| a.update_install());
+    app.wire_together();
     app.ui.set_app_version(crate::updater::VERSION.into());
 
     // Close button -> tray (the app keeps playing). Quit lives in the tray menu.

@@ -656,3 +656,105 @@ msgstr "No ad playing"
 
 msgid "Não curti: removida das suas recomendações"
 msgstr "Disliked: removed from your recommendations"
+
+msgid "Ouvindo junto: quem escolhe as músicas é o anfitrião"
+msgstr "Listening together: the host picks the music"
+
+msgid "Você já está numa sessão de ouvir junto"
+msgstr "You are already in a listen-together session"
+
+msgid "Código de sala inválido"
+msgstr "Invalid room code"
+
+msgid "Sem conexão com a sala"
+msgstr "Not connected to the room"
+
+msgid "Sugestão enviada ao anfitrião"
+msgstr "Suggestion sent to the host"
+
+msgid "Só convidados sugerem músicas"
+msgstr "Only guests suggest songs"
+
+msgid "Só o anfitrião aceita sugestões"
+msgstr "Only the host accepts suggestions"
+
+msgid "Conexão perdida ({}); tentando de novo em {} s"
+msgstr "Connection lost ({}); retrying in {} s"
+
+msgid "{} sugeriu: {}"
+msgstr "{} suggested: {}"
+
+msgid "O anfitrião encerrou a sessão de ouvir junto"
+msgstr "The host ended the listen-together session"
+
+msgid "Sala não encontrada"
+msgstr "Room not found"
+
+msgid "A sala está cheia"
+msgstr "The room is full"
+
+msgid "Essa sala já tem um anfitrião"
+msgstr "This room already has a host"
+
+msgid "A sessão de ouvir junto terminou: {}"
+msgstr "The listen-together session ended: {}"
+
+msgid "Ouvir junto"
+msgstr "Listen together"
+
+msgid "Sem nome"
+msgstr "No name"
+
+msgid "{} (anfitrião)"
+msgstr "{} (host)"
+
+msgid "Conectando…"
+msgstr "Connecting…"
+
+msgid "Na sala como anfitrião · {} ouvindo"
+msgstr "In the room as host · {} listening"
+
+msgid "Na sala: quem escolhe as músicas é o anfitrião"
+msgstr "In the room: the host picks the music"
+
+msgid "Na sala"
+msgstr "In the room"
+
+msgid "Sugestões"
+msgstr "Suggestions"
+
+msgid "Nenhuma sugestão ainda"
+msgstr "No suggestions yet"
+
+msgid "Código copiado"
+msgstr "Code copied"
+
+msgid "Não deu para copiar o código"
+msgstr "Couldn't copy the code"
+
+msgid "Ouvir junto precisa do serviço do YTune"
+msgstr "Listen together needs the YTune service"
+
+msgid "Criar sala"
+msgstr "Create room"
+
+msgid "Ou entre com o código de alguém:"
+msgstr "Or join with someone's code:"
+
+msgid "Código (6 letras)"
+msgstr "Code (6 letters)"
+
+msgid "Copiar"
+msgstr "Copy"
+
+msgid "Clique numa música para sugerir ao anfitrião"
+msgstr "Click a song to suggest it to the host"
+
+msgid "Sugerir esta música"
+msgstr "Suggest this song"
+
+msgid "Sair da sala"
+msgstr "Leave the room"
+
+msgid "Entrar na sala"
+msgstr "Join"

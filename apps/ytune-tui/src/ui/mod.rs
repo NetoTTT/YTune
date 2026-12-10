@@ -185,6 +185,7 @@ pub fn draw(f: &mut Frame, st: &State) {
         Overlay::Palette(inp, sel) => palette(f, area, &inp.text, inp.cursor, *sel, &th),
         Overlay::ConfirmQuit => confirm(f, area, &ytune_core::i18n::tr("Há música tocando. Sair? (y/n)"), &th),
         Overlay::ConfirmLogout => confirm(f, area, &ytune_core::i18n::tr("Sair do YouTube Music? Isso também sai do app de desktop. (y/n)"), &th),
+        Overlay::Together(sel) => together(f, area, st, &th, *sel),
     }
     fill_wide_continuations(f.buffer_mut());
     plain_brush(f.buffer_mut());
@@ -327,6 +328,11 @@ fn footer(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         let ps = tr(ps);
         right = if right.is_empty() { ps } else { format!("{right}  {ps}") };
     }
+    // in a listen-together room: its code stays in sight (":together" opens the panel)
+    if st.together.in_room() && !st.together.code.is_empty() {
+        let j = ytune_core::i18n::trf("junto: {}", &[st.together.code.as_str()]);
+        right = if right.is_empty() { j } else { format!("{right}  {j}") };
+    }
     let rw = if right.is_empty() { 0 } else { right.width() as u16 + 2 };
     let lw = r.width.saturating_sub(rw);
     // a newer release: a clickable "install" button stays on the line until it is installed
@@ -445,6 +451,55 @@ fn palette(f: &mut Frame, area: Rect, text: &str, cursor: usize, sel: usize, th:
         let cx = inner.x + 1 + text.chars().take(cursor).collect::<String>().width() as u16;
         f.set_cursor_position((cx.min(inner.right().saturating_sub(1)), inner.y));
     }
+}
+
+/// "Ouvir junto": status, the room code, members, the host's suggestions and the keys.
+fn together(f: &mut Frame, area: Rect, st: &State, th: &Theme, sel: usize) {
+    use ytune_core::i18n::tr;
+    let t = &st.together;
+    let tier = tier(st);
+    let mut lines = vec![Line::from(Span::styled(t.status_line(), Style::default().fg(th.dim)))];
+    if t.in_room() {
+        lines.push(Line::raw(""));
+        let code = if t.code.is_empty() { "······".to_string() } else { t.code.chars().map(|c| c.to_string()).collect::<Vec<_>>().join(" ") };
+        lines.push(Line::from(vec![
+            Span::styled(format!("{}  ", tr("Código")), Style::default().fg(th.dim)),
+            Span::styled(code, Style::default().fg(th.accent).add_modifier(Modifier::BOLD)),
+        ]));
+        lines.push(Line::raw(""));
+        lines.push(Line::from(Span::styled(tr("Na sala"), Style::default().fg(th.fg).add_modifier(Modifier::BOLD))));
+        for (name, host) in &t.members {
+            lines.push(Line::from(format!("  {}", crate::app::together::Together::member_label(name, *host))));
+        }
+        if t.host() {
+            lines.push(Line::raw(""));
+            lines.push(Line::from(Span::styled(tr("Sugestões"), Style::default().fg(th.fg).add_modifier(Modifier::BOLD))));
+            if t.suggestions.is_empty() {
+                lines.push(Line::from(Span::styled(format!("  {}", tr("Nenhuma sugestão ainda")), Style::default().fg(th.dim))));
+            }
+            for (i, (from, vid, title)) in t.suggestions.iter().enumerate() {
+                let title = if title.is_empty() { vid.as_str() } else { title.as_str() };
+                let style = if i == sel { Style::default().fg(th.on(th.accent)).bg(th.accent) } else { Style::default().fg(th.fg) };
+                let from = if from.is_empty() { tr("Sem nome") } else { from.clone() };
+                lines.push(Line::from(vec![Span::styled(format!(" {} ", crate::model::clean_text(title)), style), Span::styled(format!("  {from}"), Style::default().fg(th.dim))]));
+            }
+        }
+    }
+    lines.push(Line::raw(""));
+    let mut keys = vec![];
+    for (i, (k, what)) in st.together_hints().into_iter().enumerate() {
+        if i > 0 {
+            keys.push(Span::raw("  "));
+        }
+        keys.extend(components::key(k, th.accent, tier).spans);
+        keys.push(Span::styled(format!(" {what}"), Style::default().fg(th.dim)));
+    }
+    lines.push(Line::from(keys));
+    // the key line may wrap on a narrow terminal: one spare row
+    let h = lines.len() as u16 + 3;
+    let r = centered(area, 76, h);
+    let inner = boxed(f, r, &tr("Ouvir junto"), th);
+    f.render_widget(Paragraph::new(lines).wrap(ratatui::widgets::Wrap { trim: false }), inner);
 }
 
 fn confirm(f: &mut Frame, area: Rect, msg: &str, th: &Theme) {

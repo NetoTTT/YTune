@@ -1,0 +1,107 @@
+// "Ouvir junto" panel: a paper card above the player bar. Create a room (the code big, with a copy
+// button) or join one with a code; members, the host's incoming suggestions, the guest's picked
+// song to suggest, leave, and a status line. All state comes from Rust (src/app/together.rs).
+import { Theme } from "theme.slint";
+import { Icon, Paper, IconBtn, Btn } from "base.slint";
+
+export struct TogetherSug { from: string, vid: string, title: string }
+
+export component TogetherPanel inherits Paper {
+    in property <int> role;                // 0 none, 1 host, 2 guest
+    in property <string> code;
+    in property <string> status;
+    in property <bool> connected;
+    in property <[string]> members;
+    in property <[TogetherSug]> sugs;
+    in property <string> pick;             // guest: the song clicked to suggest ("" = none)
+    in-out property <string> join-code;
+    callback create();
+    callback join(string);
+    callback leave();
+    callback suggest();
+    callback accept(string);
+    callback dismiss(string);
+    callback copy();
+    callback close();
+    pure callback norm(string) -> string;  // typed code: upper case, the relay's alphabet, max 6
+    width: 340px; lift: 5px;
+    // swallow clicks so they never reach the player bar behind
+    TouchArea { }
+    height: lay.preferred-height;
+    lay := VerticalLayout {
+        padding: 16px; spacing: 10px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: @tr("Ouvir junto"); color: Theme.ink; font-size: 24px; font-family: Theme.brush; vertical-alignment: center; horizontal-stretch: 1; }
+            IconBtn { icon: "\u{E711}"; size: 30px; on-paper: true; clicked => { root.close(); } }
+        }
+        if root.status != "": Text { text: root.status; color: Theme.inkmute; font-size: 12px; wrap: word-wrap; }
+        // ---- not in a room: create or join ----
+        if root.role == 0: VerticalLayout {
+            spacing: 10px;
+            Btn { label: @tr("Criar sala"); primary: true; clicked => { root.create(); } }
+            Text { text: @tr("Ou entre com o código de alguém:"); color: Theme.inkmute; font-size: 12px; }
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle {
+                    height: 34px; horizontal-stretch: 1; border-radius: 17px; background: Theme.paper; border-width: 2px; border-color: Theme.edge; clip: true;
+                    ci := TextInput {
+                        x: 14px; width: parent.width - 28px; height: 100%;
+                        text <=> root.join-code; color: Theme.ink; font-size: 16px; font-weight: 800; letter-spacing: 3px;
+                        selection-background-color: Theme.a2; vertical-alignment: center; single-line: true;
+                        edited => { self.text = root.norm(self.text); }
+                        accepted => { root.join(self.text); }
+                    }
+                    if root.join-code == "": Text { x: 14px; text: @tr("Código (6 letras)"); color: Theme.inkmute; font-size: 13px; vertical-alignment: center; }
+                }
+                Btn { label: @tr("Entrar na sala"); enabled: root.join-code.character-count == 6; clicked => { root.join(root.join-code); } }
+            }
+        }
+        // ---- in a room ----
+        if root.role != 0: VerticalLayout {
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 10px;
+                Rectangle {
+                    height: 52px; horizontal-stretch: 1; border-radius: 12px; background: Theme.paper2; border-width: 2px; border-color: Theme.edge;
+                    Text { text: root.code != "" ? root.code : "······"; color: Theme.ink; font-size: 30px; font-weight: 900; letter-spacing: 6px;
+                           horizontal-alignment: center; vertical-alignment: center; }
+                }
+                VerticalLayout { alignment: center; Btn { label: @tr("Copiar"); enabled: root.code != ""; clicked => { root.copy(); } } }
+            }
+            Text { text: @tr("Na sala"); color: Theme.ink; font-size: 13px; font-weight: 800; }
+            for m in root.members: HorizontalLayout {
+                spacing: 8px; height: 20px;
+                Icon { text: "\u{E77B}"; color: Theme.inkmute; font-size: 12px; width: 16px; }
+                Text { text: m; color: Theme.ink; font-size: 13px; overflow: elide; vertical-alignment: center; }
+            }
+            // host: the suggestions that came in
+            if root.role == 1: Text { text: @tr("Sugestões"); color: Theme.ink; font-size: 13px; font-weight: 800; }
+            if root.role == 1 && root.sugs.length == 0: Text { text: @tr("Nenhuma sugestão ainda"); color: Theme.inkmute; font-size: 12px; }
+            if root.role == 1: VerticalLayout {
+                spacing: 4px;
+                for sg in root.sugs: Rectangle {
+                    height: 40px; border-radius: 10px; background: Theme.paper2;
+                    HorizontalLayout {
+                        padding-left: 10px; padding-right: 4px; spacing: 4px;
+                        VerticalLayout {
+                            alignment: center; horizontal-stretch: 1;
+                            Text { text: sg.title; color: Theme.ink; font-size: 13px; font-weight: 700; overflow: elide; }
+                            Text { text: sg.from; color: Theme.inkmute; font-size: 11px; overflow: elide; }
+                        }
+                        IconBtn { icon: "\u{E73E}"; size: 30px; on-paper: true; y: 5px; clicked => { root.accept(sg.vid); } }
+                        IconBtn { icon: "\u{E711}"; size: 30px; on-paper: true; y: 5px; clicked => { root.dismiss(sg.vid); } }
+                    }
+                }
+            }
+            // guest: a clicked song waits here to be suggested
+            if root.role == 2 && root.pick == "": Text { text: @tr("Clique numa música para sugerir ao anfitrião"); color: Theme.inkmute; font-size: 12px; wrap: word-wrap; }
+            if root.role == 2 && root.pick != "": VerticalLayout {
+                spacing: 6px;
+                Text { text: root.pick; color: Theme.ink; font-size: 13px; font-weight: 700; overflow: elide; }
+                Btn { label: @tr("Sugerir esta música"); primary: true; enabled: root.connected; clicked => { root.suggest(); } }
+            }
+            Btn { label: @tr("Sair da sala"); clicked => { root.leave(); } }
+        }
+    }
+}

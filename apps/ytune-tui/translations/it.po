@@ -771,3 +771,75 @@ msgstr "dopo questo tempo fermo, libera la memoria; torna premendo play"
 
 msgid "Nunca"
 msgstr "Mai"
+
+msgid "Ouvir junto"
+msgstr "Ascolta insieme"
+
+msgid "Sem nome"
+msgstr "Senza nome"
+
+msgid "{} (anfitrião)"
+msgstr "{} (host)"
+
+msgid "Conectando…"
+msgstr "Connessione…"
+
+msgid "Na sala como anfitrião · {} ouvindo"
+msgstr "Nella stanza come host · {} in ascolto"
+
+msgid "Na sala: quem escolhe as músicas é o anfitrião"
+msgstr "Nella stanza: la musica la sceglie l'host"
+
+msgid "Código de sala inválido"
+msgstr "Codice stanza non valido"
+
+msgid "Na sala"
+msgstr "Nella stanza"
+
+msgid "Sugestões"
+msgstr "Suggerimenti"
+
+msgid "Nenhuma sugestão ainda"
+msgstr "Ancora nessun suggerimento"
+
+msgid "Fora de uma sala"
+msgstr "Non sei in una stanza"
+
+msgid "Ouvir junto precisa do serviço do YTune (ytune on)"
+msgstr "Ascolta insieme richiede il servizio di YTune (ytune on)"
+
+msgid "Só convidados sugerem músicas"
+msgstr "Solo gli ospiti suggeriscono brani"
+
+msgid "criar sala"
+msgstr "crea stanza"
+
+msgid "entrar com código"
+msgstr "entra con un codice"
+
+msgid "tocar a seguir"
+msgstr "riproduci dopo"
+
+msgid "descartar"
+msgstr "scarta"
+
+msgid "sugerir a seleção"
+msgstr "suggerisci la selezione"
+
+msgid "sair da sala"
+msgstr "esci dalla stanza"
+
+msgid "fechar"
+msgstr "chiudi"
+
+msgid "Código"
+msgstr "Codice"
+
+msgid "junto: {}"
+msgstr "insieme: {}"
+
+msgid "ouvir junto: criar sala, entrar com código ou sair"
+msgstr "ascolta insieme: crea una stanza, entra con un codice o esci"
+
+msgid "sugerir a música selecionada ao anfitrião"
+msgstr "suggerisci il brano selezionato all'host"

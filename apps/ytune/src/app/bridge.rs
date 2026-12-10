@@ -130,8 +130,11 @@ impl App {
             }
             "yt-ready" => {
                 self.refresh_cookies();
-                let vol = self.st.borrow().volume;
-                self.set_volume(vol);
+                // client mode: the service set the page's volume itself (it owns it)
+                if !service::client() {
+                    let vol = self.st.borrow().volume;
+                    self.set_volume(vol);
+                }
                 // A track picked while the page was still loading.
                 let want = self.st.borrow().want.clone();
                 if !want.is_empty() && p["id"].as_str() != Some(&want) && !service::queue_remote() {

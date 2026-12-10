@@ -771,3 +771,75 @@ msgstr "après ce délai à l'arrêt, libère la mémoire ; revient à la lectur
 
 msgid "Nunca"
 msgstr "Jamais"
+
+msgid "Ouvir junto"
+msgstr "Écouter ensemble"
+
+msgid "Sem nome"
+msgstr "Sans nom"
+
+msgid "{} (anfitrião)"
+msgstr "{} (hôte)"
+
+msgid "Conectando…"
+msgstr "Connexion…"
+
+msgid "Na sala como anfitrião · {} ouvindo"
+msgstr "Dans le salon en tant qu'hôte · {} à l'écoute"
+
+msgid "Na sala: quem escolhe as músicas é o anfitrião"
+msgstr "Dans le salon : l'hôte choisit la musique"
+
+msgid "Código de sala inválido"
+msgstr "Code de salon invalide"
+
+msgid "Na sala"
+msgstr "Dans le salon"
+
+msgid "Sugestões"
+msgstr "Suggestions"
+
+msgid "Nenhuma sugestão ainda"
+msgstr "Aucune suggestion pour l'instant"
+
+msgid "Fora de uma sala"
+msgstr "Hors d'un salon"
+
+msgid "Ouvir junto precisa do serviço do YTune (ytune on)"
+msgstr "Écouter ensemble nécessite le service YTune (ytune on)"
+
+msgid "Só convidados sugerem músicas"
+msgstr "Seuls les invités suggèrent des titres"
+
+msgid "criar sala"
+msgstr "créer un salon"
+
+msgid "entrar com código"
+msgstr "rejoindre avec un code"
+
+msgid "tocar a seguir"
+msgstr "lire ensuite"
+
+msgid "descartar"
+msgstr "ignorer"
+
+msgid "sugerir a seleção"
+msgstr "suggérer la sélection"
+
+msgid "sair da sala"
+msgstr "quitter le salon"
+
+msgid "fechar"
+msgstr "fermer"
+
+msgid "Código"
+msgstr "Code"
+
+msgid "junto: {}"
+msgstr "ensemble : {}"
+
+msgid "ouvir junto: criar sala, entrar com código ou sair"
+msgstr "écouter ensemble : créer un salon, rejoindre avec un code ou quitter"
+
+msgid "sugerir a música selecionada ao anfitrião"
+msgstr "suggérer le titre sélectionné à l'hôte"
