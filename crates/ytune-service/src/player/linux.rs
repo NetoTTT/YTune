@@ -67,6 +67,7 @@ impl Player {
             Ok(wv) => {
                 watch_process(&wv, self.emit.clone());
                 tune_webview(&wv, &self.dir, self.emit.clone());
+                no_hidden_throttling(&wv);
                 self.win.show_all();
                 self.place();
                 self.on_watch = url.contains("music.youtube.com/watch");
@@ -355,5 +356,50 @@ fn tune_webview(wv: &WebView, dir: &std::path::Path, emit: Emit) {
     unsafe {
         let store = ffi::webkit_user_content_filter_store_new(path.as_ptr());
         ffi::webkit_user_content_filter_store_save(store, c"ytune-images".as_ptr(), bytes.to_glib_none().0, std::ptr::null_mut(), Some(saved), Box::into_raw(Box::new(Data { ucm, emit })) as _);
+    }
+}
+
+/// The page is never on screen, so WebKit treats it as a hidden page: its timers are throttled and
+/// its web process may be suppressed, which made a new track take ~10 s to start. Turns those off
+/// through WebKit's feature API (2.42+), looked up at run time so older WebKitGTK still works.
+fn no_hidden_throttling(wv: &WebView) {
+    use gtk::glib::translate::ToGlibPtr;
+    use webkit2gtk::WebViewExt as _;
+    type GetAll = unsafe extern "C" fn() -> *mut libc::c_void;
+    type Len = unsafe extern "C" fn(*mut libc::c_void) -> usize;
+    type Get = unsafe extern "C" fn(*mut libc::c_void, usize) -> *mut libc::c_void;
+    type Ident = unsafe extern "C" fn(*mut libc::c_void) -> *const libc::c_char;
+    type SetOn = unsafe extern "C" fn(*mut libc::c_void, *mut libc::c_void, libc::c_int);
+    type Unref = unsafe extern "C" fn(*mut libc::c_void);
+    const OFF: [&str; 4] = ["HiddenPageDOMTimerThrottling", "DOMTimersThrottling", "PageVisibilityBasedProcessSuppression", "HiddenPageCSSAnimationSuspension"];
+    unsafe fn sym<T>(name: &std::ffi::CStr) -> Option<T> {
+        let p = libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr());
+        (!p.is_null()).then(|| std::mem::transmute_copy(&p))
+    }
+    let Some(settings) = wv.webview().settings() else { return };
+    unsafe {
+        let (Some(get_all), Some(len), Some(get), Some(ident), Some(set_on), Some(unref)) = (
+            sym::<GetAll>(c"webkit_settings_get_all_features"),
+            sym::<Len>(c"webkit_feature_list_get_length"),
+            sym::<Get>(c"webkit_feature_list_get"),
+            sym::<Ident>(c"webkit_feature_get_identifier"),
+            sym::<SetOn>(c"webkit_settings_set_feature_enabled"),
+            sym::<Unref>(c"webkit_feature_list_unref"),
+        ) else {
+            return;
+        };
+        let sp: *mut webkit2gtk::ffi::WebKitSettings = settings.to_glib_none().0;
+        let list = get_all();
+        if list.is_null() {
+            return;
+        }
+        for i in 0..len(list) {
+            let f = get(list, i);
+            let id = ident(f);
+            if !id.is_null() && OFF.contains(&std::ffi::CStr::from_ptr(id).to_str().unwrap_or("")) {
+                set_on(sp as *mut _, f, 0);
+            }
+        }
+        unref(list);
     }
 }
