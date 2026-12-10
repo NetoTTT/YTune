@@ -69,7 +69,7 @@ component EntryList inherits Paper {
     lift: 4px;
     VerticalLayout {
         padding: 8px; spacing: 2px;
-        if root.entries.length == 0: Text { text: root.empty; color: Theme.inkmute; font-size: 13px; height: 40px; vertical-alignment: center; x: 12px; }
+        if root.entries.length == 0: HorizontalLayout { padding-left: 12px; height: 40px; Text { text: root.empty; color: Theme.inkmute; font-size: 13px; vertical-alignment: center; } }
         for e[i] in root.entries: EntryRow {
             e: e; index: i; count: root.entries.length; numbered: root.numbered; kind: root.kind;
             act(a) => { root.act(i, a); }

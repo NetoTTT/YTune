@@ -364,7 +364,6 @@ fn tune_webview(wv: &WebView, dir: &std::path::Path, emit: Emit) {
 /// through WebKit's feature API (2.42+), looked up at run time so older WebKitGTK still works.
 fn no_hidden_throttling(wv: &WebView) {
     use gtk::glib::translate::ToGlibPtr;
-    use webkit2gtk::WebViewExt as _;
     type GetAll = unsafe extern "C" fn() -> *mut libc::c_void;
     type Len = unsafe extern "C" fn(*mut libc::c_void) -> usize;
     type Get = unsafe extern "C" fn(*mut libc::c_void, usize) -> *mut libc::c_void;
@@ -376,7 +375,7 @@ fn no_hidden_throttling(wv: &WebView) {
         let p = libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr());
         (!p.is_null()).then(|| std::mem::transmute_copy(&p))
     }
-    let Some(settings) = wv.webview().settings() else { return };
+    let Some(settings) = WebViewExt::settings(&wv.webview()) else { return };
     unsafe {
         let (Some(get_all), Some(len), Some(get), Some(ident), Some(set_on), Some(unref)) = (
             sym::<GetAll>(c"webkit_settings_get_all_features"),
