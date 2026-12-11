@@ -21,6 +21,8 @@ commands are its clients.
 | `ytune queue [--json]` | The queue. |
 | `ytune version` / `--version` | Prints the version, without needing the service. |
 | `ytune login` | Opens the sign-in window from the service. |
+| `ytune --check-icons` | Checks the icon font: installed, used by this terminal and, on Windows, by every Windows Terminal profile (default profile first). Prints the fix when a profile lacks it. |
+| `ytune --install-icons [--wt-all-profiles]` | Installs the icon font and a Windows Terminal "YTune" profile; `--wt-all-profiles` also adds it to every profile (a backup of settings.json is kept). `--uninstall-icons` removes it. |
 | `ytune --standalone` | The terminal UI with its own in-process player (no service), for debugging. |
 
 Exit codes: 0 ok, 1 error, 2 usage, 3 service not running.
@@ -74,7 +76,8 @@ socket `$XDG_RUNTIME_DIR/ytune.sock`.
 
 **Icon font**: `ytune-tui --install-icons` copies the font to `~/.local/share/fonts/` and runs
 `fc-cache`; fontconfig then uses it as a fallback in any terminal (restart the terminal once).
-`ytune-tui --uninstall-icons` removes it. Covers are drawn with Sixel / Kitty / iTerm2 graphics
+`ytune-tui --uninstall-icons` removes it, `ytune-tui --check-icons` checks it (fontconfig sees it, this
+terminal can draw it). Covers are drawn with Sixel / Kitty / iTerm2 graphics
 when the terminal supports them, else with half blocks.
 
 **Known limits**

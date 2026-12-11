@@ -3,6 +3,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod app;
 mod covers;
+#[cfg(all(test, windows))]
+mod fontcheck;
 mod i18n;
 mod mini;
 mod os;

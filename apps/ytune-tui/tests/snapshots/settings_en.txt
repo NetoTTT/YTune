@@ -22,7 +22,7 @@
                        │     Start with the system       On   Off
                        │
                        │   Language ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
-                       │     Language                   ▐Automatic▌ ▐PT▌ ▐EN▌ ▐ES▌ ▐DE▌ ▐FR▌ ▐IT▌
+                       │     Language                   ▐Automatic▌ ▐PT▌ ▐EN▌ ▐ES▌ ▐DE▌ ▐FR▌ ▐IT▌ ▐ZH-CN▌ ▐JA▌
                        │
                        │   Updates ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
                        │     Version 0.0.0              ▐Check▌

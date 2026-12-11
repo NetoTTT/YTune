@@ -24,9 +24,10 @@ pub fn is_video(x: &Value) -> bool {
 }
 
 /// Item type words YouTube puts in front of a byline.
-const TYPE_WORDS: [&str; 24] = [
+const TYPE_WORDS: [&str; 38] = [
     "Música", "Song", "Canção", "Canción", "Vídeo", "Video", "Vidéo", "Episódio", "Episode", "Titel", "Chanson", "Brano",
     "Álbum", "Album", "Single", "EP", "Playlist", "Artista", "Artist", "Künstler", "Artiste", "Podcast", "Perfil", "Profile",
+    "歌曲", "视频", "专辑", "单曲", "艺人", "播放列表", "播客", "曲", "動画", "アルバム", "シングル", "アーティスト", "プレイリスト", "ポッドキャスト",
 ];
 
 /// Byline without the leading item type ("Álbum • Daft Punk" -> "Daft Punk"; the kind icon says it).
@@ -179,14 +180,14 @@ pub fn group_all(shelves: Vec<Value>) -> Vec<Value> {
                 continue;
             }
             let g = match x["type"].as_str().unwrap_or("") {
-                "Música" | "Song" | "Canção" | "Canción" | "Titel" | "Lied" | "Titre" | "Chanson" | "Brano" => 0,
-                "Vídeo" | "Video" | "Vidéo" => 1,
+                "Música" | "Song" | "Canção" | "Canción" | "Titel" | "Lied" | "Titre" | "Chanson" | "Brano" | "歌曲" | "曲" => 0,
+                "Vídeo" | "Video" | "Vidéo" | "视频" | "動画" => 1,
                 "Álbum" | "Album" | "Single" | "EP" | "Audiobook" | "Audiolivro" | "Sencillo" | "Singolo" | "Hörbuch"
-                | "Audiolibro" | "Livre audio" => 2,
-                "Artista" | "Artist" | "Künstler" | "Artiste" => 3,
-                "Playlist" | "Lista de reproducción" => 4,
-                "Episódio" | "Episode" | "Podcast" | "Episodio" | "Pódcast" | "Folge" | "Épisode" => 5,
-                "Perfil" | "Profile" | "Profil" | "Profilo" => 6,
+                | "Audiolibro" | "Livre audio" | "专辑" | "单曲" | "有声读物" | "アルバム" | "シングル" | "オーディオブック" => 2,
+                "Artista" | "Artist" | "Künstler" | "Artiste" | "艺人" | "アーティスト" => 3,
+                "Playlist" | "Lista de reproducción" | "播放列表" | "プレイリスト" => 4,
+                "Episódio" | "Episode" | "Podcast" | "Episodio" | "Pódcast" | "Folge" | "Épisode" | "播客" | "单集" | "ポッドキャスト" | "エピソード" => 5,
+                "Perfil" | "Profile" | "Profil" | "Profilo" | "个人资料" | "プロフィール" => 6,
                 _ => match x["kind"].as_str().unwrap_or("") {
                     "song" if is_video(&x) => 1,
                     "song" => 0,

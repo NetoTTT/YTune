@@ -159,14 +159,14 @@ fn group_all(shelves: Vec<Value>) -> Vec<Value> {
                 continue;
             }
             let g = match x["type"].as_str().unwrap_or("") {
-                "Música" | "Song" | "Canção" | "Canción" | "Titel" | "Lied" | "Titre" | "Chanson" | "Brano" => 0,
-                "Vídeo" | "Video" | "Vidéo" => 1,
+                "Música" | "Song" | "Canção" | "Canción" | "Titel" | "Lied" | "Titre" | "Chanson" | "Brano" | "歌曲" | "曲" => 0,
+                "Vídeo" | "Video" | "Vidéo" | "视频" | "動画" => 1,
                 "Álbum" | "Album" | "Single" | "EP" | "Audiobook" | "Audiolivro" | "Sencillo" | "Singolo" | "Hörbuch"
-                | "Audiolibro" | "Livre audio" => 2,
-                "Artista" | "Artist" | "Künstler" | "Artiste" => 3,
-                "Playlist" | "Lista de reproducción" => 4,
-                "Episódio" | "Episode" | "Podcast" | "Episodio" | "Pódcast" | "Folge" | "Épisode" => 5,
-                "Perfil" | "Profile" | "Profil" | "Profilo" => 6,
+                | "Audiolibro" | "Livre audio" | "专辑" | "单曲" | "有声读物" | "アルバム" | "シングル" | "オーディオブック" => 2,
+                "Artista" | "Artist" | "Künstler" | "Artiste" | "艺人" | "アーティスト" => 3,
+                "Playlist" | "Lista de reproducción" | "播放列表" | "プレイリスト" => 4,
+                "Episódio" | "Episode" | "Podcast" | "Episodio" | "Pódcast" | "Folge" | "Épisode" | "播客" | "单集" | "ポッドキャスト" | "エピソード" => 5,
+                "Perfil" | "Profile" | "Profil" | "Profilo" | "个人资料" | "プロフィール" => 6,
                 _ => match x["kind"].as_str().unwrap_or("") {
                     "song" if is_video(&x) => 1,
                     "song" => 0,
@@ -428,6 +428,8 @@ pub struct App {
     mini_pinned: Cell<bool>,
     /// "Ouvir junto": the room the service is in, as the page shows it
     together: RefCell<together::TogetherView>,
+    /// the host's "play now or add to the room queue" popup: what was clicked
+    pick: RefCell<Option<together::PendingPick>>,
 }
 
 impl App {
@@ -478,6 +480,7 @@ fn item_link(x: &Value) -> Option<String> {
 }
 
 fn put_theme(th: &Theme, p: &theme::Palette) {
+    th.set_font(crate::i18n::ui_font(crate::i18n::current()).into());
     {
             let c = |i: usize| theme::color(p[i]);
             th.set_a1(c(0));
@@ -565,6 +568,7 @@ pub fn run() {
     let lang = settings["lang"].as_str().unwrap_or("auto").to_string();
     let lang = arg("lang", &lang);
     crate::i18n::set(crate::i18n::resolve(&lang));
+    ui.global::<Theme>().set_font(crate::i18n::ui_font(crate::i18n::current()).into());
     ui.set_lang_index(crate::i18n::LANGS.iter().position(|l| *l == lang).map(|i| i as i32 + 1).unwrap_or(0));
     service::configure(&settings);
     pl::GPU_OFF.store(settings["player_gpu_off"].as_bool().unwrap_or(true), std::sync::atomic::Ordering::Relaxed);
@@ -634,6 +638,7 @@ pub fn run() {
         mini_closed_at: Cell::new(None),
         mini_pinned: Cell::new(std::fs::read_to_string(data_dir().join("mini_pin")).is_ok_and(|v| v.trim() == "1")),
         together: RefCell::new(Default::default()),
+        pick: RefCell::new(None),
     });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
     app.ui.set_home_shelves(ModelRc::from(app.home.model.clone()));
@@ -689,6 +694,19 @@ pub fn run() {
     cb!(on_play_queue, |a, i: i32| a.play_index(i as usize));
     cb!(on_queue_move, |a, f: i32, t: i32| a.queue_move(f.max(0) as usize, t.max(0) as usize));
     cb!(on_queue_remove, |a, i: i32| a.queue_remove(i.max(0) as usize));
+    {
+        // drag-to-reorder math for the list views (ytune_core::drag)
+        use ytune_core::drag;
+        let dm = ui.global::<crate::DragMath>();
+        dm.on_gap(|y: f32, scroll: f32, pad: f32, pitch: f32, n: i32| drag::drop_gap(y, scroll, pad, pitch, n.max(0) as usize) as i32);
+        dm.on_target(|from: i32, gap: i32, n: i32| {
+            if from < 0 || gap < 0 || n <= 0 {
+                return -1;
+            }
+            drag::move_target(from as usize, gap as usize, n as usize).map_or(-1, |t| t as i32)
+        });
+        dm.on_edge(|y: f32, h: f32| drag::edge_scroll(y, h, 48.0, 14.0));
+    }
     cb!(on_toggle_shuffle, |a| a.toggle_shuffle());
     cb!(on_cycle_repeat, |a| a.cycle_repeat());
     cb!(on_toggle, |a| a.toggle());

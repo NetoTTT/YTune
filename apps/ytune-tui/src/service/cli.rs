@@ -29,7 +29,9 @@ ytune like | dislike | login
 ytune vol <0-100|+N|-N>  |  seek <sec|m:ss|+N|-N>
 ytune status [--json]  |  queue [--json]
 ytune version  |  --version     print the version
-ytune update [--check]           update YTune TUI (the way it was installed)";
+ytune update [--check]           update YTune TUI (the way it was installed)
+ytune --check-icons              check the icon font in this terminal and every Windows Terminal profile
+ytune --install-icons [--wt-all-profiles] | --uninstall-icons   install / remove the icon font";
 
 fn secs(s: &str) -> Option<f64> {
     match s.split_once(':') {

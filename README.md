@@ -93,7 +93,7 @@ sudo pacman -Syu ytune-tui-bin ytune-bin
 
 The repository signing key fingerprint is `1886B311C402E2B245AEEE0483A993B882C5DFB2`. Details: [netottt.github.io/ytune-repo](https://netottt.github.io/ytune-repo/).
 
-On Windows, the first run of a downloaded `ytune-tui.exe` offers to install it (commands `ytune` / `yt` on the PATH); `ytune-tui --install-icons` installs its icon font.
+On Windows, the first run of a downloaded `ytune-tui.exe` offers to install it (commands `ytune` / `yt` on the PATH); `ytune-tui --install-icons` installs its icon font (`--wt-all-profiles` adds it to every Windows Terminal profile, not only the "YTune" one) and `ytune-tui --check-icons` checks it, profile by profile.
 
 ## Building from source
 

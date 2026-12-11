@@ -23,6 +23,13 @@ impl State {
             "time" => self.mirror_time(d),
             "queue" => self.mirror_queue(d),
             "session" => fx.extend(self.mirror_session(d)),
+            // the host played past the room queue: ask what it meant (v3)
+            "error" if d["text"] == ytune_core::together::ROOM_PICK_NEEDED => {
+                if let Some(x) = ytune_core::together::pick_item(d["cmd"].as_str().unwrap_or(""), &d["args"]) {
+                    let now = self.rc("together_host_pick", ytune_core::together::host_pick_args(&x, true));
+                    fx.extend(self.ask_pick(x, now));
+                }
+            }
             "toast" | "error" => self.toast(d["text"].as_str().unwrap_or("?").to_string()),
             // ListenBrainz results of the service's worker (connected, failed...)
             "scrobble" => fx.extend(self.on_scrobble(d)),

@@ -26,6 +26,7 @@ impl App {
         match Mini::open(&data_dir(), anchor, on_lost) {
             Ok(m) => {
                 m.win.set_pinned(self.mini_pinned.get());
+                m.win.global::<Theme>().set_font(crate::i18n::ui_font(crate::i18n::current()).into());
                 let w = Rc::downgrade(self);
                 m.win.on_act(move |op| {
                     if let Some(a) = w.upgrade() {

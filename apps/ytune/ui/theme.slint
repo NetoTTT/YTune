@@ -32,6 +32,8 @@ export global Theme {
     out property <color> pline: ink.with-alpha(0.16);
     out property <brush> grad: a1;            // alias of a1 (accents are flat)
     out property <string> brush: "YTune Brush";
+    // UI text family, set from Rust per language (src/i18n.rs ui_font): Segoe UI, or a CJK system font
+    in-out property <string> font: "Segoe UI";
     // icon glyphs: the bundled font (Segoe Fluent Icons codepoints), the same on every system
     out property <string> icons: "YTune Icons";
 }

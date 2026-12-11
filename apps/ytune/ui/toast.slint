@@ -10,7 +10,7 @@ export component SkipToast inherits Window {
     always-on-top: true;
     width: 300px; height: 64px;
     background: Theme.edge;
-    default-font-family: "Segoe UI";
+    default-font-family: Theme.font;
     in property <int> count: -1;   // seconds until skip is offered (-1 unknown)
     in property <int> left: -1;    // seconds left in the ad
     in property <bool> can-skip;

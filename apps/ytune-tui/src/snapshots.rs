@@ -381,6 +381,79 @@ fn snap_together() {
     assert!(render(&st, 100, 30).contains("AB23XY"));
 }
 
+#[test]
+fn snap_together_v3() {
+    let mut st = state();
+    st.remote = true;
+    let session = |t: Value| Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "together": t } }));
+    let members = json!([{ "id": "1", "name": "Ana", "host": true }, { "id": "2", "name": "Bia", "host": false, "dj": true }, { "id": "3", "name": "Caio", "host": false }]);
+    // host: the members with the DJ badge; "u" picks the next guest, "D" grants / revokes
+    st.update(key(KeyCode::Char(':')));
+    typed(&mut st, "together");
+    st.update(key(KeyCode::Enter));
+    st.update(session(json!({ "role": "host", "code": "AB23XY", "connected": true, "me": "1", "can_send": true, "my_role": "host", "can_control": true,
+        "members": members, "settings": { "mode": "host", "accept_sends": true, "auto_play": false }, "suggestions": [] })));
+    snapshot("together_host_dj", &render(&st, 100, 30));
+    let fx = st.update(key(KeyCode::Char('D')));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_dj" && v["args"] == json!({ "id": "2", "on": false }))), "{fx:?}");
+    st.update(key(KeyCode::Char('u')));
+    let fx = st.update(key(KeyCode::Char('D')));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_dj" && v["args"] == json!({ "id": "3", "on": true }))), "{fx:?}");
+    // host in "requests" mode: playing a song or a list asks first
+    st.update(session(json!({ "role": "host", "code": "AB23XY", "connected": true, "me": "1", "can_send": true, "my_role": "host", "can_control": true,
+        "members": members, "settings": { "mode": "requests", "accept_sends": true, "auto_play": false }, "room_queue": [] })));
+    st.update(key(KeyCode::Char('1')));
+    let fx = st.update(key(KeyCode::Enter));
+    assert!(!fx.iter().any(|e| matches!(e, Effect::Remote(_))), "nothing plays before the host picks: {fx:?}");
+    snapshot("together_pick", &render(&st, 100, 30));
+    let fx = st.update(key(KeyCode::Char('2')));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_host_pick" && v["args"]["how"] == "queue" && v["args"]["x"]["videoId"] == "aaaaaaaaaa1")), "{fx:?}");
+    st.update(key(KeyCode::Enter));
+    let fx = st.update(key(KeyCode::Char('1')));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "radio")), "play now keeps the radio: {fx:?}");
+    // the service refused a list play (room_pick_needed): the same prompt
+    st.update(Msg::Remote(json!({ "ev": "error", "data": { "text": "room_pick_needed", "cmd": "play_list", "args": { "x": { "playlistId": "PL1", "title": "Mix 1" } } } })));
+    assert!(matches!(&st.overlay, crate::app::Overlay::Pick(p) if p.title == "Mix 1"));
+    let fx = st.update(key(KeyCode::Char('1')));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_host_pick" && v["args"]["how"] == "now")), "{fx:?}");
+    // guest in "host" mode: the queue view is the host's track and its upcoming list
+    st.update(session(json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "3", "can_send": true, "my_role": "guest", "can_control": false,
+        "members": members, "settings": { "mode": "host", "accept_sends": true, "auto_play": false },
+        "host_upcoming": [{ "vid": "u0000000001", "title": "Up One", "artist": "Host Pick", "dur": 200 }, { "vid": "u0000000002", "title": "Up Two", "dur": 61 }] })));
+    st.update(Msg::Remote(json!({ "ev": "queue", "data": { "idx": 0, "items": [song("h0000000000", "Host Now", "Ana Band", "3:00"),
+        song("u0000000001", "Up One", "Host Pick", "3:20"), song("u0000000002", "Up Two", "", "1:01")] } })));
+    st.update(key(KeyCode::Char('4')));
+    snapshot("together_guest_upcoming", &render(&st, 100, 30));
+    // a DJ guest in "requests" mode: edits the room queue, its footer says so
+    st.update(session(json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "2", "can_send": true, "my_role": "dj", "can_control": true,
+        "members": members, "settings": { "mode": "requests", "accept_sends": true, "auto_play": false },
+        "room_queue": [{ "id": "q1", "vid": "a0000000000", "title": "Room One", "from": "Caio", "by": "3" }, { "id": "q2", "vid": "b0000000000", "title": "Room Two", "from": "Bia", "by": "2" }] })));
+    st.update(key(KeyCode::Char(':')));
+    typed(&mut st, "together");
+    st.update(key(KeyCode::Enter));
+    snapshot("together_dj_guest", &render(&st, 100, 30));
+    let fx = st.update(key(KeyCode::Char('J')));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_queue_op" && v["args"]["op"] == "move")), "a DJ reorders: {fx:?}");
+    // v4: Enter on a room queue entry plays it now
+    let fx = st.update(key(KeyCode::Enter));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_jump" && v["args"] == json!({ "vid": "b0000000000", "id": "q2" }))), "a DJ jumps: {fx:?}");
+    // v4: a guest's queue is the host's window: played tracks dimmed, the current one marked,
+    // the host's numbering in the title
+    st.update(session(json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "2", "can_send": true, "my_role": "dj", "can_control": true,
+        "members": members, "settings": { "mode": "host", "accept_sends": true, "auto_play": false },
+        "host_upcoming": [{ "vid": "p0000000001", "title": "Played One" }, { "vid": "p0000000002", "title": "Played Two" }, { "vid": "h0000000000", "title": "Host Now" },
+            { "vid": "u0000000001", "title": "Up One" }], "host_cur": 2, "host_at": 6 })));
+    st.update(Msg::Remote(json!({ "ev": "queue", "data": { "idx": 2, "items": [song("p0000000001", "Played One", "Old", "2:00"), song("p0000000002", "Played Two", "Old", "2:10"),
+        song("h0000000000", "Host Now", "Ana Band", "3:00"), song("u0000000001", "Up One", "Host Pick", "3:20")] } })));
+    st.update(key(KeyCode::Char('4')));
+    snapshot("together_guest_window", &render(&st, 100, 30));
+    // a DJ's Enter on a row: the service turns it into a jump on the host
+    st.qsel = 3;
+    st.focus = crate::app::Focus::Queue;
+    let fx = st.update(key(KeyCode::Enter));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "play_index" && v["args"]["i"] == 3)), "{fx:?}");
+}
+
 // ---------------- update loop ----------------
 
 #[test]
@@ -1588,6 +1661,8 @@ fn tui_catalog(lang: &str) -> Vec<(String, String)> {
         "es" => include_str!("../translations/es.po"),
         "de" => include_str!("../translations/de.po"),
         "fr" => include_str!("../translations/fr.po"),
+        "zh_CN" => include_str!("../translations/zh_CN.po"),
+        "ja" => include_str!("../translations/ja.po"),
         _ => include_str!("../translations/it.po"),
     };
     let unq = |l: &str| l.trim().trim_start_matches(|c| c != '"').trim_matches('"').replace("\\\"", "\"").replace("\\\\", "\\");
@@ -1608,7 +1683,7 @@ fn tui_catalog(lang: &str) -> Vec<(String, String)> {
 #[test]
 fn every_language_replaces_the_portuguese_texts() {
     ytune_core::i18n::load(&crate::ui::CATALOGS);
-    for lang in ["en", "es", "de", "fr", "it"] {
+    for lang in ["en", "es", "de", "fr", "it", "zh_CN", "ja"] {
         ytune_core::i18n::set_thread(Some(lang));
         let mut st = playing_state();
         with_lyrics_and_playlists(&mut st);
@@ -2813,7 +2888,7 @@ fn setup_yes_key_follows_the_language() {
     use crate::app::setup::{yes_key, Setup, Stage};
     use crate::fontsetup::FontState;
     ytune_core::i18n::load(&crate::ui::CATALOGS);
-    for (lang, y) in [("pt", "S"), ("en", "Y"), ("es", "S"), ("de", "J"), ("fr", "O"), ("it", "S")] {
+    for (lang, y) in [("pt", "S"), ("en", "Y"), ("es", "S"), ("de", "J"), ("fr", "O"), ("it", "S"), ("zh_CN", "Y"), ("ja", "Y")] {
         ytune_core::i18n::set_thread(Some(lang));
         assert_eq!(yes_key(), y, "{lang}");
         let mut st = state();
@@ -2944,4 +3019,48 @@ fn update_ready_offers_install_in_footer_and_settings() {
         println!("{home}\n{set}");
     }
     assert!(!crate::self_update::requested());
+}
+
+#[test]
+fn cjk_titles_and_labels_keep_the_layout() {
+    ytune_core::i18n::load(&crate::ui::CATALOGS);
+    // panel dividers sit in the same columns as with Latin text, and no line runs past the frame
+    // (the text render puts a wide character's second cell as its own symbol: char index = column)
+    let edges = |out: &str| {
+        out.lines()
+            .map(|l| {
+                assert!(l.chars().count() <= 100, "too wide: {l}");
+                l.chars().enumerate().filter(|(_, c)| *c == '│').map(|(i, _)| i).collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>()
+    };
+    let cjk = |lang: &str| {
+        ytune_core::i18n::set_thread(Some(lang));
+        let mut st = state();
+        st.update(key(KeyCode::Enter));
+        let s = song("cccccccccc1", "夜に駆ける・群青・アイドル（長いタイトル）", "YOASOBI・米津玄师", "4:21");
+        let radio = json!({ "queue": [s.clone(), song("dddddddddd1", "晴天", "周杰伦", "4:29")], "continuation": null });
+        let gen = st.queue.gen;
+        st.update(Msg::Loaded(Req::Radio { gen, song: s }, Ok(radio)));
+        st.update(Msg::Player(json!({ "ev": "yt-time", "p": { "t": 72.0, "d": 261.0, "s": 2, "ad": false, "id": "cccccccccc1" } })));
+        let now = sized(&mut st, 100, 30);
+        st.view = View::Browse;
+        st.screen = Screen::Settings;
+        st.focus = Focus::Main;
+        let set = render(&st, 100, 30);
+        ytune_core::i18n::set_thread(None);
+        (now, set)
+    };
+    let (pt_now, pt_set) = cjk("pt");
+    for lang in ["zh_CN", "ja"] {
+        let (now, set) = cjk(lang);
+        assert_eq!(edges(&now), edges(&pt_now), "{lang} now playing:
+{now}");
+        assert_eq!(edges(&set), edges(&pt_set), "{lang} settings:
+{set}");
+        assert!(now.contains("YOASOBI"), "{lang}:
+{now}");
+        snapshot(&format!("cjk_{lang}"), &format!("{now}
+{set}"));
+    }
 }

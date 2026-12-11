@@ -5,9 +5,10 @@ import { ScrollView } from "std-widgets.slint";
 import { Item, Shelf, LyricLine, ThemeOpt, Theme } from "theme.slint";
 import { Icon, Paper, IconBtn, YIcon, YMark, Toggle, Seg, SizePick, SettingRow, Btn, Avatar, Section, Chip, Bar, Cover } from "base.slint";
 import { HkRow, ShortcutRow, SecRail } from "settings.slint";
-import { QueueRow, ShelfPage, PageHeader } from "lists.slint";
-import { TogetherPage, TogetherEntry } from "together.slint";
-export { TogetherEntry }
+import { QueueList, ShelfPage, PageHeader, TogetherUi } from "lists.slint";
+import { TogetherPage, TogetherEntry, TogetherMember, EntryList } from "together.slint";
+export { TogetherEntry, TogetherMember, TogetherUi }
+export { DragMath } from "base.slint";
 
 // Exported for the Rust side.
 export { Item, Shelf, LyricLine, ThemeOpt, Theme } from "theme.slint";
@@ -29,7 +30,7 @@ export component AppWindow inherits Window {
     min-width: 760px;
     min-height: 520px;
     background: Theme.bg;
-    default-font-family: "Segoe UI";
+    default-font-family: Theme.font;
 
     // ----- content -----
     in property <int> page;                 // 0 home, 1 search, 2 settings, 3 library, 4 album/playlist/artist, 5 together
@@ -181,7 +182,12 @@ export component AppWindow inherits Window {
     in property <string> together-code;
     in property <string> together-status;
     in property <bool> together-connected;
-    in property <[string]> together-members;
+    in property <[TogetherMember]> together-members;
+    in property <bool> together-dj;         // a guest the host made DJ (v3)
+    in property <bool> together-transport: true;  // prev / play-pause / next enabled (not a plain guest)
+    in property <[TogetherEntry]> together-up-next;  // a guest's "A seguir": the host's list or the room queue
+    in property <bool> together-pick-open;  // the host's "play now or add to the room queue" popup
+    in property <string> together-pick-title;
     in property <int> together-mode;        // 0 the host's playlist, 1 only sent songs
     in property <bool> together-accept-sends;
     in property <bool> together-auto-play;
@@ -195,10 +201,14 @@ export component AppWindow inherits Window {
     callback together-leave();
     callback together-settings(int, bool, bool);   // mode, accept sends, auto play
     callback together-queue-op(string, string, int); // op, entry id, new index
+    callback together-jump(string, string);  // host or DJ: play this listed track now (vid, room queue entry id or "")
+    in property <int> together-up-cur: -1;    // a guest's "A seguir": the row of the host's current track (-1 none)
     callback together-send(int, int, int);  // page, shelf, item; page -1 = queue (item)
     callback together-accept(string);
     callback together-dismiss(string);
     callback together-copy();
+    callback together-set-dj(string, bool); // host: member id, on
+    callback together-pick(int);            // 0 play now, 1 add to the room queue, 2 cancel
     pure callback together-norm(string) -> string;
     callback set-idle(int);
     callback set-lang(int);
@@ -260,6 +270,9 @@ export component AppWindow inherits Window {
                             padding-left: 12px; spacing: 12px;
                             Icon { text: item.ic; color: root.page == item.p && !root.expanded ? Theme.a1 : Theme.muted; font-size: 16px; width: 20px; }
                             Text { text: item.t; color: root.page == item.p && !root.expanded ? Theme.ink : Theme.text; font-size: 14px; font-weight: root.page == item.p ? 800 : 600; vertical-alignment: center; }
+                            // "Ouvir junto" is still in beta
+                            if item.p == 5: VerticalLayout { alignment: center; Rectangle { width: 38px; height: 18px; border-radius: 9px; background: Theme.a1;
+                                Text { text: "BETA"; color: Theme.onacc; font-size: 10px; font-weight: 800; } } }
                         }
                     }
                     // account chip (signed in: opens Configurações; otherwise starts the sign-in)
@@ -423,7 +436,7 @@ export component AppWindow inherits Window {
                             width: 100%; height: 100%;
                             available: root.client-mode;
                             role: root.together-role; code: root.together-code; status: root.together-status;
-                            members: root.together-members; mode: root.together-mode;
+                            members: root.together-members; mode: root.together-mode; dj: root.together-dj;
                             accept-sends: root.together-accept-sends; auto-play: root.together-auto-play; can-send: root.together-can-send;
                             queue: root.together-queue; sugs: root.together-sugs;
                             join-code <=> root.together-join-code;
@@ -435,6 +448,8 @@ export component AppWindow inherits Window {
                             queue-op(o, id, to) => { root.together-queue-op(o, id, to); }
                             accept(id) => { root.together-accept(id); }
                             dismiss(id) => { root.together-dismiss(id); }
+                            set-dj(id, on) => { root.together-set-dj(id, on); }
+                            jump(v, id) => { root.together-jump(v, id); }
                             norm(c) => { return root.together-norm(c); }
                         }
                         if root.page == 2: sp := HorizontalLayout {
@@ -677,8 +692,10 @@ export component AppWindow inherits Window {
                                             }
                                         }
                                     }
-                                    SettingRow { label: @tr("Idioma"); hint: Platform.os == OperatingSystemType.windows ? @tr("Automático segue o idioma do Windows") : @tr("Automático segue o idioma do sistema"); soon: false;
-                                        Seg { item: 80px; options: [@tr("Automático"), "Português", "English", "Español", "Deutsch", "Français", "Italiano"];
+                                    SettingRow { label: @tr("Idioma"); hint: Platform.os == OperatingSystemType.windows ? @tr("Automático segue o idioma do Windows") : @tr("Automático segue o idioma do sistema"); soon: false; height: 76px;
+                                        Seg { item: 84px; cols: 5; options: [@tr("Automático"), "Português", "English", "Español", "Deutsch", "Français", "Italiano", "简体中文", "日本語"];
+                                              // own fonts: the Latin UI's fallback can be a Japanese font without 简
+                                              fonts: ["", "", "", "", "", "", "", "Microsoft YaHei UI", "Yu Gothic UI"];
                                               selected: root.lang-index; picked(i) => { root.set-lang(i); } }
                                     }
                                 }
@@ -770,19 +787,46 @@ export component AppWindow inherits Window {
                             }
                             Paper {
                                 vertical-stretch: 1; clip: true;
-                                if root.np-tab == 0: ScrollView {
-                                    VerticalLayout {
-                                        padding: 6px; spacing: 2px; alignment: start;
-                                        for it[i] in root.queue: QueueRow {
-                                            it: it; index: i; count: root.queue.length;
-                                            clicked => { root.play-queue(i); }
-                                            move(d) => { root.queue-move(i, i + d); }
-                                            remove => { root.queue-remove(i); }
-                                            copy => { root.copy-link(-1, 0, i); }
-                                            can-send: root.together-can-send;
-                                            send => { root.together-send(-1, 0, i); }
+                                // a guest: the host's upcoming tracks (or the room queue), read-only; a DJ reorders the room queue
+                                // like the host's own queue: played rows dimmed, the current one highlighted and
+                                // scrolled to (two played rows kept above it)
+                                if root.np-tab == 0 && root.following: fsv := ScrollView {
+                                    property <int> cur: root.together-up-cur;
+                                    function to-cur() {
+                                        if (self.cur >= 0) {
+                                            self.content-y = -min(max(0px, 36px + (self.cur - 2) * 54px), max(0px, self.content-height - self.visible-height));
                                         }
                                     }
+                                    init => { self.to-cur(); }
+                                    changed cur => { self.to-cur(); }
+                                    VerticalLayout {
+                                        padding: 6px; spacing: 6px; alignment: start;
+                                        HorizontalLayout { padding-left: 10px; padding-top: 4px;
+                                            Text { text: root.together-mode == 1 ? @tr("Fila da sala") : @tr("Fila do anfitrião"); color: Theme.inkmute; font-size: 12px; font-weight: 800; } }
+                                        EntryList {
+                                            entries: root.together-up-next; numbered: true; lift: 0px; border-width: 0px;
+                                            empty: root.together-mode == 1 ? @tr("Nenhuma música na fila da sala") : @tr("Nada a seguir");
+                                            kind: root.together-dj && root.together-mode == 1 ? 1 : 0;
+                                            clickable: root.together-dj;
+                                            view-top: fsv.absolute-position.y; view-h: fsv.visible-height;
+                                            scroll-by(d) => { fsv.content-y = max(min(0px, fsv.visible-height - fsv.content-height), min(0px, fsv.content-y - d)); }
+                                            drag-to(f, t) => { root.together-queue-op("move", root.together-up-next[f].id, t); }
+                                            act(i, a) => {
+                                                if (a == "jump") { root.together-jump(root.together-up-next[i].vid, root.together-up-next[i].id); }
+                                                if (a == "remove") { root.together-queue-op("remove", root.together-up-next[i].id, 0); }
+                                                if (a == "up") { root.together-queue-op("move", root.together-up-next[i].id, i - 1); }
+                                                if (a == "down") { root.together-queue-op("move", root.together-up-next[i].id, i + 1); }
+                                            }
+                                        }
+                                    }
+                                }
+                                if root.np-tab == 0 && !root.following: QueueList {
+                                    items: root.queue; can-send: root.together-can-send;
+                                    play(i) => { root.play-queue(i); }
+                                    move(f, t) => { root.queue-move(f, t); }
+                                    remove(i) => { root.queue-remove(i); }
+                                    copy(i) => { root.copy-link(-1, 0, i); }
+                                    send(i) => { root.together-send(-1, 0, i); }
                                 }
                                 if root.np-tab == 1 && root.lyrics-msg != "": Text {
                                     text: root.lyrics-msg; color: Theme.inkmute; font-size: 14px; wrap: word-wrap;
@@ -849,9 +893,9 @@ export component AppWindow inherits Window {
                             Icon { text: "\u{E8B1}"; color: root.shuffle ? Theme.a1 : Theme.inkmute; font-size: 15px; }
                             if root.shuffle: Rectangle { y: 31px; width: 4px; height: 4px; border-radius: 2px; background: Theme.a1; }
                         }
-                        IconBtn { icon: "\u{E892}"; on-paper: true; enabled: root.has-track && !root.ad; opacity: root.following ? 0.4 : 1; clicked => { root.prev(); } }
-                        IconBtn { icon: root.playing ? "\u{E769}" : "\u{E768}"; primary: true; size: 42px; enabled: root.has-track; opacity: root.following ? 0.4 : 1; clicked => { root.toggle(); } }
-                        IconBtn { icon: "\u{E893}"; on-paper: true; enabled: root.has-track && !root.ad; opacity: root.following ? 0.4 : 1; clicked => { root.next(); } }
+                        IconBtn { icon: "\u{E892}"; on-paper: true; enabled: root.has-track && !root.ad; opacity: root.together-transport ? 1 : 0.4; clicked => { root.prev(); } }
+                        IconBtn { icon: root.playing ? "\u{E769}" : "\u{E768}"; primary: true; size: 42px; enabled: root.has-track; opacity: root.together-transport ? 1 : 0.4; clicked => { root.toggle(); } }
+                        IconBtn { icon: "\u{E893}"; on-paper: true; enabled: root.has-track && !root.ad; opacity: root.together-transport ? 1 : 0.4; clicked => { root.next(); } }
                         Rectangle {
                             width: 36px; height: 36px; border-radius: 18px; background: rpa.has-hover ? Theme.paper2 : transparent;
                             opacity: root.following ? 0.4 : 1;
@@ -884,7 +928,8 @@ export component AppWindow inherits Window {
                         clicked => { root.expanded = false; root.nav(5); } }
                     Rectangle { width: 6px; }
                     Icon { text: root.volume <= 0.001 ? "\u{E74F}" : "\u{E767}"; color: Theme.inkmute; font-size: 15px; width: 20px; }
-                    vol := Bar { width: 120px; value: root.volume; y: (parent.height - self.height) / 2; moved(f) => { root.set-volume(f); } commit(f) => { root.set-volume(f); } }
+                    // shorter with the "Ouvir junto" button so the block keeps its 300 px (the transport stays centered)
+                    vol := Bar { width: root.client-mode ? 84px : 120px; value: root.volume; y: (parent.height - self.height) / 2; moved(f) => { root.set-volume(f); } commit(f) => { root.set-volume(f); } }
                 }
             }
         }
@@ -915,6 +960,23 @@ export component AppWindow inherits Window {
         border-radius: 19px; background: Theme.paper; border-width: 2.5px; border-color: Theme.edge;
         drop-shadow-offset-x: 4px; drop-shadow-offset-y: 4px; drop-shadow-blur: 0; drop-shadow-color: #00000066;
         tt := Text { text: root.toast; color: Theme.ink; font-weight: 700; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
+    }
+    // "Ouvir junto", host in "only sent songs" mode: play what was clicked now, or add it to the room queue
+    if root.together-pick-open: Rectangle {
+        background: #00000066;
+        TouchArea { clicked => { root.together-pick(2); } }
+        Paper {
+            width: min(root.width - 40px, 380px); height: pl.preferred-height;
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            TouchArea { }  // clicks on the card stay here
+            pl := VerticalLayout {
+                padding: 20px; spacing: 10px;
+                Text { text: root.together-pick-title; color: Theme.ink; font-size: 15px; font-weight: 800; overflow: elide; }
+                Btn { label: @tr("Tocar agora"); clicked => { root.together-pick(0); } }
+                Btn { label: @tr("Adicionar à fila da sala"); primary: true; clicked => { root.together-pick(1); } }
+                Btn { label: @tr("Cancelar"); clicked => { root.together-pick(2); } }
+            }
+        }
     }
     // "Pular anúncio": centered over the transport, just above the bar. Only while YouTube offers it.
     if root.can-skip: Rectangle {

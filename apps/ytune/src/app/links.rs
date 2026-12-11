@@ -30,12 +30,25 @@ impl App {
             let from_list = (which == DETAIL && tracks_si == si as i64) || (which == LIBRARY && self.st.borrow().lib_tab == 1);
             if from_list {
                 let songs = self.page(which).data.borrow()[si]["items"].as_array().cloned().unwrap_or_default();
+                // a host whose room plays its queue: play now or add to the room queue
+                let s2 = songs.clone();
+                if self.ask_pick(x.clone(), move |app| app.play_tracks(s2, ii, false)) {
+                    return;
+                }
                 return self.play_tracks(songs, ii, false);
+            }
+            let x2 = x.clone();
+            if self.ask_pick(x.clone(), move |app| app.start_radio(x2)) {
+                return;
             }
             self.start_radio(x);
         } else if x["browseId"].is_string() {
             self.open_page(x, true);
         } else {
+            let x2 = x.clone();
+            if self.ask_pick(x.clone(), move |app| app.play_list(x2)) {
+                return;
+            }
             self.play_list(x);
         }
     }
@@ -47,7 +60,12 @@ impl App {
         if x["kind"] == "song" && self.following() {
             return self.pick_for_host(&x);
         }
-        if x["kind"] == "song" {
+        let x2 = x.clone();
+        let song = x["kind"] == "song";
+        if self.ask_pick(x.clone(), move |app| if song { app.start_radio(x2) } else { app.play_list(x2) }) {
+            return;
+        }
+        if song {
             self.start_radio(x);
         } else {
             self.play_list(x);

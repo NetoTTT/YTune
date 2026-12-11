@@ -53,6 +53,8 @@ pub enum Fetch {
     Account,
     /// the badge colour of a cover (no front end connected to pick it)
     Badge { url: String },
+    /// a playlist / album the host of a room queues for the room (`together_host_pick` "queue")
+    RoomList { x: Value },
 }
 
 /// Cover size fetched to pick the badge colour.
@@ -61,7 +63,7 @@ const BADGE_PX: u32 = 96;
 fn run_fetch(api: &Api, f: &Fetch) -> Result<Value, String> {
     match f {
         Fetch::Radio { song, .. } => api.next(song["videoId"].as_str(), None, None),
-        Fetch::List { x, .. } => api.list_queue(x),
+        Fetch::List { x, .. } | Fetch::RoomList { x } => api.list_queue(x),
         Fetch::Query { q, .. } => api.first_song(q),
         Fetch::More { vid, cont, .. } => api.next(Some(vid), None, Some(cont)),
         Fetch::Rate { vid, action, .. } => api.rate(vid, action).map(|_| Value::Null),
@@ -355,6 +357,8 @@ pub struct QueueSession {
     badge_pending: Option<String>,
     /// this run resumed the state a previous service handed over
     restored: bool,
+    /// a `play_tracks` / `play_list` the host of a "requests" room chose to play now
+    pick_now: bool,
     /// the listen-together room this service is in (host or guest)
     room: Option<Room>,
     /// generation of the rooms: events of an older room's link are dropped
@@ -365,6 +369,8 @@ pub struct QueueSession {
 
 /// A listen-together room (see PROTOCOL.md "Listen together").
 struct Room {
+    /// The relay's protocol version from its hello (1 when it does not say: v1/v2 relays).
+    relay_v: u64,
     role: Role,
     code: String,
     gen: u64,
@@ -389,7 +395,22 @@ struct Room {
     saved: Option<Value>,
     /// guest: no correction before this (the player is still taking the last one)
     calm_until: Option<Instant>,
+    /// guest: the host's upcoming list (v3), `{vid, title?, artist?, thumb?, dur?}`
+    host_upcoming: Vec<Value>,
+    /// guest: the index of the host's playing track in `host_upcoming`, and the host queue index
+    /// of its first item (v4 window; None / 0 from an older host)
+    host_cur: Option<usize>,
+    host_at: usize,
+    /// host: the upcoming message last sent, and since when the current one differs (debounce)
+    up_sent: Option<Value>,
+    up_changed: Option<Instant>,
 }
+
+/// Most tracks of a playlist / album the host queues for the room at once.
+const ROOM_PICK_MAX: usize = 50;
+
+/// The host waits this long for its queue to settle before sharing its upcoming list.
+const UPCOMING_DEBOUNCE: Duration = Duration::from_secs(1);
 
 /// Commands a guest cannot use while it follows the host (the host picks what plays).
 const GUEST_BLOCKED: &[&str] = &[
@@ -522,6 +543,7 @@ impl QueueSession {
             badge_cache: vec![],
             badge_pending: None,
             restored: false,
+            pick_now: false,
             room: None,
             room_gen: 0,
             room_end: String::new(),
@@ -853,6 +875,18 @@ impl QueueSession {
                     Err(e) => self.toast = Some(trf("Não deu para abrir: {}", &[&e])),
                 }
             }
+            Fetch::RoomList { x } => match r {
+                Ok(v) => {
+                    let mut q = v["queue"].as_array().cloned().unwrap_or_default();
+                    for t in q.iter_mut().filter(|t| t["thumb"].is_null()) {
+                        t["thumb"] = x["thumb"].clone();
+                    }
+                    let q = prep(q, &[], &self.banned, self.cfg.prefer_video);
+                    let n = self.room_queue_items(&q);
+                    self.toast = Some(if n == 0 { tr("Nada para tocar aqui") } else { trf("{} músicas enviadas para a fila da sala", &[&n.to_string()]) });
+                }
+                Err(e) => self.toast = Some(trf("Não deu para abrir: {}", &[&e])),
+            },
             Fetch::Query { gen, q } => {
                 if gen != self.req_gen {
                     return;
@@ -1070,7 +1104,8 @@ impl QueueSession {
     /// Tells the bridge which track comes next, so it switches right at the end (before YouTube
     /// Music's own autoplay); at the very end the current one, like the desktop app.
     fn sync_next(&mut self) {
-        let j = self.q.next_index(true).or(self.q.idx);
+        // a guest's queue shows the host's next tracks, but its player never moves on by itself
+        let j = if self.following() { self.q.idx } else { self.q.next_index(true).or(self.q.idx) };
         let id = j.and_then(|j| self.q.items.get(j)).map(|x| video_id(x).to_string()).unwrap_or_default();
         self.bridge(&format!("{{op:'setNext',id:{}}}", serde_json::to_string(&id).unwrap()));
     }
@@ -1183,7 +1218,16 @@ impl QueueSession {
 
     fn run_cmd(&mut self, cmd: &str, a: &Value) -> Result<Value, String> {
         if self.following() && GUEST_BLOCKED.contains(&cmd) {
+            // a DJ's playback and queue commands go to the host, which runs them
+            if let Some(r) = self.dj_forward(cmd, a) {
+                r?;
+                return Ok(self.parts().snapshot());
+            }
             return Err(tr("Ouvindo junto: quem escolhe as músicas é o anfitrião"));
+        }
+        // a room in "requests" mode plays its queue: the host's front end asks play now or queue
+        if matches!(cmd, "play_tracks" | "play_list") && self.plays_room_queue() && !self.pick_now {
+            return Err("room_pick_needed".into());
         }
         if let Some(r) = self.together_cmd(cmd, a) {
             r?;
@@ -1658,10 +1702,18 @@ impl QueueSession {
     fn together_part(&self) -> Value {
         match &self.room {
             None => json!({ "role": "none", "code": "", "me": "", "members": [], "connected": false, "last_error": "", "suggestions": [],
-                "settings": ytune_core::together::RoomSettings::default().to_json(), "room_queue": [], "can_send": false, "status": self.room_end }),
-            Some(r) => json!({ "role": r.role.as_str(), "code": r.code, "me": r.me, "members": r.members, "connected": r.connected, "last_error": r.last_error,
-                "suggestions": r.suggestions, "settings": r.settings.to_json(), "room_queue": r.room_queue,
-                "can_send": r.connected && r.settings.can_send(r.role == Role::Host), "status": "" }),
+                "settings": ytune_core::together::RoomSettings::default().to_json(), "room_queue": [], "can_send": false, "status": self.room_end,
+                "my_role": "none", "can_control": false, "host_upcoming": [], "host_cur": null, "host_at": 0 }),
+            Some(r) => {
+                let my_role = ytune_core::together::my_role(r.role.as_str(), &r.me, &r.members);
+                json!({ "role": r.role.as_str(), "code": r.code, "me": r.me, "members": r.members, "connected": r.connected, "last_error": r.last_error,
+                    "suggestions": r.suggestions, "settings": r.settings.to_json(), "room_queue": r.room_queue,
+                    "can_send": r.connected && r.settings.can_send(my_role != "guest"), "status": "",
+                    "my_role": my_role, "can_control": my_role == "host" || (my_role == "dj" && r.connected),
+                    "host_upcoming": if r.role == Role::Guest { r.host_upcoming.clone() } else { vec![] },
+                    "host_cur": if r.role == Role::Guest { json!(r.host_cur) } else { Value::Null },
+                    "host_at": if r.role == Role::Guest { r.host_at } else { 0 } })
+            }
         }
     }
 
@@ -1674,6 +1726,7 @@ impl QueueSession {
         }));
         self.room_end.clear();
         self.room = Some(Room {
+            relay_v: 1,
             role,
             code: code.unwrap_or_default(),
             gen,
@@ -1690,6 +1743,11 @@ impl QueueSession {
             offset: None,
             saved: None,
             calm_until: None,
+            host_upcoming: vec![],
+            host_cur: None,
+            host_at: 0,
+            up_sent: None,
+            up_changed: None,
         });
         log_ev(json!({ "together": role.as_str() }));
     }
@@ -1774,6 +1832,32 @@ impl QueueSession {
                 log_ev(json!({ "together_settings": s.to_json() }));
                 Ok(())
             }
+            "together_dj" => {
+                let Some(r) = self.room.as_ref().filter(|r| r.role == Role::Host) else { return Some(Err(tr("Só o anfitrião escolhe quem é DJ"))) };
+                let id = a["id"].as_str().unwrap_or("");
+                let on = a["on"].as_bool().unwrap_or(true);
+                let known = r.members.as_array().is_some_and(|l| l.iter().any(|m| m["id"] == id && m["host"] != true));
+                if !known {
+                    return Some(Err(tr("Essa pessoa não está na sala")));
+                }
+                if !r.connected {
+                    return Some(Err(tr("Sem conexão com a sala")));
+                }
+                if let Some(l) = &r.link {
+                    l.send(&json!({ "t": "role", "id": id, "dj": on }));
+                }
+                log_ev(json!({ "together_dj": on }));
+                Ok(())
+            }
+            "together_host_pick" => self.host_pick(a),
+            "together_jump" => self.together_jump(a),
+            "together_queue_op" if self.is_dj() => {
+                let m = match ytune_core::together::ctl_msg("queue_op", a) {
+                    Ok(m) => m,
+                    Err(e) => return Some(Err(e)),
+                };
+                self.send_ctl(m)
+            }
             "together_queue_op" => {
                 let Some(r) = self.room.as_mut().filter(|r| r.role == Role::Host) else { return Some(Err(tr("Só o anfitrião mexe na fila da sala"))) };
                 let op = a["op"].as_str().unwrap_or("");
@@ -1819,11 +1903,14 @@ impl QueueSession {
             TEv::Created(code) => r.code = code,
             TEv::Up(v) => {
                 r.me = v["id"].as_str().unwrap_or("").to_string();
+                r.relay_v = v["v"].as_u64().unwrap_or(1);
                 if r.role == Role::Host {
                     // the relay keeps the settings on the host's socket: a (re)connection restates them
                     // (a new host socket also starts with empty room lists)
                     r.room_queue.clear();
                     r.suggestions.clear();
+                    r.up_sent = None;
+                    r.up_changed = None;
                     if let Some(l) = &r.link {
                         let mut m = r.settings.to_json();
                         m["t"] = json!("room");
@@ -1842,6 +1929,8 @@ impl QueueSession {
             }
             TEv::Msg(v) => match v["t"].as_str().unwrap_or("") {
                 "members" => r.members = v["list"].clone(),
+                "host_away" if r.role == Role::Guest => r.last_error = tr("O anfitrião caiu; esperando ele voltar"),
+                "host_back" if r.role == Role::Guest => r.last_error.clear(),
                 "state" if r.role == Role::Guest => {
                     if let Some(h) = ytune_core::together::HostState::from_msg(&v) {
                         r.host = Some(h);
@@ -1852,12 +1941,27 @@ impl QueueSession {
                 "room" => r.settings = ytune_core::together::RoomSettings::default().merged(&v).unwrap_or_default(),
                 "queue" => r.room_queue = v["list"].as_array().cloned().unwrap_or_default(),
                 "suggestions" => r.suggestions = v["list"].as_array().cloned().unwrap_or_default(),
+                "upcoming" if r.role == Role::Guest => {
+                    r.host_upcoming = v["list"].as_array().cloned().unwrap_or_default();
+                    r.host_cur = v["cur"].as_u64().map(|c| c as usize).filter(|&c| c < r.host_upcoming.len());
+                    r.host_at = if r.host_cur.is_some() { v["at"].as_u64().unwrap_or(0) as usize } else { 0 };
+                    self.guest_show_upcoming();
+                }
+                "ctl" if r.role == Role::Host => {
+                    // only from a member that is DJ now (the relay checks it too)
+                    let by = v["by"].as_str().unwrap_or("");
+                    let dj = r.members.as_array().is_some_and(|l| l.iter().any(|m| m["id"] == by && m["dj"] == true));
+                    if dj {
+                        self.run_ctl(&v);
+                    }
+                }
                 "refused" => {
                     self.toast = Some(match v["why"].as_str().unwrap_or("") {
                         "sends off" => tr("A sala não está aceitando músicas"),
                         "queue full" => tr("A fila da sala está cheia"),
                         "suggestions full" => tr("A lista de sugestões está cheia"),
                         "too many pending" => tr("Você já tem muitas músicas esperando na sala"),
+                        "not dj" => tr("Você não é mais DJ desta sala"),
                         w => trf("A sala recusou a música: {}", &[w]),
                     });
                 }
@@ -1934,9 +2038,16 @@ impl QueueSession {
     /// mode: it enters the room queue in arrival order.
     fn together_send(&mut self, a: &Value) -> Result<(), String> {
         let m = ytune_core::together::send_msg(a)?;
+        let dj = self.is_dj();
         let Some(r) = self.room.as_ref() else { return Err(tr("Entre numa sala de ouvir junto para enviar músicas")) };
         let host = r.role == Role::Host;
-        if !r.settings.can_send(host) {
+        if dj && !r.settings.plays_room_queue() {
+            // a DJ adds straight to the host's queue (the host runs it)
+            self.send_ctl(ytune_core::together::ctl_msg("add", a)?)?;
+            self.toast = Some(tr("Música adicionada à fila do anfitrião"));
+            return Ok(());
+        }
+        if !r.settings.can_send(host || dj) {
             return Err(tr("A sala não está aceitando músicas"));
         }
         if host && !r.settings.plays_room_queue() {
@@ -2010,9 +2121,14 @@ impl QueueSession {
             Follow::Stay => return,
             Follow::Load(vid, at) => {
                 let x = json!({ "videoId": vid, "title": h.title, "artist": h.artist, "thumb": h.thumb, "duration": fmt_dur(h.dur) });
+                let (items, i) = Self::guest_items(&r.host_upcoming, r.host_cur, x, &vid);
                 self.req_gen += 1;
-                self.set_list(vec![x], 0, None);
-                let _ = self.play_at_from(0, at);
+                // the host's order as is (never the guest's own shuffle)
+                self.unshuffled = None;
+                self.q.set(items, i);
+                self.cont = None;
+                self.loading_more = false;
+                let _ = self.play_at_from(i, at);
                 if !h.playing {
                     self.bridge("{op:'pauseVideo'}");
                 }
@@ -2035,6 +2151,261 @@ impl QueueSession {
         log_ev(json!({ "together_follow": step, "est": est.floor() }));
         if let Some(r) = self.room.as_mut() {
             r.calm_until = Some(Instant::now() + Duration::from_millis(calm));
+        }
+    }
+}
+
+/// Listen together v3: the host's upcoming list, the temporary DJ and the host's pick.
+impl QueueSession {
+    /// A guest the host made DJ for this session.
+    fn is_dj(&self) -> bool {
+        self.room.as_ref().is_some_and(|r| r.role == Role::Guest && ytune_core::together::my_role("guest", &r.me, &r.members) == "dj")
+    }
+
+    /// Sends a DJ's `ctl` to the relay (which forwards it to the host).
+    fn send_ctl(&mut self, m: Value) -> Result<(), String> {
+        let Some(r) = self.room.as_ref() else { return Err(tr("Sem conexão com a sala")) };
+        if !r.connected {
+            return Err(tr("Sem conexão com a sala"));
+        }
+        if let Some(l) = &r.link {
+            l.send(&m);
+        }
+        Ok(())
+    }
+
+    /// A DJ's blocked playback / queue command as a `ctl` for the host; None when it stays blocked.
+    fn dj_forward(&mut self, cmd: &str, a: &Value) -> Option<Result<(), String>> {
+        use ytune_core::together::ctl_msg;
+        if !self.is_dj() {
+            return None;
+        }
+        let host_playing = self.room.as_ref().and_then(|r| r.host.as_ref()).is_some_and(|h| h.playing);
+        let m = match cmd {
+            "next" => ctl_msg("next", a),
+            "prev" | "back" => ctl_msg("prev", a),
+            "play" | "pause" => ctl_msg(cmd, a),
+            "toggle" => ctl_msg(if host_playing { "pause" } else { "play" }, a),
+            // a row of the host's queue window (the guest's queue mirrors it)
+            "play_index" => {
+                let i = a["i"].as_u64().unwrap_or(u64::MAX) as usize;
+                let Some(x) = self.q.items.get(i) else { return Some(Err("no such track".into())) };
+                let args = json!({ "vid": video_id(x) });
+                return Some(self.together_jump(&args));
+            }
+            "queue_add" | "queue_next" => {
+                let Some(args) = ytune_core::together::send_args(&a["x"]) else { return Some(Err("missing 'x'".into())) };
+                // in "requests" mode a DJ's song goes straight to the room queue
+                if self.room.as_ref().is_some_and(|r| r.settings.plays_room_queue()) {
+                    return Some(self.together_send(&args));
+                }
+                ctl_msg("add", &args)
+            }
+            _ => return None,
+        };
+        Some(m.and_then(|m| self.send_ctl(m)))
+    }
+
+    /// Host: runs a DJ's `ctl` as if its own front end asked (the host stays the source of truth).
+    fn run_ctl(&mut self, v: &Value) {
+        let from = v["from"].as_str().unwrap_or("").to_string();
+        let r = match v["op"].as_str().unwrap_or("") {
+            op @ ("next" | "prev" | "play" | "pause") => self.run_cmd(op, &json!({})).map(|_| ()),
+            "add" => {
+                let Some(x) = ytune_core::together::entry_item(v) else { return };
+                let title = x["title"].as_str().unwrap_or("").to_string();
+                let r = if self.plays_room_queue() {
+                    ytune_core::together::send_args(&x).ok_or_else(|| "missing 'vid'".to_string()).and_then(|a| self.together_send(&a))
+                } else {
+                    self.run_cmd("queue_add", &json!({ "x": x })).map(|_| ())
+                };
+                if r.is_ok() {
+                    self.toast = Some(trf("{} adicionou: {}", &[&from, &title]));
+                }
+                r
+            }
+            "queue_op" => self.run_cmd("together_queue_op", &json!({ "op": v["qop"], "id": v["id"], "to": v["to"] })).map(|_| ()),
+            "jump" => self.host_jump(v),
+            _ => return,
+        };
+        log_ev(json!({ "together_ctl": v["op"], "ok": r.is_ok() }));
+    }
+
+    /// The host's upcoming entries as queue items, after `vid` when it is among them (after the
+    /// window's current track `cur` when that is `vid`).
+    fn upcoming_items(up: &[Value], cur: Option<usize>, vid: &str) -> Vec<Value> {
+        let from = match cur.filter(|&c| up.get(c).is_some_and(|e| e["vid"] == vid)) {
+            Some(c) => c + 1,
+            None => up.iter().position(|e| e["vid"] == vid).map(|p| p + 1).unwrap_or(0),
+        };
+        up[from..].iter().filter_map(ytune_core::together::entry_item).collect()
+    }
+
+    /// Guest: its queue as the host's (v4 window: the played tracks, `x` the current one, the next
+    /// ones; else `x` and the host's next tracks) and the index of `x` in it.
+    fn guest_items(up: &[Value], cur: Option<usize>, x: Value, vid: &str) -> (Vec<Value>, usize) {
+        if let Some(c) = cur.filter(|&c| up.get(c).is_some_and(|e| e["vid"] == vid)) {
+            let mut items: Vec<Value> = up[..c].iter().filter_map(ytune_core::together::entry_item).collect();
+            let i = items.len();
+            items.push(x);
+            items.extend(up[c + 1..].iter().filter_map(ytune_core::together::entry_item));
+            return (items, i);
+        }
+        let mut items = vec![x];
+        items.extend(Self::upcoming_items(up, cur, vid));
+        (items, 0)
+    }
+
+    /// Guest: its queue shows the host's queue window (read-only; a DJ's click plays a track).
+    fn guest_show_upcoming(&mut self) {
+        let Some(r) = self.room.as_ref().filter(|r| r.role == Role::Guest) else { return };
+        let Some(cur) = self.q.current().cloned() else { return };
+        let vid = video_id(&cur).to_string();
+        if vid.is_empty() || vid != self.want {
+            return;
+        }
+        let (items, i) = Self::guest_items(&r.host_upcoming, r.host_cur, cur, &vid);
+        let gen = self.q.gen;
+        self.q.set(items, i);
+        // same list, filled in: front ends keep their place
+        self.q.gen = gen;
+    }
+
+    /// Host: shares its queue window when it changed (a track added, moved or removed, a radio
+    /// continuation, the current track advancing) and settled for `UPCOMING_DEBOUNCE`. A v4 relay
+    /// gets the window (played tracks, the current one `cur`, the next ones; `at` = the host queue
+    /// index of its first item), a v3 relay only the next tracks. In "requests" mode the room queue
+    /// is what comes next: the list is empty.
+    fn host_send_upcoming(&mut self) {
+        use ytune_core::together::{upcoming_list, upcoming_window, RELAY_V_JUMP};
+        let v4 = self.room.as_ref().is_some_and(|r| r.relay_v >= RELAY_V_JUMP);
+        let msg = if self.plays_room_queue() {
+            json!({ "t": "upcoming", "list": [] })
+        } else if v4 {
+            let (list, cur, at) = upcoming_window(&self.q.items, self.q.idx);
+            match cur {
+                Some(c) => json!({ "t": "upcoming", "list": list, "cur": c, "at": at }),
+                None => json!({ "t": "upcoming", "list": list }),
+            }
+        } else {
+            json!({ "t": "upcoming", "list": upcoming_list(&self.q.items, self.q.idx) })
+        };
+        // an older relay closes the socket on a message over 2 KB: only a v3 relay gets the list
+        let Some(r) = self.room.as_mut().filter(|r| r.role == Role::Host && r.connected && r.relay_v >= 3) else { return };
+        if r.up_sent.as_ref() == Some(&msg) {
+            r.up_changed = None;
+            return;
+        }
+        let since = *r.up_changed.get_or_insert_with(Instant::now);
+        if since.elapsed() < UPCOMING_DEBOUNCE {
+            return;
+        }
+        if let Some(l) = &r.link {
+            l.send(&msg);
+        }
+        r.up_sent = Some(msg);
+        r.up_changed = None;
+    }
+
+    /// `together_jump {vid, id?}` (v4): play a listed track now. The host runs it; a DJ asks the
+    /// host through the relay (a v4 relay only); a plain guest cannot.
+    fn together_jump(&mut self, a: &Value) -> Result<(), String> {
+        let args = ytune_core::together::jump_msg(a, "")?;
+        if self.is_dj() {
+            if !self.room.as_ref().is_some_and(|r| r.relay_v >= ytune_core::together::RELAY_V_JUMP) {
+                return Err(tr("O servidor da sala ainda não aceita isso"));
+            }
+            return self.send_ctl(ytune_core::together::jump_msg(&args, "ctl")?);
+        }
+        if !self.room.as_ref().is_some_and(|r| r.role == Role::Host) {
+            return Err(tr("Só o anfitrião ou um DJ escolhe o que toca"));
+        }
+        self.host_jump(&args)
+    }
+
+    /// Host: plays `{vid, id?}` now. "requests" mode: that room queue entry (by `id`, else the
+    /// first with `vid`), taken out of the room queue. "host" mode: that track of its own queue,
+    /// the first one after the current track, else anywhere.
+    fn host_jump(&mut self, v: &Value) -> Result<(), String> {
+        let vid = v["vid"].as_str().unwrap_or("");
+        if self.plays_room_queue() {
+            let Some(r) = self.room.as_mut() else { return Err("no room".into()) };
+            if !r.connected {
+                return Err(tr("Sem conexão com a sala"));
+            }
+            let i = match v["id"].as_str().filter(|i| !i.is_empty()) {
+                Some(id) => r.room_queue.iter().position(|e| e["id"] == id),
+                None => r.room_queue.iter().position(|e| e["vid"] == vid),
+            };
+            let Some(i) = i else { return Err("no such entry".into()) };
+            let e = r.room_queue.remove(i);
+            if let Some(l) = &r.link {
+                l.send(&json!({ "t": "queue_op", "op": "remove", "id": e["id"] }));
+            }
+            let Some(x) = ytune_core::together::entry_item(&e) else { return Err("missing 'vid'".into()) };
+            log_ev(json!({ "together_play": x["videoId"], "from": e["from"] }));
+            self.req_gen += 1;
+            self.set_list(vec![x], 0, None);
+            return self.play_at(0);
+        }
+        let after = self.q.idx.map(|i| i + 1).unwrap_or(0);
+        let hit = |i: &usize| video_id(&self.q.items[*i]) == vid;
+        let i = (after..self.q.items.len()).find(hit).or_else(|| (0..self.q.items.len()).find(hit));
+        let Some(i) = i else { return Err("no such track".into()) };
+        self.play_at(i)
+    }
+
+    /// Host, "requests" mode: `items` (queue items) into the room queue, at most `ROOM_PICK_MAX`.
+    /// Returns how many were sent.
+    fn room_queue_items(&mut self, items: &[Value]) -> usize {
+        let Some(r) = self.room.as_ref().filter(|r| r.role == Role::Host && r.connected) else { return 0 };
+        let mut n = 0;
+        for x in items.iter().take(ROOM_PICK_MAX) {
+            let Some(m) = ytune_core::together::send_args(x).and_then(|a| ytune_core::together::send_msg(&a).ok()) else { continue };
+            if let Some(l) = &r.link {
+                l.send(&m);
+                n += 1;
+            }
+        }
+        n
+    }
+
+    /// `together_host_pick {x, how}`: what the host clicked while the room plays its queue:
+    /// "now" plays it at once, "queue" adds the song (or the list's tracks) to the room queue.
+    fn host_pick(&mut self, a: &Value) -> Result<(), String> {
+        if !self.room.as_ref().is_some_and(|r| r.role == Role::Host) {
+            return Err(tr("Só o anfitrião escolhe o que toca"));
+        }
+        let x = Self::list_arg(a, "x")?;
+        let song = ytune_core::together::send_args(&x);
+        match a["how"].as_str().unwrap_or("") {
+            "now" => {
+                self.pick_now = true;
+                let r = if song.is_some() { self.run_cmd("play_tracks", &json!({ "tracks": [x] })) } else { self.run_cmd("play_list", &json!({ "x": x })) };
+                self.pick_now = false;
+                r.map(|_| ())
+            }
+            "queue" => {
+                if !self.room.as_ref().is_some_and(|r| r.settings.plays_room_queue()) {
+                    // "host" mode: the host's own queue
+                    return match song {
+                        Some(_) => self.run_cmd("queue_add", &json!({ "x": x })).map(|_| ()),
+                        None => Err("'queue' takes a song in host mode".into()),
+                    };
+                }
+                if !self.room.as_ref().is_some_and(|r| r.connected) {
+                    return Err(tr("Sem conexão com a sala"));
+                }
+                match song {
+                    Some(s) => self.together_send(&s),
+                    None => {
+                        self.toast = Some(trf("Abrindo {}…", &[x["title"].as_str().unwrap_or("")]));
+                        self.fetch(Fetch::RoomList { x });
+                        Ok(())
+                    }
+                }
+            }
+            _ => Err("'how' must be \"now\" or \"queue\"".into()),
         }
     }
 }
@@ -2104,6 +2475,7 @@ impl Session for QueueSession {
         }
         self.room_idle_start();
         self.host_send_state(false);
+        self.host_send_upcoming();
         self.guest_follow();
         // a package upgrade replaced the binary under a running service (Linux .deb): stop while
         // nothing plays, handing the state over, so the next start runs the new version
@@ -2798,6 +3170,171 @@ mod tests {
         assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| tog(g)["settings"]["mode"] == "host"));
         let sent = relay.log().iter().filter(|(host, m)| *host && m.contains("\"pop\"")).count();
         assert_eq!(sent, 3, "one pop per room song played (r1, r3, r4)");
+    }
+
+    fn qvids(s: &QueueSession) -> Vec<String> {
+        s.q.items.iter().map(|x| video_id(x).to_string()).collect()
+    }
+
+    #[test]
+    fn together_v3_guest_sees_the_host_upcoming() {
+        assert!(QueueSession::caps().contains(&"together_v3"));
+        let relay = MockRelay::start();
+        let (mut h, hr, mut g, gr) = host_and_guest(&relay, &["a0000000000", "b0000000000", "c0000000000"], "g0000000000");
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.want == "a0000000000" && vids(&tog(g)["host_upcoming"]) == ["a0000000000", "b0000000000", "c0000000000"]), "upcoming shared");
+        assert_eq!((tog(&g)["host_cur"].clone(), tog(&g)["host_at"].clone()), (json!(0), json!(0)), "the window: the current one first");
+        assert_eq!(tog(&g)["my_role"], "guest");
+        assert_eq!(tog(&g)["can_control"], false);
+        assert_eq!(tog(&h)["my_role"], "host");
+        assert_eq!(tog(&h)["can_control"], true);
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| qvids(g) == ["a0000000000", "b0000000000", "c0000000000"]), "guest queue: current + host's next");
+        assert!(g.handle("queue_remove", &json!({ "i": 1 })).0.is_err(), "read-only");
+        // the host edits its queue: shared once it settles (debounced), not per edit
+        h.handle("queue_add", &json!({ "x": song("d0000000000") })).0.unwrap();
+        h.handle("queue_remove", &json!({ "i": 1 })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| qvids(g) == ["a0000000000", "c0000000000", "d0000000000"]));
+        let ups = relay.log().iter().filter(|(host, m)| *host && m.contains("\"upcoming\"")).count();
+        assert_eq!(ups, 2, "one upcoming per settled change");
+        // the host moves on: the guest's list follows
+        h.handle("next", &json!({})).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.want == "c0000000000" && qvids(g) == ["a0000000000", "c0000000000", "d0000000000"] && g.q.idx == Some(1)));
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| tog(g)["host_cur"] == 1), "the played track stays in the window");
+        assert_eq!(vids(&tog(&g)["host_upcoming"]), ["a0000000000", "c0000000000", "d0000000000"]);
+    }
+
+    #[test]
+    fn together_v4_window_and_jump() {
+        assert!(QueueSession::caps().contains(&"together_v4"));
+        let relay = MockRelay::start();
+        let ids: Vec<String> = (0..20).map(|i| format!("a{i:010}")).collect();
+        let refs: Vec<&str> = ids.iter().map(|s| s.as_str()).collect();
+        let (mut h, hr, mut g, gr) = host_and_guest(&relay, &refs, "g0000000000");
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| g.want == "a0000000000" && tog(h)["members"].as_array().is_some_and(|m| m.len() == 2)));
+        // the host is far into its queue: 10 played, the current one, the rest
+        h.handle("play_index", &json!({ "i": 14 })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.want == "a0000000014" && tog(g)["host_cur"] == 10));
+        let t = tog(&g);
+        assert_eq!((t["host_at"].clone(), t["host_upcoming"].as_array().unwrap().len()), (json!(4), 16));
+        assert_eq!(t["host_upcoming"][0]["vid"], "a0000000004");
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.q.items.len() == 16 && g.q.idx == Some(10)), "the guest's queue is the host's window");
+        assert!(g.handle("play_index", &json!({ "i": 12 })).0.is_err(), "a plain guest cannot pick");
+        // a plain guest cannot jump
+        assert!(g.handle("together_jump", &json!({ "vid": "a0000000016" })).0.is_err());
+        let want = h.want.clone();
+        g.room.as_ref().unwrap().link.as_ref().unwrap().send(&json!({ "t": "ctl", "op": "jump", "vid": "a0000000016" }));
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.toast.as_deref().is_some_and(|t| t.contains("DJ"))), "refused");
+        assert_eq!(h.want, want);
+        // a DJ jumps to a track of the host's queue (forward first, else a played one)
+        let gid = tog(&g)["me"].clone();
+        h.handle("together_dj", &json!({ "id": gid, "on": true })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| tog(g)["my_role"] == "dj" && tog(g)["can_control"] == true));
+        assert!(g.handle("together_jump", &json!({ "vid": "bad" })).0.is_err());
+        g.handle("together_jump", &json!({ "vid": "a0000000017" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| h.want == "a0000000017" && g.want == "a0000000017" && h.q.idx == Some(17)));
+        g.handle("together_jump", &json!({ "vid": "a0000000009" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| h.q.idx == Some(9) && g.want == "a0000000009"));
+        // a DJ's play_index on its mirrored queue is a jump too
+        let i = g.q.items.iter().position(|x| x["videoId"] == "a0000000012").unwrap();
+        g.handle("play_index", &json!({ "i": i })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| h.q.idx == Some(12) && g.want == "a0000000012"));
+        g.handle("together_jump", &json!({ "vid": "a0000000009" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| h.q.idx == Some(9) && g.want == "a0000000009" && tog(g)["host_cur"] == 9));
+        assert!(h.handle("together_jump", &json!({ "vid": "z0000000000" })).0.is_err(), "not in the queue");
+        // requests mode: the DJ plays a room queue entry now, taken out of the room queue
+        h.handle("together_settings", &json!({ "mode": "requests" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| tog(g)["settings"]["mode"] == "requests"));
+        for v in ["r1000000000", "r2000000000", "r3000000000"] {
+            g.handle("together_send", &json!({ "vid": v })).0.unwrap();
+        }
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| vids(&tog(g)["room_queue"]).len() == 3));
+        let id2 = tog(&g)["room_queue"][1]["id"].clone();
+        g.handle("together_jump", &json!({ "vid": "r2000000000", "id": id2 })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| h.want == "r2000000000" && g.want == "r2000000000"
+            && vids(&tog(g)["room_queue"]) == ["r1000000000", "r3000000000"]));
+        // the host clicks a room queue entry: played now too
+        let id3 = tog(&h)["room_queue"][1]["id"].clone();
+        h.handle("together_jump", &json!({ "vid": "r3000000000", "id": id3 })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| h.want == "r3000000000" && g.want == "r3000000000" && vids(&tog(g)["room_queue"]) == ["r1000000000"]));
+        assert!(h.handle("together_jump", &json!({ "vid": "r3000000000", "id": "gone" })).0.is_err());
+    }
+
+    #[test]
+    fn together_v3_dj_controls_through_the_host() {
+        let relay = MockRelay::start();
+        let (mut h, hr, mut g, gr) = host_and_guest(&relay, &["a0000000000", "b0000000000", "c0000000000"], "g0000000000");
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| g.want == "a0000000000" && tog(h)["members"].as_array().is_some_and(|m| m.len() == 2)));
+        let gid = tog(&g)["me"].clone();
+        // not a DJ: blocked
+        assert!(g.handle("next", &json!({})).0.is_err());
+        assert!(g.handle("together_dj", &json!({ "id": gid, "on": true })).0.is_err(), "host only");
+        assert!(h.handle("together_dj", &json!({ "id": "nobody", "on": true })).0.is_err());
+        h.handle("together_dj", &json!({ "id": gid, "on": true })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| tog(g)["my_role"] == "dj" && tog(g)["can_control"] == true));
+        // next: run by the host, followed by everyone
+        g.handle("next", &json!({})).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| h.want == "b0000000000" && g.want == "b0000000000"));
+        // pause / toggle
+        g.handle("pause", &json!({})).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| !h.playing && !g.playing));
+        g.handle("toggle", &json!({})).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, _| h.playing));
+        // add: straight to the host's queue (not a suggestion)
+        g.handle("queue_add", &json!({ "x": song("d0000000000") })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, _| qvids(h).contains(&"d0000000000".to_string())));
+        g.handle("together_send", &json!({ "vid": "e0000000000", "title": "E" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, _| qvids(h).contains(&"e0000000000".to_string())));
+        assert!(tog(&h)["suggestions"].as_array().unwrap().is_empty(), "no suggestion step for a DJ");
+        // requests mode: room queue edits run by the host
+        h.handle("together_settings", &json!({ "mode": "requests", "accept_sends": false })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| tog(g)["settings"]["mode"] == "requests"));
+        g.handle("together_send", &json!({ "vid": "r1000000000" })).0.unwrap();
+        g.handle("queue_add", &json!({ "x": song("r2000000000") })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, _| vids(&tog(h)["room_queue"]) == ["r1000000000", "r2000000000"]), "a DJ sends even with sends off");
+        let id2 = tog(&g)["room_queue"][1]["id"].clone();
+        g.handle("together_queue_op", &json!({ "op": "move", "id": id2, "to": 0 })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| vids(&tog(g)["room_queue"]) == ["r2000000000", "r1000000000"]));
+        let id1 = tog(&g)["room_queue"][1]["id"].clone();
+        g.handle("together_queue_op", &json!({ "op": "remove", "id": id1 })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| vids(&tog(g)["room_queue"]) == ["r2000000000"]));
+        // revoked: blocked again, and the relay drops anything sent anyway
+        h.handle("together_dj", &json!({ "id": gid, "on": false })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| tog(g)["my_role"] == "guest"));
+        assert!(g.handle("next", &json!({})).0.is_err());
+        assert!(g.handle("together_queue_op", &json!({ "op": "clear" })).0.is_err());
+        let want = h.want.clone();
+        g.room.as_ref().unwrap().link.as_ref().unwrap().send(&json!({ "t": "ctl", "op": "next" }));
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.toast.as_deref().is_some_and(|t| t.contains("DJ"))), "refused");
+        assert_eq!(h.want, want, "a non-DJ ctl changes nothing");
+    }
+
+    #[test]
+    fn together_v3_host_pick_in_requests_mode() {
+        let relay = MockRelay::start();
+        let (mut h, hr, mut g, gr) = host_and_guest(&relay, &["a0000000000"], "g0000000000");
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.want == "a0000000000" && tog(g)["can_send"] == true));
+        h.handle("together_settings", &json!({ "mode": "requests" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| tog(g)["settings"]["mode"] == "requests"));
+        // a plain play would bypass the room queue: the front end must ask
+        assert_eq!(h.handle("play_tracks", &json!({ "tracks": [song("p0000000000")] })).0.unwrap_err(), "room_pick_needed");
+        assert_eq!(h.handle("play_list", &json!({ "x": { "playlistId": "PL1" } })).0.unwrap_err(), "room_pick_needed");
+        assert_eq!(h.want, "a0000000000");
+        // "queue": to the room queue, the playing song goes on
+        h.handle("together_host_pick", &json!({ "x": song("p0000000000"), "how": "queue" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| vids(&tog(g)["room_queue"]) == ["p0000000000"]));
+        assert_eq!(h.want, "a0000000000");
+        // a list's tracks (fetched) go in order
+        h.on_fetched(Fetch::RoomList { x: json!({ "playlistId": "PL1" }) }, Ok(json!({ "queue": [song("l1000000000"), song("l2000000000")] })));
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| vids(&tog(g)["room_queue"]) == ["p0000000000", "l1000000000", "l2000000000"]));
+        // "now": plays at once
+        h.handle("together_host_pick", &json!({ "x": song("n0000000000"), "how": "now" })).0.unwrap();
+        assert_eq!(h.want, "n0000000000");
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.want == "n0000000000"));
+        assert!(h.handle("together_host_pick", &json!({ "x": song("n0000000000"), "how": "later" })).0.is_err());
+        assert!(g.handle("together_host_pick", &json!({ "x": song("n0000000000"), "how": "now" })).0.is_err(), "host only");
+        // host mode: plain plays work as before
+        h.handle("together_settings", &json!({ "mode": "host" })).0.unwrap();
+        h.handle("play_tracks", &json!({ "tracks": [song("q0000000000")] })).0.unwrap();
+        assert_eq!(h.want, "q0000000000");
     }
 
     /// Against the deployed relay (network), or the one in `YTUNE_TEST_RELAY` (a local `wrangler

@@ -32,7 +32,10 @@ impl App {
         }
         log("queue-move", json!({ "from": from, "to": to, "idx": self.st.borrow().idx }));
         self.mark_playing();
-        self.push_queue(false);
+        // client mode: the service applies the same move (Queue::move_item) and its event follows
+        if super::service::queue_remote() {
+            self.svc("queue_move", json!({ "from": from, "to": to }));
+        }
         self.sync_next();
     }
 
@@ -393,7 +396,18 @@ impl App {
 
     /// Next (+1) / previous (-1) by the user; repeat all wraps around.
     pub fn step(self: &Rc<Self>, d: isize) {
+        // a DJ: the host runs it (the service hands it over)
+        if self.dj_transport() {
+            self.svc(if d > 0 { "next" } else { "prev" }, json!({}));
+            return;
+        }
         if self.host_owns() {
+            return;
+        }
+        // client mode: the service picks the track (repeat, shuffle, the room queue of a "listen
+        // together" host in requests mode); its `now` event brings it here
+        if service::queue_remote() {
+            self.svc(if d > 0 { "next" } else { "prev" }, json!({}));
             return;
         }
         self.go(d, false)
@@ -434,10 +448,13 @@ impl App {
     }
 
     pub fn prev(self: &Rc<Self>) {
+        if self.dj_transport() {
+            return self.step(-1);
+        }
         if self.host_owns() {
             return;
         }
-        if self.st.borrow().t > 3.0 {
+        if self.st.borrow().t > 3.0 && !service::queue_remote() {
             self.cmd("{op:'seek',t:0}");
         } else {
             self.step(-1);

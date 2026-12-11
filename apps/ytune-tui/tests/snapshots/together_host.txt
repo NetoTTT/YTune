@@ -3,16 +3,16 @@
    ⌕  Buscar     │
    ▤  Biblioteca │   Código  A B 2 3 X Y   Você é o anfitrião
    ✱  Configuraç…│
- ▸ ●  Ouvir junto│   Membros  Ana (anfitrião), Bia
+ ▸ ●  Ouvir junt…│   Membros  Ana (anfitrião), Bia
    →  Entrar     │   Regras da sala  Só músicas enviadas · Aceitar envios: sim
  Playlists ┄┄┄┄┄ │
   :login         │   Fila da sala
                  │    1. Song Q · Artist                                                3:20  Bia
                  │    2. Mine                                                                Você
                  │
-                 │   [M] modo  [A] aceitar envios  [d] remover  [J/K] mover  [C] limpar fila  [t]
-                 │   enviar a música selecionada (nas listas)  [x] sair da sala
-                 │
+                 │   [u] escolher membro  [D] DJ (dar / tirar)  [M] modo  [A] aceitar envios
+                 │   [Enter] tocar agora  [d] remover  [J/K] mover  [C] limpar fila  [t] enviar a
+                 │   música selecionada (nas listas)  [x] sair da sala
                  │
                  │
                  │

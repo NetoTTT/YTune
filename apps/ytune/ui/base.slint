@@ -72,15 +72,22 @@ export component Seg inherits Rectangle {
     in property <[string]> options;
     in property <int> selected;
     in property <length> item: 118px;
+    // optional font family per option ("" = the window's): labels in another script (language names)
+    in property <[string]> fonts;
+    // options per line (0 = one line); more options wrap onto further lines
+    in property <int> cols: 0;
     callback picked(int);
-    height: 32px; border-radius: 16px; background: Theme.paper2;
+    property <int> per: cols > 0 && cols < options.length ? cols : options.length;
+    property <int> lines: Math.ceil(options.length / max(per, 1));
+    height: lines * 28px + 4px; border-radius: lines > 1 ? 18px : 16px; background: Theme.paper2;
     border-width: 2px; border-color: Theme.edge;
-    width: options.length * item + 8px;
+    width: per * item + 8px;
     for o[i] in root.options: Rectangle {
-        x: 4px + i * item; y: 4px; width: item; height: 24px; border-radius: 12px;
+        x: 4px + Math.mod(i, root.per) * item; y: 4px + floor(i / root.per) * 28px; width: item; height: 24px; border-radius: 12px;
         background: root.selected == i ? Theme.a1 : (sta.has-hover ? Theme.paper : transparent);
         sta := TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
-        Text { text: o; color: root.selected == i ? Theme.onacc : Theme.ink; font-size: 12px; font-weight: root.selected == i ? 700 : 600; }
+        Text { text: o; color: root.selected == i ? Theme.onacc : Theme.ink; font-size: 12px; font-weight: root.selected == i ? 700 : 600;
+               font-family: i < root.fonts.length ? root.fonts[i] : ""; }
     }
 }
 
@@ -209,4 +216,44 @@ export component Cover inherits Rectangle {
     Image { width: parent.width; height: parent.height; source: root.img; image-fit: cover; }
     // ink frame drawn over the picture (a border on a clipping rectangle would sit under the image)
     if root.framed: Rectangle { border-radius: root.radius; border-width: 2.5px; border-color: Theme.edge; }
+}
+
+// Drag-to-reorder math, answered by Rust (ytune_core::drag): the gap (0..=n) under the pointer,
+// the index a dragged row lands at (-1: no change) and the auto-scroll step near the list edges.
+export global DragMath {
+    pure callback gap(length, length, length, length, int) -> int;   // pointer y in view, scroll, pad, pitch, rows
+    pure callback target(int, int, int) -> int;                         // from, gap, rows
+    pure callback edge(length, length) -> length;                       // pointer y in view, view height
+}
+
+// Drag handle (≡) at the start of a reorderable row: only dragging from here reorders, so a click
+// on the rest of the row still plays it. Reports the pointer's window y.
+export component DragHandle inherits Rectangle {
+    in property <bool> enabled: true;
+    in property <bool> shown: true;
+    callback start(length);
+    callback move(length);
+    callback end();
+    callback cancel();
+    out property <bool> hover: ta.has-hover;
+    width: 22px; height: 30px; border-radius: 6px;
+    background: ta.has-hover && root.enabled ? Theme.paper : transparent;
+    opacity: root.enabled ? (root.shown || ta.pressed ? 1 : 0.45) : 0;
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: ta.pressed ? grabbing : grab;
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                root.start(self.absolute-position.y + self.mouse-y);
+            }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) {
+                root.end();
+            }
+            if (e.kind == PointerEventKind.cancel) {
+                root.cancel();
+            }
+        }
+        moved => { if (self.pressed) { root.move(self.absolute-position.y + self.mouse-y); } }
+    }
+    Icon { text: "\u{E700}"; color: Theme.inkmute; font-size: 12px; }
 }

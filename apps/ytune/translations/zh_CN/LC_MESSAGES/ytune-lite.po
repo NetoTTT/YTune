@@ -1,0 +1,943 @@
+# YTune Lite: Portuguese (pt-BR) source -> zh_CN
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh_CN\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "A seguir"
+msgstr "接下来"
+
+msgid "Abrir minimizado na bandeja"
+msgstr "启动时最小化到托盘"
+
+msgid "Aguarde…"
+msgstr "请稍候…"
+
+msgid "Aleatório"
+msgstr "随机播放"
+
+msgid "Anúncio"
+msgstr "广告"
+
+msgid "Aparência"
+msgstr "外观"
+
+msgid "Artistas"
+msgstr "艺人"
+
+msgid "Assim que o YouTube liberar o Pular (mostra o contador)"
+msgstr "YouTube 允许跳过时立即跳过（显示倒计时）"
+
+msgid "Atalhos globais"
+msgstr "全局快捷键"
+
+msgid "Atualizações"
+msgstr "更新"
+
+msgid "Automática, alta ou econômica"
+msgstr "自动、高或省流"
+
+msgid "Automático segue o idioma do Windows"
+msgstr "自动：跟随 Windows 语言"
+
+msgid "Automático"
+msgstr "自动"
+
+msgid "Aviso de pular anúncio"
+msgstr "跳过广告提示"
+
+msgid "Barra de tempo no Discord"
+msgstr "Discord 进度条"
+
+msgid "Biblioteca"
+msgstr "音乐库"
+
+msgid "Biblioteca, playlists e curtidas"
+msgstr "音乐库、歌单和喜欢"
+
+msgid "Buscar músicas, álbuns, artistas"
+msgstr "搜索歌曲、专辑、艺人"
+
+msgid "Buscar"
+msgstr "搜索"
+
+msgid "Carregando…"
+msgstr "加载中…"
+
+msgid "Cartão no canto da tela com o contador e o botão Pular"
+msgstr "屏幕角落显示倒计时和“跳过”按钮"
+
+msgid "Clipe"
+msgstr "MV"
+
+msgid "Completa mostra quanto falta"
+msgstr "完整：显示剩余时间"
+
+msgid "Completa"
+msgstr "完整"
+
+msgid "Conectado"
+msgstr "已登录"
+
+msgid "Configurações"
+msgstr "设置"
+
+msgid "Conta Google"
+msgstr "Google 账号"
+
+msgid "Conta"
+msgstr "账号"
+
+msgid "Desligado"
+msgstr "关"
+
+msgid "Efeito da janela"
+msgstr "窗口效果"
+
+msgid "Efeito do flutuante"
+msgstr "悬浮播放器效果"
+
+msgid "Em breve"
+msgstr "即将推出"
+
+msgid "Entrar com Google"
+msgstr "使用 Google 登录"
+
+msgid "Entrar com o Google - YTune"
+msgstr "使用 Google 登录 - YTune"
+
+msgid "Entrar com o Google"
+msgstr "使用 Google 登录"
+
+msgid "Entrar"
+msgstr "登录"
+
+msgid "Entre com o Google para ver suas playlists, músicas curtidas, álbuns, artistas inscritos e o histórico."
+msgstr "使用 Google 登录，查看你的歌单、喜欢的歌曲、专辑、关注的艺人和历史记录。"
+
+msgid "Histórico"
+msgstr "历史记录"
+
+msgid "Idioma"
+msgstr "语言"
+
+msgid "Iniciar com o Windows"
+msgstr "开机自启动"
+
+msgid "Instalando…"
+msgstr "安装中…"
+
+msgid "Instalar e reiniciar"
+msgstr "安装并重启"
+
+msgid "Integrações"
+msgstr "集成"
+
+msgid "Início"
+msgstr "首页"
+
+msgid "Janela aberta"
+msgstr "窗口已打开"
+
+msgid "Janela de login aberta"
+msgstr "登录窗口已打开"
+
+msgid "Já dá pra pular"
+msgstr "现在可以跳过"
+
+msgid "Letra"
+msgstr "歌词"
+
+msgid "Mesmo volume entre faixas"
+msgstr "各曲目音量一致"
+
+msgid "Mini player da bandeja"
+msgstr "托盘迷你播放器"
+
+msgid "Mix"
+msgstr "合辑"
+
+msgid "Mostrar mais"
+msgstr "显示更多"
+
+msgid "Mostrar o que está tocando no seu perfil"
+msgstr "在个人资料中显示正在播放"
+
+msgid "Música (só áudio) ou clipe oficial, na fila e no rádio"
+msgstr "队列和电台中播放歌曲（仅音频）或官方 MV"
+
+msgid "Música"
+msgstr "歌曲"
+
+msgid "Músicas curtidas"
+msgstr "喜欢的歌曲"
+
+msgid "Músicas"
+msgstr "歌曲"
+
+msgid "Nada tocando"
+msgstr "未在播放"
+
+msgid "Nenhuma"
+msgstr "无"
+
+msgid "Normalizar volume"
+msgstr "音量均衡"
+
+msgid "Não pulável · termina em {} s"
+msgstr "不可跳过 · {} 秒后结束"
+
+msgid "Opacidade da janela"
+msgstr "窗口不透明度"
+
+msgid "Opacidade do flutuante"
+msgstr "悬浮播放器不透明度"
+
+msgid "Player sem GPU"
+msgstr "无 GPU 播放器"
+
+msgid "Pode pular em {} s"
+msgstr "{} 秒后可跳过"
+
+msgid "Preferir"
+msgstr "优先"
+
+msgid "O app procura sozinho ao abrir e avisa aqui quando houver versão nova"
+msgstr "应用启动时自动检查，有新版本会在此提示"
+
+msgid "Procurando…"
+msgstr "检查中…"
+
+msgid "Procurar atualizações"
+msgstr "检查更新"
+
+msgid "Pula sozinho em {} s"
+msgstr "{} 秒后自动跳过"
+
+msgid "Pulando…"
+msgstr "跳过中…"
+
+msgid "Pular anúncio automaticamente"
+msgstr "自动跳过广告"
+
+msgid "Pular anúncio"
+msgstr "跳过广告"
+
+msgid "Pular"
+msgstr "跳过"
+
+msgid "Qualidade de áudio"
+msgstr "音质"
+
+msgid "Reprodução"
+msgstr "播放"
+
+msgid "Sair"
+msgstr "退出登录"
+
+msgid "Sistema"
+msgstr "系统"
+
+msgid "Sobre"
+msgstr "关于"
+
+msgid "Sua biblioteca fica na sua conta"
+msgstr "音乐库保存在你的账号中"
+
+msgid "Só decorrido"
+msgstr "仅已播放"
+
+msgid "Tema"
+msgstr "主题"
+
+msgid "Termine o login na janela do Google"
+msgstr "请在 Google 窗口中完成登录"
+
+msgid "Tocar"
+msgstr "播放"
+
+msgid "Ctrl+Alt+Espaço tocar/pausar · Ctrl+Alt+→/← trocar de faixa · Ctrl+Alt+L curtir"
+msgstr "Ctrl+Alt+Space 播放/暂停 · Ctrl+Alt+→/← 切换曲目 · Ctrl+Alt+L 喜欢"
+
+msgid "Transparente"
+msgstr "透明"
+
+msgid "Tudo"
+msgstr "全部"
+
+msgid "Usa bem menos memória; desligue só se o som falhar"
+msgstr "占用内存少得多；仅在声音异常时关闭"
+
+msgid "Vale quando o app for reiniciado"
+msgstr "重启应用后生效"
+
+msgid "Versão {}"
+msgstr "版本 {}"
+
+msgid "Vidro do Windows atrás do app"
+msgstr "应用背后的 Windows 毛玻璃"
+
+msgid "Vídeos"
+msgstr "视频"
+
+msgid "YTune anúncio"
+msgstr "YTune 广告"
+
+msgid "com sua conta Google"
+msgstr "使用你的 Google 账号"
+
+msgid "Álbuns"
+msgstr "专辑"
+
+msgid "\"Seguir a música\" troca as cores a cada faixa, a partir da capa."
+msgstr "“跟随歌曲”会根据每首歌的封面切换颜色。"
+
+msgid "Resultados"
+msgstr "结果"
+
+msgid "Playlists"
+msgstr "歌单"
+
+msgid "Episódios e podcasts"
+msgstr "单集和播客"
+
+msgid "Perfis"
+msgstr "个人资料"
+
+msgid "Melhor resultado"
+msgstr "最佳结果"
+
+msgid "Entre na sua conta do YouTube Music para curtir."
+msgstr "登录 YouTube Music 后才能点赞。"
+
+msgid "Entre na sua conta do YouTube Music para marcar como não curti."
+msgstr "登录 YouTube Music 后才能点踩。"
+
+msgid "O YouTube não permitiu curtir agora. Tente de novo."
+msgstr "YouTube 暂时不允许点赞，请重试。"
+
+msgid "O YouTube não permitiu marcar como não curti agora. Tente de novo."
+msgstr "YouTube 暂时不允许点踩，请重试。"
+
+msgid "Não deu para curtir. Verifique sua conexão."
+msgstr "点赞失败，请检查网络连接。"
+
+msgid "Não deu para marcar como não curti. Verifique sua conexão."
+msgstr "点踩失败，请检查网络连接。"
+
+msgid "ARTISTA"
+msgstr "艺人"
+
+msgid "ÁLBUM"
+msgstr "专辑"
+
+msgid "PLAYLIST"
+msgstr "歌单"
+
+msgid "Não deu para carregar mais."
+msgstr "无法加载更多。"
+
+msgid "Erro ao carregar o início: {}"
+msgstr "首页加载出错：{}"
+
+msgid "Nada encontrado"
+msgstr "未找到结果"
+
+msgid "Erro na busca: {}"
+msgstr "搜索出错：{}"
+
+msgid "Não deu para abrir esta página."
+msgstr "无法打开此页面。"
+
+msgid "Nada por aqui."
+msgstr "这里什么都没有。"
+
+msgid "Nada salvo aqui ainda."
+msgstr "这里还没有保存内容。"
+
+msgid "Não deu para carregar a biblioteca."
+msgstr "无法加载音乐库。"
+
+msgid "Toque uma música para ver a letra."
+msgstr "播放歌曲以查看歌词。"
+
+msgid "Carregando letra…"
+msgstr "正在加载歌词…"
+
+msgid "Esta música não tem letra no YouTube Music."
+msgstr "这首歌在 YouTube Music 上没有歌词。"
+
+msgid "Não deu para carregar a letra."
+msgstr "无法加载歌词。"
+
+msgid "Abrindo {}…"
+msgstr "正在打开 {}…"
+
+msgid "Nada para tocar aqui"
+msgstr "这里没有可播放的内容"
+
+msgid "Não deu para abrir: {}"
+msgstr "无法打开：{}"
+
+msgid "Faixa indisponível, pulando…"
+msgstr "曲目不可用，正在跳过…"
+
+msgid "Não vamos recomendar mais essa música. Pulando…"
+msgstr "不会再推荐这首歌。正在跳过…"
+
+msgid "Conectado à sua conta."
+msgstr "已登录你的账号。"
+
+msgid "Não deu para abrir a janela de login."
+msgstr "无法打开登录窗口。"
+
+msgid "Você saiu da conta."
+msgstr "你已退出登录。"
+
+msgid "Não deu para mudar o início com o Windows."
+msgstr "无法更改开机自启动。"
+
+msgid "Versão {} disponível"
+msgstr "版本 {} 可用"
+
+msgid "Versão {} disponível: {}"
+msgstr "版本 {} 可用：{}"
+
+msgid "Você já está na versão mais recente ({})"
+msgstr "已是最新版本（{}）"
+
+msgid "Não deu para procurar: {}"
+msgstr "检查失败：{}"
+
+msgid "Baixando a versão {} e conferindo a assinatura…"
+msgstr "正在下载版本 {} 并校验签名…"
+
+msgid "Atualização recusada: {}"
+msgstr "更新被拒绝：{}"
+
+msgid "Seguir a música"
+msgstr "跟随歌曲"
+
+msgid "Noite"
+msgstr "夜晚"
+
+msgid "Pôr do sol"
+msgstr "日落"
+
+msgid "Oceano"
+msgstr "海洋"
+
+msgid "Lavanda"
+msgstr "薰衣草"
+
+msgid "Grafite"
+msgstr "石墨"
+
+msgid "Curtida"
+msgstr "已喜欢"
+
+msgid "Artista desconhecido"
+msgstr "未知艺人"
+
+msgid "Abrir no YouTube Music"
+msgstr "在 YouTube Music 中打开"
+
+msgid "Mostrar YTune"
+msgstr "显示 YTune"
+
+msgid "Mini player"
+msgstr "迷你播放器"
+
+msgid "Pausar"
+msgstr "暂停"
+
+msgid "Próxima"
+msgstr "下一首"
+
+msgid "Anterior"
+msgstr "上一首"
+
+msgid "latest.json sem \"version\""
+msgstr "latest.json 缺少 \"version\""
+
+msgid "latest.json sem build para Windows x64"
+msgstr "latest.json 缺少 Windows x64 版本"
+
+msgid "URL do instalador ausente ou insegura"
+msgstr "安装程序 URL 缺失或不安全"
+
+msgid "falha ao buscar {}: {}"
+msgstr "获取 {} 失败：{}"
+
+msgid "latest.json inválido: {}"
+msgstr "latest.json 无效：{}"
+
+msgid "base64 inválido: {}"
+msgstr "base64 无效：{}"
+
+msgid "texto inválido"
+msgstr "文本无效"
+
+msgid "chave pública do atualizador não configurada neste build"
+msgstr "此版本未配置更新程序公钥"
+
+msgid "atualização sem assinatura"
+msgstr "更新未签名"
+
+msgid "chave pública inválida: {}"
+msgstr "公钥无效：{}"
+
+msgid "assinatura inválida: {}"
+msgstr "签名无效：{}"
+
+msgid "a assinatura do instalador não confere"
+msgstr "安装程序签名不匹配"
+
+msgid "falha no download: {}"
+msgstr "下载失败：{}"
+
+msgid "não foi possível iniciar o instalador: {}"
+msgstr "无法启动安装程序：{}"
+
+msgid "YTune Lite {} disponível: Configurações › Sobre"
+msgstr "YTune Lite {} 可用：设置 › 关于"
+
+msgid "Selo de curtida"
+msgstr "喜欢标记"
+
+msgid "Aparece no canto da capa quando a música está curtida"
+msgstr "歌曲已喜欢时显示在封面角落"
+
+msgid "Cor do selo"
+msgstr "标记颜色"
+
+msgid "Cor: seguir a música"
+msgstr "颜色：跟随歌曲"
+
+msgid "Link copiado"
+msgstr "链接已复制"
+
+msgid "Não deu para copiar o link"
+msgstr "无法复制链接"
+
+msgid "Pressione o atalho…"
+msgstr "请按下快捷键…"
+
+msgid "Cancelar"
+msgstr "取消"
+
+msgid "Alterar"
+msgstr "更改"
+
+msgid "Funcionam em qualquer lugar do Windows, até com o app na bandeja"
+msgstr "在 Windows 任何地方都可用，应用在托盘时也可以"
+
+msgid "Tocar / pausar"
+msgstr "播放 / 暂停"
+
+msgid "Próxima faixa"
+msgstr "下一首"
+
+msgid "Faixa anterior"
+msgstr "上一首"
+
+msgid "Curtir"
+msgstr "喜欢"
+
+msgid "Restaurar padrão"
+msgstr "恢复默认"
+
+msgid "Espaço"
+msgstr "Space"
+
+msgid "Essa tecla não pode ser usada; tente uma letra, número, seta ou F1-F12"
+msgstr "不能使用此键；请试试字母、数字、方向键或 F1-F12"
+
+msgid "Use Ctrl ou Alt no atalho"
+msgstr "快捷键需包含 Ctrl 或 Alt"
+
+msgid "Use duas teclas especiais (como Ctrl+Alt ou Ctrl+Shift) para não tomar atalhos de outros programas"
+msgstr "请使用两个修饰键（如 Ctrl+Alt 或 Ctrl+Shift），以免占用其他程序的快捷键"
+
+msgid "Já é o atalho de \"{}\""
+msgstr "已是“{}”的快捷键"
+
+msgid "{} já é usado por outro programa ou pelo Windows"
+msgstr "{} 已被其他程序或 Windows 占用"
+
+msgid "Iniciar com o sistema"
+msgstr "开机自启动"
+
+msgid "Funcionam em qualquer lugar do sistema, até com o app na bandeja"
+msgstr "在系统任何地方都可用，应用在托盘时也可以"
+
+msgid "Indisponíveis no Wayland: entre numa sessão X11 para usá-los"
+msgstr "Wayland 下不可用：请登录 X11 会话使用"
+
+msgid "Automático segue o idioma do sistema"
+msgstr "自动：跟随系统语言"
+
+msgid "Não deu para mudar o início com o sistema."
+msgstr "无法更改开机自启动。"
+
+msgid "{} já é um atalho da área de trabalho"
+msgstr "{} 已是桌面快捷键"
+
+msgid "{} já é usado por outro programa"
+msgstr "{} 已被其他程序占用"
+
+msgid "Abrir página de download"
+msgstr "打开下载页面"
+
+msgid "Não deu para abrir o navegador"
+msgstr "无法打开浏览器"
+
+msgid "Sem conexão com o serviço; tentaremos de novo"
+msgstr "无法连接服务，稍后重试"
+
+msgid "Login recusado; conecte de novo"
+msgstr "登录被拒，请重新连接"
+
+msgid "Algo deu errado no envio"
+msgstr "提交时出错"
+
+msgid "{} envios na fila"
+msgstr "{} 条记录待提交"
+
+msgid "ListenBrainz conectado: {}"
+msgstr "ListenBrainz 已连接：{}"
+
+msgid "Registrar o que você ouve"
+msgstr "记录你的收听"
+
+msgid "Envia suas músicas para o ListenBrainz"
+msgstr "将收听记录发送到 ListenBrainz"
+
+msgid "Desconectar"
+msgstr "断开连接"
+
+msgid "Conectar"
+msgstr "连接"
+
+msgid "Crie uma conta grátis em listenbrainz.org e copie o token em listenbrainz.org/settings"
+msgstr "在 listenbrainz.org 免费注册，并从 listenbrainz.org/settings 复制 token"
+
+msgid "Abrir listenbrainz.org"
+msgstr "打开 listenbrainz.org"
+
+msgid "Token"
+msgstr "Token"
+
+msgid "Verificando…"
+msgstr "检查中…"
+
+msgid "Suspender o player"
+msgstr "休眠播放器"
+
+msgid "Parado por esse tempo, libera a memória; volta ao dar play"
+msgstr "停止播放达到此时长后释放内存；播放时恢复"
+
+msgid "Nunca"
+msgstr "从不"
+
+msgid "Continuar tocando ao sair"
+msgstr "退出后继续播放"
+
+msgid "Sair pela bandeja deixa a música tocando em segundo plano"
+msgstr "从托盘退出后音乐会在后台继续播放"
+
+# shared with the service (any binary may host it)
+msgid "O YouTube ainda não ofereceu o Pular"
+msgstr "YouTube 尚未提供跳过"
+
+msgid "Nenhum anúncio tocando"
+msgstr "没有正在播放的广告"
+
+msgid "Não curti: removida das suas recomendações"
+msgstr "已点踩：已从推荐中移除"
+
+msgid "Ouvindo junto: quem escolhe as músicas é o anfitrião"
+msgstr "一起听：由房主选歌"
+
+msgid "Você já está numa sessão de ouvir junto"
+msgstr "你已在一起听会话中"
+
+msgid "Código de sala inválido"
+msgstr "房间码无效"
+
+msgid "Sem conexão com a sala"
+msgstr "未连接到房间"
+
+msgid "Sugestão enviada ao anfitrião"
+msgstr "已向房主推荐"
+
+msgid "Só convidados sugerem músicas"
+msgstr "只有访客能推荐歌曲"
+
+msgid "Só o anfitrião aceita sugestões"
+msgstr "只有房主能接受推荐"
+
+msgid "Conexão perdida ({}); tentando de novo em {} s"
+msgstr "连接断开（{}）；{} 秒后重试"
+
+msgid "{} sugeriu: {}"
+msgstr "{} 推荐了：{}"
+
+msgid "O anfitrião encerrou a sessão de ouvir junto"
+msgstr "房主已结束一起听"
+
+msgid "Sala não encontrada"
+msgstr "找不到房间"
+
+msgid "A sala está cheia"
+msgstr "房间已满"
+
+msgid "Essa sala já tem um anfitrião"
+msgstr "该房间已有房主"
+
+msgid "A sessão de ouvir junto terminou: {}"
+msgstr "一起听已结束：{}"
+
+msgid "Ouvir junto"
+msgstr "一起听"
+
+msgid "Sem nome"
+msgstr "未命名"
+
+msgid "{} (anfitrião)"
+msgstr "{}（房主）"
+
+msgid "Conectando…"
+msgstr "连接中…"
+
+msgid "Na sala como anfitrião · {} ouvindo"
+msgstr "房主 · {} 人在听"
+
+msgid "Na sala: quem escolhe as músicas é o anfitrião"
+msgstr "房间内：由房主选歌"
+
+msgid "Na sala"
+msgstr "在房间中"
+
+msgid "Sugestões"
+msgstr "推荐"
+
+msgid "Nenhuma sugestão ainda"
+msgstr "暂无推荐"
+
+msgid "Código copiado"
+msgstr "房间码已复制"
+
+msgid "Não deu para copiar o código"
+msgstr "无法复制房间码"
+
+msgid "Ouvir junto precisa do serviço do YTune"
+msgstr "一起听需要 YTune 服务"
+
+msgid "Criar sala"
+msgstr "创建房间"
+
+msgid "Ou entre com o código de alguém:"
+msgstr "或输入他人的房间码加入："
+
+msgid "Código (6 letras)"
+msgstr "房间码（6 位字母）"
+
+msgid "Copiar"
+msgstr "复制"
+
+msgid "Clique numa música para sugerir ao anfitrião"
+msgstr "点击歌曲推荐给房主"
+
+msgid "Sugerir esta música"
+msgstr "推荐这首歌"
+
+msgid "Sair da sala"
+msgstr "离开房间"
+
+msgid "Entrar na sala"
+msgstr "加入"
+
+msgid "A fila da sala está vazia"
+msgstr "房间队列为空"
+
+msgid "Só o anfitrião muda as regras da sala"
+msgstr "只有房主能修改房间规则"
+
+msgid "Só o anfitrião mexe na fila da sala"
+msgstr "只有房主能编辑房间队列"
+
+msgid "A sala não está aceitando músicas"
+msgstr "房间暂不接收歌曲"
+
+msgid "A fila da sala está cheia"
+msgstr "房间队列已满"
+
+msgid "A lista de sugestões está cheia"
+msgstr "推荐列表已满"
+
+msgid "Você já tem muitas músicas esperando na sala"
+msgstr "你在房间中等待的歌曲太多了"
+
+msgid "A sala recusou a música: {}"
+msgstr "房间拒绝了歌曲：{}"
+
+msgid "{} adicionou: {}"
+msgstr "{} 添加了：{}"
+
+msgid "Entre numa sala de ouvir junto para enviar músicas"
+msgstr "加入一起听房间后才能发送歌曲"
+
+msgid "Música enviada para a fila da sala"
+msgstr "歌曲已发送到房间队列"
+
+msgid "Música enviada ao anfitrião"
+msgstr "歌曲已发送给房主"
+
+msgid "Enviar para a sala"
+msgstr "发送到房间"
+
+msgid "Ouça com amigos: cada um toca no próprio player, em sincronia com o anfitrião."
+msgstr "和朋友一起听：每人用自己的播放器播放，与房主同步。"
+
+msgid "Você é o anfitrião"
+msgstr "你是房主"
+
+msgid "Você é convidado"
+msgstr "你是访客"
+
+msgid "Membros"
+msgstr "成员"
+
+msgid "Regras da sala"
+msgstr "房间规则"
+
+msgid "Modo"
+msgstr "模式"
+
+msgid "Playlist do anfitrião"
+msgstr "房主的歌单"
+
+msgid "Só músicas enviadas"
+msgstr "仅发送的歌曲"
+
+msgid "A sala toca só as músicas enviadas, na ordem em que chegaram."
+msgstr "房间只按收到顺序播放发送的歌曲。"
+
+msgid "O anfitrião toca a própria fila; os outros sugerem músicas."
+msgstr "房主播放自己的队列；其他人推荐歌曲。"
+
+msgid "Aceitar envios"
+msgstr "接收发送"
+
+msgid "Tocar sugestões automaticamente"
+msgstr "自动播放推荐"
+
+msgid "Só o anfitrião muda as regras da sala."
+msgstr "只有房主能修改房间规则。"
+
+msgid "Fila da sala"
+msgstr "房间队列"
+
+msgid "Use o botão de enviar nas músicas para colocar na fila."
+msgstr "使用歌曲上的发送按钮加入队列。"
+
+msgid "A sala não está aceitando envios agora."
+msgstr "房间暂不接收发送。"
+
+msgid "Limpar fila"
+msgstr "清空队列"
+
+msgid "Nenhuma música na fila da sala"
+msgstr "房间队列中没有歌曲"
+
+msgid "As sugestões entram direto na sua fila."
+msgstr "推荐会直接进入你的队列。"
+
+msgid "Aceite para tocar a seguir, ou descarte."
+msgstr "接受以接着播放，或忽略。"
+
+msgid "Use o botão de enviar nas músicas para sugerir ao anfitrião."
+msgstr "使用歌曲上的发送按钮推荐给房主。"
+
+msgid "Você"
+msgstr "你"
+
+msgid "Na sala: tocam as músicas enviadas, na ordem"
+msgstr "房间内：按顺序播放发送的歌曲"
+
+msgid "Enviada para a sala"
+msgstr "已发送到房间"
+
+msgid "\"{}\" enviada para a sala"
+msgstr "“{}”已发送到房间"
+
+msgid "Música adicionada à sua fila"
+msgstr "歌曲已加入你的队列"
+
+msgid "Só o anfitrião escolhe quem é DJ"
+msgstr "只有房主能指定 DJ"
+
+msgid "Essa pessoa não está na sala"
+msgstr "此人不在房间中"
+
+msgid "Você não é mais DJ desta sala"
+msgstr "你已不再是本房间的 DJ"
+
+msgid "Música adicionada à fila do anfitrião"
+msgstr "歌曲已加入房主的队列"
+
+msgid "Só o anfitrião escolhe o que toca"
+msgstr "只有房主能选择播放内容"
+
+msgid "{} músicas enviadas para a fila da sala"
+msgstr "{} 首歌已发送到房间队列"
+
+msgid "Você é DJ nesta sessão"
+msgstr "你是本次会话的 DJ"
+
+msgid "Adicionar à fila da sala"
+msgstr "加入房间队列"
+
+msgid "Fila do anfitrião"
+msgstr "房主的队列"
+
+msgid "Nada a seguir"
+msgstr "接下来没有歌曲"
+
+msgid "Tocar agora"
+msgstr "立即播放"
+
+msgid "cancelar"
+msgstr "取消"
+
+msgid "Nenhum convidado na sala"
+msgstr "房间中没有访客"
+
+msgid "escolher membro"
+msgstr "选择成员"
+
+msgid "DJ (dar / tirar)"
+msgstr "DJ（授予 / 撤销）"
+
+msgid "controlar a música"
+msgstr "控制播放"
+
+msgid "adicionar à fila da sala (nas listas)"
+msgstr "加入房间队列（列表中）"
+
+msgid "fila da sala"
+msgstr "房间队列"
+
+msgid "do anfitrião"
+msgstr "房主的"
+
+msgid "O servidor da sala ainda não aceita isso"
+msgstr "房间服务器暂不支持此操作"
+
+msgid "Só o anfitrião ou um DJ escolhe o que toca"
+msgstr "只有房主或 DJ 能选择播放内容"
+
+msgid "O anfitrião caiu; esperando ele voltar"
+msgstr "房主已掉线，等待其返回"

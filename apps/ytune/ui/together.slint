@@ -5,10 +5,14 @@
 // All state comes from Rust (src/app/together.rs).
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Icon, Paper, IconBtn, Btn, Toggle, Seg, Section } from "base.slint";
+import { Icon, Paper, IconBtn, Btn, Toggle, Seg, Section, DragHandle, DragMath } from "base.slint";
 
-// A room queue or suggestion row: `sub` = artist · duration, `from` = the sender's name.
-export struct TogetherEntry { id: string, vid: string, title: string, sub: string, from: string }
+// A room queue or suggestion row: `sub` = artist · duration, `from` = the sender's name;
+// `state` 0 upcoming, 1 already played (dimmed), 2 the host's current track (highlighted);
+// `num` the row's number in the host's queue (0: its place in this list).
+export struct TogetherEntry { id: string, vid: string, title: string, sub: string, from: string, state: int, num: int }
+// A member: `can-toggle` = the host sees a DJ switch on this row.
+export struct TogetherMember { id: string, name: string, host: bool, dj: bool, can-toggle: bool }
 
 // One entry on the paper list; the host gets its buttons on hover.
 component EntryRow inherits Rectangle {
@@ -16,22 +20,35 @@ component EntryRow inherits Rectangle {
     in property <int> index;
     in property <int> count;
     in property <bool> numbered;
-    in property <int> kind;          // 0 read only, 1 room queue (host), 2 suggestion (host)
-    callback act(string);            // up | down | remove | accept | dismiss
-    property <bool> hot: ta.has-hover || b1.has-hover || b2.has-hover || b3.has-hover;
+    in property <int> kind;          // 0 read only, 1 room queue (host or DJ), 2 suggestion (host)
+    in property <bool> clickable;    // a click plays this row now (the host or a DJ, v4)
+    callback act(string);            // up | down | remove | accept | dismiss | jump
+    in property <bool> dragging;     // this row is being dragged (room queue)
+    callback drag-start(length);     // pointer window y
+    callback drag-move(length);
+    callback drag-end();
+    callback drag-cancel();
+    property <bool> hot: ta.has-hover || b1.has-hover || b2.has-hover || b3.has-hover || dh.hover;
     height: 52px; border-radius: 10px;
-    background: hot ? Theme.paper2 : transparent;
-    ta := TouchArea { }
+    background: root.e.state == 2 ? Theme.a1.with-alpha(0.16) : (hot ? Theme.paper2 : transparent);
+    opacity: root.dragging ? 0.35 : (root.e.state == 1 && !hot ? 0.55 : 1);
+    ta := TouchArea { mouse-cursor: root.clickable ? pointer : default; clicked => { if (root.clickable) { root.act("jump"); } } }
     HorizontalLayout {
-        padding-left: 12px; padding-right: 8px; spacing: 10px;
-        if root.numbered: Text { text: root.index + 1; color: Theme.inkmute; font-size: 13px; font-weight: 800; width: 22px; vertical-alignment: center; }
+        padding-left: root.kind == 1 ? 4px : 12px; padding-right: 8px; spacing: root.kind == 1 ? 6px : 10px;
+        // drag handle (room queue, host or DJ)
+        dh := DragHandle {
+            width: root.kind == 1 ? 22px : 0px; y: (parent.height - self.height) / 2;
+            enabled: root.kind == 1 && root.count > 1; shown: root.hot;
+            start(y) => { root.drag-start(y); } move(y) => { root.drag-move(y); } end => { root.drag-end(); } cancel => { root.drag-cancel(); }
+        }
+        if root.numbered: Text { text: root.e.num > 0 ? root.e.num : root.index + 1; color: root.e.state == 2 ? Theme.a1 : Theme.inkmute; font-size: 13px; font-weight: 800; width: 22px; vertical-alignment: center; }
         VerticalLayout {
             alignment: center; spacing: 2px; horizontal-stretch: 1;
-            Text { text: root.e.title; color: Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
+            Text { text: root.e.title; color: root.e.state == 2 ? Theme.a1 : Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
             Text { text: root.e.sub; color: Theme.inkmute; font-size: 12px; overflow: elide; }
         }
         // who sent it
-        Rectangle {
+        if root.e.from != "": Rectangle {
             width: min(160px, ft.preferred-width + 20px); height: 24px; y: (parent.height - self.height) / 2;
             border-radius: 12px; background: Theme.paper2; border-width: 1.5px; border-color: Theme.pline;
             ft := Text { text: root.e.from; color: Theme.inkmute; font-size: 11px; font-weight: 700; overflow: elide; width: parent.width - 16px; horizontal-alignment: center; }
@@ -59,20 +76,72 @@ component EntryRow inherits Rectangle {
     }
 }
 
-// A paper list of entries with an empty-state line.
-component EntryList inherits Paper {
+// A paper list of entries with an empty-state line. The room queue (kind 1) reorders by dragging a
+// row's handle: a floating copy follows the pointer, a line marks the drop slot, Esc cancels, and
+// near the edges of the enclosing scroll view (`view-top`, `view-h`) it asks it to scroll.
+export component EntryList inherits Paper {
     in property <[TogetherEntry]> entries;
     in property <string> empty;
     in property <bool> numbered;
     in property <int> kind;
+    in property <bool> clickable;    // a click on a row plays it now (act "jump")
+    in property <length> view-top;   // window y of the enclosing scroll view (auto-scroll; 0 height: none)
+    in property <length> view-h;
     callback act(int, string);       // index, action
+    callback drag-to(int, int);      // from, to: a row was dragged to a new place
+    callback scroll-by(length);      // auto-scroll step while dragging near an edge
+    property <length> pad: 8px;
+    property <length> pitch: 54px;   // row height + spacing
+    property <int> drag-from: -1;
+    property <length> ptr;           // pointer, window y
+    property <int> gap: root.drag-from < 0 ? -1 : DragMath.gap(root.ptr - root.absolute-position.y, 0px, root.pad, root.pitch, root.entries.length);
+    property <int> target: root.drag-from < 0 ? -1 : DragMath.target(root.drag-from, root.gap, root.entries.length);
+    function finish(apply: bool) {
+        if (apply && root.drag-from >= 0 && root.target >= 0) { root.drag-to(root.drag-from, root.target); }
+        root.drag-from = -1;
+        keys.clear-focus();
+    }
     lift: 4px;
+    keys := FocusScope {
+        width: 0; height: 0;
+        key-pressed(e) => {
+            if (e.text == Key.Escape && root.drag-from >= 0) { root.finish(false); return accept; }
+            return reject;
+        }
+    }
+    Timer {
+        interval: 16ms;
+        running: root.drag-from >= 0 && root.view-h > 0 && DragMath.edge(root.ptr - root.view-top, root.view-h) != 0;
+        triggered => { root.scroll-by(DragMath.edge(root.ptr - root.view-top, root.view-h)); }
+    }
     VerticalLayout {
-        padding: 8px; spacing: 2px;
+        padding: root.pad; spacing: 2px;
         if root.entries.length == 0: HorizontalLayout { padding-left: 12px; height: 40px; Text { text: root.empty; color: Theme.inkmute; font-size: 13px; vertical-alignment: center; } }
         for e[i] in root.entries: EntryRow {
-            e: e; index: i; count: root.entries.length; numbered: root.numbered; kind: root.kind;
+            e: e; index: i; count: root.entries.length; numbered: root.numbered; kind: root.kind; clickable: root.clickable;
             act(a) => { root.act(i, a); }
+            dragging: root.drag-from == i;
+            drag-start(y) => { root.drag-from = i; root.ptr = y; keys.focus(); }
+            drag-move(y) => { if (root.drag-from >= 0) { root.ptr = y; } }
+            drag-end => { root.finish(true); }
+            drag-cancel => { root.finish(false); }
+        }
+    }
+    // drop slot
+    if root.target >= 0: Rectangle {
+        x: 12px; width: parent.width - 24px; height: 3px; border-radius: 1.5px; background: Theme.a1;
+        y: root.pad + root.gap * root.pitch - 2.5px;
+    }
+    // the dragged row's floating copy
+    if root.drag-from >= 0 && root.drag-from < root.entries.length: Rectangle {
+        x: root.pad; width: parent.width - 2 * root.pad; height: 52px;
+        y: root.ptr - root.absolute-position.y - 26px;
+        border-radius: 10px; background: Theme.paper2; border-width: 1.5px; border-color: Theme.pline;
+        drop-shadow-offset-y: 3px; drop-shadow-blur: 8px; drop-shadow-color: #00000040;
+        VerticalLayout {
+            padding-left: 34px; padding-right: 12px; alignment: center; spacing: 2px;
+            Text { text: root.entries[root.drag-from].title; color: Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
+            Text { text: root.entries[root.drag-from].sub; color: Theme.inkmute; font-size: 12px; overflow: elide; }
         }
     }
 }
@@ -82,7 +151,8 @@ export component TogetherPage inherits ScrollView {
     in property <int> role;                // 0 none, 1 host, 2 guest
     in property <string> code;
     in property <string> status;
-    in property <[string]> members;
+    in property <[TogetherMember]> members;
+    in property <bool> dj;                 // this guest is DJ: edits the room queue (v3)
     in property <int> mode;                // 0 the host's playlist, 1 only sent songs
     in property <bool> accept-sends;
     in property <bool> auto-play;
@@ -98,10 +168,17 @@ export component TogetherPage inherits ScrollView {
     callback queue-op(string, string, int);  // op (remove | move | clear), entry id, new index (move)
     callback accept(string);               // suggestion id
     callback dismiss(string);
+    callback set-dj(string, bool);         // host: member id, on
+    callback jump(string, string);         // host or DJ, requests mode: play this room queue entry now (vid, id)
     pure callback norm(string) -> string;  // typed code: upper case, the relay's alphabet, max 6
     VerticalLayout {
         padding: 4px; padding-right: 18px; padding-bottom: 16px; spacing: 22px; alignment: start;
-        Text { text: @tr("Ouvir junto"); color: Theme.text; font-size: 44px; font-family: Theme.brush; }
+        HorizontalLayout {
+            spacing: 14px; alignment: start;
+            Text { text: @tr("Ouvir junto"); color: Theme.text; font-size: 44px; font-family: Theme.brush; }
+            VerticalLayout { alignment: center; Rectangle { width: 52px; height: 24px; border-radius: 12px; background: Theme.a1;
+                Text { text: "BETA"; color: Theme.onacc; font-size: 13px; font-weight: 800; } } }
+        }
         if !root.available: Paper {
             height: 70px;
             Text { x: 20px; width: parent.width - 40px; text: @tr("Ouvir junto precisa do serviço do YTune"); color: Theme.inkmute; font-size: 14px; wrap: word-wrap; vertical-alignment: center; }
@@ -148,7 +225,7 @@ export component TogetherPage inherits ScrollView {
                     VerticalLayout { alignment: center; Btn { label: @tr("Copiar"); enabled: root.code != ""; clicked => { root.copy(); } } }
                     VerticalLayout {
                         alignment: center; spacing: 3px; horizontal-stretch: 1;
-                        Text { text: root.role == 1 ? @tr("Você é o anfitrião") : @tr("Você é convidado"); color: Theme.ink; font-size: 14px; font-weight: 800; }
+                        Text { text: root.role == 1 ? @tr("Você é o anfitrião") : (root.dj ? @tr("Você é DJ nesta sessão") : @tr("Você é convidado")); color: Theme.ink; font-size: 14px; font-weight: 800; }
                         Text { text: root.status; color: Theme.inkmute; font-size: 12px; wrap: word-wrap; }
                     }
                     VerticalLayout { alignment: center; Btn { label: @tr("Sair da sala"); clicked => { root.leave(); } } }
@@ -164,9 +241,21 @@ export component TogetherPage inherits ScrollView {
                         ml := VerticalLayout {
                             padding: 14px; spacing: 6px;
                             for m in root.members: HorizontalLayout {
-                                spacing: 8px; height: 22px;
+                                spacing: 8px; height: 26px;
                                 Icon { text: "\u{E77B}"; color: Theme.inkmute; font-size: 12px; width: 16px; }
-                                Text { text: m; color: Theme.ink; font-size: 13px; font-weight: 600; overflow: elide; vertical-alignment: center; }
+                                Text { text: m.name; color: Theme.ink; font-size: 13px; font-weight: 600; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                                // DJ badge; the host's switch grants / revokes it
+                                if m.dj && !m.can-toggle: Rectangle {
+                                    width: 34px; height: 20px; y: 3px; border-radius: 10px; background: Theme.a1;
+                                    Text { text: "DJ"; color: Theme.onacc; font-size: 11px; font-weight: 800; }
+                                }
+                                if m.can-toggle: Rectangle {
+                                    width: 34px; height: 20px; y: 3px; border-radius: 10px;
+                                    background: m.dj ? Theme.a1 : (dja.has-hover ? Theme.paper2 : transparent);
+                                    border-width: 1.5px; border-color: m.dj ? Theme.a1 : Theme.pline;
+                                    dja := TouchArea { mouse-cursor: pointer; clicked => { root.set-dj(m.id, !m.dj); } }
+                                    Text { text: "DJ"; color: m.dj ? Theme.onacc : Theme.inkmute; font-size: 11px; font-weight: 800; }
+                                }
                             }
                         }
                     }
@@ -185,7 +274,7 @@ export component TogetherPage inherits ScrollView {
                                       opacity: root.role == 1 ? 1 : 0.6;
                                       picked(i) => { if (root.role == 1 && i != root.mode) { root.settings(i, root.accept-sends, root.auto-play); } } }
                             }
-                            Text { text: root.mode == 1 ? @tr("A sala toca só as músicas enviadas, na ordem em que chegaram.") : @tr("O anfitrião toca a própria fila; os outros sugerem músicas.");
+                            if root.mode == 1: Text { text: @tr("A sala toca só as músicas enviadas, na ordem em que chegaram.");
                                    color: Theme.inkmute; font-size: 12px; wrap: word-wrap; }
                             HorizontalLayout {
                                 spacing: 12px;
@@ -199,7 +288,6 @@ export component TogetherPage inherits ScrollView {
                                 Toggle { on: root.auto-play; opacity: root.role == 1 ? 1 : 0.6;
                                          toggled(b) => { if (root.role == 1) { root.settings(root.mode, root.accept-sends, b); } } }
                             }
-                            if root.role != 1: Text { text: @tr("Só o anfitrião muda as regras da sala."); color: Theme.inkmute; font-size: 12px; }
                         }
                     }
                 }
@@ -207,15 +295,20 @@ export component TogetherPage inherits ScrollView {
             // the shared room queue (requests mode)
             if root.mode == 1: Section {
                 title: @tr("Fila da sala");
-                HorizontalLayout {
+                if !root.can-send || ((root.role == 1 || root.dj) && root.queue.length > 0): HorizontalLayout {
                     spacing: 10px;
-                    Text { text: root.can-send ? @tr("Use o botão de enviar nas músicas para colocar na fila.") : @tr("A sala não está aceitando envios agora.");
+                    Text { text: root.can-send ? "" : @tr("A sala não está aceitando envios agora.");
                            color: Theme.muted; font-size: 12px; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
-                    if root.role == 1 && root.queue.length > 0: Btn { label: @tr("Limpar fila"); clicked => { root.queue-op("clear", "", 0); } }
+                    if (root.role == 1 || root.dj) && root.queue.length > 0: Btn { label: @tr("Limpar fila"); clicked => { root.queue-op("clear", "", 0); } }
                 }
                 EntryList {
-                    entries: root.queue; empty: @tr("Nenhuma música na fila da sala"); numbered: true; kind: root.role == 1 ? 1 : 0;
+                    entries: root.queue; empty: @tr("Nenhuma música na fila da sala"); numbered: true; kind: root.role == 1 || root.dj ? 1 : 0;
+                    clickable: (root.role == 1 || root.dj) && root.mode == 1;
+                    view-top: root.absolute-position.y; view-h: root.visible-height;
+                    scroll-by(d) => { root.content-y = max(min(0px, root.visible-height - root.content-height), min(0px, root.content-y - d)); }
+                    drag-to(f, t) => { root.queue-op("move", root.queue[f].id, t); }
                     act(i, a) => {
+                        if (a == "jump") { root.jump(root.queue[i].vid, root.queue[i].id); }
                         if (a == "remove") { root.queue-op("remove", root.queue[i].id, 0); }
                         if (a == "up") { root.queue-op("move", root.queue[i].id, i - 1); }
                         if (a == "down") { root.queue-op("move", root.queue[i].id, i + 1); }
@@ -225,8 +318,9 @@ export component TogetherPage inherits ScrollView {
             // suggestions (host's playlist mode)
             if root.mode == 0: Section {
                 title: @tr("Sugestões");
-                Text { text: root.role == 1 ? (root.auto-play ? @tr("As sugestões entram direto na sua fila.") : @tr("Aceite para tocar a seguir, ou descarte."))
-                                            : (root.can-send ? @tr("Use o botão de enviar nas músicas para sugerir ao anfitrião.") : @tr("A sala não está aceitando envios agora."));
+                if root.role == 1 || !root.can-send: Text {
+                       text: root.role == 1 ? (root.auto-play ? @tr("As sugestões entram direto na sua fila.") : @tr("Aceite para tocar a seguir, ou descarte."))
+                                            : @tr("A sala não está aceitando envios agora.");
                        color: Theme.muted; font-size: 12px; wrap: word-wrap; }
                 EntryList {
                     entries: root.sugs; empty: @tr("Nenhuma sugestão ainda"); kind: root.role == 1 ? 2 : 0;

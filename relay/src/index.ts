@@ -24,12 +24,27 @@ const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I
 const CODE_LEN = 6;
 const MAX_MEMBERS = 12;
 const MAX_MSG = 2048; // bytes
+/** The host's `upcoming` list (v3) may be larger than other messages. */
+const MAX_HOST_MSG = 16384;
+/** Most items of the host's upcoming list: v3 sent the next 20; v4 a window of up to 10 played
+ * tracks, the current one (`cur`) and 20 next. */
+const MAX_UPCOMING = 31;
+/** Attachment budget: the upcoming list goes to storage when the host's tag would exceed it. */
+const ATTACH_MAX = 1900;
+/** Control ops a DJ may ask the host for (v3). */
+const CTL_OPS = ["next", "prev", "play", "pause", "add", "queue_op", "jump"];
+/** A room queue entry id (ours are 8 chars of a UUID). */
+const validId = (v: any): v is string => typeof v === "string" && /^[A-Za-z0-9-]{1,16}$/.test(v);
 const NAME_MAX = 32;
 /** Clients send {"t":"ping"} this often (seconds): answered by the runtime, never wakes the room. */
 const HEARTBEAT_S = 20;
 /** The room checks its host this often; a host silent for HOST_SILENT_MS is dropped. */
 const ALARM_MS = 5 * 60_000;
 const HOST_SILENT_MS = 2 * 60_000;
+/** A host with a key whose connection drops keeps its room this long, so a network blip does not end it. */
+const HOST_GRACE_MS = 2 * 60_000;
+const AWAY_KEY = "away";
+const HOSTKEY_KEY = "hostkey";
 const PING = '{"t":"ping"}';
 const PONG = '{"t":"pong"}';
 
@@ -59,6 +74,11 @@ const str = (x: any, n: number) => (typeof x === "string" ? x.slice(0, n) : unde
 const validVid = (v: any): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{11}$/.test(v);
 const cleanThumb = (t: any) =>
   typeof t === "string" && /^https:\/\/[a-z0-9.-]*(ytimg|googleusercontent|ggpht)\.com\//.test(t) ? t.slice(0, 300) : undefined;
+
+/** The `upcoming` message: `cur` / `at` only when the host sent a v4 window. */
+function upMsg(list: object[], cur?: number, at?: number): object {
+  return cur === undefined ? { t: "upcoming", list } : { t: "upcoming", list, cur, at: at ?? 0 };
+}
 
 /** Track metadata shared by state, send and queue entries. */
 function cleanTrack(v: any): { vid: string; title?: string; artist?: string; thumb?: string; dur?: number } | null {
@@ -115,15 +135,34 @@ interface Tag {
   name: string;
   host: boolean;
   since: number;
+  /** host only: its reconnect key; a replaced host's socket closes without ending the room */
+  key?: string;
+  replaced?: boolean;
   /** host only: the last shared state */
   state?: State;
   /** host only: room settings (v2) */
   room?: Settings;
+  /** host only: its upcoming list (v3), when it fits the attachment */
+  up?: object[];
+  /** host only (v4): the window's current index in `up` and the host queue index of `up[0]` */
+  upCur?: number;
+  upAt?: number;
+  /** guest only: temporary DJ granted by the host (v3), for this connection only */
+  dj?: boolean;
+}
+
+interface Lists {
+  queue: Entry[];
+  sugg: Entry[];
+  /** the host's upcoming list (v3) when it does not fit the attachment, with its v4 `cur` / `at` */
+  up?: object[];
+  upCur?: number;
+  upAt?: number;
 }
 
 export class Room extends DurableObject<Env> {
   /** in-memory copy of the stored lists; null until loaded after a (re)start or hibernation */
-  private lists: { queue: Entry[]; sugg: Entry[] } | null = null;
+  private lists: Lists | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -135,26 +174,58 @@ export class Room extends DurableObject<Env> {
     const url = new URL(req.url);
     const isHost = url.searchParams.get("role") === "host";
     const socks = this.ctx.getWebSockets();
-    const host = this.host();
-    if (isHost && host) return new Response("room already has a host", { status: 409 });
-    if (!isHost && !host) return new Response("no such room", { status: 404 });
+    let host = this.host();
+    const key = url.searchParams.get("key");
+    const goodKey = typeof key === "string" && /^[A-Za-z0-9]{16,40}$/.test(key) ? key : undefined;
+    const storedKey = await this.ctx.storage.get<string>(HOSTKEY_KEY);
+    const away = await this.ctx.storage.get<number>(AWAY_KEY);
+    const ownKey = !!goodKey && goodKey === storedKey;
+    let resumed = false;
+    if (isHost && host) {
+      // the same host coming back while its old socket still looks open: the old one is replaced
+      if (!ownKey) return new Response("room already has a host", { status: 409 });
+      const old = host;
+      const ot = this.tag(old);
+      if (ot) old.serializeAttachment({ ...ot, host: false, replaced: true });
+      try {
+        old.close(1000, "replaced");
+      } catch {}
+      host = undefined;
+      resumed = true;
+    } else if (isHost && away !== undefined) {
+      // the room is waiting for its host: only that host may take it back
+      if (!ownKey) return new Response("room already has a host", { status: 409 });
+      resumed = true;
+    }
+    if (!isHost && !host && away === undefined) return new Response("no such room", { status: 404 });
     if (socks.length >= MAX_MEMBERS) return new Response("room is full", { status: 403 });
     const [client, server] = Object.values(new WebSocketPair());
     const tag: Tag = { id: crypto.randomUUID().slice(0, 8), name: cleanName(url.searchParams.get("name")), host: isHost, since: Date.now() };
+    if (isHost && goodKey) tag.key = goodKey;
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(tag);
-    server.send(JSON.stringify({ t: "hello", id: tag.id, host: isHost, heartbeat: HEARTBEAT_S, now: Date.now() }));
+    server.send(JSON.stringify({ t: "hello", v: 4, id: tag.id, host: isHost, heartbeat: HEARTBEAT_S, now: Date.now() }));
     const ht = host && this.tag(host);
     if (ht && ht.state) server.send(JSON.stringify({ t: "state", ...ht.state }));
-    if (isHost) {
+    if (isHost && resumed) {
+      // the host is back: the room goes on with its lists
+      await this.ctx.storage.delete(AWAY_KEY);
+      const l = await this.load();
+      server.send(JSON.stringify({ t: "queue", list: l.queue }));
+      server.send(JSON.stringify({ t: "suggestions", list: l.sugg }));
+      this.broadcast({ t: "host_back" }, server);
+    } else if (isHost) {
       // a new host starts a fresh room: drop anything left over from a previous host
       this.lists = { queue: [], sugg: [] };
-      await this.ctx.storage.delete(STORE_KEY);
+      await this.ctx.storage.delete([STORE_KEY, AWAY_KEY]);
+      if (goodKey) await this.ctx.storage.put(HOSTKEY_KEY, goodKey);
+      else await this.ctx.storage.delete(HOSTKEY_KEY);
     } else {
       server.send(JSON.stringify({ t: "room", ...((ht && ht.room) || DEFAULT_SETTINGS) }));
       const l = await this.load();
       server.send(JSON.stringify({ t: "queue", list: l.queue }));
       server.send(JSON.stringify({ t: "suggestions", list: l.sugg }));
+      server.send(JSON.stringify(ht && ht.up ? upMsg(ht.up, ht.upCur, ht.upAt) : upMsg(l.up || [], l.upCur, l.upAt)));
     }
     this.broadcastMembers();
     if (isHost && (await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
@@ -171,7 +242,7 @@ export class Room extends DurableObject<Env> {
   }
 
   private async load() {
-    if (!this.lists) this.lists = (await this.ctx.storage.get<{ queue: Entry[]; sugg: Entry[] }>(STORE_KEY)) ?? { queue: [], sugg: [] };
+    if (!this.lists) this.lists = (await this.ctx.storage.get<Lists>(STORE_KEY)) ?? { queue: [], sugg: [] };
     return this.lists;
   }
 
@@ -188,12 +259,14 @@ export class Room extends DurableObject<Env> {
     const tr = cleanTrack(m);
     if (!tr) return;
     const refuse = (why: string) => ws.send(JSON.stringify({ t: "refused", what: "send", why }));
-    if (!s.accept_sends && !tag.host) return refuse("sends off");
+    // the host and a DJ (v3) may always send; a DJ has no pending cap either
+    const trusted = tag.host || !!tag.dj;
+    if (!s.accept_sends && !trusted) return refuse("sends off");
     const e: Entry = { id: crypto.randomUUID().slice(0, 8), ...tr, from: tag.name, by: tag.id };
     const l = await this.load();
     if (s.mode === "requests") {
       if (l.queue.length >= MAX_QUEUE) return refuse("queue full");
-      if (!tag.host && l.queue.filter((x) => x.by === tag.id).length >= MAX_PENDING_PER_MEMBER) return refuse("too many pending");
+      if (!trusted && l.queue.filter((x) => x.by === tag.id).length >= MAX_PENDING_PER_MEMBER) return refuse("too many pending");
       l.queue.push(e); // arrival order
       await this.changed("queue");
       return;
@@ -233,22 +306,116 @@ export class Room extends DurableObject<Env> {
       .filter((w) => w !== except)
       .map((w) => this.tag(w))
       .filter((t): t is Tag => !!t)
-      .map((t) => ({ id: t.id, name: t.name, host: t.host }));
+      .map((t) => (t.dj ? { id: t.id, name: t.name, host: t.host, dj: true } : { id: t.id, name: t.name, host: t.host }));
     this.broadcast({ t: "members", list }, except);
+  }
+
+  /** Host (v3): its upcoming list changed. Kept in the attachment when it fits, else stored. */
+  private async upcoming(ws: WebSocket, tag: Tag, m: any) {
+    const raw: any[] = (Array.isArray(m.list) ? m.list : []).slice(0, MAX_UPCOMING);
+    const list = raw
+      .map(cleanTrack)
+      .filter((x: any) => !!x)
+      .map((x: any) => ({ ...x, title: x.title?.slice(0, 100), artist: x.artist?.slice(0, 100) }));
+    // v4 window: the current index (kept only when every item was valid, so it still points at
+    // the same track) and the host queue index of the first item
+    const c = num(m.cur);
+    const a = num(m.at);
+    const upCur = c !== null && Number.isInteger(c) && c >= 0 && c < list.length && list.length === raw.length ? c : undefined;
+    const upAt = upCur !== undefined && a !== null && Number.isInteger(a) && a >= 0 ? a : upCur !== undefined ? 0 : undefined;
+    const l = await this.load();
+    const prev = tag.up ? upMsg(tag.up, tag.upCur, tag.upAt) : upMsg(l.up ?? [], l.upCur, l.upAt);
+    const next = upMsg(list, upCur, upAt);
+    if (JSON.stringify(prev) === JSON.stringify(next)) return;
+    const withUp: Tag = { ...tag, up: list, upCur, upAt };
+    if (upCur === undefined) {
+      delete withUp.upCur;
+      delete withUp.upAt;
+    }
+    if (JSON.stringify(withUp).length <= ATTACH_MAX) {
+      ws.serializeAttachment(withUp);
+      if (l.up) {
+        delete l.up;
+        delete l.upCur;
+        delete l.upAt;
+        await this.ctx.storage.put(STORE_KEY, l);
+      }
+    } else {
+      delete tag.up;
+      delete tag.upCur;
+      delete tag.upAt;
+      ws.serializeAttachment(tag);
+      l.up = list;
+      if (upCur === undefined) {
+        delete l.upCur;
+        delete l.upAt;
+      } else {
+        l.upCur = upCur;
+        l.upAt = upAt;
+      }
+      await this.ctx.storage.put(STORE_KEY, l);
+    }
+    this.broadcast(next, ws);
   }
 
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
     const size = typeof data === "string" ? data.length : data.byteLength;
-    if (size > MAX_MSG) return ws.close(1009, "message too big");
+    const tag = this.tag(ws);
+    if (!tag) return;
+    if (size > (tag.host ? MAX_HOST_MSG : MAX_MSG)) return ws.close(1009, "message too big");
     let m: any;
     try {
       m = JSON.parse(typeof data === "string" ? data : new TextDecoder().decode(data));
     } catch {
       return;
     }
-    const tag = this.tag(ws);
-    if (!tag) return;
+    // only `upcoming` may use the host's larger limit
+    if (size > MAX_MSG && m?.t !== "upcoming") return ws.close(1009, "message too big");
     switch (m?.t) {
+      case "upcoming":
+        if (!tag.host) return;
+        await this.upcoming(ws, tag, m);
+        break;
+      case "role": {
+        // v3: the host grants or revokes the temporary DJ role (never persisted)
+        if (!tag.host || typeof m.dj !== "boolean") return;
+        const w = this.ctx.getWebSockets().find((x) => this.tag(x)?.id === m.id);
+        const t = w && this.tag(w);
+        if (!w || !t || t.host || !!t.dj === m.dj) return;
+        if (m.dj) t.dj = true;
+        else delete t.dj;
+        w.serializeAttachment(t);
+        this.broadcastMembers();
+        break;
+      }
+      case "ctl": {
+        // v3: a DJ asks the host to act; the host's service validates and executes it
+        if (tag.host) return;
+        if (!tag.dj) return ws.send(JSON.stringify({ t: "refused", what: "ctl", why: "not dj" }));
+        if (!CTL_OPS.includes(m.op)) return;
+        const out: any = { t: "ctl", op: m.op, from: tag.name, by: tag.id };
+        if (m.op === "add") {
+          const tr = cleanTrack(m);
+          if (!tr) return;
+          Object.assign(out, tr);
+        } else if (m.op === "queue_op") {
+          if (!["remove", "move", "clear"].includes(m.qop)) return;
+          out.qop = m.qop;
+          if (typeof m.id === "string") out.id = m.id.slice(0, 16);
+          const to = num(m.to);
+          if (to !== null) out.to = to;
+        } else if (m.op === "jump") {
+          // v4: play that track of the host's queue (or that room queue entry) now
+          if (!validVid(m.vid)) return;
+          out.vid = m.vid;
+          if (m.id !== undefined) {
+            if (!validId(m.id)) return;
+            out.id = m.id;
+          }
+        }
+        this.host()?.send(JSON.stringify(out));
+        break;
+      }
       case "state": {
         if (!tag.host) return; // only the host drives playback
         const st = cleanState(m);
@@ -338,22 +505,32 @@ export class Room extends DurableObject<Env> {
     try {
       ws.close();
     } catch {}
-    if (tag?.host) {
-      // no host, no room: guests are told and disconnected
-      this.broadcast({ t: "closed", why: "host left" }, ws);
-      for (const w of this.ctx.getWebSockets()) {
-        if (w !== ws) {
-          try {
-            w.close(1000, "host left");
-          } catch {}
-        }
-      }
-      await this.ctx.storage.deleteAlarm();
-      this.lists = null;
-      await this.ctx.storage.delete(STORE_KEY);
+    if (tag?.replaced) return;
+    if (tag?.host && tag.key && !this.host(ws)) {
+      // a host with a key may come back: the room waits HOST_GRACE_MS for it
+      await this.ctx.storage.put(AWAY_KEY, Date.now());
+      this.broadcast({ t: "host_away" }, ws);
+      await this.ctx.storage.setAlarm(Date.now() + HOST_GRACE_MS);
+      this.broadcastMembers(ws);
       return;
     }
-    this.broadcastMembers(ws);
+    if (tag?.host) await this.endRoom(ws);
+    else this.broadcastMembers(ws);
+  }
+
+  /** No host, no room: guests are told and disconnected, the stored room is dropped. */
+  private async endRoom(ws?: WebSocket) {
+    this.broadcast({ t: "closed", why: "host left" }, ws);
+    for (const w of this.ctx.getWebSockets()) {
+      if (w !== ws) {
+        try {
+          w.close(1000, "host left");
+        } catch {}
+      }
+    }
+    await this.ctx.storage.deleteAlarm();
+    this.lists = null;
+    await this.ctx.storage.delete([STORE_KEY, AWAY_KEY, HOSTKEY_KEY]);
   }
 
   async webSocketError(ws: WebSocket) {
@@ -363,7 +540,13 @@ export class Room extends DurableObject<Env> {
   /** Every ALARM_MS while a host is in: drops a host whose heartbeats stopped (dead connection). */
   async alarm() {
     const host = this.host();
-    if (!host) return;
+    if (!host) {
+      const away = await this.ctx.storage.get<number>(AWAY_KEY);
+      if (away === undefined) return;
+      if (Date.now() - away >= HOST_GRACE_MS) await this.endRoom();
+      else await this.ctx.storage.setAlarm(away + HOST_GRACE_MS);
+      return;
+    }
     const t = this.tag(host);
     const last = this.ctx.getWebSocketAutoResponseTimestamp(host)?.getTime() ?? t?.since ?? 0;
     if (Date.now() - Math.max(last, t?.state?.rt ?? 0) > HOST_SILENT_MS) {

@@ -24,7 +24,7 @@ match: newer versions only add commands, fields and caps.
 service too old for the front end (a leftover of a previous release without those caps) is asked to
 `shutdown` and started again, so there is never a second service next to it.
 
-Caps (hello `caps`): `badge`, `config`, `hibernate`, `scrobble`, `player`, `queue`, `lists`, `together`, `together_v2`.
+Caps (hello `caps`): `badge`, `config`, `hibernate`, `scrobble`, `player`, `queue`, `lists`, `together`, `together_v2`, `together_v3`, `together_v4`.
 
 Version history: 2 = `badge` command, service-side covers; 3 = `config` command, hibernation, `caps`;
 4 = one session for every binary (queue host + player link + lists built by the service, cap `lists`).
@@ -277,10 +277,17 @@ Commands (all answer the snapshot, like the other commands):
 | `together_queue_op` | `op` (`remove`\|`move`\|`clear`), `id`, `to?` (new index for `move`) | host (v2): edits the shared room queue |
 | `together_accept` | `id` (or `vid`) | host: plays that suggestion next (`queue_next`) and drops it from the list |
 | `together_dismiss` | `id` (or `vid`) | host: drops a suggestion |
+| `together_dj` | `id` (member id), `on` (default true) | host (v3): grants / revokes the temporary DJ role |
+| `together_host_pick` | `x` (a song, or a playlist / album item), `how` (`now`\|`queue`) | host (v3): what the host clicked while the room is in `requests` mode, see below |
+| `together_jump` | `vid` (11 chars), `id?` (a room queue entry) | host, or a DJ through a v4 relay (v4): play that listed track now, see below |
 
 `session.together`: `{role: "none" | "host" | "guest", code, me (this member's id), members: [{id, name, host}],
 connected, last_error (translated, e.g. the reconnect countdown), settings: {mode, accept_sends, auto_play},
-room_queue: [entry], suggestions: [entry], can_send, status}`. An `entry` is `{id, vid, title?, artist?,
+room_queue: [entry], suggestions: [entry], can_send, status, my_role, can_control, host_upcoming, host_cur, host_at}` (v4
+`host_cur`: the index of the host's playing track in `host_upcoming` or null, `host_at`: the host
+queue index of `host_upcoming[0]`; the
+last three v3: `my_role` `"none" | "host" | "dj" | "guest"`, `can_control` true for the host and a
+connected DJ, `host_upcoming` see below; `members` entries carry `dj: true` for a DJ). An `entry` is `{id, vid, title?, artist?,
 thumb?, dur?, from, by}` (`from`: the sender's name, `by`: its member id, compare with `me`).
 `can_send` is what a front end uses to show a "send to the room" action on songs: connected, and
 the host, or the room accepts sends. `status` is empty while in a room; after one ends it says why (translated: the host
@@ -332,3 +339,56 @@ A front end may build the `together_send` arguments from a page item with
 commands above and draw `session.together`; the shared player link (`remote.rs`) turns a refused
 `together_*` command into a `toast` so a front end can show why.
 
+### Host's upcoming list, DJ and the host's pick (cap `together_v3`)
+
+- Upcoming: in `host` mode the host shares its next tracks (up to 20 queue items after the
+  playing one, `{vid, title?, artist?, thumb?, dur?}`) with the relay `upcoming` message, only when
+  the list changed and stayed the same for 1 s (and again after a reconnection). In `requests`
+  mode it shares an empty list (the room queue is what comes next). A guest gets it as
+  `session.together.host_upcoming`, and its `queue` part becomes the host's track followed by
+  those tracks (read-only: queue commands still answer an error; its player never moves on by
+  itself, it waits for the host).
+- DJ: the host makes a member DJ for this session with `together_dj` (relay `role`; never saved;
+  it ends when that member leaves, and rejoining does not bring it back). A DJ's `next`, `prev` /
+  `back`, `play`, `pause`, `toggle` and `queue_add` / `queue_next` are not refused: they go to the
+  host as relay `ctl` messages, and the host's service runs them as its own commands (the host
+  stays the single source of truth; everyone follows its state). A DJ's `together_send` in `host`
+  mode goes straight to the host's queue (no suggestion step); in `requests` mode it enters the
+  room queue directly, even with `accept_sends` off and with no pending cap. `together_queue_op`
+  (`remove`, `move`, `clear`) from a DJ is run by the host. The relay forwards `ctl` only from a
+  current DJ (anyone else gets a `refused`, shown as a translated `toast`), and the host checks the
+  sender against its members list too.
+- Host's pick: while the room is in `requests` mode, `play_tracks` and `play_list` from the host's
+  front end answer the error `room_pick_needed` instead of silently playing past the room queue.
+  The front end then asks the host and sends `together_host_pick {x, how}`: `now` plays it at once
+  (as before); `queue` adds the song to the end of the room queue, or for a playlist / album the
+  service fetches its tracks and sends up to 50 of them in order. In `host` mode `queue` adds a
+  song to the host's own queue.
+
+### Queue window and jump (cap `together_v4`)
+
+- Window: with a v4 relay the host shares a window of its queue instead of only the next tracks:
+  up to 10 played tracks, the playing one (`cur`) and up to 20 next ones (`at` = the host queue
+  index of the first; `ytune_core::together::upcoming_window`), under 14 KB (titles trimmed, thumbs
+  dropped when needed). It is sent again (debounced 1 s) whenever it changes: the host's queue
+  edited (add, move, remove, radio continuation) or its current track advancing. A guest gets it as
+  `host_upcoming` + `host_cur` / `host_at`, and its `queue` part becomes that window with `idx` on
+  the host's track (so any front end draws it like the host's own queue). From an older host (no
+  `cur`) the guest's queue is the host's track followed by the list, as in v3.
+- Jump: `together_jump {vid, id?}` plays a listed track now. The host runs it itself: in `host`
+  mode the first `vid` after its current track in its own queue (else anywhere); in `requests` mode
+  the room queue entry `id` (else the first with `vid`), removed from the room queue. A DJ's
+  `together_jump`, and a DJ's `play_index` on its mirrored queue, go to the host as relay `ctl`
+  `jump` (only with a relay `hello.v >= 4`; otherwise a translated error). A plain guest gets an
+  error. Front ends (v4): a guest's "up next" dims the played rows, highlights the host's track,
+  scrolls to it and numbers rows like the host's queue (`RoomView::guest_rows`); a DJ's click /
+  Enter on a row sends the jump (`RoomView::guest_rows_jump`), and the host or a DJ can play a room
+  queue entry now (`RoomView::room_queue_jumps`).
+
+Front ends (v3): a guest's "up next" view shows `host_upcoming` (host mode) or `room_queue`
+(requests mode) read-only (`RoomView::guest_up_next`); the host's members list has a per-member DJ
+switch (`together_dj`) and DJs get a badge; a DJ's transport buttons stay enabled, its "send" action
+reads "add to the room queue", and it gets the room queue's reorder / remove controls. A host in
+requests mode is asked "play now / add to the room queue" before a song or list plays
+(`RoomView::asks_pick`; also on a `room_pick_needed` answer, `ytune_core::together::pick_item` finds
+what it was about). The front-end link's `error` event carries the refused `cmd` and `args`.

@@ -8,9 +8,10 @@ const ok = (c, msg) => {
   if (!c) failed++;
 };
 
-function connect(code, role, name) {
+function connect(code, role, name, key) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${WS}/room/${code}?role=${role}&name=${encodeURIComponent(name)}`);
+    const k = key ? `&key=${key}` : "";
+    const ws = new WebSocket(`${WS}/room/${code}?role=${role}&name=${encodeURIComponent(name)}${k}`);
     const msgs = [];
     ws.onmessage = (e) => msgs.push(JSON.parse(e.data));
     ws.onopen = () => resolve({ ws, msgs });
@@ -43,6 +44,7 @@ ok(!(await opens(code, "guest")), "guest on a room that does not exist is refuse
 const host = await connect(code, "host", "Neto");
 await wait(200);
 ok(last(host.msgs, "hello")?.host === true, "host hello");
+ok(last(host.msgs, "hello")?.v === 4, "hello v4");
 
 const st = { t: "state", vid: "dQw4w9WgXcQ", pos: 42.5, playing: true, title: "Song", artist: "Artist", evil: "<script>" };
 host.ws.send(JSON.stringify(st));
@@ -156,11 +158,139 @@ await wait(500);
 ok(last(guest2.msgs, "queue").list.filter((e) => e.from === "Bia").length === 10, "at most 10 pending entries per member");
 ok(last(guest2.msgs, "refused")?.why === "too many pending", "extra sends refused");
 guest2.ws.close();
+await wait(200);
+
+// ---- v3: host's upcoming list, temporary DJ, control messages ----
+const small = [1, 2, 3].map((i) => ({ vid: "UUUUUUUUUU" + i, title: "Up " + i, artist: "A", dur: 180 }));
+host.ws.send(JSON.stringify({ t: "upcoming", list: small }));
+await wait(250);
+ok(last(guest.msgs, "upcoming")?.list?.map((e) => e.vid).join() === small.map((e) => e.vid).join(), "upcoming broadcast to guests");
+const before = guest.msgs.filter((m) => m.t === "upcoming").length;
+host.ws.send(JSON.stringify({ t: "upcoming", list: small }));
+await wait(200);
+ok(guest.msgs.filter((m) => m.t === "upcoming").length === before, "an unchanged upcoming list is not broadcast again");
+ok(!("cur" in last(guest.msgs, "upcoming")), "a v3 list carries no cur");
+// a long list (beyond the 2 KB attachment): stored, still sent on join; capped at 31 (v4 window)
+const big = Array.from({ length: 35 }, (_, i) => ({ vid: "VVVVVVVVV" + String(i).padStart(2, "0"), title: "x".repeat(150), artist: "y".repeat(50), thumb: "https://i.ytimg.com/vi/abc/hqdefault.jpg", dur: 200 }));
+host.ws.send(JSON.stringify({ t: "upcoming", list: big }));
+await wait(300);
+ok(last(guest.msgs, "upcoming")?.list?.length === 31, "upcoming capped at 31 items, larger than 2 KB from the host");
+ok(last(guest.msgs, "upcoming")?.list?.[0]?.title?.length === 100, "upcoming titles trimmed");
+const dj = await connect(code, "guest", "Caio");
+await wait(300);
+ok(last(dj.msgs, "upcoming")?.list?.length === 31, "upcoming sent on join (stored list)");
+// v4 window: cur / at kept (stored with a big list, then in the attachment with a small one)
+host.ws.send(JSON.stringify({ t: "upcoming", list: big.slice(0, 31), cur: 10, at: 4 }));
+await wait(300);
+ok(last(guest.msgs, "upcoming")?.cur === 10 && last(guest.msgs, "upcoming")?.at === 4, "window cur / at broadcast");
+const w1 = await connect(code, "guest", "Eva");
+await wait(300);
+ok(last(w1.msgs, "upcoming")?.cur === 10 && last(w1.msgs, "upcoming")?.at === 4, "window cur / at sent on join (stored)");
+w1.ws.close();
+host.ws.send(JSON.stringify({ t: "upcoming", list: small, cur: 1, at: 7 }));
+await wait(250);
+ok(last(guest.msgs, "upcoming")?.cur === 1 && last(guest.msgs, "upcoming")?.at === 7, "a cur change alone is broadcast");
+const w2 = await connect(code, "guest", "Fabi");
+await wait(300);
+ok(last(w2.msgs, "upcoming")?.cur === 1 && last(w2.msgs, "upcoming")?.list?.length === 3, "window sent on join (attachment)");
+w2.ws.close();
+host.ws.send(JSON.stringify({ t: "upcoming", list: small, cur: 9, at: -1 }));
+await wait(250);
+ok(!("cur" in last(guest.msgs, "upcoming")), "a cur out of the list is dropped");
+host.ws.send(JSON.stringify({ t: "upcoming", list: small }));
+await wait(200);
+const late = await connect(code, "guest", "Duda");
+await wait(300);
+ok(last(late.msgs, "upcoming")?.list?.length === 3, "upcoming sent on join (attachment)");
+late.ws.close();
+// a guest's upcoming is ignored
+dj.ws.send(JSON.stringify({ t: "upcoming", list: [] }));
+await wait(200);
+ok(last(guest.msgs, "upcoming")?.list?.length === 3, "only the host shares an upcoming list");
+
+const djId = last(dj.msgs, "hello").id;
+dj.ws.send(JSON.stringify({ t: "ctl", op: "next" }));
+await wait(200);
+ok(!host.msgs.some((m) => m.t === "ctl"), "ctl from a non-DJ is not forwarded");
+ok(last(dj.msgs, "refused")?.what === "ctl", "non-DJ ctl refused");
+guest.ws.send(JSON.stringify({ t: "role", id: djId, dj: true }));
+await wait(200);
+ok(!last(dj.msgs, "members").list.some((m) => m.dj), "only the host grants DJ");
+host.ws.send(JSON.stringify({ t: "role", id: djId, dj: true }));
+await wait(250);
+ok(last(guest.msgs, "members")?.list?.find((m) => m.id === djId)?.dj === true, "members list marks the DJ");
+dj.ws.send(JSON.stringify({ t: "ctl", op: "next" }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "add", vid: "DDDDDDDDDD1", title: "Dj song", evil: 1 }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "queue_op", qop: "move", id: "abc", to: 2 }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "rm -rf" }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "UUUUUUUUUU2", evil: 1 }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "UUUUUUUUUU3", id: "ab12cd34" }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "short" }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "UUUUUUUUUU3", id: "<bad id>" }));
+await wait(300);
+const ctl = host.msgs.filter((m) => m.t === "ctl");
+ok(ctl.map((m) => m.op).join() === "next,add,queue_op,jump,jump", "DJ ctl forwarded to the host (unknown ops and bad jumps dropped)");
+ok(ctl[3]?.vid === "UUUUUUUUUU2" && !("id" in ctl[3]) && !("evil" in ctl[3]), "ctl jump carries the vid");
+ok(ctl[4]?.id === "ab12cd34" && ctl[4]?.by === djId, "ctl jump carries the entry id");
+ok(ctl[0]?.by === djId && ctl[0]?.from === "Caio", "ctl carries the sender");
+ok(ctl[1]?.vid === "DDDDDDDDDD1" && !("evil" in ctl[1]), "ctl add is a cleaned track");
+ok(ctl[2]?.qop === "move" && ctl[2]?.to === 2, "ctl queue_op carries the queue op");
+ok(!guest.msgs.some((m) => m.t === "ctl"), "ctl goes to the host only");
+// a DJ sends past "sends off" in requests mode
+host.ws.send(JSON.stringify({ t: "room", accept_sends: false }));
+await wait(200);
+dj.ws.send(JSON.stringify({ t: "send", vid: "DDDDDDDDDD2" }));
+await wait(250);
+ok(last(guest.msgs, "queue")?.list?.some((e) => e.vid === "DDDDDDDDDD2"), "a DJ adds to the room queue even with sends off");
+host.ws.send(JSON.stringify({ t: "role", id: djId, dj: false }));
+await wait(200);
+ok(!last(dj.msgs, "members").list.some((m) => m.dj), "host revokes DJ");
+dj.ws.send(JSON.stringify({ t: "ctl", op: "pause" }));
+await wait(200);
+dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "UUUUUUUUUU2" }));
+await wait(200);
+ok(host.msgs.filter((m) => m.t === "ctl").length === 5, "revoked DJ ctl (jump too) not forwarded");
+// granted again, then leaves: gone with the connection
+host.ws.send(JSON.stringify({ t: "role", id: djId, dj: true }));
+await wait(200);
+dj.ws.close();
+await wait(300);
+ok(!last(guest.msgs, "members").list.some((m) => m.dj || m.id === djId), "DJ role ends when the member leaves");
+const dj2 = await connect(code, "guest", "Caio");
+await wait(300);
+ok(!last(dj2.msgs, "members").list.some((m) => m.dj), "rejoining does not bring the DJ role back");
+dj2.ws.close();
 
 host.ws.close();
 await wait(400);
 ok(guest.msgs.some((m) => m.t === "closed"), "guests told the room closed when the host left");
 guest.ws.close();
+
+// v5: a host with a key that drops keeps its room for a while and gets it back
+{
+  const KEY = "abcdef0123456789abcdef0123456789";
+  const { code: c2 } = await (await fetch(BASE + "/room", { method: "POST" })).json();
+  const h1 = await connect(c2, "host", "Neto", KEY);
+  await wait(200);
+  h1.ws.send(JSON.stringify({ t: "send", vid: "dQw4w9WgXcQ", title: "Kept" }));
+  const g2 = await connect(c2, "guest", "Ana");
+  await wait(300);
+  h1.ws.close();
+  await wait(400);
+  ok(g2.msgs.some((m) => m.t === "host_away") && !g2.msgs.some((m) => m.t === "closed"), "a keyed host dropping does not end the room");
+  ok(!(await opens(c2, "host")), "another host cannot take a waiting room");
+  const h2 = await connect(c2, "host", "Neto", KEY);
+  await wait(400);
+  ok(g2.msgs.some((m) => m.t === "host_back"), "guests told the host is back");
+  ok(Array.isArray(last(h2.msgs, "queue")?.list), "the returning host gets the room lists");
+  // the same host reconnecting over its own still-open socket replaces it
+  const h3 = await connect(c2, "host", "Neto", KEY);
+  await wait(400);
+  ok(!g2.msgs.some((m) => m.t === "closed") && g2.ws.readyState === 1, "a host replacing its own socket keeps the room");
+  h3.ws.close();
+  h2.ws.close();
+  g2.ws.close();
+}
 
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

@@ -22,7 +22,7 @@
                        │     Iniciar com o sistema       Ligado   Desligado
                        │
                        │   Idioma ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
-                       │     Idioma                     ▐Automático▌ ▐PT▌ ▐EN▌ ▐ES▌ ▐DE▌ ▐FR▌ ▐IT▌
+                       │     Idioma                     ▐Automático▌ ▐PT▌ ▐EN▌ ▐ES▌ ▐DE▌ ▐FR▌ ▐IT▌ ▐ZH-CN▌ ▐JA▌
                        │
                        │   Atualizações ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
                        │     Versão 0.0.0               ▐Verificar▌

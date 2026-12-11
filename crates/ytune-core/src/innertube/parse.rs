@@ -76,12 +76,14 @@ fn artist_id(v: &Value) -> Option<String> {
 }
 
 /// Type words YouTube Music puts first in a row byline ("Música • Artista • 3:05").
-/// Covers every `hl` the app sends (pt en es de fr it).
-const TYPE_WORDS: [&str; 41] = [
+/// Covers every `hl` the app sends (pt en es de fr it zh-CN ja).
+const TYPE_WORDS: [&str; 61] = [
     "Song", "Video", "Episode", "Album", "Single", "EP", "Artist", "Playlist", "Profile", "Podcast", "Música", "Vídeo",
     "Episódio", "Álbum", "Artista", "Perfil", "Canção", "Audiobook", "Audiolivro", "Station",
     "Canción", "Sencillo", "Episodio", "Lista de reproducción", "Pódcast", "Titel", "Künstler", "Folge", "Profil", "Hörbuch",
     "Titre", "Chanson", "Vidéo", "Artiste", "Épisode", "Livre audio", "Brano", "Singolo", "Profilo", "Audiolibro", "Lied",
+    "歌曲", "视频", "专辑", "单曲", "艺人", "播放列表", "个人资料", "播客", "单集", "有声读物",
+    "曲", "動画", "アルバム", "シングル", "アーティスト", "プレイリスト", "プロフィール", "ポッドキャスト", "エピソード", "オーディオブック",
 ];
 
 fn is_duration(s: &str) -> bool {

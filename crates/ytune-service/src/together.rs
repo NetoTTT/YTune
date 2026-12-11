@@ -76,7 +76,7 @@ impl Link {
     pub fn start(relay: &str, role: Role, code: Option<String>, name: &str, emit: Arc<dyn Fn(TEv) + Send + Sync>) -> Link {
         let (out, rx) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
-        let w = Worker { relay: relay.trim_end_matches('/').to_string(), role, code, name: name.to_string(), emit, rx, stop: stop.clone() };
+        let w = Worker { relay: relay.trim_end_matches('/').to_string(), role, code, name: name.to_string(), key: host_key(), emit, rx, stop: stop.clone() };
         let _ = std::thread::Builder::new().name("ytune-together".into()).spawn(move || w.run());
         Link { out, stop }
     }
@@ -98,6 +98,8 @@ struct Worker {
     role: Role,
     code: Option<String>,
     name: String,
+    /// host only: proves to the relay that a reconnecting host is the same one (v5 relays keep the room)
+    key: String,
     emit: Arc<dyn Fn(TEv) + Send + Sync>,
     rx: Receiver<String>,
     stop: Arc<AtomicBool>,
@@ -161,7 +163,11 @@ impl Worker {
                 c
             }
         };
-        let url = format!("{}/room/{}?role={}&name={}", ws_base(&self.relay), code, self.role.as_str(), url_encode(&self.name));
+        let mut url = format!("{}/room/{}?role={}&name={}", ws_base(&self.relay), code, self.role.as_str(), url_encode(&self.name));
+        if self.role == Role::Host {
+            url.push_str("&key=");
+            url.push_str(&self.key);
+        }
         let mut ws = match open(&url) {
             Ok(ws) => ws,
             // a host coming back may still meet its own dropped socket for a moment: retried
@@ -245,6 +251,20 @@ impl Worker {
 }
 
 /// 1 s, 2 s, 4 s ... up to `BACKOFF_MAX`.
+/// A random 32-char key for this host link.
+fn host_key() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut out = String::new();
+    for i in 0..2u64 {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u64(i);
+        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        h.write_u32(std::process::id());
+        out.push_str(&format!("{:016x}", h.finish()));
+    }
+    out
+}
+
 pub fn backoff(attempt: u32) -> Duration {
     Duration::from_secs(1u64 << attempt.min(5)).min(BACKOFF_MAX)
 }
@@ -415,6 +435,8 @@ pub(crate) mod mock {
         tx: Sender<String>,
         /// bumped to drop this connection abruptly (network loss)
         kill: Arc<AtomicU64>,
+        /// v3 temporary DJ
+        dj: bool,
     }
 
     struct Room {
@@ -425,11 +447,13 @@ pub(crate) mod mock {
         queue: Vec<Value>,
         sugg: Vec<Value>,
         next_entry: u64,
+        /// v3: the host's upcoming message (`{t, list, cur?, at?}`, v4 window)
+        up: Value,
     }
 
     impl Default for Room {
         fn default() -> Self {
-            Room { members: vec![], last: None, settings: json!({ "mode": "host", "accept_sends": true, "auto_play": false }), queue: vec![], sugg: vec![], next_entry: 0 }
+            Room { members: vec![], last: None, settings: json!({ "mode": "host", "accept_sends": true, "auto_play": false }), queue: vec![], sugg: vec![], next_entry: 0, up: json!({ "t": "upcoming", "list": [] }) }
         }
     }
 
@@ -443,7 +467,8 @@ pub(crate) mod mock {
     fn send(r: &mut Room, id: u64, host: bool, v: &Value) -> Option<&'static str> {
         let vid = v["vid"].as_str().filter(|x| x.len() == 11)?;
         let name = r.members.iter().find(|m| m.id == id).map(|m| m.name.clone()).unwrap_or_default();
-        if r.settings["accept_sends"] == false && !host {
+        let trusted = host || r.members.iter().any(|m| m.id == id && m.dj);
+        if r.settings["accept_sends"] == false && !trusted {
             return Some("sends off");
         }
         r.next_entry += 1;
@@ -454,7 +479,7 @@ pub(crate) mod mock {
             }
         }
         if r.settings["mode"] == "requests" {
-            if !host && r.queue.iter().filter(|x| x["by"] == id.to_string()).count() >= 10 {
+            if !trusted && r.queue.iter().filter(|x| x["by"] == id.to_string()).count() >= 10 {
                 return Some("too many pending");
             }
             r.queue.push(e);
@@ -565,7 +590,7 @@ pub(crate) mod mock {
     }
 
     fn members(r: &Room) -> Value {
-        json!({ "t": "members", "list": r.members.iter().map(|m| json!({ "id": m.id.to_string(), "name": m.name, "host": m.host })).collect::<Vec<_>>() })
+        json!({ "t": "members", "list": r.members.iter().map(|m| if m.dj { json!({ "id": m.id.to_string(), "name": m.name, "host": m.host, "dj": true }) } else { json!({ "id": m.id.to_string(), "name": m.name, "host": m.host }) }).collect::<Vec<_>>() })
     }
 
     fn conn(mut s: TcpStream, w: Arc<Mutex<World>>) {
@@ -624,7 +649,7 @@ pub(crate) mod mock {
         {
             let mut g = w.lock().unwrap();
             let r = g.rooms.entry(code.clone()).or_default();
-            let _ = ws.send(Message::text(json!({ "t": "hello", "id": id.to_string(), "host": host, "heartbeat": 1, "now": now() }).to_string()));
+            let _ = ws.send(Message::text(json!({ "t": "hello", "v": 4, "id": id.to_string(), "host": host, "heartbeat": 1, "now": now() }).to_string()));
             if !host {
                 if let Some(st) = &r.last {
                     let _ = ws.send(Message::text(st.to_string()));
@@ -634,13 +659,15 @@ pub(crate) mod mock {
                 let _ = ws.send(Message::text(room.to_string()));
                 let _ = ws.send(Message::text(json!({ "t": "queue", "list": r.queue }).to_string()));
                 let _ = ws.send(Message::text(json!({ "t": "suggestions", "list": r.sugg }).to_string()));
+                let _ = ws.send(Message::text(r.up.to_string()));
             } else {
                 // a new host starts a fresh room
                 r.queue.clear();
                 r.sugg.clear();
+                r.up = Room::default().up;
                 r.settings = Room::default().settings;
             }
-            r.members.push(Member { id, name, host, tx, kill: kill.clone() });
+            r.members.push(Member { id, name, host, tx, kill: kill.clone(), dj: false });
             broadcast(r, &members(r), None);
         }
         let leave = |w: &Arc<Mutex<World>>| {
@@ -692,6 +719,38 @@ pub(crate) mod mock {
                         }
                         "sync" => {
                             let _ = ws.send(Message::text(json!({ "t": "sync", "at": v["at"], "now": now() }).to_string()));
+                        }
+                        "upcoming" if host => {
+                            let mut up = json!({ "t": "upcoming", "list": v["list"].as_array().cloned().unwrap_or_default() });
+                            for k in ["cur", "at"] {
+                                if v[k].is_u64() {
+                                    up[k] = v[k].clone();
+                                }
+                            }
+                            if up != r.up {
+                                r.up = up;
+                                broadcast(r, &r.up, Some(id));
+                            }
+                        }
+                        "role" if host => {
+                            let on = v["dj"] == true;
+                            if let Some(m) = r.members.iter_mut().find(|m| !m.host && v["id"] == m.id.to_string()) {
+                                if m.dj != on {
+                                    m.dj = on;
+                                    broadcast(r, &members(r), None);
+                                }
+                            }
+                        }
+                        "ctl" if !host => {
+                            let me = r.members.iter().find(|m| m.id == id);
+                            if !me.is_some_and(|m| m.dj) {
+                                let _ = ws.send(Message::text(json!({ "t": "refused", "what": "ctl", "why": "not dj" }).to_string()));
+                                continue;
+                            }
+                            let mut out = v.clone();
+                            out["from"] = json!(me.map(|m| m.name.clone()).unwrap_or_default());
+                            out["by"] = json!(id.to_string());
+                            to_host(r, &out);
                         }
                         t @ ("suggest" | "send") if !(host && t == "suggest") => {
                             if let Some(why) = send(r, id, host, &v) {

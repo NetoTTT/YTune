@@ -30,19 +30,34 @@ pub fn together(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         lines.push(Line::from(tr("Ouça com amigos: cada um toca no próprio player, em sincronia com o anfitrião.")));
     } else {
         let code = if t.code.is_empty() { "······".to_string() } else { t.code.chars().map(|c| c.to_string()).collect::<Vec<_>>().join(" ") };
-        let role = if t.host() { tr("Você é o anfitrião") } else { tr("Você é convidado") };
+        let role = if t.host() {
+            tr("Você é o anfitrião")
+        } else if t.dj() {
+            tr("Você é DJ nesta sessão")
+        } else {
+            tr("Você é convidado")
+        };
         lines.push(Line::from(vec![
             Span::styled(format!("{}  ", tr("Código")), Style::default().fg(th.dim)),
             Span::styled(code, Style::default().fg(th.accent).add_modifier(Modifier::BOLD)),
             Span::styled(format!("   {role}"), Style::default().fg(th.dim)),
         ]));
         lines.push(Line::raw(""));
-        // members on one line
-        let names: Vec<String> = t.members.iter().map(|(_, n, h)| crate::app::together::Together::member_label(n, *h)).collect();
-        lines.push(Line::from(vec![
-            Span::styled(format!("{}  ", tr("Membros")), Style::default().fg(th.fg).add_modifier(Modifier::BOLD)),
-            Span::raw(names.join(", ")),
-        ]));
+        // members on one line; DJs get a badge, the host's DJ key acts on the marked guest
+        let picked = if t.host() { t.picked_member() } else { None };
+        let mut ms = vec![Span::styled(format!("{}  ", tr("Membros")), Style::default().fg(th.fg).add_modifier(Modifier::BOLD))];
+        for (i, (id, n, h)) in t.members.iter().enumerate() {
+            if i > 0 {
+                ms.push(Span::raw(", "));
+            }
+            let name = crate::app::together::Together::member_label(n, *h);
+            let style = if picked == Some(i) { Style::default().fg(th.on(th.accent)).bg(th.accent) } else { Style::default().fg(th.fg) };
+            ms.push(Span::styled(name, style));
+            if t.is_dj(id) {
+                ms.push(Span::styled(" [DJ]", Style::default().fg(th.accent).add_modifier(Modifier::BOLD)));
+            }
+        }
+        lines.push(Line::from(ms));
         // the rules
         let on_off = |b: bool| if b { tr("sim") } else { tr("não") };
         let mode = if t.requests() { tr("Só músicas enviadas") } else { tr("Playlist do anfitrião") };

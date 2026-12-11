@@ -875,3 +875,69 @@ msgstr "\"{}\" an den Raum gesendet"
 
 msgid "Música adicionada à sua fila"
 msgstr "Song zu deiner Warteschlange hinzugefügt"
+
+msgid "Só o anfitrião escolhe quem é DJ"
+msgstr "Nur der Gastgeber bestimmt, wer DJ ist"
+
+msgid "Essa pessoa não está na sala"
+msgstr "Diese Person ist nicht im Raum"
+
+msgid "Você não é mais DJ desta sala"
+msgstr "Du bist in diesem Raum nicht mehr DJ"
+
+msgid "Música adicionada à fila do anfitrião"
+msgstr "Song zur Warteschlange des Gastgebers hinzugefügt"
+
+msgid "Só o anfitrião escolhe o que toca"
+msgstr "Nur der Gastgeber bestimmt, was läuft"
+
+msgid "{} músicas enviadas para a fila da sala"
+msgstr "{} Songs an die Raum-Warteschlange gesendet"
+
+msgid "Você é DJ nesta sessão"
+msgstr "Du bist DJ in dieser Sitzung"
+
+msgid "Adicionar à fila da sala"
+msgstr "Zur Raum-Warteschlange hinzufügen"
+
+msgid "Fila do anfitrião"
+msgstr "Warteschlange des Gastgebers"
+
+msgid "Nada a seguir"
+msgstr "Nichts als Nächstes"
+
+msgid "Tocar agora"
+msgstr "Jetzt abspielen"
+
+msgid "cancelar"
+msgstr "abbrechen"
+
+msgid "Nenhum convidado na sala"
+msgstr "Keine Gäste im Raum"
+
+msgid "escolher membro"
+msgstr "Mitglied wählen"
+
+msgid "DJ (dar / tirar)"
+msgstr "DJ (geben / entziehen)"
+
+msgid "controlar a música"
+msgstr "Musik steuern"
+
+msgid "adicionar à fila da sala (nas listas)"
+msgstr "zur Raum-Warteschlange hinzufügen (in Listen)"
+
+msgid "fila da sala"
+msgstr "Raum-Warteschlange"
+
+msgid "do anfitrião"
+msgstr "vom Gastgeber"
+
+msgid "O servidor da sala ainda não aceita isso"
+msgstr "Der Raumserver unterstützt das noch nicht"
+
+msgid "Só o anfitrião ou um DJ escolhe o que toca"
+msgstr "Nur der Gastgeber oder ein DJ wählt, was läuft"
+
+msgid "O anfitrião caiu; esperando ele voltar"
+msgstr "Der Gastgeber ist weg; warte auf seine Rückkehr"

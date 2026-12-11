@@ -87,7 +87,7 @@ impl Api {
         let mut client = json!({
             "clientName": "WEB_REMIX",
             "clientVersion": cfg.client_version.clone().unwrap_or_else(|| format!("1.{}.01.00", today())),
-            "hl": cfg.hl.clone().unwrap_or_else(|| crate::i18n::current().into()),
+            "hl": cfg.hl.clone().unwrap_or_else(|| crate::i18n::hl()),
             "gl": cfg.gl.clone().unwrap_or_else(|| "BR".into()),
         });
         if let Some(v) = &cfg.visitor_data {
@@ -204,7 +204,7 @@ impl Api {
     fn call_mobile(&self, endpoint: &str, mut body: Value) -> Result<Value, String> {
         let (hl, gl) = {
             let c = self.cfg.lock().unwrap();
-            (c.hl.clone().unwrap_or_else(|| crate::i18n::current().into()), c.gl.clone().unwrap_or_else(|| "BR".into()))
+            (c.hl.clone().unwrap_or_else(|| crate::i18n::hl()), c.gl.clone().unwrap_or_else(|| "BR".into()))
         };
         body["context"] = json!({ "client": { "clientName": "ANDROID_MUSIC", "clientVersion": MOBILE_VERSION,
             "androidSdkVersion": 34, "hl": hl, "gl": gl }, "user": {} });

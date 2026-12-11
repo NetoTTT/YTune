@@ -58,6 +58,7 @@ pub enum Command {
     Together(TogetherArg),
     /// sends the selected song (or this id) to the listen-together room
     Send(Option<String>),
+    Icons,
     Help,
     Quit,
 }
@@ -91,6 +92,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("together", "[create|join CÓDIGO|leave]", "ouvir junto: criar sala, entrar com código ou sair"),
     ("send", "[id]", "enviar a música selecionada para a sala de ouvir junto"),
     ("listenbrainz", "<token>", "conectar ao ListenBrainz com o seu token"),
+    ("icons", "", "conferir a fonte de ícones (ytune --check-icons)"),
     ("help", "", "ajuda das teclas"),
     ("quit", "", "sair"),
 ];
@@ -217,6 +219,7 @@ pub fn parse(line: &str) -> Result<Command, String> {
         } else {
             Some(video_id(arg).ok_or(format!("send: bad id '{arg}'"))?)
         }),
+        "icons" | "icones" => Command::Icons,
         "help" => Command::Help,
         "quit" | "q" => Command::Quit,
         "" => return Err("empty command".into()),

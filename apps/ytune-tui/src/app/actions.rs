@@ -188,6 +188,14 @@ impl State {
                 }
                 return vec![];
             }
+            Overlay::Pick(_) => {
+                let Overlay::Pick(p) = std::mem::replace(&mut self.overlay, Overlay::None) else { return vec![] };
+                return match k.code {
+                    KeyCode::Char('1') | KeyCode::Enter => p.now,
+                    KeyCode::Char('2') => self.rc("together_host_pick", ytune_core::together::host_pick_args(&p.x, false)),
+                    _ => vec![],
+                };
+            }
             Overlay::None => {}
         }
         if self.screen == Screen::Search && self.search.editing && self.pages.is_empty() && self.focus == Focus::Main {
@@ -732,6 +740,10 @@ impl State {
             Command::LbToken(t) => self.lb_token(t),
             Command::Together(a) => self.together(a),
             Command::Send(id) => self.send_to_room(id),
+            Command::Icons => {
+                self.toast(ytune_core::i18n::tr("Para conferir os ícones em cada perfil, rode fora do app: ytune --check-icons (corrigir: ytune --install-icons --wt-all-profiles)"));
+                vec![]
+            }
             Command::Help => self.action(Action::Help),
             Command::Quit => self.action(Action::Quit),
         }
@@ -768,6 +780,12 @@ impl State {
                     return vec![];
                 }
                 match hits.panels.iter().find(|(r, _)| inside(r, x, y)).map(|(_, f)| *f) {
+                    Some(Focus::Main) | None if self.pages.is_empty() && matches!(self.screen, Screen::Settings | Screen::Together) => {
+                        // screens without a list: the wheel moves their selection one row per notch
+                        let a = if down { Action::Down } else { Action::Up };
+                        let fx = if self.screen == Screen::Settings { self.settings_key(&a) } else { self.together_action(&a) };
+                        fx.unwrap_or_default()
+                    }
                     Some(Focus::Main) | None => {
                         let h = hits.list.map(|(r, _)| r.height as usize).unwrap_or(0);
                         if let Some(l) = self.current_list_mut() {

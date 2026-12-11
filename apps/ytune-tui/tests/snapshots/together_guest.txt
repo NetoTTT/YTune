@@ -1,9 +1,9 @@
   YTune  ┄┄┄┄┄┄┄ │  Ouvir junto  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
-   ⌂  Início     │   Na sala: quem escolhe as músicas é o anfitrião
+   ⌂  Início     │   Conectado
    ⌕  Buscar     │
    ▤  Biblioteca │   Código  A B 2 3 X Y   Você é convidado
    ✱  Configuraç…│
- ▸ ●  Ouvir junto│   Membros  Ana (anfitrião), Bia
+ ▸ ●  Ouvir junt…│   Membros  Ana (anfitrião), Bia
    →  Entrar     │   Regras da sala  Playlist do anfitrião · Aceitar envios: sim · Tocar
  Playlists ┄┄┄┄┄ │   sugestões automaticamente: não
   :login         │

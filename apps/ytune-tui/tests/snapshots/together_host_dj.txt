@@ -1,0 +1,30 @@
+  YTune  ┄┄┄┄┄┄┄ │  Ouvir junto  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+   ⌂  Início     │   Na sala como anfitrião · 3 ouvindo
+   ⌕  Buscar     │
+   ▤  Biblioteca │   Código  A B 2 3 X Y   Você é o anfitrião
+   ✱  Configuraç…│
+ ▸ ●  Ouvir junt…│   Membros  Ana (anfitrião), Bia [DJ], Caio
+   →  Entrar     │   Regras da sala  Playlist do anfitrião · Aceitar envios: sim · Tocar
+ Playlists ┄┄┄┄┄ │   sugestões automaticamente: não
+  :login         │
+                 │   Sugestões
+                 │     Nenhuma sugestão ainda
+                 │
+                 │   [u] escolher membro  [D] DJ (dar / tirar)  [M] modo  [A] aceitar envios  [P]
+                 │   tocar sugestões automaticamente  [t] enviar a música selecionada (nas
+                 │   listas)  [x] sair da sala
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+ [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]                                                       junto: AB23XY

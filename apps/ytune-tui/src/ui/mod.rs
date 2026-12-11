@@ -28,9 +28,9 @@ use ratatui::Frame;
 use theme::Theme;
 use unicode_width::UnicodeWidthStr;
 
-/// Translations of en, es, de, fr, it: the desktop app's catalog, then the TUI's own strings
+/// Translations of en, es, de, fr, it, zh_CN, ja: the desktop app's catalog, then the TUI's own strings
 /// (translations/<lang>.po), which win where both have an entry.
-pub const CATALOGS: [&str; 5] = [
+pub const CATALOGS: [&str; 7] = [
     concat!(include_str!("../../../ytune/translations/en/LC_MESSAGES/ytune-lite.po"), "
 ", include_str!("../../translations/en.po")),
     concat!(include_str!("../../../ytune/translations/es/LC_MESSAGES/ytune-lite.po"), "
@@ -41,6 +41,10 @@ pub const CATALOGS: [&str; 5] = [
 ", include_str!("../../translations/fr.po")),
     concat!(include_str!("../../../ytune/translations/it/LC_MESSAGES/ytune-lite.po"), "
 ", include_str!("../../translations/it.po")),
+    concat!(include_str!("../../../ytune/translations/zh_CN/LC_MESSAGES/ytune-lite.po"), "
+", include_str!("../../translations/zh_CN.po")),
+    concat!(include_str!("../../../ytune/translations/ja/LC_MESSAGES/ytune-lite.po"), "
+", include_str!("../../translations/ja.po")),
 ];
 
 /// Cuts `s` to `w` columns (with an ellipsis), after making emoji safe (model::clean_text). Whole
@@ -186,6 +190,7 @@ pub fn draw(f: &mut Frame, st: &State) {
         Overlay::Palette(inp, sel) => palette(f, area, &inp.text, inp.cursor, *sel, &th),
         Overlay::ConfirmQuit => confirm(f, area, &ytune_core::i18n::tr("Há música tocando. Sair? (y/n)"), &th),
         Overlay::ConfirmLogout => confirm(f, area, &ytune_core::i18n::tr("Sair do YouTube Music? Isso também sai do app de desktop. (y/n)"), &th),
+        Overlay::Pick(p) => pick(f, area, p, &th),
     }
     fill_wide_continuations(f.buffer_mut());
     plain_brush(f.buffer_mut());
@@ -451,6 +456,22 @@ fn palette(f: &mut Frame, area: Rect, text: &str, cursor: usize, sel: usize, th:
         let cx = inner.x + 1 + text.chars().take(cursor).collect::<String>().width() as u16;
         f.set_cursor_position((cx.min(inner.right().saturating_sub(1)), inner.y));
     }
+}
+
+/// Listen together, host in "requests" mode: the title, then the two choices.
+fn pick(f: &mut Frame, area: Rect, p: &crate::app::together::Pick, th: &Theme) {
+    use ytune_core::i18n::tr;
+    let title = if p.title.is_empty() { tr("Ouvir junto") } else { p.title.clone() };
+    let opts = [format!("1  {}", tr("Tocar agora")), format!("2  {}", tr("Adicionar à fila da sala")), format!("Esc  {}", tr("cancelar"))];
+    let w = opts.iter().map(|o| o.width()).chain([title.width()]).max().unwrap_or(10) as u16 + 4;
+    let r = centered(area, w.min(area.width.saturating_sub(2)), 7);
+    let inner = boxed(f, r, "YTune", th);
+    let inner_w = inner.width as usize;
+    let mut lines = vec![Line::from(Span::styled(fit(&title, inner_w), Style::default().fg(th.fg).add_modifier(Modifier::BOLD)))];
+    for o in opts {
+        lines.push(Line::from(Span::styled(o, Style::default().fg(th.accent))));
+    }
+    f.render_widget(Paragraph::new(lines), inner);
 }
 
 fn confirm(f: &mut Frame, area: Rect, msg: &str, th: &Theme) {

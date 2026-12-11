@@ -875,3 +875,69 @@ msgstr "\"{}\" inviato alla stanza"
 
 msgid "Música adicionada à sua fila"
 msgstr "Brano aggiunto alla tua coda"
+
+msgid "Só o anfitrião escolhe quem é DJ"
+msgstr "Solo l'host sceglie chi è DJ"
+
+msgid "Essa pessoa não está na sala"
+msgstr "Questa persona non è nella stanza"
+
+msgid "Você não é mais DJ desta sala"
+msgstr "Non sei più DJ di questa stanza"
+
+msgid "Música adicionada à fila do anfitrião"
+msgstr "Brano aggiunto alla coda dell'host"
+
+msgid "Só o anfitrião escolhe o que toca"
+msgstr "Solo l'host sceglie cosa suona"
+
+msgid "{} músicas enviadas para a fila da sala"
+msgstr "{} brani inviati alla coda della stanza"
+
+msgid "Você é DJ nesta sessão"
+msgstr "Sei DJ in questa sessione"
+
+msgid "Adicionar à fila da sala"
+msgstr "Aggiungi alla coda della stanza"
+
+msgid "Fila do anfitrião"
+msgstr "Coda dell'host"
+
+msgid "Nada a seguir"
+msgstr "Niente a seguire"
+
+msgid "Tocar agora"
+msgstr "Riproduci ora"
+
+msgid "cancelar"
+msgstr "annulla"
+
+msgid "Nenhum convidado na sala"
+msgstr "Nessun ospite nella stanza"
+
+msgid "escolher membro"
+msgstr "scegli membro"
+
+msgid "DJ (dar / tirar)"
+msgstr "DJ (dai / togli)"
+
+msgid "controlar a música"
+msgstr "controlla la musica"
+
+msgid "adicionar à fila da sala (nas listas)"
+msgstr "aggiungi alla coda della stanza (nelle liste)"
+
+msgid "fila da sala"
+msgstr "coda della stanza"
+
+msgid "do anfitrião"
+msgstr "dell'host"
+
+msgid "O servidor da sala ainda não aceita isso"
+msgstr "Il server della stanza non lo supporta ancora"
+
+msgid "Só o anfitrião ou um DJ escolhe o que toca"
+msgstr "Solo l'host o un DJ sceglie cosa suonare"
+
+msgid "O anfitrião caiu; esperando ele voltar"
+msgstr "L'host si è disconnesso; in attesa che torni"

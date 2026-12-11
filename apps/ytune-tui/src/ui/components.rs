@@ -117,6 +117,10 @@ pub fn big_title(text: &str, color: Color, t: Tier) -> Option<(Piece, Piece)> {
         return None;
     }
     use super::icons_gen::{BIG_BOTTOM, BIG_TOP, BRUSH_CHARS};
+    // a wide (CJK) character has no brush glyph and would turn into "?": the normal title instead
+    if text.chars().any(|c| !BRUSH_CHARS.contains(c) && c.width().unwrap_or(1) != 1) {
+        return None;
+    }
     let (mut top, mut bot) = (String::new(), String::new());
     for c in text.chars() {
         if BRUSH_CHARS.contains(c) {
@@ -323,6 +327,13 @@ mod tests {
             let kw = key("b", Color::Gray, t).width;
             assert_eq!(b.width, "← Início".width() as u16 + 2 + 1 + kw);
         }
+    }
+
+    #[test]
+    fn big_title_leaves_cjk_to_the_normal_title() {
+        assert!(big_title("Home", Color::White, Tier::Lite).is_some());
+        assert!(big_title("首页", Color::White, Tier::Lite).is_none());
+        assert!(big_title("ホーム Mix", Color::White, Tier::Lite).is_none());
     }
 
     fn text(p: &Piece) -> String {

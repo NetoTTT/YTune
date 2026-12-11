@@ -4,7 +4,7 @@
 # Signing for the updater: see UPDATER.md (the private key never goes into this repo).
 name = "ytune-lite"
 product-name = "YTune Lite"
-version = "0.1.8"
+version = "0.2.0"
 identifier = "io.github.netottt.ytune-lite"
 publisher = "netottt"
 description = "Player leve do YouTube Music"

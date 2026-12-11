@@ -20,6 +20,18 @@ const PRESET_BASE: [[u32; 11]; 5] = [
 ];
 pub const COVER: usize = PRESETS.len();
 
+/// Accents of the neutral palettes used for gray covers (light paper / dark paper). Not user presets:
+/// they only come from from_cover, and palette() recognises them like the presets.
+pub const MONO_LIGHT: [u32; 3] = [0x3a3a3c, 0x6b6b6e, 0x8e8e91];
+pub const MONO_DARK: [u32; 3] = [0xd6d6d3, 0xa8a8a5, 0x7c7c7a];
+/// bg, panel, panel2, paper, paper2, ink, inkmute, text, muted, onacc, edge
+const MONO_BASE: [[u32; 11]; 2] = [
+    [0x1a1a1b, 0x1f1f20, 0x2a2a2c, 0xe9e9e7, 0xd9d9d6, 0x161617, 0x55555a, 0xe9e9e7, 0xa9a9a6, 0xf5f5f3, 0x161617],
+    [0x0f0f10, 0x151516, 0x1f1f21, 0x232325, 0x2e2e31, 0xe6e6e3, 0xa5a5a2, 0xe6e6e3, 0xa5a5a2, 0x151516, 0x0b0b0c],
+];
+/// Saturation of a regular cover accent (a1 = hsl(h, 40%, 52%)); tinted gray covers use less.
+const FULL_SAT: f32 = 40.0;
+
 pub fn rgb(v: u32) -> [f32; 3] {
     [((v >> 16) & 255) as f32, ((v >> 8) & 255) as f32, (v & 255) as f32]
 }
@@ -77,7 +89,6 @@ fn pack(c: [f32; 3]) -> u32 {
 
 /// Accents from cover pixels (RGBA): dominant hue bucket weighted by saturation^2 * value; the average
 /// brightness of the whole cover decides light paper or dark paper (encoded in acc[1]'s lightness).
-/// Gray covers fall back to the default preset.
 /// Two main colours of a cover (hue bins weighted by saturation^2 * value; the second one at least
 /// 40 degrees away and with 15% of the first's weight), None when the cover has no colour.
 pub fn two_colours(rgba: &[u8]) -> Option<([f32; 3], Option<[f32; 3]>)> {
@@ -157,13 +168,35 @@ pub fn from_cover(rgba: &[u8]) -> [u32; 3] {
         b[2] += c[1] * w;
         b[3] += c[2] * w;
     }
-    let best = bins.iter().max_by(|a, b| a[0].partial_cmp(&b[0]).unwrap()).unwrap();
-    if best[0] < 0.5 {
-        return PRESETS[0].1;
+    if n == 0.0 {
+        return PRESETS[0].1; // no picture at all
     }
-    let (h, _, _) = to_hsv([best[1] / best[0], best[2] / best[0], best[3] / best[0]]);
-    let dark = n > 0.0 && lum / n / 255.0 < 0.3;
-    [pack(from_hsl(h, 40.0, 52.0)), pack(from_hsl(h, 36.0, if dark { 30.0 } else { 68.0 })), pack(from_hsl(h, 24.0, 58.0))]
+    let avg = lum / n / 255.0;
+    let best = bins.iter().max_by(|a, b| a[0].partial_cmp(&b[0]).unwrap()).unwrap();
+    if best[0] >= 0.5 {
+        let (h, _, _) = to_hsv([best[1] / best[0], best[2] / best[0], best[3] / best[0]]);
+        return accents(h, FULL_SAT, avg < 0.3);
+    }
+    // No saturated colour: a faint overall tint keeps its hue at low saturation, otherwise neutral gray.
+    let mut sum = [0f32; 3];
+    for px in rgba.chunks_exact(4).step_by(3) {
+        for k in 0..3 {
+            sum[k] += px[k] as f32;
+        }
+    }
+    let mean = [sum[0] / n, sum[1] / n, sum[2] / n];
+    let (h, _, _) = to_hsv(mean);
+    let (_, _, s) = to_hls(mean);
+    let dark = avg < 0.5;
+    if s >= 0.04 {
+        return accents(h, (s * 60.0).clamp(4.0, 14.0), dark);
+    }
+    if dark { MONO_DARK } else { MONO_LIGHT }
+}
+
+fn accents(h: f32, sat: f32, dark: bool) -> [u32; 3] {
+    let k = sat / FULL_SAT;
+    [pack(from_hsl(h, 40.0 * k, 52.0)), pack(from_hsl(h, 36.0 * k, if dark { 30.0 } else { 68.0 })), pack(from_hsl(h, 24.0 * k, 58.0))]
 }
 
 /// Full palette as RGB floats (interpolated on theme changes):
@@ -171,8 +204,10 @@ pub fn from_cover(rgba: &[u8]) -> [u32; 3] {
 pub type Palette = [[f32; 3]; 14];
 
 pub fn palette(acc: [u32; 3]) -> Palette {
-    if let Some(i) = PRESETS.iter().position(|p| p.1 == acc) {
-        let b = PRESET_BASE[i];
+    let base = PRESETS.iter().position(|p| p.1 == acc).map(|i| PRESET_BASE[i]).or_else(|| {
+        [MONO_LIGHT, MONO_DARK].iter().position(|m| *m == acc).map(|i| MONO_BASE[i])
+    });
+    if let Some(b) = base {
         let mut o = [[0f32; 3]; 14];
         o[0] = rgb(acc[0]);
         o[1] = rgb(acc[1]);
@@ -184,7 +219,10 @@ pub fn palette(acc: [u32; 3]) -> Palette {
     }
     let (h, _, _) = to_hsv(rgb(acc[0]));
     let dark = lightness(rgb(acc[1])) < 0.45;
-    let c = |s: f32, l: f32| from_hsl(h, s, l);
+    // tinted gray covers carry a lower accent saturation: scale every saturation by it
+    let (_, _, s0) = to_hls(rgb(acc[0]));
+    let k = if s0 * 100.0 >= FULL_SAT * 0.75 { 1.0 } else { s0 * 100.0 / FULL_SAT };
+    let c = |s: f32, l: f32| from_hsl(h, s * k, l);
     if dark {
         [c(38.0, 66.0), c(30.0, 54.0), c(18.0, 42.0), c(18.0, 9.0), c(16.0, 12.0), c(14.0, 17.0), c(14.0, 17.0), c(14.0, 22.0),
          c(30.0, 90.0), c(12.0, 66.0), c(30.0, 90.0), c(12.0, 66.0), c(16.0, 12.0), c(18.0, 7.0)]
@@ -241,8 +279,100 @@ pub fn mark_rgba(acc: [u32; 3], n: u32) -> Vec<u8> {
     px
 }
 
+/// WCAG relative-luminance contrast ratio of two RGB 0..255 colours.
+pub fn contrast(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let lum = |c: [f32; 3]| {
+        let f = |v: f32| {
+            let v = v / 255.0;
+            if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+    };
+    let (x, y) = (lum(a), lum(b));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
+}
+
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    fn img(c: [u8; 3]) -> Vec<u8> {
+        (0..64 * 64).flat_map(|_| [c[0], c[1], c[2], 255]).collect()
+    }
+
+    fn sat(v: u32) -> f32 {
+        to_hls(rgb(v)).2
+    }
+
+    fn readable(p: &Palette) {
+        assert!(contrast(p[8], p[6]) >= 4.5, "ink/paper {}", contrast(p[8], p[6]));
+        assert!(contrast(p[12], p[0]) >= 4.5, "onacc/a1 {}", contrast(p[12], p[0]));
+        assert!(contrast(p[10], p[3]) >= 4.5, "text/bg {}", contrast(p[10], p[3]));
+    }
+
+    #[test]
+    fn gray_light_cover_is_light_mono() {
+        let acc = from_cover(&img([215, 215, 215]));
+        assert_eq!(acc, MONO_LIGHT);
+        let p = palette(acc);
+        assert!(p[6].iter().all(|&v| v > 200.0), "light paper");
+        assert!(p.iter().all(|c| (c[0] - c[2]).abs() < 6.0), "neutral");
+        readable(&p);
+    }
+
+    #[test]
+    fn gray_dark_cover_is_dark_mono() {
+        let acc = from_cover(&img([30, 30, 30]));
+        assert_eq!(acc, MONO_DARK);
+        let p = palette(acc);
+        assert!(p[6].iter().all(|&v| v < 60.0), "dark paper");
+        readable(&p);
+    }
+
+    #[test]
+    fn black_and_white_cover_is_mono() {
+        let rgba: Vec<u8> = (0..64 * 64).flat_map(|i| if i % 2 == 0 { [0, 0, 0, 255] } else { [255, 255, 255, 255] }).collect();
+        assert!(from_cover(&rgba) == MONO_LIGHT || from_cover(&rgba) == MONO_DARK);
+    }
+
+    #[test]
+    fn tinted_gray_keeps_its_hue_at_low_saturation() {
+        let acc = from_cover(&img([150, 160, 178]));
+        assert!(!PRESETS.iter().any(|p| p.1 == acc) && acc != MONO_LIGHT && acc != MONO_DARK);
+        let (h, _, s) = to_hls(rgb(acc[0]));
+        assert!((190.0..250.0).contains(&h), "bluish hue {h}");
+        assert!(s > 0.02 && s < 0.2, "low saturation {s}");
+        let p = palette(acc);
+        assert!(to_hls(p[6]).2 < 0.2, "paper barely tinted");
+        assert!(contrast(p[8], p[6]) >= 4.5);
+    }
+
+    #[test]
+    fn colourful_cover_unchanged() {
+        let acc = from_cover(&img([230, 120, 120]));
+        assert!((sat(acc[0]) - 0.40).abs() < 0.02);
+        let (h, _, _) = to_hls(rgb(acc[0]));
+        let c = |s: f32, l: f32| from_hsl(h, s, l);
+        assert_eq!(palette(acc)[6], c(42.0, 90.0));
+        assert!(contrast(palette(acc)[8], palette(acc)[6]) >= 4.5);
+    }
+
+    #[test]
+    fn no_picture_uses_default_preset() {
+        assert_eq!(from_cover(&[]), PRESETS[0].1);
+    }
+
+    #[test]
+    fn mono_palettes_lerp_and_tray_mark() {
+        let a = palette(MONO_LIGHT);
+        let b = palette(MONO_DARK);
+        let m = lerp(&a, &b, 0.5);
+        assert!((m[6][0] - (a[6][0] + b[6][0]) / 2.0).abs() < 0.01);
+        let px = mark_rgba(MONO_DARK, 16);
+        assert_eq!(px.len(), 16 * 16 * 4);
+        assert!(px.chunks_exact(4).any(|p| p[3] > 0 && p[0] > 100));
+    }
+
     /// Writes the tray mark at 16/32/64 px to %TEMP% for a visual check (`cargo test -- --ignored`).
     #[test]
     #[ignore]

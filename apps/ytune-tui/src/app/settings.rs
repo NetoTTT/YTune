@@ -50,7 +50,7 @@ fn all_rows(st: &State) -> Vec<Row> {
     let c = &st.cfg;
     let row = |id, section: &str, label: &str, kind, enabled, note: String| Row { id, section: tr(section), label: tr(label), kind, enabled, note };
     let mut langs = vec![("auto".to_string(), tr("Automático"))];
-    langs.extend(ytune_core::i18n::LANGS.iter().map(|l| (l.to_string(), l.to_uppercase())));
+    langs.extend(ytune_core::i18n::LANGS.iter().map(|l| (l.to_string(), l.to_uppercase().replace('_', "-"))));
     let theme_value = if c.theme == "cover" { "cover".to_string() } else { c.preset.clone() };
     let _ = theme_value;
     vec![

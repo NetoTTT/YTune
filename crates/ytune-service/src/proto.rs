@@ -18,7 +18,7 @@ pub const PROTO_VERSION: u32 = 4;
 pub const CAP_LISTS: &str = "lists";
 
 /// Optional features the service offers (hello `caps`).
-pub const CAPS: &[&str] = &["badge", "config", "hibernate", "scrobble", CAP_PLAYER, CAP_QUEUE, CAP_LISTS, CAP_TOGETHER, CAP_TOGETHER_V2];
+pub const CAPS: &[&str] = &["badge", "config", "hibernate", "scrobble", CAP_PLAYER, CAP_QUEUE, CAP_LISTS, CAP_TOGETHER, CAP_TOGETHER_V2, CAP_TOGETHER_V3, CAP_TOGETHER_V4];
 
 /// The cap of a service that can listen together through the relay (`together_*` commands,
 /// `session.together`; see PROTOCOL.md "Listen together").
@@ -27,6 +27,15 @@ pub const CAP_TOGETHER: &str = "together";
 /// Listen together v2: room settings, the shared room queue and sends (`together_settings`,
 /// `together_send`, `together_queue_op`; `session.together.settings / room_queue / can_send`).
 pub const CAP_TOGETHER_V2: &str = "together_v2";
+
+/// Listen together v3: the host's upcoming list for guests, the temporary DJ role and the host's
+/// "play now or queue" choice in requests mode (`together_dj`, `together_host_pick`,
+/// `session.together.my_role / can_control / host_upcoming`, error `room_pick_needed`).
+pub const CAP_TOGETHER_V3: &str = "together_v3";
+
+/// Listen together v4: the host's queue window for guests (`session.together.host_cur /
+/// host_at`) and `together_jump` (the host, or a DJ through a v4 relay, plays a listed track now).
+pub const CAP_TOGETHER_V4: &str = "together_v4";
 
 /// The cap of a service that hosts the player for a front end that keeps its own queue
 /// (`player` command, `player` events; see PROTOCOL.md "Player link").

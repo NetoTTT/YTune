@@ -1,0 +1,23 @@
+# Changelog
+
+## YTune Lite 0.2.0 / YTune TUI 0.2.0
+
+### New
+- **Listen together (BETA)**: create a room and share its 6-letter code; everyone hears the host's music in sync.
+  - Room modes: the host's playlist, or only songs sent by the listeners (a shared room queue).
+  - "Send to the room" button on songs, suggestions the host can accept or dismiss.
+  - Listeners see the same list as the host: played tracks dimmed, the current one highlighted.
+  - The host can make a listener DJ: skip, go back, pause, add, reorder and jump to any track.
+  - If the host's connection drops, the room waits up to 2 minutes for them to come back.
+- **One shared background service** for YTune Lite and the TUI: both control the same player, and the
+  playback carries over when one of them restarts.
+- **Drag to reorder** the queue ("A seguir") and the room queue in YTune Lite (≡ handle).
+- **Chinese (Simplified) and Japanese** UI languages, using fonts that ship with Windows 10/11.
+- **Monochrome theme** for black-and-white covers (instead of the default orange).
+
+### Fixed
+- A new track could take 5–10 s to start (Windows and Linux): the background player is no longer throttled.
+- The volume bar was cut off on the right in YTune Lite.
+- Settings were cut off at some window sizes in YTune Lite (the language picker now wraps).
+- The mouse wheel did nothing on the TUI's Settings and Listen together screens.
+- CJK song titles showed as "?" in the TUI's big title.

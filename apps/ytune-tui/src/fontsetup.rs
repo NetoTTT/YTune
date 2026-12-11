@@ -319,6 +319,128 @@ pub fn wt_profile_face(settings: &str, guid: Option<&str>, fragment_face: Option
     Ok(WT_DEFAULT_FACE.to_string())
 }
 
+/// One Windows Terminal profile's font, for the `--check-icons` report.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WtProfileFont {
+    pub name: String,
+    pub guid: String,
+    pub face: String,
+    pub has_font: bool,
+    pub is_default: bool,
+    pub is_current: bool,
+}
+
+/// What a Windows Terminal settings.json says about the icon font, profile by profile.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WtReport {
+    /// profiles.defaults' face (None: not set there)
+    pub defaults_face: Option<String>,
+    /// default profile first, then the others in file order (hidden ones skipped unless default /
+    /// current); the "YTune" fragment profile is added when the file does not list it
+    pub profiles: Vec<WtProfileFont>,
+    /// the current session's profile is in this file
+    pub has_current: bool,
+}
+
+impl WtReport {
+    pub fn default_ok(&self) -> Option<bool> {
+        self.profiles.iter().find(|p| p.is_default).map(|p| p.has_font)
+    }
+
+    pub fn current_ok(&self) -> Option<bool> {
+        self.profiles.iter().find(|p| p.is_current).map(|p| p.has_font)
+    }
+}
+
+/// Reads every profile's effective font face from a Windows Terminal settings.json (JSONC).
+/// `current`: WT_PROFILE_ID of this session; `fragment_face`: our fragment's face for the "YTune"
+/// profile.
+pub fn wt_report(settings: &str, current: Option<&str>, fragment_face: Option<&str>) -> Result<WtReport, String> {
+    let root = parse_jsonc(settings)?;
+    let blank = blank_jsonc(settings);
+    let eq = |a: &str, b: Option<&str>| b.map(|b| a.trim().eq_ignore_ascii_case(b.trim())).unwrap_or(false);
+    let default = root.get("defaultProfile").and_then(Node::str).map(String::from);
+    let defaults_face = root.get("profiles").and_then(|p| p.get("defaults")).and_then(face_of);
+    let mut profiles = vec![];
+    let mut listed_ours = false;
+    for p in list_of(&root) {
+        let guid = p.get("guid").and_then(Node::str).unwrap_or("").to_string();
+        let name = p.get("name").and_then(Node::str).unwrap_or("").to_string();
+        if guid.is_empty() && name.is_empty() {
+            continue;
+        }
+        listed_ours |= eq(&guid, Some(PROFILE_GUID));
+        // defaultProfile is a guid, or (older files) a name
+        let is_default = default.as_deref().map(|d| (!guid.is_empty() && eq(&guid, Some(d))) || eq(&name, Some(d))).unwrap_or(false);
+        let is_current = !guid.is_empty() && eq(&guid, current);
+        let hidden = p.get("hidden").map(|h| {
+            let (a, b) = h.span();
+            blank.get(a..b).map(|s| s.trim() == "true").unwrap_or(false)
+        });
+        if hidden == Some(true) && !is_default && !is_current {
+            continue;
+        }
+        let face = wt_profile_face(settings, (!guid.is_empty()).then_some(guid.as_str()), fragment_face)?;
+        let face = if guid.is_empty() { face_of(p).or(defaults_face.clone()).unwrap_or(WT_DEFAULT_FACE.to_string()) } else { face };
+        profiles.push(WtProfileFont { has_font: face_has_font(&face), name, guid, face, is_default, is_current });
+    }
+    if !listed_ours {
+        if let Some(f) = fragment_face {
+            let face = defaults_face.clone().filter(|d| face_has_font(d)).unwrap_or(f.to_string());
+            profiles.push(WtProfileFont {
+                name: "YTune".into(),
+                guid: PROFILE_GUID.into(),
+                has_font: face_has_font(&face),
+                face,
+                is_default: eq(PROFILE_GUID, default.as_deref()),
+                is_current: eq(PROFILE_GUID, current),
+            });
+        }
+    }
+    profiles.sort_by_key(|p| !p.is_default);
+    let has_current = profiles.iter().any(|p| p.is_current);
+    Ok(WtReport { defaults_face, profiles, has_current })
+}
+
+pub const FIX_ALL_PROFILES: &str = "ytune-tui --install-icons --wt-all-profiles";
+
+/// The report as text lines ((line, ok) pairs, then advice lines). `in_wt`: this session runs in
+/// Windows Terminal.
+pub fn wt_report_lines(label: &str, r: &WtReport, in_wt: bool) -> (Vec<(String, bool)>, Vec<String>) {
+    let mut lines = vec![];
+    match &r.defaults_face {
+        Some(f) => lines.push((format!("{label}: profiles.defaults font: {f}"), face_has_font(f))),
+        None => lines.push((format!("{label}: profiles.defaults has no font (profiles use {WT_DEFAULT_FACE} unless they set one)"), false)),
+    }
+    for p in &r.profiles {
+        let mut tags = vec![];
+        if p.is_default {
+            tags.push("default");
+        }
+        if p.is_current {
+            tags.push("this window");
+        }
+        let tags = if tags.is_empty() { String::new() } else { format!(" ({})", tags.join(", ")) };
+        let name = if p.name.is_empty() { p.guid.as_str() } else { p.name.as_str() };
+        let verdict = if p.has_font { "icons" } else { "NO icons" };
+        lines.push((format!("{label}: profile \"{name}\"{tags}: {} -> {verdict}", p.face), p.has_font));
+    }
+    let mut advice = vec![];
+    let fix = format!("Fix: run  {FIX_ALL_PROFILES}  (adds the font to every profile, a backup of settings.json is kept), then reopen Windows Terminal; or open the \"YTune\" profile from the Windows Terminal menu.");
+    let cur = r.current_ok();
+    let def = r.default_ok();
+    if in_wt && cur == Some(false) {
+        advice.push("This window's Windows Terminal profile does NOT use the icon font: icons will show as boxes here.".to_string());
+    }
+    if def == Some(false) {
+        advice.push("Your default Windows Terminal profile does NOT use the icon font: new tabs and windows will show boxes.".to_string());
+    }
+    if !advice.is_empty() {
+        advice.push(fix);
+    }
+    (lines, advice)
+}
+
 fn quote(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_default()
 }
@@ -567,20 +689,42 @@ pub fn probe() -> Probe {
     match term {
         #[cfg(windows)]
         Term::WindowsTerminal => {
-            let local = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default());
-            let frag = std::fs::read_to_string(crate::icons_install::fragment_path()).ok();
-            let frag_face = frag.as_deref().and_then(|t| parse_jsonc(t).ok()).and_then(|n| list_of(&n).first().and_then(|p| face_of(p)));
+            let frag_face = fragment_face();
             let guid = std::env::var("WT_PROFILE_ID").ok();
-            p.wt_face = wt_settings_paths(&local)
-                .first()
-                .and_then(|path| std::fs::read_to_string(path).ok())
-                .and_then(|t| wt_profile_face(&t, guid.as_deref(), frag_face.as_deref()).ok());
+            let texts: Vec<String> = wt_settings_paths(&local_appdata()).iter().filter_map(|path| std::fs::read_to_string(path).ok()).collect();
+            // the install whose settings list this session's profile (several WT installs can coexist)
+            let mine = texts.iter().find(|t| wt_report(t, guid.as_deref(), None).map(|r| r.has_current).unwrap_or(false)).or(texts.first());
+            p.wt_face = mine.and_then(|t| wt_profile_face(t, guid.as_deref(), frag_face.as_deref()).ok());
             p.wt_before_install = crate::icons_install::wt_started_before_install();
         }
         Term::VsCode => p.vscode_face = vscode_settings_path().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| vscode_face(&t)),
         _ => {}
     }
     p
+}
+
+fn local_appdata() -> PathBuf {
+    PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default())
+}
+
+/// The face of our fragment's "YTune" profile, when the fragment is installed.
+#[cfg(windows)]
+fn fragment_face() -> Option<String> {
+    let frag = std::fs::read_to_string(crate::icons_install::fragment_path()).ok()?;
+    let n = parse_jsonc(&frag).ok()?;
+    list_of(&n).first().and_then(|p| face_of(p))
+}
+
+/// Which Windows Terminal install a settings.json belongs to.
+pub fn wt_label(path: &Path) -> &'static str {
+    let s = path.to_string_lossy();
+    if s.contains("WindowsTerminalPreview") {
+        "Windows Terminal Preview"
+    } else if s.contains("Packages") {
+        "Windows Terminal"
+    } else {
+        "Windows Terminal (unpackaged)"
+    }
 }
 
 /// OSC 52: puts `text` on the clipboard through the terminal.
@@ -746,6 +890,52 @@ mod tests {
     }
 
     #[test]
+    fn wt_report_per_profile() {
+        // the tester's case: only our "YTune" profile has the font, the default profile does not
+        let st = r#"// generated
+{
+    "defaultProfile": "{a}",
+    "profiles": {
+        "defaults": { /* none */ },
+        "list": [
+            { "guid": "{a}", "name": "PowerShell" },
+            { "guid": "{h}", "name": "Azure", "hidden": true },
+            { "guid": "{b}", "name": "Ubuntu", "font": { "face": "Fira Code, YTune TUI Icons" } },
+            { "guid": "{6F3A2C1E-7B4D-4E8A-9C21-5D7E0B3A9F10}", "name": "YTune", "source": "YTune" },
+        ]
+    }
+}"#;
+        let frag = Some("Cascadia Mono, YTune TUI Icons");
+        let r = wt_report(st, Some("{a}"), frag).unwrap();
+        let names: Vec<&str> = r.profiles.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["PowerShell", "Ubuntu", "YTune"], "default first, hidden skipped");
+        assert_eq!(r.defaults_face, None);
+        assert_eq!((r.default_ok(), r.current_ok(), r.has_current), (Some(false), Some(false), true));
+        assert!(r.profiles[2].has_font && r.profiles[1].has_font);
+        let (lines, advice) = wt_report_lines("Windows Terminal", &r, true);
+        assert!(lines[1].0.contains("\"PowerShell\" (default, this window): Cascadia Mono -> NO icons") && !lines[1].1, "{lines:?}");
+        assert!(advice.iter().any(|a| a.contains(FIX_ALL_PROFILES)) && advice.iter().any(|a| a.contains("This window")), "{advice:?}");
+        // inside the YTune profile: this window is fine, the default still is not
+        let r = wt_report(st, Some(PROFILE_GUID), frag).unwrap();
+        assert_eq!((r.default_ok(), r.current_ok()), (Some(false), Some(true)));
+        let (_, advice) = wt_report_lines("WT", &r, true);
+        assert!(!advice.iter().any(|a| a.contains("This window")) && advice.iter().any(|a| a.contains("default")));
+        // after --wt-all-profiles: every profile has the font, no advice
+        let patched = patch_wt(st).unwrap().expect("changed");
+        let r = wt_report(&patched, Some("{a}"), frag).unwrap();
+        assert!(r.profiles.iter().all(|p| p.has_font), "{r:?}");
+        assert!(wt_report_lines("WT", &r, true).1.is_empty());
+        // the fragment profile is appended when the file does not list it; defaultProfile by name
+        let bare = r#"{ "defaultProfile": "PowerShell", "profiles": [ { "guid": "{a}", "name": "PowerShell" } ] }"#;
+        let r = wt_report(bare, None, frag).unwrap();
+        assert_eq!(r.profiles.len(), 2);
+        assert!(r.profiles[0].is_default);
+        assert_eq!(r.current_ok(), None);
+        assert!(wt_report("{ nope", None, None).is_err());
+        assert_eq!(wt_label(Path::new(r"C:\x\Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json")), "Windows Terminal Preview");
+    }
+
+    #[test]
     fn clipboard_escape() {
         assert_eq!(osc52("ytune-tui --install-icons"), "\x1b]52;c;eXR1bmUtdHVpIC0taW5zdGFsbC1pY29ucw==\x07");
     }
@@ -758,28 +948,108 @@ pub fn check_report(images: Option<&str>) -> (String, bool) {
     let mut out = String::new();
     let mark = |ok: bool| if ok { "[ok]  " } else { "[!!]  " };
     let mut good = true;
-    out += &format!("terminal: {:?}\n", p.term.unwrap_or(Term::Other));
-    out += &format!("{}terminal can draw the icon font\n", mark(p.capable));
+    let term = p.term.unwrap_or(Term::Other);
+    out += &format!("terminal detected: {}
+", term_name(term));
+    if let Ok(id) = std::env::var("WT_PROFILE_ID") {
+        out += &format!("Windows Terminal profile of this window: {id}
+");
+    }
+    out += &format!("{}terminal can draw the icon font
+", mark(p.capable));
     for (line, ok) in crate::icons_install::check_lines() {
-        out += &format!("{}{line}\n", mark(ok));
+        out += &format!("{}{line}
+", mark(ok));
         good &= ok;
     }
     if let Some(f) = p.wt_face.as_deref().or(p.vscode_face.as_deref()) {
-        out += &format!("{}profile font: {f}\n", mark(face_has_font(f)));
+        out += &format!("{}this window's font: {f}
+", mark(face_has_font(f)));
+    }
+    let mut advice: Vec<String> = vec![];
+    #[cfg(windows)]
+    {
+        let in_wt = term == Term::WindowsTerminal;
+        let current = std::env::var("WT_PROFILE_ID").ok();
+        let frag = fragment_face();
+        let paths = wt_settings_paths(&local_appdata());
+        if paths.is_empty() && in_wt {
+            out += "[!!]  Windows Terminal settings.json not found
+";
+        }
+        for path in paths {
+            let label = wt_label(&path);
+            let rep = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| wt_report(&t, current.as_deref(), frag.as_deref()));
+            match rep {
+                Ok(r) => {
+                    let (lines, adv) = wt_report_lines(label, &r, in_wt);
+                    for (l, ok) in lines {
+                        out += &format!("{}{l}
+", mark(ok));
+                    }
+                    if in_wt && r.current_ok() == Some(false) {
+                        good = false;
+                    }
+                    if r.default_ok() == Some(false) && (in_wt || term == Term::Conhost) {
+                        good = false;
+                    }
+                    for a in adv {
+                        if !advice.contains(&a) {
+                            advice.push(a);
+                        }
+                    }
+                }
+                Err(e) => out += &format!("[!!]  {label}: cannot read settings.json ({e})
+"),
+            }
+        }
     }
     if let Some(img) = images {
-        out += &format!("album art: {img}\n");
+        out += &format!("album art: {img}
+");
     }
-    out += &format!("result: {:?} ({})\n", state, reason(&p));
+    out += &format!("result: {:?} ({})
+", state, reason(&p));
     let sample: String = (0xe400u32..0xe408).filter_map(char::from_u32).flat_map(|c| [c, ' ']).collect();
-    out += &format!("\nThese should be icons, not boxes or question marks:  {sample}\n");
+    out += &format!("
+These should be icons, not boxes or question marks:  {sample}
+");
     let ok = good && state == FontState::Active;
-    out += match state {
-        FontState::Active => "If they show as boxes, close the terminal (all its windows) and open it again.\n",
-        FontState::Basic => "This terminal cannot draw the icon font: the app uses plain Unicode icons here.\n",
-        FontState::NotInstalled => "Fix: run  ytune-tui --install-icons  then reopen the terminal.\n",
-        FontState::NotInProfile => "Fix: start ytune-tui and accept the font setup, or run  ytune-tui --install-icons --wt-all-profiles\n",
-        FontState::Unsure => "Cannot tell from settings: look at the line above.\n",
-    };
+    for a in &advice {
+        out += &format!("{a}
+");
+    }
+    if advice.is_empty() || state != FontState::Active {
+        out += match state {
+            FontState::Active => "If they show as boxes, close the terminal (all its windows) and open it again.
+",
+            FontState::Basic => "This terminal cannot draw the icon font: the app uses plain Unicode icons here.
+",
+            FontState::NotInstalled => "Fix: run  ytune-tui --install-icons  then reopen the terminal.
+",
+            FontState::NotInProfile => "Fix: start ytune-tui and accept the font setup, or run  ytune-tui --install-icons --wt-all-profiles
+",
+            FontState::Unsure => "Cannot tell from settings: look at the line above.
+",
+        };
+    }
     (out, ok)
+}
+
+/// A readable terminal name for the report.
+pub fn term_name(t: Term) -> &'static str {
+    match t {
+        Term::WindowsTerminal => "Windows Terminal",
+        Term::VsCode => "VS Code terminal",
+        Term::Kitty => "kitty",
+        Term::Konsole => "Konsole",
+        Term::WezTerm => "WezTerm",
+        Term::ITerm => "iTerm2",
+        Term::Alacritty => "Alacritty",
+        Term::Vte => "VTE (GNOME Terminal, Tilix...)",
+        Term::Conhost => "Windows console (conhost, not Windows Terminal)",
+        Term::LinuxConsole => "Linux text console",
+        Term::Dumb => "dumb terminal",
+        Term::Other => "unknown",
+    }
 }

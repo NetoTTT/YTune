@@ -141,6 +141,18 @@ impl App {
         });
     }
 
+    /// UI font of the current language on every open window (CJK need their own system font).
+    pub(super) fn put_font(&self) {
+        let f: SharedString = crate::i18n::ui_font(crate::i18n::current()).into();
+        self.ui.global::<Theme>().set_font(f.clone());
+        if let Some(m) = self.mini.borrow().as_ref() {
+            m.win.global::<Theme>().set_font(f.clone());
+        }
+        if let Some(t) = self.toast.borrow().as_ref() {
+            t.global::<Theme>().set_font(f);
+        }
+    }
+
     pub(super) fn put_palette(&self, p: &theme::Palette) {
         let put = put_theme;
         put(&self.ui.global::<Theme>(), p);

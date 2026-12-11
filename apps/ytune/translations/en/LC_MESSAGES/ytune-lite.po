@@ -875,3 +875,69 @@ msgstr "\"{}\" sent to the room"
 
 msgid "Música adicionada à sua fila"
 msgstr "Song added to your queue"
+
+msgid "Só o anfitrião escolhe quem é DJ"
+msgstr "Only the host picks who is DJ"
+
+msgid "Essa pessoa não está na sala"
+msgstr "That person is not in the room"
+
+msgid "Você não é mais DJ desta sala"
+msgstr "You are no longer DJ in this room"
+
+msgid "Música adicionada à fila do anfitrião"
+msgstr "Song added to the host's queue"
+
+msgid "Só o anfitrião escolhe o que toca"
+msgstr "Only the host picks what plays"
+
+msgid "{} músicas enviadas para a fila da sala"
+msgstr "{} songs sent to the room queue"
+
+msgid "Você é DJ nesta sessão"
+msgstr "You are DJ this session"
+
+msgid "Adicionar à fila da sala"
+msgstr "Add to the room queue"
+
+msgid "Fila do anfitrião"
+msgstr "Host's queue"
+
+msgid "Nada a seguir"
+msgstr "Nothing up next"
+
+msgid "Tocar agora"
+msgstr "Play now"
+
+msgid "cancelar"
+msgstr "cancel"
+
+msgid "Nenhum convidado na sala"
+msgstr "No guests in the room"
+
+msgid "escolher membro"
+msgstr "pick member"
+
+msgid "DJ (dar / tirar)"
+msgstr "DJ (grant / revoke)"
+
+msgid "controlar a música"
+msgstr "control the music"
+
+msgid "adicionar à fila da sala (nas listas)"
+msgstr "add to the room queue (in lists)"
+
+msgid "fila da sala"
+msgstr "room queue"
+
+msgid "do anfitrião"
+msgstr "host's"
+
+msgid "O servidor da sala ainda não aceita isso"
+msgstr "The room server does not support this yet"
+
+msgid "Só o anfitrião ou um DJ escolhe o que toca"
+msgstr "Only the host or a DJ picks what plays"
+
+msgid "O anfitrião caiu; esperando ele voltar"
+msgstr "The host dropped; waiting for them to come back"

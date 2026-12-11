@@ -306,6 +306,169 @@ pub fn send_args(x: &serde_json::Value) -> Option<serde_json::Value> {
     Some(a)
 }
 
+/// Most items after the current one in the host's shared list (v3).
+pub const UPCOMING_MAX: usize = 20;
+/// Most already-played items before the current one in the host's shared list (v4 window).
+pub const UPCOMING_BEFORE: usize = 10;
+/// The shared list's JSON stays under this many bytes (the relay takes at most 16 KB from a host).
+pub const UPCOMING_BYTES: usize = 14_000;
+
+/// The host's shared queue window (v3 `upcoming`, `cur` / `at` since v4): up to
+/// `UPCOMING_BEFORE` items before the playing one (`idx`), the playing one and up to
+/// `UPCOMING_MAX` after it, as `{vid, title?, artist?, thumb?, dur?}` (the relay's track fields).
+/// Returns `(list, cur, at)`: `cur` the playing item's index in `list` (None when nothing plays
+/// or it has no video id: the list then holds only what comes next), `at` the host queue index of
+/// `list[0]`. Titles are trimmed (and thumbs dropped) to keep the message small.
+pub fn upcoming_window(items: &[serde_json::Value], idx: Option<usize>) -> (Vec<serde_json::Value>, Option<usize>, usize) {
+    let track = |x: &serde_json::Value| -> Option<serde_json::Value> {
+        let a = send_args(x)?;
+        let mut m = send_msg(&a).ok()?;
+        m.as_object_mut()?.remove("t");
+        for k in ["title", "artist"] {
+            if let Some(t) = m[k].as_str() {
+                m[k] = t.chars().take(100).collect::<String>().into();
+            }
+        }
+        Some(m)
+    };
+    let mut list: Vec<serde_json::Value> = Vec::new();
+    let mut cur = None;
+    let mut at = idx.map(|i| i + 1).unwrap_or(0);
+    if let Some(i) = idx.filter(|&i| i < items.len()) {
+        if let Some(c) = track(&items[i]) {
+            let mut before: Vec<(usize, serde_json::Value)> = Vec::new();
+            for j in (0..i).rev() {
+                if before.len() >= UPCOMING_BEFORE {
+                    break;
+                }
+                if let Some(t) = track(&items[j]) {
+                    before.push((j, t));
+                }
+            }
+            before.reverse();
+            at = before.first().map(|b| b.0).unwrap_or(i);
+            list.extend(before.into_iter().map(|b| b.1));
+            cur = Some(list.len());
+            list.push(c);
+        }
+    }
+    let from = idx.map(|i| i + 1).unwrap_or(0);
+    list.extend(items.iter().skip(from).filter_map(track).take(UPCOMING_MAX));
+    // keep it small: drop thumbs, then shorten the texts
+    let size = |l: &[serde_json::Value]| serde_json::to_string(l).map(|s| s.len()).unwrap_or(0);
+    if size(&list) > UPCOMING_BYTES {
+        for m in list.iter_mut() {
+            if let Some(o) = m.as_object_mut() {
+                o.remove("thumb");
+            }
+        }
+    }
+    for n in [60, 30] {
+        if size(&list) <= UPCOMING_BYTES {
+            break;
+        }
+        for m in list.iter_mut() {
+            for k in ["title", "artist"] {
+                if let Some(t) = m[k].as_str() {
+                    m[k] = t.chars().take(n).collect::<String>().into();
+                }
+            }
+        }
+    }
+    (list, cur, at)
+}
+
+/// The host's next `UPCOMING_MAX` queue items after `idx` (the v3 list without the window).
+pub fn upcoming_list(items: &[serde_json::Value], idx: Option<usize>) -> Vec<serde_json::Value> {
+    let (l, cur, _) = upcoming_window(items, idx);
+    match cur {
+        Some(c) => l[c + 1..].to_vec(),
+        None => l,
+    }
+}
+
+/// The host's shared window as a guest got it (`list`, `cur`): `(played, current, next)`
+/// slices. Without `cur` (an older host) the whole list is what comes next.
+pub fn split_window(list: &[serde_json::Value], cur: Option<usize>) -> (&[serde_json::Value], Option<&serde_json::Value>, &[serde_json::Value]) {
+    match cur.filter(|&c| c < list.len()) {
+        Some(c) => (&list[..c], Some(&list[c]), &list[c + 1..]),
+        None => (&[], None, list),
+    }
+}
+
+/// What a member is in a room: `"host"`, `"dj"` (a guest the host lets control playback and the
+/// queues, for this session only, v3), `"guest"`, or `"none"` outside a room.
+pub fn my_role(role: &str, me: &str, members: &serde_json::Value) -> &'static str {
+    match role {
+        "host" => "host",
+        "guest" => {
+            let dj = members.as_array().is_some_and(|l| l.iter().any(|m| m["id"] == me && m["dj"] == true));
+            if dj { "dj" } else { "guest" }
+        }
+        _ => "none",
+    }
+}
+
+/// Ops a DJ may ask the host to run (relay `ctl`, v3).
+pub const CTL_OPS: &[&str] = &["next", "prev", "play", "pause", "add", "queue_op", "jump"];
+
+/// The relay version that forwards the `jump` ctl and the window's `cur` / `at`.
+pub const RELAY_V_JUMP: u64 = 4;
+
+/// The relay `ctl` message a DJ sends: `op` one of `CTL_OPS`; `add` takes the `together_send`
+/// arguments, `queue_op` takes `{op: remove|move|clear, id, to}` (sent as `qop`), `jump` takes
+/// `{vid, id?}` (play that track of the host's queue, or that room queue entry, now; v4).
+pub fn ctl_msg(op: &str, a: &serde_json::Value) -> Result<serde_json::Value, String> {
+    match op {
+        "next" | "prev" | "play" | "pause" => Ok(serde_json::json!({ "t": "ctl", "op": op })),
+        "add" => {
+            let mut m = send_msg(a)?;
+            m["t"] = "ctl".into();
+            m["op"] = "add".into();
+            Ok(m)
+        }
+        "queue_op" => {
+            let q = a["op"].as_str().unwrap_or("");
+            if !["remove", "move", "clear"].contains(&q) {
+                return Err(format!("unknown queue op '{q}'"));
+            }
+            let mut m = serde_json::json!({ "t": "ctl", "op": "queue_op", "qop": q });
+            if let Some(id) = a["id"].as_str() {
+                m["id"] = id.into();
+            }
+            if let Some(to) = a["to"].as_i64() {
+                m["to"] = to.into();
+            }
+            Ok(m)
+        }
+        "jump" => jump_msg(a, "ctl"),
+        o => Err(format!("unknown control op '{o}'")),
+    }
+}
+
+/// A room queue entry id as the relay makes them (short, `[A-Za-z0-9-]`).
+pub fn valid_entry_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 16 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+/// `jump` arguments `{vid, id?}` checked: a `ctl` (`t` = "ctl") or `together_jump` args (`t` = "").
+pub fn jump_msg(a: &serde_json::Value, t: &str) -> Result<serde_json::Value, String> {
+    let vid = a["vid"].as_str().filter(|v| valid_vid(v)).ok_or("missing 'vid'")?;
+    let mut m = if t.is_empty() { serde_json::json!({ "vid": vid }) } else { serde_json::json!({ "t": t, "op": "jump", "vid": vid }) };
+    if let Some(id) = a["id"].as_str().filter(|i| !i.is_empty()) {
+        if !valid_entry_id(id) {
+            return Err("bad 'id'".into());
+        }
+        m["id"] = id.into();
+    }
+    Ok(m)
+}
+
+/// `together_jump` arguments for a row: `id` set for a room queue entry.
+pub fn jump_args(vid: &str, id: &str) -> serde_json::Value {
+    if id.is_empty() { serde_json::json!({ "vid": vid }) } else { serde_json::json!({ "vid": vid, "id": id }) }
+}
+
 /// A room queue or suggestion entry as the service lists it in `session.together`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Entry {
@@ -352,6 +515,36 @@ pub struct RoomView {
     pub can_send: bool,
     /// why the last room ended (empty while in one)
     pub status: String,
+    /// "host" | "dj" | "guest" | "none" (v3)
+    pub my_role: String,
+    /// this member drives playback and the queues (the host, or a DJ) (v3)
+    pub can_control: bool,
+    /// ids of the members that are DJ now (v3)
+    pub djs: Vec<String>,
+    /// guest: the host's queue window in "host" mode (v3; played tracks and the current one too
+    /// since v4)
+    pub host_upcoming: Vec<Entry>,
+    /// guest: the index of the host's playing track in `host_upcoming` (v4; None: all upcoming)
+    pub host_cur: Option<usize>,
+    /// guest: the host queue index of `host_upcoming[0]` (v4; 0 when unknown)
+    pub host_at: usize,
+}
+
+/// Where a row of a guest's "up next" stands (v4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowState {
+    Played,
+    Current,
+    Next,
+}
+
+/// A row of a guest's "up next": the entry, where it stands and its number in the host's queue
+/// (1-based; the room queue's own position in "requests" mode).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ListRow {
+    pub entry: Entry,
+    pub state: RowState,
+    pub num: usize,
 }
 
 impl RoomView {
@@ -375,6 +568,12 @@ impl RoomView {
             suggestions: if in_room { list("suggestions").iter().map(Entry::from_json).collect() } else { Vec::new() },
             can_send: in_room && d["can_send"] == true,
             status: s(&d["status"]),
+            my_role: if in_room { my_role(&role, d["me"].as_str().unwrap_or(""), &d["members"]).to_string() } else { "none".into() },
+            can_control: in_room && (role == "host" || d["can_control"] == true),
+            djs: list("members").iter().filter(|m| m["dj"] == true).map(|m| s(&m["id"])).collect(),
+            host_upcoming: if in_room { list("host_upcoming").iter().map(Entry::from_json).collect() } else { Vec::new() },
+            host_cur: if in_room { d["host_cur"].as_u64().map(|c| c as usize).filter(|&c| c < list("host_upcoming").len()) } else { None },
+            host_at: if in_room { d["host_at"].as_u64().unwrap_or(0) as usize } else { 0 },
             role,
         }
     }
@@ -392,9 +591,115 @@ impl RoomView {
         self.role == "guest"
     }
 
+    /// A guest the host made DJ for this session (v3).
+    pub fn dj(&self) -> bool {
+        self.my_role == "dj"
+    }
+
     /// The room plays only songs sent by its members.
     pub fn requests(&self) -> bool {
         self.settings.mode == Mode::Requests
+    }
+
+    /// Whether a member id is DJ now (v3).
+    pub fn is_dj(&self, id: &str) -> bool {
+        self.djs.iter().any(|d| d == id)
+    }
+
+    /// A guest's "up next" (read-only, v3): the room queue in "requests" mode, else the host's
+    /// shared upcoming list. Empty for the host and outside a room.
+    pub fn guest_up_next(&self) -> &[Entry] {
+        if !self.following() {
+            return &[];
+        }
+        if self.requests() { &self.room_queue } else { &self.host_upcoming }
+    }
+
+    /// A guest's "up next" rows (v4): the host's window (played dimmed, the current one marked,
+    /// numbered like the host's queue), or the room queue in "requests" mode.
+    pub fn guest_rows(&self) -> Vec<ListRow> {
+        let l = self.guest_up_next();
+        let (cur, at) = if self.requests() { (None, 0) } else { (self.host_cur, if self.host_cur.is_some() { self.host_at } else { 0 }) };
+        l.iter()
+            .enumerate()
+            .map(|(i, e)| {
+                let state = match cur {
+                    Some(c) if i < c => RowState::Played,
+                    Some(c) if i == c => RowState::Current,
+                    _ => RowState::Next,
+                };
+                ListRow { entry: e.clone(), state, num: at + i + 1 }
+            })
+            .collect()
+    }
+
+    /// The row a guest's "up next" scrolls to: the host's current track (v4).
+    pub fn guest_cur_row(&self) -> Option<usize> {
+        if self.following() && !self.requests() { self.host_cur } else { None }
+    }
+
+    /// A click / Enter on a row of a guest's "up next" plays it (`together_jump`): only a DJ (v4).
+    pub fn guest_rows_jump(&self) -> bool {
+        self.following() && self.dj() && self.can_control
+    }
+
+    /// A click / Enter on a room queue entry plays it now (`together_jump`): the host, or a DJ,
+    /// while the room plays its queue (v4).
+    pub fn room_queue_jumps(&self) -> bool {
+        self.requests() && self.edits_room_queue()
+    }
+
+    /// A DJ guest's sends go straight in (the host's queue, or the room queue) instead of being
+    /// suggested (v3).
+    pub fn sends_directly(&self) -> bool {
+        self.host() || (self.dj() && self.can_control)
+    }
+
+    /// The host's front end asks "play now or add to the room queue" before playing a song or a
+    /// list (v3 `together_host_pick`): only while the room plays its own queue.
+    pub fn asks_pick(&self) -> bool {
+        self.host() && self.requests()
+    }
+
+    /// Whether this member may edit the room queue (the host, or a connected DJ) (v3).
+    pub fn edits_room_queue(&self) -> bool {
+        self.in_room() && self.can_control
+    }
+}
+
+impl Entry {
+    /// The entry as a list item (`kind: song`) for a front end's queue view.
+    pub fn item(&self) -> serde_json::Value {
+        serde_json::json!({ "kind": "song", "videoId": self.vid, "title": self.title, "artist": self.artist,
+            "thumb": self.thumb, "duration": dur_text(self.dur) })
+    }
+}
+
+/// `together_host_pick` arguments: `x` the song or playlist / album item, `now` play it at once
+/// (else add it to the room queue) (v3).
+pub fn host_pick_args(x: &serde_json::Value, now: bool) -> serde_json::Value {
+    serde_json::json!({ "x": x, "how": if now { "now" } else { "queue" } })
+}
+
+/// `together_dj` arguments: grant (`on`) or revoke the DJ role of member `id` (v3).
+pub fn dj_args(id: &str, on: bool) -> serde_json::Value {
+    serde_json::json!({ "id": id, "on": on })
+}
+
+/// The error a host's `play_tracks` / `play_list` answers while the room is in "requests" mode.
+pub const ROOM_PICK_NEEDED: &str = "room_pick_needed";
+
+/// What a `room_pick_needed` answer was about: the item to ask about, from the refused command
+/// (`play_list {x}`, `play_tracks {tracks, i}`).
+pub fn pick_item(cmd: &str, args: &serde_json::Value) -> Option<serde_json::Value> {
+    match cmd {
+        "play_list" => Some(args["x"].clone()).filter(|x| x.is_object()),
+        "play_tracks" => {
+            let l = args["tracks"].as_array()?;
+            let i = (args["i"].as_u64().unwrap_or(0) as usize).min(l.len().checked_sub(1)?);
+            Some(l[i].clone())
+        }
+        _ => None,
     }
 }
 
@@ -494,5 +799,118 @@ mod tests {
         let none = RoomView::from_part(&json!({ "role": "", "can_send": true, "room_queue": [{ "vid": "x" }] }));
         assert!(!none.in_room() && !none.can_send && none.room_queue.is_empty());
         assert_eq!(none.settings, RoomSettings::default());
+    }
+
+    #[test]
+    fn v3_view_helpers() {
+        let part = |role: &str, mode: &str, dj: bool| RoomView::from_part(&json!({ "role": role, "me": "2", "connected": true, "can_control": dj,
+            "settings": { "mode": mode },
+            "members": [{ "id": "1", "host": true }, { "id": "2", "dj": dj }],
+            "room_queue": [{ "id": "q1", "vid": "a0000000000" }], "host_upcoming": [{ "vid": "b0000000000", "title": "B", "dur": 61 }] }));
+        let g = part("guest", "host", false);
+        assert_eq!(g.guest_up_next().iter().map(|e| e.vid.as_str()).collect::<Vec<_>>(), ["b0000000000"]);
+        assert!(!g.sends_directly() && !g.edits_room_queue() && !g.asks_pick());
+        assert_eq!(part("guest", "requests", false).guest_up_next()[0].vid, "a0000000000");
+        let d = part("guest", "requests", true);
+        assert!(d.dj() && d.is_dj("2") && d.sends_directly() && d.edits_room_queue());
+        let h = part("host", "requests", false);
+        assert!(h.asks_pick() && h.guest_up_next().is_empty() && h.edits_room_queue());
+        assert!(!part("host", "host", false).asks_pick());
+        assert_eq!(g.host_upcoming[0].item()["duration"], "1:01");
+        assert_eq!(host_pick_args(&json!({ "playlistId": "PL" }), false), json!({ "x": { "playlistId": "PL" }, "how": "queue" }));
+        assert_eq!(dj_args("2", true), json!({ "id": "2", "on": true }));
+        assert_eq!(pick_item("play_tracks", &json!({ "tracks": [{ "videoId": "a" }, { "videoId": "b" }], "i": 1 })).unwrap()["videoId"], "b");
+        assert_eq!(pick_item("play_list", &json!({ "x": { "playlistId": "PL" } })).unwrap()["playlistId"], "PL");
+        assert!(pick_item("play_tracks", &json!({ "tracks": [] })).is_none());
+    }
+
+    #[test]
+    fn v3_upcoming_roles_and_ctl() {
+        let items: Vec<serde_json::Value> = (0..30).map(|i| json!({ "videoId": format!("a{i:010}"), "title": "t".repeat(150), "artist": "A", "duration": "1:00" })).collect();
+        let up = upcoming_list(&items, Some(4));
+        assert_eq!(up.len(), UPCOMING_MAX);
+        assert_eq!(up[0]["vid"], "a0000000005");
+        assert_eq!(up[0]["title"].as_str().unwrap().len(), 100);
+        assert!(up[0].get("t").is_none());
+        assert!(upcoming_list(&items, Some(29)).is_empty());
+        let members = json!([{ "id": "1", "host": true }, { "id": "2", "dj": true }, { "id": "3" }]);
+        assert_eq!(my_role("guest", "2", &members), "dj");
+        assert_eq!(my_role("guest", "3", &members), "guest");
+        assert_eq!(my_role("host", "1", &members), "host");
+        assert_eq!(my_role("none", "", &members), "none");
+        assert_eq!(ctl_msg("next", &json!({})).unwrap(), json!({ "t": "ctl", "op": "next" }));
+        assert_eq!(ctl_msg("add", &json!({ "vid": "a0000000000" })).unwrap(), json!({ "t": "ctl", "op": "add", "vid": "a0000000000" }));
+        assert_eq!(ctl_msg("queue_op", &json!({ "op": "move", "id": "q", "to": 1 })).unwrap(), json!({ "t": "ctl", "op": "queue_op", "qop": "move", "id": "q", "to": 1 }));
+        assert!(ctl_msg("queue_op", &json!({ "op": "pop" })).is_err());
+        assert!(ctl_msg("seek", &json!({})).is_err());
+        let v = RoomView::from_part(&json!({ "role": "guest", "me": "2", "members": members, "can_control": true, "host_upcoming": [{ "vid": "b0000000000" }] }));
+        assert!(v.dj() && v.can_control && v.following());
+        assert_eq!(v.djs, vec!["2".to_string()]);
+        assert_eq!(v.host_upcoming[0].vid, "b0000000000");
+    }
+
+    #[test]
+    fn v4_window_cur_and_edges() {
+        let items: Vec<serde_json::Value> = (0..40).map(|i| json!({ "videoId": format!("a{i:010}"), "title": format!("T{i}"), "duration": "1:00" })).collect();
+        let vid = |l: &[serde_json::Value], i: usize| l[i]["vid"].as_str().unwrap().to_string();
+        // middle: 10 before + current + 20 after
+        let (l, cur, at) = upcoming_window(&items, Some(15));
+        assert_eq!((l.len(), cur, at), (31, Some(10), 5));
+        assert_eq!(vid(&l, 10), "a0000000015");
+        assert_eq!(vid(&l, 0), "a0000000005");
+        // start: nothing played yet
+        let (l, cur, at) = upcoming_window(&items, Some(0));
+        assert_eq!((l.len(), cur, at), (21, Some(0), 0));
+        // end: the last track, nothing after
+        let (l, cur, at) = upcoming_window(&items, Some(39));
+        assert_eq!((l.len(), cur, at), (11, Some(10), 29));
+        // nothing playing: only what comes next, no cur
+        let (l, cur, at) = upcoming_window(&items, None);
+        assert_eq!((l.len(), cur, at), (20, None, 0));
+        // an out-of-range index: no cur
+        assert_eq!(upcoming_window(&items, Some(99)).1, None);
+        // items without a video id are skipped (and not counted)
+        let mut odd = items[..5].to_vec();
+        odd.insert(1, json!({ "title": "no id" }));
+        let (l, cur, at) = upcoming_window(&odd, Some(3));
+        assert_eq!((l.len(), cur, at), (5, Some(2), 0));
+        assert_eq!(vid(&l, 2), "a0000000002");
+        // big lists stay under the relay's limit
+        let big: Vec<serde_json::Value> = (0..40)
+            .map(|i| json!({ "videoId": format!("b{i:010}"), "title": "x".repeat(300), "artist": "y".repeat(300), "thumb": format!("https://i.ytimg.com/vi/{}/{}", i, "z".repeat(200)), "duration": "3:00" }))
+            .collect();
+        let (l, cur, _) = upcoming_window(&big, Some(15));
+        assert_eq!((l.len(), cur), (31, Some(10)));
+        assert!(serde_json::to_string(&l).unwrap().len() <= UPCOMING_BYTES);
+        // a guest's split
+        let (p, c, n) = split_window(&l, cur);
+        assert_eq!((p.len(), c.is_some(), n.len()), (10, true, 20));
+        assert_eq!(split_window(&l, None).2.len(), 31);
+    }
+
+    #[test]
+    fn v4_guest_rows_and_jump() {
+        let members = json!([{ "id": "1", "host": true }, { "id": "2", "dj": true }, { "id": "3" }]);
+        let up = json!([{ "vid": "a0000000000" }, { "vid": "b0000000000" }, { "vid": "c0000000000" }]);
+        let v = RoomView::from_part(&json!({ "role": "guest", "me": "3", "members": members, "host_upcoming": up, "host_cur": 1, "host_at": 7 }));
+        let rows = v.guest_rows();
+        assert_eq!(rows.iter().map(|r| (r.state, r.num)).collect::<Vec<_>>(), vec![(RowState::Played, 8), (RowState::Current, 9), (RowState::Next, 10)]);
+        assert_eq!(v.guest_cur_row(), Some(1));
+        assert!(!v.guest_rows_jump(), "a plain guest's rows are read-only");
+        // an older host: no cur, all upcoming, numbered from 1
+        let old = RoomView::from_part(&json!({ "role": "guest", "me": "2", "members": members, "can_control": true, "host_upcoming": up }));
+        assert_eq!(old.guest_rows().iter().map(|r| (r.state, r.num)).collect::<Vec<_>>(), vec![(RowState::Next, 1), (RowState::Next, 2), (RowState::Next, 3)]);
+        assert!(old.guest_rows_jump() && !old.room_queue_jumps());
+        // a bad cur is ignored
+        assert_eq!(RoomView::from_part(&json!({ "role": "guest", "host_upcoming": up, "host_cur": 9 })).host_cur, None);
+        let h = RoomView::from_part(&json!({ "role": "host", "me": "1", "members": members, "settings": { "mode": "requests" } }));
+        assert!(h.room_queue_jumps() && !h.guest_rows_jump());
+        // ctl / args
+        assert_eq!(ctl_msg("jump", &json!({ "vid": "a0000000000" })).unwrap(), json!({ "t": "ctl", "op": "jump", "vid": "a0000000000" }));
+        assert_eq!(ctl_msg("jump", &json!({ "vid": "a0000000000", "id": "e1" })).unwrap()["id"], "e1");
+        assert!(ctl_msg("jump", &json!({ "vid": "short" })).is_err());
+        assert!(ctl_msg("jump", &json!({ "vid": "a0000000000", "id": "bad id!" })).is_err());
+        assert_eq!(jump_args("a0000000000", ""), json!({ "vid": "a0000000000" }));
+        assert_eq!(jump_args("a0000000000", "q1"), json!({ "vid": "a0000000000", "id": "q1" }));
     }
 }

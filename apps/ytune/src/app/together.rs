@@ -4,8 +4,8 @@
 // the service; nothing here talks to the relay. The mapping (`TogetherView`) is plain data so it is
 // tested without a window; parsing the part is shared (`ytune_core::together::RoomView`).
 use super::*;
-use crate::TogetherEntry;
-use ytune_core::together::{Entry, RoomView};
+use crate::{TogetherEntry, TogetherMember};
+use ytune_core::together::{Entry, RoomView, RowState};
 
 /// A room queue or suggestion row as the page shows it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -17,6 +17,22 @@ pub struct EntryRow {
     pub sub: String,
     /// the sender's name ("Sem nome" when it gave none, "Você" for this member)
     pub from: String,
+    /// 0 upcoming, 1 already played (dimmed), 2 the host's current track (v4)
+    pub state: i32,
+    /// its number in the host's queue (0: its place in the list)
+    pub num: i32,
+}
+
+/// A member as the page lists it (v3: the host's DJ toggle and the DJ badge).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MemberRow {
+    pub id: String,
+    /// display name ("Ana (anfitrião)")
+    pub name: String,
+    pub host: bool,
+    pub dj: bool,
+    /// this member
+    pub me: bool,
 }
 
 /// What the page shows, from the service's `together` part.
@@ -27,8 +43,20 @@ pub struct TogetherView {
     pub code: String,
     pub connected: bool,
     pub status: String,
-    /// display names ("Ana (anfitrião)")
-    pub members: Vec<String>,
+    pub members: Vec<MemberRow>,
+    /// a guest the host made DJ, connected: transport and room-queue controls, sends go in directly (v3)
+    pub dj: bool,
+    /// the host: playing a song or a list asks "play now or add to the room queue" first (v3)
+    pub asks_pick: bool,
+    /// a guest's "A seguir": the host's queue window (played, current, next; v4), or the room
+    /// queue in requests mode (v3); read-only for a plain guest
+    pub up_next: Vec<EntryRow>,
+    /// the `up_next` row of the host's current track, -1 none (the panel scrolls to it)
+    pub up_cur: i32,
+    /// a click on an `up_next` row plays it (`together_jump`): a connected DJ (v4)
+    pub up_jumps: bool,
+    /// a click on a room queue row plays it now: the host or a DJ, in requests mode (v4)
+    pub queue_jumps: bool,
     /// 0 the host's playlist, 1 only sent songs
     pub mode: i32,
     pub accept_sends: bool,
@@ -49,7 +77,11 @@ impl TogetherView {
         } else {
             0
         };
-        let members: Vec<String> = r.members.iter().map(|(_, name, host)| member_label(name, *host)).collect();
+        let members: Vec<MemberRow> = r
+            .members
+            .iter()
+            .map(|(id, name, host)| MemberRow { id: id.clone(), name: member_label(name, *host), host: *host, dj: r.is_dj(id), me: !r.me.is_empty() && *id == r.me })
+            .collect();
         let status = status_line(role, &r.code, r.connected, &r.last_error, &r.status, members.len(), r.requests());
         let rows = |l: &[Entry]| -> Vec<EntryRow> { l.iter().map(|e| entry_row(e, &r.me)).collect() };
         TogetherView {
@@ -58,6 +90,26 @@ impl TogetherView {
             connected: r.connected,
             status,
             members,
+            dj: r.dj() && r.can_control,
+            asks_pick: r.asks_pick(),
+            up_next: r
+                .guest_rows()
+                .iter()
+                .map(|w| {
+                    let row = entry_row(&w.entry, &r.me);
+                    let state = match w.state {
+                        RowState::Next => 0,
+                        RowState::Played => 1,
+                        RowState::Current => 2,
+                    };
+                    // the host's own list has no sender to show
+                    let from = if r.requests() { row.from.clone() } else { String::new() };
+                    EntryRow { from, state, num: w.num as i32, ..row }
+                })
+                .collect(),
+            up_cur: r.guest_cur_row().map(|c| c as i32).unwrap_or(-1),
+            up_jumps: r.guest_rows_jump(),
+            queue_jumps: r.room_queue_jumps(),
             mode: if r.requests() { 1 } else { 0 },
             accept_sends: r.settings.accept_sends,
             auto_play: r.settings.auto_play,
@@ -70,6 +122,23 @@ impl TogetherView {
     /// A guest follows its host: the host owns the transport and the queue.
     pub fn following(&self) -> bool {
         self.role == 2
+    }
+
+    /// The player bar's prev / play-pause / next are enabled (not a plain guest).
+    pub fn transport_enabled(&self) -> bool {
+        !self.following() || self.dj
+    }
+
+    /// The room queue gets reorder / remove buttons (the host, or a DJ); the page reads it as
+    /// `role == 1 || dj`.
+    #[cfg(test)]
+    pub fn edits_room_queue(&self) -> bool {
+        self.role == 1 || self.dj
+    }
+
+    /// The host gets a DJ toggle on this member's row.
+    pub fn shows_dj_toggle(&self, m: &MemberRow) -> bool {
+        self.role == 1 && !m.host && !m.me
     }
 
     /// Whether a page / queue item gets the "Enviar para a sala" button (the rows show it for
@@ -96,7 +165,7 @@ pub fn entry_row(e: &Entry, me: &str) -> EntryRow {
     } else {
         e.from.clone()
     };
-    EntryRow { id: e.id.clone(), vid: e.vid.clone(), title: e.title.clone(), sub: sub.join(" · "), from }
+    EntryRow { id: e.id.clone(), vid: e.vid.clone(), title: e.title.clone(), sub: sub.join(" · "), from, state: 0, num: 0 }
 }
 
 /// A member's name as shown (the relay may send none).
@@ -116,12 +185,35 @@ pub fn status_line(role: i32, code: &str, connected: bool, last_error: &str, end
     if !connected || code.is_empty() {
         return tr("Conectando…");
     }
+    let _ = requests;
     if role == 1 {
         trf("Na sala como anfitrião · {} ouvindo", &[members.to_string().as_str()])
-    } else if requests {
-        tr("Na sala: tocam as músicas enviadas, na ordem")
     } else {
-        tr("Na sala: quem escolhe as músicas é o anfitrião")
+        tr("Conectado")
+    }
+}
+
+/// What the host picked in the "play now or add to the room queue" popup.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PickChoice {
+    Now,
+    Queue,
+    Cancel,
+}
+
+/// The host clicked a song or a list while the room plays its queue: what it was, and how to play
+/// it now (the app's own path: a radio, the page's tracks, the list).
+pub struct PendingPick {
+    pub x: Value,
+    pub now: Box<dyn FnOnce(&Rc<App>)>,
+}
+
+/// The service command a pick choice becomes: None for "play now" (the app plays it itself) and
+/// for cancel.
+pub fn pick_command(choice: PickChoice, x: &Value) -> Option<(&'static str, Value)> {
+    match choice {
+        PickChoice::Queue => Some(("together_host_pick", ytune_core::together::host_pick_args(x, false))),
+        PickChoice::Now | PickChoice::Cancel => None,
     }
 }
 
@@ -130,10 +222,27 @@ pub fn norm_code(typed: &str) -> String {
     typed.to_uppercase().chars().filter(|c| ytune_core::together::valid_code(&c.to_string().repeat(6))).take(6).collect()
 }
 
+fn member_model(v: &TogetherView) -> ModelRc<TogetherMember> {
+    let l: Vec<TogetherMember> = v
+        .members
+        .iter()
+        .map(|m| TogetherMember { id: m.id.as_str().into(), name: m.name.as_str().into(), host: m.host, dj: m.dj, can_toggle: v.shows_dj_toggle(m) })
+        .collect();
+    ModelRc::new(VecModel::from(l))
+}
+
 fn entry_model(rows: &[EntryRow]) -> ModelRc<TogetherEntry> {
     let v: Vec<TogetherEntry> = rows
         .iter()
-        .map(|e| TogetherEntry { id: e.id.as_str().into(), vid: e.vid.as_str().into(), title: e.title.as_str().into(), sub: e.sub.as_str().into(), from: e.from.as_str().into() })
+        .map(|e| TogetherEntry {
+            id: e.id.as_str().into(),
+            vid: e.vid.as_str().into(),
+            title: e.title.as_str().into(),
+            sub: e.sub.as_str().into(),
+            from: e.from.as_str().into(),
+            state: e.state,
+            num: e.num,
+        })
         .collect();
     ModelRc::new(VecModel::from(v))
 }
@@ -151,8 +260,15 @@ impl App {
         ui.set_together_status(v.status.as_str().into());
         ui.set_together_connected(v.connected);
         ui.set_following(v.following());
-        let members: Vec<SharedString> = v.members.iter().map(|m| m.as_str().into()).collect();
-        ui.set_together_members(ModelRc::new(VecModel::from(members)));
+        ui.set_together_members(member_model(&v));
+        ui.set_together_dj(v.dj);
+        ui.set_together_transport(v.transport_enabled());
+        ui.set_together_up_next(entry_model(&v.up_next));
+        ui.set_together_up_cur(v.up_cur);
+        ui.global::<crate::TogetherUi>().set_direct(v.dj);
+        if v.role != 1 {
+            self.close_pick();
+        }
         ui.set_together_mode(v.mode);
         ui.set_together_accept_sends(v.accept_sends);
         ui.set_together_auto_play(v.auto_play);
@@ -164,6 +280,47 @@ impl App {
 
     pub(super) fn following(&self) -> bool {
         self.together.borrow().following()
+    }
+
+    /// A DJ's prev / play-pause / next go to the service, which hands them to the host.
+    pub(super) fn dj_transport(&self) -> bool {
+        let t = self.together.borrow();
+        t.following() && t.dj
+    }
+
+    /// The host clicked a song or a list while the room plays its queue: shows the "play now or
+    /// add to the room queue" popup and returns true (`now` runs on "Tocar agora").
+    pub(super) fn ask_pick(&self, x: Value, now: impl FnOnce(&Rc<App>) + 'static) -> bool {
+        if !self.together.borrow().asks_pick {
+            return false;
+        }
+        let title = x["title"].as_str().unwrap_or("").to_string();
+        log("together-pick-ask", json!({ "title": title }));
+        *self.pick.borrow_mut() = Some(PendingPick { x, now: Box::new(now) });
+        self.ui.set_together_pick_title(if title.is_empty() { tr("Ouvir junto").into() } else { title.into() });
+        self.ui.set_together_pick_open(true);
+        true
+    }
+
+    fn close_pick(&self) {
+        self.pick.borrow_mut().take();
+        self.ui.set_together_pick_open(false);
+    }
+
+    /// The popup's answer.
+    pub(super) fn pick_done(self: &Rc<Self>, choice: PickChoice) {
+        let p = self.pick.borrow_mut().take();
+        self.ui.set_together_pick_open(false);
+        let Some(p) = p else { return };
+        log("together-pick", json!({ "choice": format!("{choice:?}") }));
+        match choice {
+            PickChoice::Now => (p.now)(self),
+            _ => {
+                if let Some((cmd, args)) = pick_command(choice, &p.x) {
+                    self.svc(cmd, args);
+                }
+            }
+        }
     }
 
     /// A guest tried to change what plays: the host owns it. True (with the reason shown) if so.
@@ -262,8 +419,21 @@ impl App {
         cb!(on_together_queue_op, |a, op: SharedString, id: SharedString, to: i32| {
             a.svc("together_queue_op", queue_op_args(&op, &id, to));
         });
+        cb!(on_together_jump, |a, vid: SharedString, id: SharedString| {
+            if let Some((cmd, args)) = jump_command(&vid, &id) {
+                a.svc(cmd, args);
+            }
+        });
         cb!(on_together_send, |a, p: i32, s: i32, i: i32| a.send_item(p, s as usize, i as usize));
         cb!(on_together_copy, |a| a.together_copy());
+        cb!(on_together_set_dj, |a, id: SharedString, on: bool| {
+            a.svc("together_dj", ytune_core::together::dj_args(&id, on));
+        });
+        cb!(on_together_pick, |a, k: i32| a.pick_done(match k {
+            0 => PickChoice::Now,
+            1 => PickChoice::Queue,
+            _ => PickChoice::Cancel,
+        }));
         ui.on_together_norm(|c| norm_code(&c).into());
     }
 }
@@ -271,6 +441,13 @@ impl App {
 /// `together_settings` arguments from the page's controls.
 pub fn settings_args(mode: i32, accept_sends: bool, auto_play: bool) -> Value {
     json!({ "mode": if mode == 1 { "requests" } else { "host" }, "accept_sends": accept_sends, "auto_play": auto_play })
+}
+
+/// A click on a listed track (the host's queue window, or a room queue entry with its `id`): the
+/// `together_jump` command; None for a row without a video id. The page offers the click only to
+/// the host (room queue) or a DJ (`up_jumps` / `queue_jumps`); the service checks it again.
+pub fn jump_command(vid: &str, id: &str) -> Option<(&'static str, Value)> {
+    ytune_core::together::valid_vid(vid).then(|| ("together_jump", ytune_core::together::jump_args(vid, id)))
 }
 
 /// `together_queue_op` arguments (`to` only for `move`).
@@ -297,8 +474,8 @@ mod tests {
             "settings": { "mode": "host", "accept_sends": true, "auto_play": true },
             "suggestions": [{ "id": "g1", "from": "Bia", "by": "2", "vid": "s0000000000", "title": "Sug", "artist": "X", "dur": 125 }] }));
         assert_eq!((host.role, host.mode, host.accept_sends, host.auto_play, host.can_send), (1, 0, true, true, true));
-        assert_eq!(host.members, vec![member_label("Ana", true), tr("Sem nome")]);
-        assert_eq!(host.suggestions, vec![EntryRow { id: "g1".into(), vid: "s0000000000".into(), title: "Sug".into(), sub: "X · 2:05".into(), from: "Bia".into() }]);
+        assert_eq!(host.members.iter().map(|m| m.name.clone()).collect::<Vec<_>>(), vec![member_label("Ana", true), tr("Sem nome")]);
+        assert_eq!(host.suggestions, vec![EntryRow { id: "g1".into(), vid: "s0000000000".into(), title: "Sug".into(), sub: "X · 2:05".into(), from: "Bia".into(), state: 0, num: 0 }]);
         assert_eq!(host.status, trf("Na sala como anfitrião · {} ouvindo", &["2"]));
         let guest = TogetherView::from_part(&json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "2", "can_send": false,
             "settings": { "mode": "requests", "accept_sends": false, "auto_play": false },
@@ -308,7 +485,7 @@ mod tests {
         assert_eq!((guest.mode, guest.can_send), (1, false));
         assert_eq!(guest.queue.iter().map(|e| (e.title.as_str(), e.from.clone())).collect::<Vec<_>>(),
             vec![("Mine", tr("Você")), ("b0000000000", tr("Sem nome"))], "everyone sees the room queue and who sent what");
-        assert_eq!(guest.status, tr("Na sala: tocam as músicas enviadas, na ordem"));
+        assert_eq!(guest.status, tr("Conectado"), "a guest's status stays short");
     }
 
     #[test]
@@ -337,7 +514,49 @@ mod tests {
         assert_eq!(status_line(1, "", false, "", "", 0, false), tr("Conectando…"));
         assert_eq!(status_line(2, "AB23XY", false, "", "", 0, false), tr("Conectando…"));
         assert_eq!(status_line(2, "AB23XY", false, "Conexão perdida", "", 0, false), "Conexão perdida");
-        assert_eq!(status_line(2, "AB23XY", true, "", "", 2, false), tr("Na sala: quem escolhe as músicas é o anfitrião"));
+        assert_eq!(status_line(2, "AB23XY", true, "", "", 2, false), tr("Conectado"));
+    }
+
+    fn v3(role: &str, mode: &str, me: &str, can_control: bool) -> TogetherView {
+        TogetherView::from_part(&json!({ "role": role, "code": "AB23XY", "connected": true, "me": me, "can_send": true, "can_control": can_control,
+            "settings": { "mode": mode },
+            "members": [{ "id": "1", "name": "Ana", "host": true }, { "id": "2", "name": "Bia", "dj": true }, { "id": "3", "name": "Caio" }],
+            "room_queue": [{ "id": "q1", "vid": "a0000000000", "title": "Room", "from": "Caio", "by": "3" }],
+            "host_upcoming": [{ "vid": "u0000000001", "title": "Up", "artist": "X", "dur": 125 }] }))
+    }
+
+    #[test]
+    fn v3_roles_controls_and_buttons() {
+        // plain guest, host mode: read-only host list, transport off, no DJ switches
+        let g = v3("guest", "host", "3", false);
+        assert!(!g.dj && !g.transport_enabled() && !g.edits_room_queue() && !g.asks_pick);
+        assert_eq!(g.up_next, vec![EntryRow { id: "".into(), vid: "u0000000001".into(), title: "Up".into(), sub: "X · 2:05".into(), from: "".into(), state: 0, num: 1 }]);
+        assert!(g.members.iter().all(|m| !g.shows_dj_toggle(m)));
+        assert_eq!(g.members.iter().map(|m| (m.dj, m.me)).collect::<Vec<_>>(), vec![(false, false), (true, false), (false, true)]);
+        // the same guest in requests mode: the room queue
+        assert_eq!(v3("guest", "requests", "3", false).up_next[0].title, "Room");
+        // a DJ: transport and room queue controls
+        let d = v3("guest", "requests", "2", true);
+        assert!(d.dj && d.transport_enabled() && d.edits_room_queue() && d.following());
+        assert!(!v3("guest", "requests", "2", false).dj, "a DJ that lost its link controls nothing");
+        // host: DJ switches on the guests only, the pick in requests mode
+        let h = v3("host", "requests", "1", true);
+        assert!(h.transport_enabled() && h.edits_room_queue() && h.asks_pick && h.up_next.is_empty());
+        assert_eq!(h.members.iter().map(|m| h.shows_dj_toggle(m)).collect::<Vec<_>>(), vec![false, true, true]);
+        assert!(!v3("host", "host", "1", true).asks_pick);
+        // nobody in a room: the player bar is the user's own
+        assert!(TogetherView::from_part(&json!({ "role": "none" })).transport_enabled());
+    }
+
+    #[test]
+    fn pick_choices_become_commands() {
+        let song = json!({ "kind": "song", "videoId": "a0000000000", "title": "T" });
+        let list = json!({ "kind": "playlist", "playlistId": "PL1", "title": "L" });
+        assert_eq!(pick_command(PickChoice::Queue, &song), Some(("together_host_pick", json!({ "x": song, "how": "queue" }))));
+        assert_eq!(pick_command(PickChoice::Queue, &list).unwrap().1["x"]["playlistId"], "PL1");
+        assert_eq!(pick_command(PickChoice::Now, &song), None, "play now: the app's own path");
+        assert_eq!(pick_command(PickChoice::Cancel, &song), None);
+        assert_eq!(ytune_core::together::dj_args("2", false), json!({ "id": "2", "on": false }));
     }
 
     #[test]
@@ -346,5 +565,37 @@ mod tests {
         assert_eq!(norm_code("ab-23 xy99"), "AB23XY", "separators dropped, at most 6");
         assert_eq!(norm_code("o0i1"), "", "letters and digits the relay never uses");
         assert!(ytune_core::together::valid_code(&norm_code("zz9zz9")));
+    }
+
+    #[test]
+    fn v4_window_rows_and_clicks() {
+        let part = |me: &str, mode: &str, can: bool| {
+            TogetherView::from_part(&json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": me, "can_control": can,
+                "settings": { "mode": mode },
+                "members": [{ "id": "1", "name": "Ana", "host": true }, { "id": "2", "name": "Bia", "dj": true }, { "id": "3", "name": "Caio" }],
+                "room_queue": [{ "id": "q1", "vid": "r0000000001", "title": "Room", "from": "Caio", "by": "3" }],
+                "host_upcoming": [{ "vid": "p0000000001", "title": "Played" }, { "vid": "c0000000001", "title": "Now" }, { "vid": "n0000000001", "title": "Next" }],
+                "host_cur": 1, "host_at": 4 }))
+        };
+        // like the host's queue: played dimmed, the current highlighted and scrolled to, host numbering
+        let g = part("3", "host", false);
+        assert_eq!(g.up_next.iter().map(|e| (e.state, e.num)).collect::<Vec<_>>(), vec![(1, 5), (2, 6), (0, 7)]);
+        assert_eq!(g.up_cur, 1);
+        assert!(!g.up_jumps && !g.queue_jumps, "a plain guest's rows are read-only");
+        // a DJ: a click on a host row jumps there, by video id
+        let d = part("2", "host", true);
+        assert!(d.up_jumps && !d.queue_jumps);
+        assert_eq!(jump_command(&d.up_next[2].vid, &d.up_next[2].id), Some(("together_jump", json!({ "vid": "n0000000001" }))));
+        // requests mode: the room queue, its entry id goes along
+        let r = part("2", "requests", true);
+        assert!(r.up_jumps && r.queue_jumps && r.up_cur == -1);
+        assert_eq!(jump_command(&r.up_next[0].vid, &r.up_next[0].id), Some(("together_jump", json!({ "vid": "r0000000001", "id": "q1" }))));
+        // the host clicks a room queue row
+        let h = TogetherView::from_part(&json!({ "role": "host", "code": "AB23XY", "connected": true, "me": "1", "settings": { "mode": "requests" },
+            "room_queue": [{ "id": "q1", "vid": "r0000000001" }] }));
+        assert!(h.queue_jumps && !h.up_jumps);
+        assert_eq!(jump_command(&h.queue[0].vid, &h.queue[0].id).unwrap().1["id"], "q1");
+        assert!(!TogetherView::from_part(&json!({ "role": "host", "connected": true, "settings": { "mode": "host" } })).queue_jumps);
+        assert_eq!(jump_command("bad", ""), None);
     }
 }

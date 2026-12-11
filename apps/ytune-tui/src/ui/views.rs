@@ -889,7 +889,20 @@ pub fn side(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
             title.push(Span::raw(" "));
             title.extend(components::chip(&m, th.on(th.accent2), th.accent2, th, t).spans);
         }
-        if q.items.is_empty() { None } else { Some(format!("{}/{}", st.qsel.min(q.items.len() - 1) + 1, q.items.len())) }
+        // a guest listening together: the host's list (read-only)
+        if st.together.following() {
+            let tag = if st.together.requests() { tr("fila da sala") } else { tr("do anfitrião") };
+            title.push(Span::raw(" "));
+            title.extend(components::chip(&tag, th.fg, th.panel, th, t).spans);
+        }
+        if q.items.is_empty() {
+            None
+        } else if st.together.guest_cur_row().is_some() {
+            // a guest's queue mirrors the host's window: the host's numbering
+            Some(format!("#{}", st.together.host_at + st.qsel.min(q.items.len() - 1) + 1))
+        } else {
+            Some(format!("{}/{}", st.qsel.min(q.items.len() - 1) + 1, q.items.len()))
+        }
     } else {
         let l = &st.lyrics;
         if l.synced && !l.lines.is_empty() {
@@ -911,7 +924,21 @@ fn queue(f: &mut Frame, lr: Rect, st: &State, th: &Theme) {
     if lr.height == 0 || lr.width == 0 {
         return;
     }
-    if q.items.is_empty() {
+    // a guest in a "requests" room: the room queue comes after the host's track (read-only; in
+    // "host" mode the service already lists the host's upcoming tracks as this queue)
+    let room: Vec<serde_json::Value> = if st.together.following() && st.together.requests() {
+        st.together.guest_up_next().iter().map(|e| e.item()).collect()
+    } else {
+        vec![]
+    };
+    let all: Vec<serde_json::Value>;
+    let items: &[serde_json::Value] = if room.is_empty() {
+        &q.items
+    } else {
+        all = q.items.iter().chain(room.iter()).cloned().collect();
+        &all
+    };
+    if items.is_empty() {
         put(f, row(lr, 0), Paragraph::new(Span::styled(fit(&format!(" {}", tr("Vazia. Toque uma música (Enter) ou adicione com a / N.")), lr.width as usize), Style::default().fg(th.dim))));
         return;
     }
@@ -927,15 +954,16 @@ fn queue(f: &mut Frame, lr: Rect, st: &State, th: &Theme) {
             off = anchor + 1 - h;
         }
     }
-    off = off.min(q.items.len().saturating_sub(h));
+    off = off.min(items.len().saturating_sub(h));
     st.qoff.set(off);
     st.hits.borrow_mut().queue = Some((lr, off));
     let w = lr.width as usize;
     let focused = st.focus == Focus::Queue;
     let t_ = tier(st);
+    // a guest's window of the host's queue: the tracks the host already played are dimmed
+    let window = st.together.guest_cur_row().is_some();
     let eq = if st.now.playing { glyphs::equalizer(anim_frame(150), t_).to_string() } else { format!(" {} ", glyphs::PAUSE.get(t_)) };
-    let lines: Vec<Line> = q
-        .items
+    let lines: Vec<Line> = items
         .iter()
         .enumerate()
         .skip(off)
@@ -943,7 +971,9 @@ fn queue(f: &mut Frame, lr: Rect, st: &State, th: &Theme) {
         .map(|(i, x)| {
             let sel = i == st.qsel && focused;
             let cur = Some(i) == q.idx;
-            let base = if sel { Style::default().bg(th.sel_bg).fg(th.fg) } else { Style::default().fg(th.fg) };
+            let played = window && q.idx.is_some_and(|c| i < c);
+            let fg = if played && !sel { th.dim } else { th.fg };
+            let base = if sel { Style::default().bg(th.sel_bg).fg(fg) } else { Style::default().fg(fg) };
             let mark = if cur { eq.clone() } else if sel { " ▸ ".to_string() } else { "   ".to_string() };
             let mut spans = vec![Span::styled(mark, base.fg(th.accent))];
             spans.extend(item_cols_ex(x, w, base, if sel { th.sel_bg } else { th.bg }, cur, th, t_, true));

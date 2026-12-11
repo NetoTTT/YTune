@@ -125,6 +125,18 @@ impl App {
     /// Header buttons: 0 Tocar, 1 Aleatório, 2 Mix (artists).
     pub fn detail_play(self: &Rc<Self>, k: i32) {
         let meta = self.detail_meta.borrow().clone();
+        // a host whose room plays its queue: play now or add the list to the room queue
+        if let Some(x) = detail_pick_item(&meta) {
+            if self.ask_pick(x, move |app| app.detail_play_now(k)) {
+                return;
+            }
+        }
+        self.detail_play_now(k)
+    }
+
+    /// The header buttons' own path (after the host's pick, when asked).
+    fn detail_play_now(self: &Rc<Self>, k: i32) {
+        let meta = self.detail_meta.borrow().clone();
         let h = &meta["header"];
         log("detail-play", json!({ "k": k, "kind": meta["kind"] }));
         let list = |id: &Value| json!({ "playlistId": id, "title": meta["header"]["title"], "thumb": meta["header"]["thumb"] });
@@ -190,4 +202,17 @@ impl App {
         log("open-artist", json!({ "id": id }));
         self.open_page(json!({ "browseId": id, "kind": "artist", "title": song_sub(&x).split(',').next().unwrap_or("") }), true);
     }
+}
+
+/// What a page's play buttons stand for when the host is asked "play now or add to the room
+/// queue": the page's playlist (its tracks go to the room queue), or its first song.
+fn detail_pick_item(meta: &Value) -> Option<Value> {
+    let h = &meta["header"];
+    if let Some(pl) = h["playlistId"].as_str() {
+        return Some(json!({ "kind": "playlist", "playlistId": pl, "title": h["title"], "thumb": h["thumb"] }));
+    }
+    if let Some(b) = meta["browseId"].as_str().or(meta["x"]["browseId"].as_str()) {
+        return Some(json!({ "kind": "album", "browseId": b, "title": h["title"], "thumb": h["thumb"] }));
+    }
+    None
 }

@@ -1,7 +1,13 @@
 // Lists and pages: song rows, queue rows, cards, shelf pages, page headers.
 import { ScrollView } from "std-widgets.slint";
 import { Item, Shelf, Theme } from "theme.slint";
-import { Icon, Paper, Btn, Cover } from "base.slint";
+import { Icon, Paper, Btn, Cover, DragHandle, DragMath } from "base.slint";
+
+// Listen together state the song rows read (set from Rust): `direct` = this member is DJ, so the
+// row button adds to the room's queue instead of suggesting.
+export global TogetherUi {
+    in property <bool> direct;
+}
 
 // "Enviar para a sala" (listen together): a round button with a tooltip on its left.
 export component SendBtn inherits Rectangle {
@@ -15,7 +21,7 @@ export component SendBtn inherits Rectangle {
     if sa.has-hover: Rectangle {
         x: -self.width - 6px; y: (parent.height - self.height) / 2; width: tip.preferred-width + 20px; height: 24px;
         border-radius: 12px; background: Theme.ink;
-        tip := Text { text: @tr("Enviar para a sala"); color: Theme.paper; font-size: 11px; font-weight: 700; }
+        tip := Text { text: TogetherUi.direct ? @tr("Adicionar à fila da sala") : @tr("Enviar para a sala"); color: Theme.paper; font-size: 11px; font-weight: 700; }
     }
 }
 
@@ -66,12 +72,22 @@ export component QueueRow inherits Rectangle {
     callback copy();
     in property <bool> can-send;      // in a listen-together room that accepts sends
     callback send();
-    property <bool> hot: ta.has-hover || ua.has-hover || da.has-hover || ra.has-hover || ka.has-hover || qs.hover;
+    in property <bool> dragging;      // this row is being dragged (dimmed; a floating copy follows the pointer)
+    callback drag-start(length);      // pointer window y
+    callback drag-move(length);
+    callback drag-end();
+    callback drag-cancel();
+    property <bool> hot: ta.has-hover || ua.has-hover || da.has-hover || ra.has-hover || ka.has-hover || qs.hover || dh.hover;
     height: 60px; border-radius: 10px;
     background: it.playing ? Theme.a1.with-alpha(0.16) : (hot ? Theme.paper2 : transparent);
+    opacity: root.dragging ? 0.35 : 1;
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
     HorizontalLayout {
-        padding: 7px; padding-left: 10px; padding-right: 10px; spacing: 12px;
+        padding: 7px; padding-left: 4px; padding-right: 10px; spacing: 8px;
+        dh := DragHandle {
+            y: (parent.height - self.height) / 2; enabled: root.count > 1; shown: root.hot;
+            start(y) => { root.drag-start(y); } move(y) => { root.drag-move(y); } end => { root.drag-end(); } cancel => { root.drag-cancel(); }
+        }
         Cover { width: 46px; height: 46px; img: it.img; radius: 7px; }
         VerticalLayout {
             alignment: center; spacing: 2px;
@@ -99,6 +115,87 @@ export component QueueRow inherits Rectangle {
                 visible: root.hot;
                 ka := TouchArea { mouse-cursor: pointer; clicked => { root.copy(); } }
                 Icon { text: "\u{E71B}"; color: Theme.ink; font-size: 12px; } }
+        }
+    }
+}
+
+// The own queue ("A seguir") as a scrolling list of QueueRows, reorderable by dragging a row's
+// handle: a floating copy follows the pointer, a line marks the drop slot, the list scrolls near its
+// edges and Esc cancels. The drop only asks for the move; the list follows the queue's next update.
+export component QueueList inherits ScrollView {
+    in property <[Item]> items;
+    in property <bool> can-send;
+    callback play(int);
+    callback move(int, int);     // from, to
+    callback remove(int);
+    callback copy(int);
+    callback send(int);
+    property <length> pad: 6px;
+    property <length> pitch: 62px;     // row height + spacing
+    property <int> drag-from: -1;
+    property <length> ptr;             // pointer, window y
+    property <length> vy: root.ptr - root.absolute-position.y;
+    property <int> gap: root.drag-from < 0 ? -1 : DragMath.gap(root.vy, -root.content-y, root.pad, root.pitch, root.items.length);
+    property <int> target: root.drag-from < 0 ? -1 : DragMath.target(root.drag-from, root.gap, root.items.length);
+    function finish(apply: bool) {
+        if (apply && root.drag-from >= 0 && root.target >= 0) { root.move(root.drag-from, root.target); }
+        root.drag-from = -1;
+        keys.clear-focus();
+    }
+    keys := FocusScope {
+        width: 0; height: 0;
+        key-pressed(e) => {
+            if (e.text == Key.Escape && root.drag-from >= 0) { root.finish(false); return accept; }
+            return reject;
+        }
+    }
+    Timer {
+        interval: 16ms;
+        running: root.drag-from >= 0 && DragMath.edge(root.vy, root.visible-height) != 0;
+        triggered => {
+            root.content-y = max(min(0px, root.visible-height - root.content-height),
+                                 min(0px, root.content-y - DragMath.edge(root.vy, root.visible-height)));
+        }
+    }
+    inner := Rectangle {
+        height: lay.preferred-height;
+        lay := VerticalLayout {
+            padding: root.pad; spacing: 2px; alignment: start;
+            for it[i] in root.items: QueueRow {
+                it: it; index: i; count: root.items.length;
+                clicked => { root.play(i); }
+                move(d) => { root.move(i, i + d); }
+                remove => { root.remove(i); }
+                copy => { root.copy(i); }
+                can-send: root.can-send;
+                send => { root.send(i); }
+                dragging: root.drag-from == i;
+                drag-start(y) => { root.drag-from = i; root.ptr = y; keys.focus(); }
+                drag-move(y) => { if (root.drag-from >= 0) { root.ptr = y; } }
+                drag-end => { root.finish(true); }
+                drag-cancel => { root.finish(false); }
+            }
+        }
+        // drop slot
+        if root.target >= 0: Rectangle {
+            x: 10px; width: parent.width - 20px; height: 3px; border-radius: 1.5px; background: Theme.a1;
+            y: root.pad + root.gap * root.pitch - 2.5px;
+        }
+        // the dragged row's floating copy
+        if root.drag-from >= 0 && root.drag-from < root.items.length: Rectangle {
+            x: root.pad; width: parent.width - 2 * root.pad; height: 60px;
+            y: root.ptr - inner.absolute-position.y - 30px;
+            border-radius: 10px; background: Theme.paper2; border-width: 1.5px; border-color: Theme.pline;
+            drop-shadow-offset-y: 3px; drop-shadow-blur: 8px; drop-shadow-color: #00000040;
+            HorizontalLayout {
+                padding: 7px; padding-left: 30px; spacing: 12px;
+                Cover { width: 46px; height: 46px; img: root.items[root.drag-from].img; radius: 7px; }
+                VerticalLayout {
+                    alignment: center; spacing: 2px;
+                    Text { text: root.items[root.drag-from].title; color: Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
+                    Text { text: root.items[root.drag-from].subtitle; color: Theme.inkmute; font-size: 12px; overflow: elide; }
+                }
+            }
         }
     }
 }

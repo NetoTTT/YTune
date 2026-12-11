@@ -11,6 +11,12 @@ impl App {
     }
 
     pub fn toggle(self: &Rc<Self>) {
+        // a DJ: the host runs it (the service hands it over)
+        if self.dj_transport() {
+            let playing = self.st.borrow().playing;
+            self.svc(if playing { "pause" } else { "play" }, json!({}));
+            return;
+        }
         if self.host_owns() {
             return;
         }

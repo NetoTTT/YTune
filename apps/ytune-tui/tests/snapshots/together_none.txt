@@ -3,7 +3,7 @@
    ⌕  Buscar     │
    ▤  Biblioteca │   Ouça com amigos: cada um toca no próprio player, em sincronia com o
    ✱  Configuraç…│   anfitrião.
- ▸ ●  Ouvir junto│
+ ▸ ●  Ouvir junt…│
    →  Entrar     │   [c] criar sala  [e] entrar com código
  Playlists ┄┄┄┄┄ │
   :login         │

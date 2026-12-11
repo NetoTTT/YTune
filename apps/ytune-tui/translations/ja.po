@@ -1,0 +1,1037 @@
+# YTune TUI strings (ja). Loaded after the desktop app's catalog; entries here win.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Início"
+msgstr "ホーム"
+
+msgid "Buscar"
+msgstr "検索"
+
+msgid "Biblioteca"
+msgstr "ライブラリ"
+
+msgid "Configurações"
+msgstr "設定"
+
+msgid "Tocando"
+msgstr "再生中"
+
+msgid "Fila"
+msgstr "キュー"
+
+msgid "Letra"
+msgstr "歌詞"
+
+msgid "Busca"
+msgstr "検索"
+
+msgid "/ para buscar"
+msgstr "/ で検索"
+
+msgid "Conta"
+msgstr "アカウント"
+
+msgid "Entrar"
+msgstr "ログイン"
+
+msgid "Sair"
+msgstr "ログアウト"
+
+msgid "abrir"
+msgstr "開く"
+
+msgid "Carregando…"
+msgstr "読み込み中…"
+
+msgid "Comando"
+msgstr "コマンド"
+
+msgid "AJUDA"
+msgstr "ヘルプ"
+
+msgid "BUSCA"
+msgstr "検索"
+
+msgid "COMANDO"
+msgstr "コマンド"
+
+msgid "Tocar"
+msgstr "再生"
+
+msgid "Aleatório"
+msgstr "シャッフル"
+
+msgid "Automático"
+msgstr "自動"
+
+msgid "Enter abrir Tocando · Espaço pausar · ↑↓ volume · ? ajuda"
+msgstr "Enter 再生中 · Space 一時停止 · ↑↓ 音量 · ? ヘルプ"
+
+msgid "Espaço pausar · Tab Fila/Letra · b voltar · ? ajuda"
+msgstr "Space 一時停止 · Tab キュー/歌詞 · b 戻る · ? ヘルプ"
+
+msgid "Enter tocar · d remover · J/K mover · L letra · b voltar"
+msgstr "Enter 再生 · d 削除 · J/K 移動 · L 歌詞 · b 戻る"
+
+msgid "j/k rolar · Enter seguir · L fila · b voltar"
+msgstr "j/k スクロール · Enter 追従 · L キュー · b 戻る"
+
+msgid "Enter buscar · Tab filtro · Esc sair"
+msgstr "Enter 検索 · Tab フィルタ · Esc 閉じる"
+
+msgid "Enter tocar · o Tocando · / buscar · Tab painel · ? ajuda"
+msgstr "Enter 再生 · o 再生中 · / 検索 · Tab パネル · ? ヘルプ"
+
+msgid "Enter abrir · Tab painel · ? ajuda"
+msgstr "Enter 開く · Tab パネル · ? ヘルプ"
+
+msgid "Enter tocar · / buscar · Tab painel · ? ajuda"
+msgstr "Enter 再生 · / 検索 · Tab パネル · ? ヘルプ"
+
+msgid "player iniciando…"
+msgstr "プレーヤー起動中…"
+
+msgid "player desligado"
+msgstr "プレーヤー停止"
+
+msgid "só navegação"
+msgstr "閲覧のみ"
+
+msgid "Teclas  (qualquer tecla fecha, j/k rolam)"
+msgstr "キー  (任意のキーで閉じる、j/k でスクロール)"
+
+msgid "próximo / anterior painel (Tocando: player, Fila, Letra)"
+msgstr "次 / 前のパネル (再生中: プレーヤー、キュー、歌詞)"
+
+msgid "clique"
+msgstr "クリック"
+
+msgid "foca um painel; clique duplo toca; a faixa Tocando abre o Tocando"
+msgstr "パネルを選択、ダブルクリックで再生、再生中バーで再生中を開く"
+
+msgid "Tocando: volta a navegar"
+msgstr "再生中: 閲覧に戻る"
+
+msgid "Há música tocando. Sair? (y/n)"
+msgstr "再生中です。終了しますか? (y/n)"
+
+msgid "Sair do YouTube Music? Isso também sai do app de desktop. (y/n)"
+msgstr "YouTube Music からログアウト? デスクトップ版もログアウトします。(y/n)"
+
+msgid "Sua biblioteca precisa de uma conta do YouTube Music."
+msgstr "ライブラリには YouTube Music アカウントが必要です。"
+
+msgid "Use :login para entrar (a sessão do app de desktop é compartilhada)."
+msgstr ":login でログイン（デスクトップ版とセッション共有）。"
+
+msgid "Vazia. Toque uma música (Enter) ou adicione com a / N."
+msgstr "空です。曲を再生 (Enter) か a / N で追加。"
+
+msgid "Aparência"
+msgstr "外観"
+
+msgid "Reprodução"
+msgstr "再生"
+
+msgid "Integrações"
+msgstr "連携"
+
+msgid "Idioma"
+msgstr "言語"
+
+msgid "Atualizações"
+msgstr "アップデート"
+
+msgid "Atalhos"
+msgstr "ショートカット"
+
+msgid "Tema"
+msgstr "テーマ"
+
+msgid "Fundo"
+msgstr "背景"
+
+msgid "Ícones"
+msgstr "アイコン"
+
+msgid "Capas"
+msgstr "ジャケット"
+
+msgid "Barra de tempo no Discord"
+msgstr "Discord の時間バー"
+
+msgid "Completa"
+msgstr "フル"
+
+msgid "Tempo decorrido"
+msgstr "経過時間"
+
+msgid "Nenhuma"
+msgstr "なし"
+
+msgid "Navegação"
+msgstr "ナビゲーション"
+
+msgid "Telas"
+msgstr "画面"
+
+msgid "Outros"
+msgstr "その他"
+
+msgid "carregando mais…"
+msgstr "さらに読み込み中…"
+
+msgid "Ver todos ({}) ›"
+msgstr "すべて表示 ({}) ›"
+
+msgid "Rádio"
+msgstr "ラジオ"
+
+msgid "Abrir artista"
+msgstr "アーティストを開く"
+
+msgid "Abrir"
+msgstr "開く"
+
+msgid "Estilo do curtido"
+msgstr "高評価バッジ"
+
+msgid "♥ Coração"
+msgstr "♥ ハート"
+
+msgid "★ Estrela"
+msgstr "★ 星"
+
+msgid "Cor do curtido"
+msgstr "バッジの色"
+
+msgid "Da música"
+msgstr "曲から"
+
+msgid "Tocar como"
+msgstr "再生形式"
+
+msgid "Pular anúncios"
+msgstr "広告スキップ"
+
+msgid "Aviso de anúncio"
+msgstr "広告通知"
+
+msgid "Discord"
+msgstr "Discord"
+
+msgid "Iniciar com o sistema"
+msgstr "システムと同時に起動"
+
+msgid "Conectado"
+msgstr "ログイン済み"
+
+msgid "Não conectado"
+msgstr "未ログイン"
+
+msgid "Da capa"
+msgstr "ジャケット"
+
+msgid "Escuro"
+msgstr "ダーク"
+
+msgid "Claro"
+msgstr "ライト"
+
+msgid "Mono"
+msgstr "モノ"
+
+msgid "Do tema"
+msgstr "テーマ"
+
+msgid "Do terminal"
+msgstr "端末"
+
+msgid "Meio-bloco"
+msgstr "半ブロック"
+
+msgid "Desligadas"
+msgstr "オフ"
+
+msgid "Música"
+msgstr "曲"
+
+msgid "Vídeo"
+msgstr "動画"
+
+msgid "Ligado"
+msgstr "オン"
+
+msgid "Desligado"
+msgstr "オフ"
+
+msgid "Verificar"
+msgstr "確認"
+
+msgid "aperta o Pular do YouTube quando ele aparece"
+msgstr "YouTube のスキップを自動で押す"
+
+msgid "mostra a música no seu perfil"
+msgstr "プロフィールに曲を表示"
+
+msgid "em breve"
+msgstr "近日公開"
+
+msgid "precisa do player"
+msgstr "プレーヤーが必要"
+
+msgid "Verificando…"
+msgstr "確認中…"
+
+msgid "Nova versão disponível: {}"
+msgstr "新バージョンあり: {}"
+
+msgid "Você está na versão mais recente."
+msgstr "最新バージョンです。"
+
+msgid "Não deu para verificar: {}"
+msgstr "確認できませんでした: {}"
+
+msgid "para mudar, edite [keys] no tui.toml"
+msgstr "変更は tui.toml の [keys] を編集"
+
+msgid "Repetir: {}"
+msgstr "リピート: {}"
+
+msgid "não"
+msgstr "オフ"
+
+msgid "todas"
+msgstr "全曲"
+
+msgid "uma"
+msgstr "1曲"
+
+msgid "Selecione uma música"
+msgstr "曲を選択してください"
+
+msgid "Adicionada à fila: {}"
+msgstr "キューに追加: {}"
+
+msgid "Toca em seguida: {}"
+msgstr "次に再生: {}"
+
+msgid "A música tocando fica na fila"
+msgstr "再生中の曲はキューに残ります"
+
+msgid "Entrar precisa do player"
+msgstr "ログインにはプレーヤーが必要"
+
+msgid "Sair precisa do player"
+msgstr "ログアウトにはプレーヤーが必要"
+
+msgid "Player indisponível: {}"
+msgstr "プレーヤー利用不可: {}"
+
+msgid "Entre na janela que abriu"
+msgstr "開いた画面でログイン"
+
+msgid "O botão Pular do YouTube não está disponível"
+msgstr "YouTube のスキップは使えません"
+
+msgid "Player reiniciado"
+msgstr "プレーヤー再起動"
+
+msgid "Música indisponível, pulando…"
+msgstr "再生不可、スキップ中…"
+
+msgid "Só navegação: {}"
+msgstr "閲覧のみ: {}"
+
+msgid "subir"
+msgstr "上へ"
+
+msgid "descer (uma fileira de cards é um passo)"
+msgstr "下へ (カード列は 1 ステップ)"
+
+msgid "card anterior (fileira de cards), senão voltar"
+msgstr "前のカード (カード列)、なければ戻る"
+
+msgid "próximo card (fileira de cards), senão abrir"
+msgstr "次のカード (カード列)、なければ開く"
+
+msgid "voltar"
+msgstr "戻る"
+
+msgid "abrir / tocar"
+msgstr "開く / 再生"
+
+msgid "topo"
+msgstr "先頭"
+
+msgid "fim"
+msgstr "末尾"
+
+msgid "meia página abaixo"
+msgstr "半ページ下"
+
+msgid "meia página acima"
+msgstr "半ページ上"
+
+msgid "página abaixo"
+msgstr "次のページ"
+
+msgid "página acima"
+msgstr "前のページ"
+
+msgid "ir para {}"
+msgstr "{} へ移動"
+
+msgid "Tocando: {}"
+msgstr "再生中: {}"
+
+msgid "próximo painel"
+msgstr "次のパネル"
+
+msgid "painel anterior"
+msgstr "前のパネル"
+
+msgid "Tocando: alternar Fila / Letra"
+msgstr "再生中: キュー / 歌詞を切替"
+
+msgid "voltar a navegar (do Tocando)"
+msgstr "閲覧に戻る (再生中から)"
+
+msgid "abrir / fechar o Tocando"
+msgstr "再生中を開く / 閉じる"
+
+msgid "próximo filtro da busca / aba da biblioteca"
+msgstr "次の検索フィルタ / ライブラリタブ"
+
+msgid "filtro / aba anterior"
+msgstr "前のフィルタ / タブ"
+
+msgid "buscar"
+msgstr "検索"
+
+msgid "paleta de comandos"
+msgstr "コマンドパレット"
+
+msgid "ajuda"
+msgstr "ヘルプ"
+
+msgid "tocar / pausar"
+msgstr "再生 / 一時停止"
+
+msgid "próxima música"
+msgstr "次の曲"
+
+msgid "música anterior"
+msgstr "前の曲"
+
+msgid "avançar 5 s"
+msgstr "5 秒進む"
+
+msgid "voltar 5 s"
+msgstr "5 秒戻る"
+
+msgid "aumentar volume"
+msgstr "音量を上げる"
+
+msgid "diminuir volume"
+msgstr "音量を下げる"
+
+msgid "silenciar / tirar o silêncio"
+msgstr "ミュート / 解除"
+
+msgid "aleatório"
+msgstr "シャッフル"
+
+msgid "repetir: não / todas / uma"
+msgstr "リピート オフ/全曲/1曲"
+
+msgid "curtir / descurtir"
+msgstr "高評価 / 取消"
+
+msgid "não curti"
+msgstr "低評価"
+
+msgid "rádio da seleção"
+msgstr "選択からラジオ"
+
+msgid "adicionar à fila"
+msgstr "キューに追加"
+
+msgid "tocar em seguida"
+msgstr "次に再生"
+
+msgid "remover da fila"
+msgstr "キューから削除"
+
+msgid "mover item da fila para baixo"
+msgstr "キュー項目を下へ"
+
+msgid "mover item da fila para cima"
+msgstr "キュー項目を上へ"
+
+msgid "apertar o Pular do YouTube (quando houver)"
+msgstr "YouTube のスキップを押す (表示時)"
+
+msgid "mostrar / esconder o painel de navegação"
+msgstr "ナビパネルの表示 / 非表示"
+
+msgid "redesenhar"
+msgstr "再描画"
+
+msgid "sair"
+msgstr "終了"
+
+msgid "tocar uma música, link ou o primeiro resultado da busca"
+msgstr "曲、リンク、検索の最上位を再生"
+
+msgid "rádio da seleção ou de um id"
+msgstr "選択か id からラジオ"
+
+msgid "curtir a música tocando"
+msgstr "再生中の曲を高評価"
+
+msgid "tirar a curtida"
+msgstr "高評価を取消"
+
+msgid "não curti a música tocando"
+msgstr "再生中の曲を低評価"
+
+msgid "volume"
+msgstr "音量"
+
+msgid "ir para um tempo"
+msgstr "シーク"
+
+msgid "pausar"
+msgstr "一時停止"
+
+msgid "continuar"
+msgstr "再開"
+
+msgid "aleatório liga/desliga"
+msgstr "シャッフル切替"
+
+msgid "modo de repetição"
+msgstr "リピートモード"
+
+msgid "limpar a fila (mantém a que está tocando)"
+msgstr "キューを消去 (再生中の曲は残す)"
+
+msgid "tema"
+msgstr "テーマ"
+
+msgid "idioma"
+msgstr "言語"
+
+msgid "entrar (abre a janela de login do Google)"
+msgstr "ログイン (Google ログイン画面を開く)"
+
+msgid "abrir Configurações"
+msgstr "設定を開く"
+
+msgid "sair (também sai do app de desktop)"
+msgstr "ログアウト (デスクトップ版も)"
+
+msgid "apertar o Pular do YouTube (só quando houver)"
+msgstr "YouTube のスキップを押す (表示時のみ)"
+
+msgid "capas"
+msgstr "ジャケット"
+
+msgid "recarregar o player"
+msgstr "プレーヤーを再読込"
+
+msgid "ajuda das teclas"
+msgstr "キーのヘルプ"
+
+msgid "Pular em {}s"
+msgstr "{}秒でスキップ"
+
+msgid "Ícones do YTune"
+msgstr "YTune アイコン"
+
+msgid "O YTune desenha botões, capas e teclas com uma fonte própria de ícones (YTune TUI Icons)."
+msgstr "YTune はボタン、ジャケット、キーを専用アイコンフォント (YTune TUI Icons) で描画します。"
+
+msgid "Ela ainda não está instalada."
+msgstr "まだインストールされていません。"
+
+msgid "Ela está instalada, mas este terminal não a usa."
+msgstr "インストール済みですが、この端末では未使用です。"
+
+msgid "instalar agora"
+msgstr "今すぐインストール"
+
+msgid "copiar o comando"
+msgstr "コマンドをコピー"
+
+msgid "usar o modo Unicode (lembrado)"
+msgstr "Unicode モードを使う (記憶)"
+
+msgid "Adicionar a fonte ao Windows Terminal (padrão e perfis com fonte própria)?"
+msgstr "Windows Terminal にフォントを追加しますか（既定と独自フォントのプロファイル）?"
+
+msgid "Sua fonte continua primeiro; um backup do settings.json fica ao lado dele."
+msgstr "現在のフォントが優先されます。settings.json のバックアップを同じ場所に保存します。"
+
+msgid "sim"
+msgstr "はい"
+
+msgid "Adicionar também ao terminal do VS Code?"
+msgstr "VS Code の端末にも追加しますか?"
+
+msgid "Pronto. Feche o terminal e abra de novo — só desta vez."
+msgstr "完了。端末を閉じて開き直してください（今回のみ）。"
+
+msgid "No Windows Terminal, feche todas as janelas dele."
+msgstr "Windows Terminal はすべてのウィンドウを閉じてください。"
+
+msgid "continuar no modo Unicode por enquanto"
+msgstr "今は Unicode モードで続ける"
+
+msgid "Você vê um ▶ arredondado aqui?"
+msgstr "ここに丸い ▶ が見えますか?"
+
+msgid "Trabalhando…"
+msgstr "処理中…"
+
+msgid "Comando copiado (se o terminal permitir a área de transferência)."
+msgstr "コマンドをコピーしました（端末がクリップボードを許可する場合）。"
+
+# background service
+
+msgid "O serviço do YTune está reiniciando…"
+msgstr "YTune サービスを再起動中…"
+
+msgid "O serviço do YTune não respondeu"
+msgstr "YTune サービスが応答しません"
+
+msgid "O serviço do YTune parou"
+msgstr "YTune サービスが停止しました"
+
+msgid "Versão do serviço incompatível ({}): rode ytune off e tente de novo"
+msgstr "サービスのバージョン不一致 ({}): ytune off を実行して再試行"
+
+msgid "Falta o valor"
+msgstr "値がありません"
+
+msgid "Valor inválido: {}"
+msgstr "無効な値: {}"
+
+msgid "Comando desconhecido: {}"
+msgstr "不明なコマンド: {}"
+
+msgid "Nada tocando."
+msgstr "再生中の曲なし。"
+
+msgid "Fila vazia."
+msgstr "キューは空です。"
+
+msgid "Não deu para iniciar o serviço (veja {})"
+msgstr "サービスを起動できません ({} を参照)"
+
+msgid "O YTune não está rodando. Use: ytune on"
+msgstr "YTune は停止中です。使用: ytune on"
+
+msgid "O YTune já está rodando."
+msgstr "YTune はすでに実行中です。"
+
+msgid "YTune ligado."
+msgstr "YTune オン。"
+
+msgid "YTune desligado."
+msgstr "YTune オフ。"
+
+msgid "O YTune não está rodando."
+msgstr "YTune は停止中です。"
+
+msgid "O serviço não parou a tempo"
+msgstr "サービスが時間内に停止しません"
+
+msgid "Procurando: {}"
+msgstr "検索中: {}"
+
+# setup: the "yes" keycap
+msgid "S"
+msgstr "Y"
+
+msgid "manual"
+msgstr "手動"
+
+msgid "sincronizada"
+msgstr "同期"
+
+msgid "Instalar os comandos ytune e yt (pasta do usuário + PATH)?"
+msgstr "ytune と yt コマンドをインストールしますか（ユーザーフォルダー + PATH）?"
+
+msgid "Terminais novos passam a achar os comandos; nada precisa de administrador."
+msgstr "新しい端末でコマンドが使えます。管理者権限は不要です。"
+
+msgid "Artista"
+msgstr "アーティスト"
+
+msgid "Álbum"
+msgstr "アルバム"
+
+msgid "Playlist"
+msgstr "プレイリスト"
+
+msgid "A música continua em segundo plano. Para parar: {}"
+msgstr "バックグラウンドで再生を続けます。停止: {}"
+
+msgid "Nova versão disponível: {} · baixe em {}"
+msgstr "新バージョンあり: {} · ダウンロード: {}"
+
+msgid "anterior"
+msgstr "前へ"
+
+
+msgid "YTune TUI {} está instalado em {}. Substituir pela versão {}? A música em segundo plano para."
+msgstr "YTune TUI {} が {} にインストール済みです。バージョン {} に置き換えますか? バックグラウンド再生は停止します。"
+
+
+msgid "Instalar o YTune TUI {} em {}? Adiciona os comandos ytune e yt."
+msgstr "YTune TUI {} を {} にインストールしますか? ytune と yt コマンドを追加します。"
+
+
+msgid "Abrindo a versão instalada…"
+msgstr "インストール済み版を起動中…"
+
+msgid "Versão"
+msgstr "バージョン"
+
+# Scrobbling
+msgid "Scrobbling"
+msgstr "Scrobble"
+
+msgid "ListenBrainz"
+msgstr "ListenBrainz"
+
+msgid "envia o que você ouve ao ListenBrainz"
+msgstr "再生履歴を ListenBrainz に送信"
+
+msgid "{} envios esperando para tentar de novo"
+msgstr "{} 件が再送待ち"
+
+msgid "conectado como {}"
+msgstr "{} として接続済み"
+
+msgid "Desconectar"
+msgstr "切断"
+
+msgid "Colar token"
+msgstr "トークンを貼り付け"
+
+msgid "Crie uma conta grátis em listenbrainz.org e copie o token em listenbrainz.org/settings"
+msgstr "listenbrainz.org で無料アカウントを作成し、listenbrainz.org/settings からトークンをコピーしてください"
+
+msgid "Sem conexão com o serviço; tentaremos de novo"
+msgstr "サービスに接続できません。再試行します"
+
+msgid "Login recusado; conecte de novo"
+msgstr "ログインが拒否されました。再接続してください"
+
+msgid "Algo deu errado no envio"
+msgstr "送信中に問題が発生しました"
+
+msgid "Cole o token de https://listenbrainz.org/settings/ e tecle Enter"
+msgstr "https://listenbrainz.org/settings/ のトークンを貼り付けて Enter"
+
+msgid "Verificando o token do ListenBrainz…"
+msgstr "ListenBrainz のトークンを確認中…"
+
+msgid "ListenBrainz conectado como {}"
+msgstr "ListenBrainz に {} として接続"
+
+msgid "{} desconectado"
+msgstr "{} を切断しました"
+
+msgid "conectar ao ListenBrainz com o seu token"
+msgstr "トークンで ListenBrainz に接続"
+
+msgid "Controles de mídia do sistema"
+msgstr "システムのメディア操作"
+
+msgid "teclas de mídia e o painel de mídia do sistema"
+msgstr "メディアキーとシステムのメディアパネル"
+
+msgid "Instalar {}"
+msgstr "{} をインストール"
+
+msgid "instalar a versão nova e reabrir"
+msgstr "新バージョンをインストールして再起動"
+
+msgid "Suspender o player"
+msgstr "プレーヤーのスリープ"
+
+msgid "parado por esse tempo, libera a memória; volta ao dar play"
+msgstr "この時間停止でメモリ解放、再生で復帰"
+
+msgid "Nunca"
+msgstr "しない"
+
+msgid "Ouvir junto"
+msgstr "一緒に聴く"
+
+msgid "Sem nome"
+msgstr "名前なし"
+
+msgid "{} (anfitrião)"
+msgstr "{}（ホスト）"
+
+msgid "Conectando…"
+msgstr "接続中…"
+
+msgid "Na sala como anfitrião · {} ouvindo"
+msgstr "ホストとして参加中 · {} 人が視聴中"
+
+msgid "Na sala: quem escolhe as músicas é o anfitrião"
+msgstr "ルーム参加中: 曲はホストが選びます"
+
+msgid "Código de sala inválido"
+msgstr "無効なルームコード"
+
+msgid "Na sala"
+msgstr "ルーム参加中"
+
+msgid "Sugestões"
+msgstr "提案"
+
+msgid "Nenhuma sugestão ainda"
+msgstr "まだ提案はありません"
+
+msgid "Fora de uma sala"
+msgstr "ルーム外"
+
+msgid "Ouvir junto precisa do serviço do YTune (ytune on)"
+msgstr "一緒に聴くには YTune サービスが必要 (ytune on)"
+
+msgid "Só convidados sugerem músicas"
+msgstr "曲を提案できるのはゲストのみ"
+
+msgid "criar sala"
+msgstr "ルーム作成"
+
+msgid "entrar com código"
+msgstr "コードで参加"
+
+msgid "tocar a seguir"
+msgstr "次に再生"
+
+msgid "descartar"
+msgstr "破棄"
+
+msgid "sugerir a seleção"
+msgstr "選択を提案"
+
+msgid "sair da sala"
+msgstr "ルーム退出"
+
+msgid "fechar"
+msgstr "閉じる"
+
+msgid "Código"
+msgstr "コード"
+
+msgid "junto: {}"
+msgstr "一緒: {}"
+
+msgid "ouvir junto: criar sala, entrar com código ou sair"
+msgstr "一緒に聴く: ルーム作成、コードで参加、退出"
+
+msgid "sugerir a música selecionada ao anfitrião"
+msgstr "選択した曲をホストに提案"
+
+msgid "A fila da sala está vazia"
+msgstr "ルームのキューは空です"
+
+msgid "Só o anfitrião muda as regras da sala"
+msgstr "ルールを変更できるのはホストのみ"
+
+msgid "Só o anfitrião mexe na fila da sala"
+msgstr "キューを編集できるのはホストのみ"
+
+msgid "A sala não está aceitando músicas"
+msgstr "ルームは曲を受け付けていません"
+
+msgid "A fila da sala está cheia"
+msgstr "ルームのキューがいっぱいです"
+
+msgid "A lista de sugestões está cheia"
+msgstr "提案リストがいっぱいです"
+
+msgid "Você já tem muitas músicas esperando na sala"
+msgstr "ルームで待機中の曲が多すぎます"
+
+msgid "A sala recusou a música: {}"
+msgstr "ルームが曲を拒否しました: {}"
+
+msgid "{} adicionou: {}"
+msgstr "{} が追加: {}"
+
+msgid "Entre numa sala de ouvir junto para enviar músicas"
+msgstr "曲を送るには一緒に聴くルームに参加してください"
+
+msgid "Música enviada para a fila da sala"
+msgstr "ルームのキューに曲を送信しました"
+
+msgid "Música enviada ao anfitrião"
+msgstr "ホストに曲を送信しました"
+
+msgid "Ouça com amigos: cada um toca no próprio player, em sincronia com o anfitrião."
+msgstr "友達と聴こう: 各自のプレーヤーでホストと同期して再生します。"
+
+msgid "Você é o anfitrião"
+msgstr "あなたはホストです"
+
+msgid "Você é convidado"
+msgstr "あなたはゲストです"
+
+msgid "Membros"
+msgstr "メンバー"
+
+msgid "Regras da sala"
+msgstr "ルームのルール"
+
+msgid "Playlist do anfitrião"
+msgstr "ホストのプレイリスト"
+
+msgid "Só músicas enviadas"
+msgstr "送信された曲のみ"
+
+msgid "Aceitar envios"
+msgstr "送信を受け付ける"
+
+msgid "Tocar sugestões automaticamente"
+msgstr "提案を自動で再生"
+
+msgid "Só o anfitrião muda as regras da sala."
+msgstr "ルールを変更できるのはホストのみです。"
+
+msgid "Fila da sala"
+msgstr "ルームのキュー"
+
+msgid "A sala não está aceitando envios agora"
+msgstr "ルームは現在送信を受け付けていません"
+
+msgid "Nenhuma música na fila da sala"
+msgstr "ルームのキューに曲がありません"
+
+msgid "Você"
+msgstr "あなた"
+
+msgid "Na sala: tocam as músicas enviadas, na ordem"
+msgstr "ルーム参加中: 送信された曲を順に再生"
+
+msgid "Enviada para a sala"
+msgstr "ルームに送信済み"
+
+msgid "\"{}\" enviada para a sala"
+msgstr "\"{}\" をルームに送信しました"
+
+msgid "modo"
+msgstr "モード"
+
+msgid "aceitar envios"
+msgstr "送信を受け付ける"
+
+msgid "tocar sugestões automaticamente"
+msgstr "提案を自動で再生"
+
+msgid "remover"
+msgstr "削除"
+
+msgid "mover"
+msgstr "移動"
+
+msgid "limpar fila"
+msgstr "キューを消去"
+
+msgid "enviar a música selecionada (nas listas)"
+msgstr "選択した曲を送信 (リスト内)"
+
+msgid "ouvir junto: enviar a seleção para a sala"
+msgstr "一緒に聴く: 選択をルームに送信"
+
+msgid "enviar a música selecionada para a sala de ouvir junto"
+msgstr "選択した曲を一緒に聴くルームに送信"
+
+msgid "Música adicionada à sua fila"
+msgstr "キューに曲を追加しました"
+
+msgid "conferir a fonte de ícones (ytune --check-icons)"
+msgstr "アイコンフォントを確認 (ytune --check-icons)"
+
+msgid "Para conferir os ícones em cada perfil, rode fora do app: ytune --check-icons (corrigir: ytune --install-icons --wt-all-profiles)"
+msgstr "各プロファイルのアイコン確認はアプリ外で実行: ytune --check-icons (修正: ytune --install-icons --wt-all-profiles)"
+
+msgid "Só o anfitrião escolhe quem é DJ"
+msgstr "DJ を選べるのはホストのみ"
+
+msgid "Essa pessoa não está na sala"
+msgstr "その人はルームにいません"
+
+msgid "Você não é mais DJ desta sala"
+msgstr "このルームの DJ ではなくなりました"
+
+msgid "Música adicionada à fila do anfitrião"
+msgstr "ホストのキューに曲を追加しました"
+
+msgid "Só o anfitrião escolhe o que toca"
+msgstr "再生曲を選べるのはホストのみ"
+
+msgid "{} músicas enviadas para a fila da sala"
+msgstr "{} 曲をルームのキューに送信しました"
+
+msgid "Você é DJ nesta sessão"
+msgstr "このセッションの DJ です"
+
+msgid "Adicionar à fila da sala"
+msgstr "ルームのキューに追加"
+
+msgid "Fila do anfitrião"
+msgstr "ホストのキュー"
+
+msgid "Nada a seguir"
+msgstr "次の曲なし"
+
+msgid "Tocar agora"
+msgstr "今すぐ再生"
+
+msgid "Cancelar"
+msgstr "キャンセル"
+
+msgid "cancelar"
+msgstr "キャンセル"
+
+msgid "Nenhum convidado na sala"
+msgstr "ルームにゲストがいません"
+
+msgid "escolher membro"
+msgstr "メンバー選択"
+
+msgid "DJ (dar / tirar)"
+msgstr "DJ（付与 / 解除）"
+
+msgid "controlar a música"
+msgstr "曲を操作"
+
+msgid "adicionar à fila da sala (nas listas)"
+msgstr "ルームのキューに追加（リスト内）"
+
+msgid "fila da sala"
+msgstr "ルームのキュー"
+
+msgid "do anfitrião"
+msgstr "ホストの"
+
+msgid "O servidor da sala ainda não aceita isso"
+msgstr "ルームサーバーはまだ未対応です"
+
+msgid "Só o anfitrião ou um DJ escolhe o que toca"
+msgstr "再生曲を選べるのはホストか DJ のみ"
+
+msgid "tocar agora"
+msgstr "今すぐ再生"

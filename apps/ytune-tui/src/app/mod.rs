@@ -79,7 +79,7 @@ impl Screen {
             Screen::Search => tr("Buscar"),
             Screen::Library => tr("Biblioteca"),
             Screen::Settings => tr("Configurações"),
-            Screen::Together => tr("Ouvir junto"),
+            Screen::Together => format!("{} (BETA)", tr("Ouvir junto")),
         }
     }
 }
@@ -183,6 +183,8 @@ pub enum Overlay {
     Palette(TextInput, usize),
     ConfirmQuit,
     ConfirmLogout,
+    /// listen together, host in "requests" mode: play this now or add it to the room queue
+    Pick(together::Pick),
 }
 
 /// Album / playlist / artist page on the back stack.

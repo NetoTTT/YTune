@@ -1,0 +1,943 @@
+# YTune Lite: Portuguese (pt-BR) source -> ja
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ja\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "A seguir"
+msgstr "次に再生"
+
+msgid "Abrir minimizado na bandeja"
+msgstr "トレイに最小化して起動"
+
+msgid "Aguarde…"
+msgstr "お待ちください…"
+
+msgid "Aleatório"
+msgstr "シャッフル"
+
+msgid "Anúncio"
+msgstr "広告"
+
+msgid "Aparência"
+msgstr "外観"
+
+msgid "Artistas"
+msgstr "アーティスト"
+
+msgid "Assim que o YouTube liberar o Pular (mostra o contador)"
+msgstr "YouTube がスキップを許可したらすぐ（カウントダウン表示）"
+
+msgid "Atalhos globais"
+msgstr "グローバルショートカット"
+
+msgid "Atualizações"
+msgstr "アップデート"
+
+msgid "Automática, alta ou econômica"
+msgstr "自動、高音質、データ節約"
+
+msgid "Automático segue o idioma do Windows"
+msgstr "自動は Windows の言語に従います"
+
+msgid "Automático"
+msgstr "自動"
+
+msgid "Aviso de pular anúncio"
+msgstr "広告スキップ通知"
+
+msgid "Barra de tempo no Discord"
+msgstr "Discord の時間バー"
+
+msgid "Biblioteca"
+msgstr "ライブラリ"
+
+msgid "Biblioteca, playlists e curtidas"
+msgstr "ライブラリ、プレイリスト、高評価"
+
+msgid "Buscar músicas, álbuns, artistas"
+msgstr "曲、アルバム、アーティストを検索"
+
+msgid "Buscar"
+msgstr "検索"
+
+msgid "Carregando…"
+msgstr "読み込み中…"
+
+msgid "Cartão no canto da tela com o contador e o botão Pular"
+msgstr "カウントダウンとスキップボタンを画面隅に表示"
+
+msgid "Clipe"
+msgstr "MV"
+
+msgid "Completa mostra quanto falta"
+msgstr "フルは残り時間を表示"
+
+msgid "Completa"
+msgstr "フル"
+
+msgid "Conectado"
+msgstr "ログイン済み"
+
+msgid "Configurações"
+msgstr "設定"
+
+msgid "Conta Google"
+msgstr "Google アカウント"
+
+msgid "Conta"
+msgstr "アカウント"
+
+msgid "Desligado"
+msgstr "オフ"
+
+msgid "Efeito da janela"
+msgstr "ウィンドウ効果"
+
+msgid "Efeito do flutuante"
+msgstr "フローティング効果"
+
+msgid "Em breve"
+msgstr "近日公開"
+
+msgid "Entrar com Google"
+msgstr "Google でログイン"
+
+msgid "Entrar com o Google - YTune"
+msgstr "Google でログイン - YTune"
+
+msgid "Entrar com o Google"
+msgstr "Google でログイン"
+
+msgid "Entrar"
+msgstr "ログイン"
+
+msgid "Entre com o Google para ver suas playlists, músicas curtidas, álbuns, artistas inscritos e o histórico."
+msgstr "Google でログインすると、プレイリスト、高評価した曲、アルバム、登録アーティスト、履歴が表示されます。"
+
+msgid "Histórico"
+msgstr "履歴"
+
+msgid "Idioma"
+msgstr "言語"
+
+msgid "Iniciar com o Windows"
+msgstr "Windows と同時に起動"
+
+msgid "Instalando…"
+msgstr "インストール中…"
+
+msgid "Instalar e reiniciar"
+msgstr "インストールして再起動"
+
+msgid "Integrações"
+msgstr "連携"
+
+msgid "Início"
+msgstr "ホーム"
+
+msgid "Janela aberta"
+msgstr "ウィンドウ表示中"
+
+msgid "Janela de login aberta"
+msgstr "ログイン画面表示中"
+
+msgid "Já dá pra pular"
+msgstr "スキップできます"
+
+msgid "Letra"
+msgstr "歌詞"
+
+msgid "Mesmo volume entre faixas"
+msgstr "曲間の音量を揃える"
+
+msgid "Mini player da bandeja"
+msgstr "トレイのミニプレーヤー"
+
+msgid "Mix"
+msgstr "ミックス"
+
+msgid "Mostrar mais"
+msgstr "もっと見る"
+
+msgid "Mostrar o que está tocando no seu perfil"
+msgstr "再生中の曲をプロフィールに表示"
+
+msgid "Música (só áudio) ou clipe oficial, na fila e no rádio"
+msgstr "キューとラジオで曲（音声のみ）か公式 MV か"
+
+msgid "Música"
+msgstr "曲"
+
+msgid "Músicas curtidas"
+msgstr "高評価した曲"
+
+msgid "Músicas"
+msgstr "曲"
+
+msgid "Nada tocando"
+msgstr "再生中の曲なし"
+
+msgid "Nenhuma"
+msgstr "なし"
+
+msgid "Normalizar volume"
+msgstr "音量の均一化"
+
+msgid "Não pulável · termina em {} s"
+msgstr "スキップ不可 · {} 秒で終了"
+
+msgid "Opacidade da janela"
+msgstr "ウィンドウの不透明度"
+
+msgid "Opacidade do flutuante"
+msgstr "フローティングの不透明度"
+
+msgid "Player sem GPU"
+msgstr "GPU なしプレーヤー"
+
+msgid "Pode pular em {} s"
+msgstr "{} 秒後にスキップ可"
+
+msgid "Preferir"
+msgstr "優先"
+
+msgid "O app procura sozinho ao abrir e avisa aqui quando houver versão nova"
+msgstr "起動時に自動で確認し、新バージョンがあればここに表示します"
+
+msgid "Procurando…"
+msgstr "確認中…"
+
+msgid "Procurar atualizações"
+msgstr "アップデートを確認"
+
+msgid "Pula sozinho em {} s"
+msgstr "{} 秒後にスキップ"
+
+msgid "Pulando…"
+msgstr "スキップ中…"
+
+msgid "Pular anúncio automaticamente"
+msgstr "広告を自動スキップ"
+
+msgid "Pular anúncio"
+msgstr "広告をスキップ"
+
+msgid "Pular"
+msgstr "スキップ"
+
+msgid "Qualidade de áudio"
+msgstr "音質"
+
+msgid "Reprodução"
+msgstr "再生"
+
+msgid "Sair"
+msgstr "ログアウト"
+
+msgid "Sistema"
+msgstr "システム"
+
+msgid "Sobre"
+msgstr "概要"
+
+msgid "Sua biblioteca fica na sua conta"
+msgstr "ライブラリはアカウントに保存されます"
+
+msgid "Só decorrido"
+msgstr "経過時間のみ"
+
+msgid "Tema"
+msgstr "テーマ"
+
+msgid "Termine o login na janela do Google"
+msgstr "Google のウィンドウでログインを完了してください"
+
+msgid "Tocar"
+msgstr "再生"
+
+msgid "Ctrl+Alt+Espaço tocar/pausar · Ctrl+Alt+→/← trocar de faixa · Ctrl+Alt+L curtir"
+msgstr "Ctrl+Alt+Space 再生/一時停止 · Ctrl+Alt+→/← 曲送り · Ctrl+Alt+L 高評価"
+
+msgid "Transparente"
+msgstr "透明"
+
+msgid "Tudo"
+msgstr "すべて"
+
+msgid "Usa bem menos memória; desligue só se o som falhar"
+msgstr "メモリ使用量が大幅減。音が出ない場合のみオフに"
+
+msgid "Vale quando o app for reiniciado"
+msgstr "アプリ再起動後に反映"
+
+msgid "Versão {}"
+msgstr "バージョン {}"
+
+msgid "Vidro do Windows atrás do app"
+msgstr "アプリ背面に Windows のガラス効果"
+
+msgid "Vídeos"
+msgstr "動画"
+
+msgid "YTune anúncio"
+msgstr "YTune 広告"
+
+msgid "com sua conta Google"
+msgstr "Google アカウントで"
+
+msgid "Álbuns"
+msgstr "アルバム"
+
+msgid "\"Seguir a música\" troca as cores a cada faixa, a partir da capa."
+msgstr "\"曲に合わせる\" はジャケットから曲ごとに色を変えます。"
+
+msgid "Resultados"
+msgstr "検索結果"
+
+msgid "Playlists"
+msgstr "プレイリスト"
+
+msgid "Episódios e podcasts"
+msgstr "エピソードとポッドキャスト"
+
+msgid "Perfis"
+msgstr "プロフィール"
+
+msgid "Melhor resultado"
+msgstr "トップの検索結果"
+
+msgid "Entre na sua conta do YouTube Music para curtir."
+msgstr "高評価するには YouTube Music にログインしてください。"
+
+msgid "Entre na sua conta do YouTube Music para marcar como não curti."
+msgstr "低評価するには YouTube Music にログインしてください。"
+
+msgid "O YouTube não permitiu curtir agora. Tente de novo."
+msgstr "YouTube で高評価できませんでした。もう一度お試しください。"
+
+msgid "O YouTube não permitiu marcar como não curti agora. Tente de novo."
+msgstr "YouTube で低評価できませんでした。もう一度お試しください。"
+
+msgid "Não deu para curtir. Verifique sua conexão."
+msgstr "高評価できませんでした。接続を確認してください。"
+
+msgid "Não deu para marcar como não curti. Verifique sua conexão."
+msgstr "低評価できませんでした。接続を確認してください。"
+
+msgid "ARTISTA"
+msgstr "アーティスト"
+
+msgid "ÁLBUM"
+msgstr "アルバム"
+
+msgid "PLAYLIST"
+msgstr "プレイリスト"
+
+msgid "Não deu para carregar mais."
+msgstr "これ以上読み込めませんでした。"
+
+msgid "Erro ao carregar o início: {}"
+msgstr "ホームの読み込みエラー: {}"
+
+msgid "Nada encontrado"
+msgstr "見つかりません"
+
+msgid "Erro na busca: {}"
+msgstr "検索エラー: {}"
+
+msgid "Não deu para abrir esta página."
+msgstr "このページを開けませんでした。"
+
+msgid "Nada por aqui."
+msgstr "何もありません。"
+
+msgid "Nada salvo aqui ainda."
+msgstr "まだ何も保存されていません。"
+
+msgid "Não deu para carregar a biblioteca."
+msgstr "ライブラリを読み込めませんでした。"
+
+msgid "Toque uma música para ver a letra."
+msgstr "曲を再生すると歌詞が表示されます。"
+
+msgid "Carregando letra…"
+msgstr "歌詞を読み込み中…"
+
+msgid "Esta música não tem letra no YouTube Music."
+msgstr "この曲の歌詞は YouTube Music にありません。"
+
+msgid "Não deu para carregar a letra."
+msgstr "歌詞を読み込めませんでした。"
+
+msgid "Abrindo {}…"
+msgstr "{} を開いています…"
+
+msgid "Nada para tocar aqui"
+msgstr "再生できる曲がありません"
+
+msgid "Não deu para abrir: {}"
+msgstr "開けませんでした: {}"
+
+msgid "Faixa indisponível, pulando…"
+msgstr "再生できない曲です。スキップ中…"
+
+msgid "Não vamos recomendar mais essa música. Pulando…"
+msgstr "この曲は今後おすすめしません。スキップ中…"
+
+msgid "Conectado à sua conta."
+msgstr "アカウントにログインしました。"
+
+msgid "Não deu para abrir a janela de login."
+msgstr "ログイン画面を開けませんでした。"
+
+msgid "Você saiu da conta."
+msgstr "ログアウトしました。"
+
+msgid "Não deu para mudar o início com o Windows."
+msgstr "Windows との同時起動を変更できませんでした。"
+
+msgid "Versão {} disponível"
+msgstr "バージョン {} が利用可能"
+
+msgid "Versão {} disponível: {}"
+msgstr "バージョン {} が利用可能: {}"
+
+msgid "Você já está na versão mais recente ({})"
+msgstr "最新バージョンです（{}）"
+
+msgid "Não deu para procurar: {}"
+msgstr "確認できませんでした: {}"
+
+msgid "Baixando a versão {} e conferindo a assinatura…"
+msgstr "バージョン {} をダウンロードし署名を確認中…"
+
+msgid "Atualização recusada: {}"
+msgstr "アップデートを拒否しました: {}"
+
+msgid "Seguir a música"
+msgstr "曲に合わせる"
+
+msgid "Noite"
+msgstr "ナイト"
+
+msgid "Pôr do sol"
+msgstr "サンセット"
+
+msgid "Oceano"
+msgstr "オーシャン"
+
+msgid "Lavanda"
+msgstr "ラベンダー"
+
+msgid "Grafite"
+msgstr "グラファイト"
+
+msgid "Curtida"
+msgstr "高評価済み"
+
+msgid "Artista desconhecido"
+msgstr "不明なアーティスト"
+
+msgid "Abrir no YouTube Music"
+msgstr "YouTube Music で開く"
+
+msgid "Mostrar YTune"
+msgstr "YTune を表示"
+
+msgid "Mini player"
+msgstr "ミニプレーヤー"
+
+msgid "Pausar"
+msgstr "一時停止"
+
+msgid "Próxima"
+msgstr "次へ"
+
+msgid "Anterior"
+msgstr "前へ"
+
+msgid "latest.json sem \"version\""
+msgstr "latest.json に \"version\" がありません"
+
+msgid "latest.json sem build para Windows x64"
+msgstr "latest.json に Windows x64 ビルドがありません"
+
+msgid "URL do instalador ausente ou insegura"
+msgstr "インストーラーの URL がないか安全ではありません"
+
+msgid "falha ao buscar {}: {}"
+msgstr "{} の取得に失敗: {}"
+
+msgid "latest.json inválido: {}"
+msgstr "無効な latest.json: {}"
+
+msgid "base64 inválido: {}"
+msgstr "無効な base64: {}"
+
+msgid "texto inválido"
+msgstr "無効なテキスト"
+
+msgid "chave pública do atualizador não configurada neste build"
+msgstr "このビルドには更新用の公開鍵が未設定です"
+
+msgid "atualização sem assinatura"
+msgstr "署名のないアップデート"
+
+msgid "chave pública inválida: {}"
+msgstr "無効な公開鍵: {}"
+
+msgid "assinatura inválida: {}"
+msgstr "無効な署名: {}"
+
+msgid "a assinatura do instalador não confere"
+msgstr "インストーラーの署名が一致しません"
+
+msgid "falha no download: {}"
+msgstr "ダウンロード失敗: {}"
+
+msgid "não foi possível iniciar o instalador: {}"
+msgstr "インストーラーを起動できません: {}"
+
+msgid "YTune Lite {} disponível: Configurações › Sobre"
+msgstr "YTune Lite {} が利用可能: 設定 › 概要"
+
+msgid "Selo de curtida"
+msgstr "高評価バッジ"
+
+msgid "Aparece no canto da capa quando a música está curtida"
+msgstr "高評価した曲のジャケットの隅に表示"
+
+msgid "Cor do selo"
+msgstr "バッジの色"
+
+msgid "Cor: seguir a música"
+msgstr "色: 曲に合わせる"
+
+msgid "Link copiado"
+msgstr "リンクをコピーしました"
+
+msgid "Não deu para copiar o link"
+msgstr "リンクをコピーできませんでした"
+
+msgid "Pressione o atalho…"
+msgstr "ショートカットを押してください…"
+
+msgid "Cancelar"
+msgstr "キャンセル"
+
+msgid "Alterar"
+msgstr "変更"
+
+msgid "Funcionam em qualquer lugar do Windows, até com o app na bandeja"
+msgstr "Windows のどこでも動作（アプリがトレイにあっても）"
+
+msgid "Tocar / pausar"
+msgstr "再生 / 一時停止"
+
+msgid "Próxima faixa"
+msgstr "次の曲"
+
+msgid "Faixa anterior"
+msgstr "前の曲"
+
+msgid "Curtir"
+msgstr "高評価"
+
+msgid "Restaurar padrão"
+msgstr "デフォルトに戻す"
+
+msgid "Espaço"
+msgstr "Space"
+
+msgid "Essa tecla não pode ser usada; tente uma letra, número, seta ou F1-F12"
+msgstr "このキーは使えません。文字、数字、矢印、F1-F12 を試してください"
+
+msgid "Use Ctrl ou Alt no atalho"
+msgstr "ショートカットに Ctrl か Alt を使ってください"
+
+msgid "Use duas teclas especiais (como Ctrl+Alt ou Ctrl+Shift) para não tomar atalhos de outros programas"
+msgstr "他のアプリと重ならないよう修飾キーを 2 つ（Ctrl+Alt や Ctrl+Shift など）使ってください"
+
+msgid "Já é o atalho de \"{}\""
+msgstr "すでに \"{}\" のショートカットです"
+
+msgid "{} já é usado por outro programa ou pelo Windows"
+msgstr "{} は他のプログラムか Windows で使用中です"
+
+msgid "Iniciar com o sistema"
+msgstr "システムと同時に起動"
+
+msgid "Funcionam em qualquer lugar do sistema, até com o app na bandeja"
+msgstr "システムのどこでも動作（アプリがトレイにあっても）"
+
+msgid "Indisponíveis no Wayland: entre numa sessão X11 para usá-los"
+msgstr "Wayland では使えません。X11 セッションでログインしてください"
+
+msgid "Automático segue o idioma do sistema"
+msgstr "自動はシステムの言語に従います"
+
+msgid "Não deu para mudar o início com o sistema."
+msgstr "システムとの同時起動を変更できませんでした。"
+
+msgid "{} já é um atalho da área de trabalho"
+msgstr "{} はデスクトップのショートカットです"
+
+msgid "{} já é usado por outro programa"
+msgstr "{} は他のプログラムで使用中です"
+
+msgid "Abrir página de download"
+msgstr "ダウンロードページを開く"
+
+msgid "Não deu para abrir o navegador"
+msgstr "ブラウザを開けませんでした"
+
+msgid "Sem conexão com o serviço; tentaremos de novo"
+msgstr "サービスに接続できません。再試行します"
+
+msgid "Login recusado; conecte de novo"
+msgstr "ログインが拒否されました。再接続してください"
+
+msgid "Algo deu errado no envio"
+msgstr "送信中に問題が発生しました"
+
+msgid "{} envios na fila"
+msgstr "{} 件の送信待ち"
+
+msgid "ListenBrainz conectado: {}"
+msgstr "ListenBrainz 接続済み: {}"
+
+msgid "Registrar o que você ouve"
+msgstr "再生履歴を記録"
+
+msgid "Envia suas músicas para o ListenBrainz"
+msgstr "曲を ListenBrainz に送信します"
+
+msgid "Desconectar"
+msgstr "切断"
+
+msgid "Conectar"
+msgstr "接続"
+
+msgid "Crie uma conta grátis em listenbrainz.org e copie o token em listenbrainz.org/settings"
+msgstr "listenbrainz.org で無料アカウントを作成し、listenbrainz.org/settings からトークンをコピーしてください"
+
+msgid "Abrir listenbrainz.org"
+msgstr "listenbrainz.org を開く"
+
+msgid "Token"
+msgstr "トークン"
+
+msgid "Verificando…"
+msgstr "確認中…"
+
+msgid "Suspender o player"
+msgstr "プレーヤーのスリープ"
+
+msgid "Parado por esse tempo, libera a memória; volta ao dar play"
+msgstr "この時間停止するとメモリを解放。再生で復帰"
+
+msgid "Nunca"
+msgstr "しない"
+
+msgid "Continuar tocando ao sair"
+msgstr "終了後も再生を続ける"
+
+msgid "Sair pela bandeja deixa a música tocando em segundo plano"
+msgstr "トレイから終了してもバックグラウンドで再生を続けます"
+
+# shared with the service (any binary may host it)
+msgid "O YouTube ainda não ofereceu o Pular"
+msgstr "YouTube のスキップはまだ表示されていません"
+
+msgid "Nenhum anúncio tocando"
+msgstr "再生中の広告なし"
+
+msgid "Não curti: removida das suas recomendações"
+msgstr "低評価: おすすめから削除しました"
+
+msgid "Ouvindo junto: quem escolhe as músicas é o anfitrião"
+msgstr "一緒に聴く: 曲はホストが選びます"
+
+msgid "Você já está numa sessão de ouvir junto"
+msgstr "すでに一緒に聴くセッション中です"
+
+msgid "Código de sala inválido"
+msgstr "無効なルームコード"
+
+msgid "Sem conexão com a sala"
+msgstr "ルームに未接続"
+
+msgid "Sugestão enviada ao anfitrião"
+msgstr "ホストに提案を送信しました"
+
+msgid "Só convidados sugerem músicas"
+msgstr "曲を提案できるのはゲストのみ"
+
+msgid "Só o anfitrião aceita sugestões"
+msgstr "提案を承認できるのはホストのみ"
+
+msgid "Conexão perdida ({}); tentando de novo em {} s"
+msgstr "接続が切れました（{}）。{} 秒後に再試行"
+
+msgid "{} sugeriu: {}"
+msgstr "{} の提案: {}"
+
+msgid "O anfitrião encerrou a sessão de ouvir junto"
+msgstr "ホストが一緒に聴くセッションを終了しました"
+
+msgid "Sala não encontrada"
+msgstr "ルームが見つかりません"
+
+msgid "A sala está cheia"
+msgstr "ルームが満員です"
+
+msgid "Essa sala já tem um anfitrião"
+msgstr "このルームにはすでにホストがいます"
+
+msgid "A sessão de ouvir junto terminou: {}"
+msgstr "一緒に聴くセッションが終了: {}"
+
+msgid "Ouvir junto"
+msgstr "一緒に聴く"
+
+msgid "Sem nome"
+msgstr "名前なし"
+
+msgid "{} (anfitrião)"
+msgstr "{}（ホスト）"
+
+msgid "Conectando…"
+msgstr "接続中…"
+
+msgid "Na sala como anfitrião · {} ouvindo"
+msgstr "ホストとして参加中 · {} 人が視聴中"
+
+msgid "Na sala: quem escolhe as músicas é o anfitrião"
+msgstr "ルーム参加中: 曲はホストが選びます"
+
+msgid "Na sala"
+msgstr "ルーム参加中"
+
+msgid "Sugestões"
+msgstr "提案"
+
+msgid "Nenhuma sugestão ainda"
+msgstr "まだ提案はありません"
+
+msgid "Código copiado"
+msgstr "コードをコピーしました"
+
+msgid "Não deu para copiar o código"
+msgstr "コードをコピーできませんでした"
+
+msgid "Ouvir junto precisa do serviço do YTune"
+msgstr "一緒に聴くには YTune サービスが必要です"
+
+msgid "Criar sala"
+msgstr "ルームを作成"
+
+msgid "Ou entre com o código de alguém:"
+msgstr "または誰かのコードで参加:"
+
+msgid "Código (6 letras)"
+msgstr "コード（6 文字）"
+
+msgid "Copiar"
+msgstr "コピー"
+
+msgid "Clique numa música para sugerir ao anfitrião"
+msgstr "曲をクリックしてホストに提案"
+
+msgid "Sugerir esta música"
+msgstr "この曲を提案"
+
+msgid "Sair da sala"
+msgstr "ルームを退出"
+
+msgid "Entrar na sala"
+msgstr "参加"
+
+msgid "A fila da sala está vazia"
+msgstr "ルームのキューは空です"
+
+msgid "Só o anfitrião muda as regras da sala"
+msgstr "ルールを変更できるのはホストのみ"
+
+msgid "Só o anfitrião mexe na fila da sala"
+msgstr "キューを編集できるのはホストのみ"
+
+msgid "A sala não está aceitando músicas"
+msgstr "ルームは曲を受け付けていません"
+
+msgid "A fila da sala está cheia"
+msgstr "ルームのキューがいっぱいです"
+
+msgid "A lista de sugestões está cheia"
+msgstr "提案リストがいっぱいです"
+
+msgid "Você já tem muitas músicas esperando na sala"
+msgstr "ルームで待機中の曲が多すぎます"
+
+msgid "A sala recusou a música: {}"
+msgstr "ルームが曲を拒否しました: {}"
+
+msgid "{} adicionou: {}"
+msgstr "{} が追加: {}"
+
+msgid "Entre numa sala de ouvir junto para enviar músicas"
+msgstr "曲を送るには一緒に聴くルームに参加してください"
+
+msgid "Música enviada para a fila da sala"
+msgstr "ルームのキューに曲を送信しました"
+
+msgid "Música enviada ao anfitrião"
+msgstr "ホストに曲を送信しました"
+
+msgid "Enviar para a sala"
+msgstr "ルームに送信"
+
+msgid "Ouça com amigos: cada um toca no próprio player, em sincronia com o anfitrião."
+msgstr "友達と聴こう: 各自のプレーヤーでホストと同期して再生します。"
+
+msgid "Você é o anfitrião"
+msgstr "あなたはホストです"
+
+msgid "Você é convidado"
+msgstr "あなたはゲストです"
+
+msgid "Membros"
+msgstr "メンバー"
+
+msgid "Regras da sala"
+msgstr "ルームのルール"
+
+msgid "Modo"
+msgstr "モード"
+
+msgid "Playlist do anfitrião"
+msgstr "ホストのプレイリスト"
+
+msgid "Só músicas enviadas"
+msgstr "送信された曲のみ"
+
+msgid "A sala toca só as músicas enviadas, na ordem em que chegaram."
+msgstr "ルームは送信された曲だけを届いた順に再生します。"
+
+msgid "O anfitrião toca a própria fila; os outros sugerem músicas."
+msgstr "ホストは自分のキューを再生し、他の人は曲を提案します。"
+
+msgid "Aceitar envios"
+msgstr "送信を受け付ける"
+
+msgid "Tocar sugestões automaticamente"
+msgstr "提案を自動で再生"
+
+msgid "Só o anfitrião muda as regras da sala."
+msgstr "ルールを変更できるのはホストのみです。"
+
+msgid "Fila da sala"
+msgstr "ルームのキュー"
+
+msgid "Use o botão de enviar nas músicas para colocar na fila."
+msgstr "曲の送信ボタンでキューに追加できます。"
+
+msgid "A sala não está aceitando envios agora."
+msgstr "ルームは現在送信を受け付けていません。"
+
+msgid "Limpar fila"
+msgstr "キューを消去"
+
+msgid "Nenhuma música na fila da sala"
+msgstr "ルームのキューに曲がありません"
+
+msgid "As sugestões entram direto na sua fila."
+msgstr "提案はそのままキューに追加されます。"
+
+msgid "Aceite para tocar a seguir, ou descarte."
+msgstr "承認して次に再生するか、破棄します。"
+
+msgid "Use o botão de enviar nas músicas para sugerir ao anfitrião."
+msgstr "曲の送信ボタンでホストに提案できます。"
+
+msgid "Você"
+msgstr "あなた"
+
+msgid "Na sala: tocam as músicas enviadas, na ordem"
+msgstr "ルーム参加中: 送信された曲を順に再生"
+
+msgid "Enviada para a sala"
+msgstr "ルームに送信済み"
+
+msgid "\"{}\" enviada para a sala"
+msgstr "\"{}\" をルームに送信しました"
+
+msgid "Música adicionada à sua fila"
+msgstr "キューに曲を追加しました"
+
+msgid "Só o anfitrião escolhe quem é DJ"
+msgstr "DJ を選べるのはホストのみ"
+
+msgid "Essa pessoa não está na sala"
+msgstr "その人はルームにいません"
+
+msgid "Você não é mais DJ desta sala"
+msgstr "このルームの DJ ではなくなりました"
+
+msgid "Música adicionada à fila do anfitrião"
+msgstr "ホストのキューに曲を追加しました"
+
+msgid "Só o anfitrião escolhe o que toca"
+msgstr "再生曲を選べるのはホストのみ"
+
+msgid "{} músicas enviadas para a fila da sala"
+msgstr "{} 曲をルームのキューに送信しました"
+
+msgid "Você é DJ nesta sessão"
+msgstr "このセッションの DJ です"
+
+msgid "Adicionar à fila da sala"
+msgstr "ルームのキューに追加"
+
+msgid "Fila do anfitrião"
+msgstr "ホストのキュー"
+
+msgid "Nada a seguir"
+msgstr "次の曲なし"
+
+msgid "Tocar agora"
+msgstr "今すぐ再生"
+
+msgid "cancelar"
+msgstr "キャンセル"
+
+msgid "Nenhum convidado na sala"
+msgstr "ルームにゲストがいません"
+
+msgid "escolher membro"
+msgstr "メンバー選択"
+
+msgid "DJ (dar / tirar)"
+msgstr "DJ（付与 / 解除）"
+
+msgid "controlar a música"
+msgstr "曲を操作"
+
+msgid "adicionar à fila da sala (nas listas)"
+msgstr "ルームのキューに追加（リスト内）"
+
+msgid "fila da sala"
+msgstr "ルームのキュー"
+
+msgid "do anfitrião"
+msgstr "ホストの"
+
+msgid "O servidor da sala ainda não aceita isso"
+msgstr "ルームサーバーはまだ未対応です"
+
+msgid "Só o anfitrião ou um DJ escolhe o que toca"
+msgstr "再生曲を選べるのはホストか DJ のみ"
+
+msgid "O anfitrião caiu; esperando ele voltar"
+msgstr "ホストが切断しました。復帰を待っています"

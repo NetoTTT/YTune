@@ -17,6 +17,17 @@ pub struct Together {
     pub room: RoomView,
     /// cursor in the screen's list (the room queue in "requests" mode, else the suggestions)
     pub sel: usize,
+    /// host: the member the DJ key acts on (index in `members`, guests only)
+    pub msel: usize,
+}
+
+/// The host's "play now or add to the room queue" prompt (v3): the clicked song or list, and what
+/// "play now" sends.
+#[derive(Debug)]
+pub struct Pick {
+    pub x: Value,
+    pub title: String,
+    pub now: Vec<Effect>,
 }
 
 impl Deref for Together {
@@ -28,12 +39,23 @@ impl Deref for Together {
 
 impl Together {
     pub fn from_part(d: &Value) -> Together {
-        Together { room: RoomView::from_part(d), sel: 0 }
+        Together { room: RoomView::from_part(d), sel: 0, msel: 0 }
     }
 
     /// The list the screen's cursor moves in.
     pub fn list(&self) -> &[Entry] {
         if self.requests() { &self.room_queue } else { &self.suggestions }
+    }
+
+    /// The guests (index in `members`) the host can make DJ.
+    pub fn guests(&self) -> Vec<usize> {
+        self.members.iter().enumerate().filter(|(_, (id, _, host))| !*host && *id != self.me).map(|(i, _)| i).collect()
+    }
+
+    /// The member the DJ key acts on: the guest at `msel`, else the first guest.
+    pub fn picked_member(&self) -> Option<usize> {
+        let g = self.guests();
+        g.iter().copied().find(|i| *i == self.msel).or_else(|| g.first().copied())
     }
 
     /// One status line: connecting, in the room, why it ended, or the link's error.
@@ -49,10 +71,8 @@ impl Together {
         }
         if self.host() {
             trf("Na sala como anfitrião · {} ouvindo", &[self.members.len().to_string().as_str()])
-        } else if self.requests() {
-            tr("Na sala: tocam as músicas enviadas, na ordem")
         } else {
-            tr("Na sala: quem escolhe as músicas é o anfitrião")
+            tr("Conectado")
         }
     }
 
@@ -81,6 +101,7 @@ impl State {
         }
         let mut t = Together::from_part(d);
         t.sel = self.together.sel.min(t.list().len().saturating_sub(1));
+        t.msel = self.together.msel;
         self.together = t;
     }
 
@@ -160,6 +181,25 @@ impl State {
         self.rc("together_send", args)
     }
 
+    /// The host clicked a song or a list while the room plays its queue: ask play now or add to
+    /// the room queue (`now` is what "play now" sends).
+    pub(super) fn ask_pick(&mut self, x: Value, now: Vec<Effect>) -> Vec<Effect> {
+        let title = crate::model::clean_text(x["title"].as_str().unwrap_or(""));
+        self.overlay = Overlay::Pick(Pick { x, title, now });
+        vec![]
+    }
+
+    /// Host: grants or revokes the DJ role of the selected guest.
+    fn toggle_dj(&mut self) -> Vec<Effect> {
+        let Some(i) = self.together.picked_member() else {
+            self.toast(tr("Nenhum convidado na sala"));
+            return vec![];
+        };
+        let id = self.together.members[i].0.clone();
+        let on = !self.together.is_dj(&id);
+        self.rc("together_dj", ytune_core::together::dj_args(&id, on))
+    }
+
     /// The host changes one room rule; the others keep their value.
     fn together_settings(&mut self, k: &str, v: Value) -> Vec<Effect> {
         if !self.together.host() {
@@ -173,7 +213,7 @@ impl State {
     /// None leaves the key to the keymap.
     pub(super) fn together_raw_key(&mut self, code: KeyCode) -> Option<Vec<Effect>> {
         let t = &self.together;
-        let (in_room, host) = (t.in_room(), t.host());
+        let (in_room, host, edits) = (t.in_room(), t.host(), t.edits_room_queue());
         Some(match code {
             KeyCode::Char('c') if !in_room => self.together(TogetherArg::Create),
             KeyCode::Char('e') if !in_room => {
@@ -196,7 +236,16 @@ impl State {
                 let v = !self.together.settings.auto_play;
                 self.together_settings("auto_play", json!(v))
             }
-            KeyCode::Char('C') if host && self.together.requests() && !self.together.room_queue.is_empty() => {
+            KeyCode::Char('u') if host => {
+                let g = self.together.guests();
+                if let Some(cur) = self.together.picked_member() {
+                    let at = g.iter().position(|i| *i == cur).unwrap_or(0);
+                    self.together.msel = g[(at + 1) % g.len()];
+                }
+                vec![]
+            }
+            KeyCode::Char('D') if host => self.toggle_dj(),
+            KeyCode::Char('C') if edits && self.together.requests() && !self.together.room_queue.is_empty() => {
                 self.rc("together_queue_op", json!({ "op": "clear", "id": "" }))
             }
             KeyCode::Char('a') if host && !self.together.requests() => return self.together_action(&Action::Open),
@@ -211,6 +260,7 @@ impl State {
         let sel = self.together.sel.min(n.saturating_sub(1));
         let id = self.together.list().get(sel).map(|e| e.id.clone());
         let host = self.together.host();
+        let edits = self.together.edits_room_queue();
         let requests = self.together.requests();
         let step = |d: isize| (sel as isize + d).clamp(0, n.saturating_sub(1) as isize) as usize;
         match a {
@@ -219,7 +269,12 @@ impl State {
             Action::Top => self.together.sel = 0,
             Action::Bottom => self.together.sel = n.saturating_sub(1),
             Action::Open if host && !requests => return Some(id.map(|id| self.rc("together_accept", json!({ "id": id }))).unwrap_or_default()),
-            Action::Remove if host => {
+            // the host or a DJ plays a room queue entry now (v4)
+            Action::Open if edits && requests => {
+                let Some(e) = self.together.list().get(sel).cloned() else { return Some(vec![]) };
+                return Some(self.rc("together_jump", ytune_core::together::jump_args(&e.vid, &e.id)));
+            }
+            Action::Remove if host || (edits && requests) => {
                 let Some(id) = id else { return Some(vec![]) };
                 return Some(if requests {
                     self.rc("together_queue_op", json!({ "op": "remove", "id": id }))
@@ -227,7 +282,7 @@ impl State {
                     self.rc("together_dismiss", json!({ "id": id }))
                 });
             }
-            Action::MoveUp | Action::MoveDown if host && requests => {
+            Action::MoveUp | Action::MoveDown if edits && requests => {
                 let Some(id) = id else { return Some(vec![]) };
                 let to = step(if *a == Action::MoveUp { -1 } else { 1 });
                 if to == sel {
@@ -251,6 +306,10 @@ impl State {
             v.push(("e", tr("entrar com código")));
             return v;
         }
+        if t.host() && !t.guests().is_empty() {
+            v.push(("u", tr("escolher membro")));
+            v.push(("D", tr("DJ (dar / tirar)")));
+        }
         if t.host() {
             v.push(("M", tr("modo")));
             v.push(("A", tr("aceitar envios")));
@@ -260,14 +319,19 @@ impl State {
                     v.push(("Enter", tr("tocar a seguir")));
                     v.push(("d", tr("descartar")));
                 }
-            } else if !t.room_queue.is_empty() {
-                v.push(("d", tr("remover")));
-                v.push(("J/K", tr("mover")));
-                v.push(("C", tr("limpar fila")));
             }
         }
+        if t.edits_room_queue() && t.requests() && !t.room_queue.is_empty() {
+            v.push(("Enter", tr("tocar agora")));
+            v.push(("d", tr("remover")));
+            v.push(("J/K", tr("mover")));
+            v.push(("C", tr("limpar fila")));
+        }
+        if t.dj() && t.can_control {
+            v.push(("Espaço/n/p", tr("controlar a música")));
+        }
         if t.can_send {
-            v.push(("t", tr("enviar a música selecionada (nas listas)")));
+            v.push(("t", if t.dj() && t.can_control { tr("adicionar à fila da sala (nas listas)") } else { tr("enviar a música selecionada (nas listas)") }));
         }
         v.push(("x", tr("sair da sala")));
         v

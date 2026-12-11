@@ -16,20 +16,22 @@ so history and Recap count for each person and ads behave as for any listener.
 - A room ends when its host leaves (guests get `{t:"closed"}` and are disconnected), or when the
   host's heartbeats stopped for 2 minutes (checked every 5 minutes).
 
-## Messages (JSON text frames, 2 KB max)
+## Messages (JSON text frames, 2 KB max; the host's `upcoming` up to 16 KB)
 
 Relay → client:
 
 | t | fields | when |
 |---|---|---|
-| `hello` | `id, host, heartbeat` (seconds), `now` (relay ms) | on connect |
+| `hello` | `v` (relay protocol version: 4; 3 on v3 relays, absent on v1/v2 relays), `id, host, heartbeat` (seconds), `now` (relay ms) | on connect. Clients send v3-only messages (`upcoming`, over 2 KB) only when `v >= 3`, and v4-only ones (`upcoming` with `cur`, `ctl` `jump`) only when `v >= 4` |
 | `state` | `vid, pos, playing, rt` (relay ms when received), `title?, artist?, thumb?, dur?` | to guests: on join (last state) and on every host change |
-| `members` | `list: [{id, name, host}]` | on every join and leave |
+| `members` | `list: [{id, name, host}]`; v3 adds `dj: true` for a DJ | on every join and leave, and when the DJ role changes (v3) |
 | `suggest` | `from, vid, title?`; v2 adds `id, by, artist?, thumb?, dur?` and `auto: true` when `auto_play` is on | to the host only, for each suggestion in `host` mode |
 | `room` | `mode` (`host`\|`requests`), `accept_sends`, `auto_play` | to guests on join; to everyone on change (v2) |
 | `queue` | `list: [entry]` (the shared room queue, in play order) | to guests on join; to everyone on change (v2) |
 | `suggestions` | `list: [entry]` (pending suggestions in `host` mode) | to guests on join; to everyone on change (v2) |
-| `refused` | `what: "send"`, `why` (`sends off`, `host mode`, `queue full`, `suggestions full`, `too many pending`) | to the sender of a refused `send` (v2) |
+| `refused` | `what: "send"`, `why` (`sends off`, `host mode`, `queue full`, `suggestions full`, `too many pending`); v3: `what: "ctl"`, `why: "not dj"` | to the sender of a refused `send` (v2) or `ctl` (v3) |
+| `upcoming` | `list: [{vid, title?, artist?, thumb?, dur?}]` (the host's next tracks); v4: `cur` (index of the host's playing track in `list`) and `at` (the host queue index of `list[0]`) when the host sent a window | to guests on join; to guests when the host's list changes (v3) |
+| `ctl` | `op`, `from`, `by` (the DJ's name and id), plus `vid, title?, artist?, thumb?, dur?` for `add`, `qop, id?, to?` for `queue_op` and `vid, id?` for `jump` (v4) | to the host only, from a DJ (v3) |
 | `pong` | (exactly `{"t":"pong"}`) | automatic answer to the heartbeat |
 | `sync` | `at` (echoed), `now` (relay ms) | answer to `sync` |
 | `closed` | `why` | the room ended (host left or silent) |
@@ -45,6 +47,9 @@ Client → relay:
 | `send` | anyone | `vid`, `title?, artist?, thumb?, dur?` (validated like `state`). Only when `accept_sends` (the host may always send in `requests` mode). `requests` mode: appended to the room queue (arrival order). `host` mode: a guest's send becomes a suggestion (or, with `auto_play`, goes straight to the host as `suggest` with `auto: true`). |
 | `room` | host | `mode?, accept_sends?, auto_play?` (missing fields keep their value) |
 | `queue_op` | host | `op`: `remove` (`id`), `move` (`id`, `to` = new index), `clear`, `pop` (the host took the head to play; optional `id` must match the head) |
+| `upcoming` | host | `list` (at most 31 used since v4, 20 on v3; each validated like `state`, title / artist trimmed to 100), v4: `cur?` (integer index into `list`; dropped when out of range or when an item was invalid) and `at?` (integer >= 0). Send only when it changes (v3) |
+| `role` | host | `id` (member id), `dj` (bool): grants / revokes the temporary DJ role (v3) |
+| `ctl` | DJ | `op`: `next`, `prev`, `play`, `pause`, `add` (+ a track like `send`), `queue_op` (`qop`: `remove`\|`move`\|`clear`, `id?`, `to?`), v4: `jump` (`vid` 11 chars, `id?` a room queue entry id, `[A-Za-z0-9-]{1,16}`; dropped when invalid). Forwarded to the host only when the sender is DJ; other ops are dropped (v3) |
 | `sugg_op` | host | `op`: `accept` / `dismiss` (`id`; accepting only removes it from the list, the host adds it to its own queue), `clear` |
 
 An `entry` is `{id, vid, title?, artist?, thumb?, dur?, from, by}`: `from` is the sender's display
@@ -61,6 +66,31 @@ Defaults: `mode: "host"`, `accept_sends: true`, `auto_play: false` (exactly v1 b
   room queue in arrival order; the host's player plays the head and sends `queue_op pop`.
 - Limits: 100 queue entries, 50 suggestions, 10 pending entries per member (per list).
 - A new host starts with empty lists; the lists are dropped when the host leaves.
+
+## Upcoming list and DJ (v3)
+
+- `upcoming`: the host shares its own next tracks so guests in `host` mode see what comes next.
+  It is kept in the host socket's attachment when it fits the 2 KB attachment, otherwise in the
+  stored lists (written only when the list changes). Unchanged lists are not broadcast. A new host
+  starts with none; it is dropped with the room.
+- DJ: a temporary role the host gives a member for this connection only (kept in that member's
+  socket attachment, never in storage): it ends when the member leaves and is not restored on
+  rejoin. A DJ's `send` skips `accept_sends` and the per-member cap. Everything else a DJ does goes
+  to the host as `ctl`; the host's client validates and runs it, so the host stays the single
+  source of truth. v2 clients ignore `upcoming`, `ctl` and the `dj` member field.
+
+## Queue window and jump (v4)
+
+- `upcoming` may be a window of the host's queue: up to 10 tracks it already played, the playing
+  one (`cur`) and up to 20 next ones, `at` = the host queue index of the first item, so guests show
+  it like the host's own queue. `cur` / `at` are kept with the list (attachment or storage, same
+  rules) and a change of `cur` alone is a change. Clients still send the whole message under 16 KB
+  (trimming titles, dropping thumbs). A v3 guest ignores `cur` / `at`; v4 hosts send a window only
+  to a relay whose `hello.v >= 4` (to a v3 relay, only the next tracks).
+- `ctl` `jump {vid, id?}`: a DJ asks the host to play a listed track now. In `host` mode the host
+  plays that `vid` from its own queue (the first one after its current track, else anywhere); in
+  `requests` mode it plays the room queue entry `id` at once and removes it (`queue_op remove`).
+  Clients send it only when `hello.v >= 4`; the host checks it like any `ctl`.
 
 ## Following the host (client side)
 

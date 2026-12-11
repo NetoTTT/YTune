@@ -41,7 +41,8 @@ impl Link {
                     let ev = match r {
                         Some(Ok(d)) if cmd == "get_cookies" => json!({ "ev": "cookies", "data": d }),
                         Some(Ok(_)) => continue,
-                        Some(Err(e)) => json!({ "ev": "error", "data": { "text": e } }),
+                        // the refused command comes along (e.g. `room_pick_needed`: the front end asks the host)
+                        Some(Err(e)) => json!({ "ev": "error", "data": { "text": e, "cmd": cmd, "args": v["args"] } }),
                         // the event stream reports the service going away (and coming back)
                         None => json!({ "ev": "error", "data": { "text": ytune_core::i18n::tr("O serviço do YTune não respondeu") } }),
                     };

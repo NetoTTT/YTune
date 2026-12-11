@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
 
-/// Codes in Settings order (after "Automático"); also InnerTube's `hl`.
-pub const LANGS: [&str; 6] = ["pt", "en", "es", "de", "fr", "it"];
+/// Codes in Settings order (after "Automático"); also the catalog folder names. InnerTube's `hl`: see `hl`.
+pub const LANGS: [&str; 8] = ["pt", "en", "es", "de", "fr", "it", "zh_CN", "ja"];
 /// .po sources for LANGS[1..], handed in by the app at startup (`load`).
 static PO: OnceLock<Vec<&'static str>> = OnceLock::new();
 
@@ -61,7 +61,7 @@ fn parse(po: &str) -> HashMap<String, String> {
     map
 }
 
-/// The .po sources of LANGS[1..] (en, es, de, fr, it), in that order. Call once, before any `tr`.
+/// The .po sources of LANGS[1..] (en, es, de, fr, it, zh_CN, ja), in that order. Call once, before any `tr`.
 pub fn load(po: &[&'static str]) {
     let _ = PO.set(po.to_vec());
 }
@@ -76,6 +76,8 @@ pub fn system() -> &'static str {
         0x07 => "de",
         0x0c => "fr",
         0x10 => "it",
+        0x04 => "zh_CN", // every Chinese (zh-*): Simplified is the only Chinese catalog
+        0x11 => "ja",
         _ => "en",
     }
 }
@@ -84,7 +86,17 @@ pub fn system() -> &'static str {
 #[cfg(not(windows))]
 pub fn system() -> &'static str {
     let v = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|k| std::env::var(k).ok()).find(|v| !v.is_empty()).unwrap_or_default();
-    LANGS.iter().find(|l| v.starts_with(**l)).copied().unwrap_or("en")
+    lang_of(&v)
+}
+
+/// A locale name ("pt_BR.UTF-8", "zh_TW", "ja-JP") -> one of LANGS; any Chinese -> zh_CN; else "en".
+pub fn lang_of(v: &str) -> &'static str {
+    LANGS.iter().find(|l| v.starts_with(&l[..2])).copied().unwrap_or("en")
+}
+
+/// InnerTube's `hl` for the current language (BCP 47: "zh-CN", not the folder name "zh_CN").
+pub fn hl() -> String {
+    current().replace('_', "-")
 }
 
 /// "auto" or a code -> the code in use.
@@ -131,4 +143,21 @@ pub fn trf(pt: &str, args: &[&str]) -> String {
         }
     }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cjk_locales_map_to_their_catalogs() {
+        assert_eq!(lang_of("zh_CN.UTF-8"), "zh_CN");
+        assert_eq!(lang_of("zh_TW"), "zh_CN");
+        assert_eq!(lang_of("zh-HK"), "zh_CN");
+        assert_eq!(lang_of("ja_JP.UTF-8"), "ja");
+        assert_eq!(lang_of("pt_BR.UTF-8"), "pt");
+        assert_eq!(lang_of("ko_KR"), "en");
+        assert_eq!(resolve("zh_CN"), "zh_CN");
+        assert_eq!(resolve("ja"), "ja");
+    }
 }

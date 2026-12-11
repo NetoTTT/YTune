@@ -960,3 +960,78 @@ msgstr "envoyer le titre sélectionné au salon d'écoute commune"
 
 msgid "Música adicionada à sua fila"
 msgstr "Titre ajouté à ta file d'attente"
+
+msgid "conferir a fonte de ícones (ytune --check-icons)"
+msgstr "vérifier la police d'icônes (ytune --check-icons)"
+
+msgid "Para conferir os ícones em cada perfil, rode fora do app: ytune --check-icons (corrigir: ytune --install-icons --wt-all-profiles)"
+msgstr "Pour vérifier les icônes dans chaque profil, lancez hors de l'app : ytune --check-icons (corriger : ytune --install-icons --wt-all-profiles)"
+
+msgid "Só o anfitrião escolhe quem é DJ"
+msgstr "Seul l'hôte choisit qui est DJ"
+
+msgid "Essa pessoa não está na sala"
+msgstr "Cette personne n'est pas dans la salle"
+
+msgid "Você não é mais DJ desta sala"
+msgstr "Vous n'êtes plus DJ de cette salle"
+
+msgid "Música adicionada à fila do anfitrião"
+msgstr "Titre ajouté à la file de l'hôte"
+
+msgid "Só o anfitrião escolhe o que toca"
+msgstr "Seul l'hôte choisit ce qui joue"
+
+msgid "{} músicas enviadas para a fila da sala"
+msgstr "{} titres envoyés à la file de la salle"
+
+msgid "Você é DJ nesta sessão"
+msgstr "Vous êtes DJ pour cette session"
+
+msgid "Adicionar à fila da sala"
+msgstr "Ajouter à la file du salon"
+
+msgid "Fila do anfitrião"
+msgstr "File de l'hôte"
+
+msgid "Nada a seguir"
+msgstr "Rien à suivre"
+
+msgid "Tocar agora"
+msgstr "Lire maintenant"
+
+msgid "Cancelar"
+msgstr "Annuler"
+
+msgid "cancelar"
+msgstr "annuler"
+
+msgid "Nenhum convidado na sala"
+msgstr "Aucun invité dans le salon"
+
+msgid "escolher membro"
+msgstr "choisir un membre"
+
+msgid "DJ (dar / tirar)"
+msgstr "DJ (donner / retirer)"
+
+msgid "controlar a música"
+msgstr "contrôler la musique"
+
+msgid "adicionar à fila da sala (nas listas)"
+msgstr "ajouter à la file du salon (dans les listes)"
+
+msgid "fila da sala"
+msgstr "file du salon"
+
+msgid "do anfitrião"
+msgstr "de l'hôte"
+
+msgid "O servidor da sala ainda não aceita isso"
+msgstr "Le serveur du salon ne prend pas encore cela en charge"
+
+msgid "Só o anfitrião ou um DJ escolhe o que toca"
+msgstr "Seul l'hôte ou un DJ choisit ce qui joue"
+
+msgid "tocar agora"
+msgstr "lire maintenant"

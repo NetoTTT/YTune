@@ -1,0 +1,30 @@
+  YTune  ┄┄┄┄┄┄┄ │  Início  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/4
+ ▸ ⌂  Início     │   Quick picks
+   ⌕  Buscar     │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+   ▤  Biblioteca │   ▸  ♪  Song A                                                             3:41
+   ✱  Configuraç…│         Artist One · Album X
+   ●  Ouvir junt…│      ♪  Song B                                                             4:02
+   →  Entrar     │         Artist Two · Album X
+ Playlists ┄┄┄┄┄ │
+  :login         │   Listen again
+                 │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                 │
+                 │                ╭ YTune ──────────────────────╮
+                 │                │Song A                       │
+                 │                │1  Tocar agora               │
+                 │          ◉     │2  Adicionar à fila da sala  │
+                 │                │Esc  cancelar                │
+                 │                │                             │
+                 │                ╰─────────────────────────────╯
+                 │
+                 │   Discovery          Mix 1
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+ [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]                                                       junto: AB23XY

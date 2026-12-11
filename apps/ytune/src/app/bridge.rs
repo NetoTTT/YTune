@@ -210,6 +210,7 @@ impl App {
         if !changed {
             return;
         }
+        self.put_font();
         if let Some(t) = self.tray.borrow().as_ref() {
             t.relabel();
         }
@@ -264,6 +265,7 @@ impl App {
             crate::os::next_window(2);
             match crate::SkipToast::new() {
                 Ok(t) => {
+                    t.global::<Theme>().set_font(crate::i18n::ui_font(crate::i18n::current()).into());
                     let w = Rc::downgrade(self);
                     t.on_skip(move || {
                         if let Some(a) = w.upgrade() {
