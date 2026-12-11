@@ -93,8 +93,9 @@ fn all_rows(st: &State) -> Vec<Row> {
             "Conta",
             if st.logged { "Conectado" } else { "Não conectado" },
             Kind::Button(if st.logged { tr("Sair") } else { tr("Entrar") }),
-            st.player == PlayerState::Ready,
-            if st.player == PlayerState::Ready { String::new() } else { tr("precisa do player") },
+            // with the background service, sign-in goes to the service (it starts its own player)
+            st.remote || st.player == PlayerState::Ready,
+            if st.remote || st.player == PlayerState::Ready { String::new() } else { tr("precisa do player") },
         ),
     ]
 }

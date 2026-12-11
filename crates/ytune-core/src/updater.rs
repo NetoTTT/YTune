@@ -120,7 +120,8 @@ pub fn launch(path: &std::path::Path) -> Result<(), String> {
             format!("start \"\" /wait \"{}\" /P", path.display())
         };
         // cmd waits for the installer, then starts the (updated) app; /s keeps the inner quotes
-        let line = format!("/s /c \"{install} & start \"\" \"{}\"\"", me.display());
+        // the app quits right after this: a few seconds first so its executable is free
+        let line = format!("/s /c \"ping -n 4 127.0.0.1 >nul & {install} & start \"\" \"{}\"\"", me.display());
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         std::process::Command::new("cmd.exe").raw_arg(line).creation_flags(CREATE_NO_WINDOW).spawn().map(|_| ()).map_err(err)
     }

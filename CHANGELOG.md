@@ -1,5 +1,13 @@
 # Changelog
 
+## YTune Lite 0.2.1 / YTune TUI 0.2.1
+
+### Fixed
+- Listen together (BETA): when the host dropped, listeners' music kept pausing and resuming at the end of the track.
+- Updating could fail with "error opening file for writing" (ytune-lite.exe still in use by the background service).
+- TUI: after updating, the account could show as signed out until a restart; the "Entrar" button is now always available.
+- YTune Lite: the BETA badge no longer overflows the "Ouvir junto" menu item.
+
 ## YTune Lite 0.2.0 / YTune TUI 0.2.0
 
 ### New

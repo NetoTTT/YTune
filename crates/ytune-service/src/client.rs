@@ -216,13 +216,9 @@ pub fn ensure_service(ep: &str, spawn: &dyn Fn() -> Result<(), String>, caps: &[
         return Ok(hello);
     }
     ytune_core::log::log("service", json!({ "replace": hello }));
-    // its playback goes on in the new one (a service that does not know `save` just stops)
-    if let Ok(mut c) = ipc::Client::connect(ep) {
-        let _ = c.call("shutdown", json!({ "save": true }));
-    }
-    if !ipc::wait_until(|| ipc::alive(ep).is_none(), Duration::from_secs(10)) {
-        return Err("the running service did not stop".into());
-    }
+    // its playback goes on in the new one (a service that does not know `save` just stops); the
+    // new one starts only once the old process is gone: its player still holds the web profile
+    stop_and_wait(ep, &hello)?;
     let hello = start()?;
     check_hello(&hello, caps)?;
     Ok(hello)
@@ -233,20 +229,51 @@ pub fn ensure_service(ep: &str, spawn: &dyn Fn() -> Result<(), String>, caps: &[
 /// The next start (the relaunched app) resumes from the saved state. Ok(true): a service was
 /// stopped; Ok(false): none was running. Blocking (up to ~10 s).
 pub fn stop_for_update(ep: &str) -> Result<bool, String> {
-    if ipc::alive(ep).is_none() {
-        return Ok(false);
-    }
+    let Some(hello) = ipc::alive(ep) else { return Ok(false) };
     ytune_core::log::log("service", json!({ "stop_for_update": true }));
+    stop_and_wait(ep, &hello)?;
+    Ok(true)
+}
+
+/// Asks the service that answered `hello` to save and stop, then waits until its process is gone
+/// (the endpoint closes first; the player teardown still holds the executable and the web profile).
+fn stop_and_wait(ep: &str, hello: &Value) -> Result<(), String> {
+    let pid = hello["pid"].as_u64().map(|p| p as u32).filter(|&p| p != std::process::id());
     if let Ok(mut c) = ipc::Client::connect(ep) {
         let _ = c.call("shutdown", json!({ "save": true }));
     }
     if !ipc::wait_until(|| ipc::alive(ep).is_none(), Duration::from_secs(10)) {
         return Err("the running service did not stop".into());
     }
-    // the endpoint closes just before the process exits (player teardown): a short grace so the
-    // installer finds the executable free
-    std::thread::sleep(Duration::from_millis(800));
-    Ok(true)
+    // the endpoint closes before the process exits (player teardown): the installer must find the
+    // executable free, so wait for the process itself
+    match pid {
+        Some(p) => {
+            if !ipc::wait_until(|| !process_running(p), Duration::from_secs(15)) {
+                return Err("the running service did not exit".into());
+            }
+        }
+        None => std::thread::sleep(Duration::from_millis(1500)),
+    }
+    Ok(())
+}
+
+/// Is process `pid` still running?
+fn process_running(pid: u32) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
+            .creation_flags(0x0800_0000)
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).contains(&format!("\"{pid}\"")))
+            .unwrap_or(false)
+    }
+    #[cfg(not(windows))]
+    {
+        std::path::Path::new(&format!("/proc/{pid}")).exists()
+    }
 }
 
 /// How many subscribers of other processes the service at `ep` has (built-in `clients` command).

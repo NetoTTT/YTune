@@ -1929,7 +1929,11 @@ impl QueueSession {
             }
             TEv::Msg(v) => match v["t"].as_str().unwrap_or("") {
                 "members" => r.members = v["list"].clone(),
-                "host_away" if r.role == Role::Guest => r.last_error = tr("O anfitrião caiu; esperando ele voltar"),
+                "host_away" if r.role == Role::Guest => {
+                    // nothing to follow until the host is back (its last state would just go stale)
+                    r.host = None;
+                    r.last_error = tr("O anfitrião caiu; esperando ele voltar");
+                }
                 "host_back" if r.role == Role::Guest => r.last_error.clear(),
                 "state" if r.role == Role::Guest => {
                     if let Some(h) = ytune_core::together::HostState::from_msg(&v) {
@@ -2116,6 +2120,11 @@ impl QueueSession {
             return;
         }
         let est = h.estimate(now_ms() + r.offset.unwrap_or(0));
+        // the host's track has (by estimate) ended and no newer state came: its next track is on the
+        // way, or the host dropped. Seeking to the end would only replay the end over and over
+        if h.dur > 0.0 && est >= h.dur - 1.5 {
+            return;
+        }
         let me = Mine { want: self.want.clone(), t: self.t, playing: self.playing && !self.hibernated, ad: self.ad };
         let (step, calm) = match follow(&me, &h, est) {
             Follow::Stay => return,
