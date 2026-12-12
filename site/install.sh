@@ -82,8 +82,17 @@ if [ $deps = 1 ]; then
     fi
 fi
 
-releases=$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=40") || die "could not reach GitHub (API limit? try again later)"
-latest() { printf '%s' "$releases" | grep -o "\"tag_name\": *\"$1-v[^\"]*\"" | head -n1 | sed "s/.*\"$1-v\([^\"]*\)\"/\1/"; }
+# the latest versions, written in by the site build (site/build.mjs); the GitHub API (rate
+# limited) only when they weren't
+TUI_VERSION="__TUI_VERSION__"
+LITE_VERSION="__YTUNE_VERSION__"
+releases=""
+latest() {
+    case "$1" in tui) v="$TUI_VERSION" ;; *) v="$LITE_VERSION" ;; esac
+    case "$v" in __*) ;; *) printf '%s' "$v"; return ;; esac
+    [ -n "$releases" ] || releases=$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=40") || die "could not reach GitHub (API limit? try again later)"
+    printf '%s' "$releases" | grep -o "\"tag_name\": *\"$1-v[^\"]*\"" | head -n1 | sed "s/.*\"$1-v\([^\"]*\)\"/\1/"
+}
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

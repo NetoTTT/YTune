@@ -14,10 +14,12 @@ const tui = cargoVersion("../apps/ytune-tui/Cargo.toml");
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
-for (const p of ["art", "media", "badges", "YTuneBrush.woff2", "relay.json", "install.sh"]) cpSync(join(here, p), join(out, p), { recursive: true });
+for (const p of ["art", "media", "badges", "YTuneBrush.woff2", "relay.json"]) cpSync(join(here, p), join(out, p), { recursive: true });
 const html = readFileSync(join(here, "index.html"), "utf-8")
   .replaceAll("__YTUNE_VERSION__", ytune)
   .replaceAll("__TUI_VERSION__", tui)
   .replace(/<span class="ver">YTune<\/span>/g, `<span class="ver">YTune v${ytune}</span>`);
 writeFileSync(join(out, "index.html"), html);
+// the installer with the latest versions written in (no rate-limited GitHub API call)
+writeFileSync(join(out, "install.sh"), readFileSync(join(here, "install.sh"), "utf-8").replaceAll("\r\n", "\n").replaceAll("__TUI_VERSION__", tui).replaceAll("__YTUNE_VERSION__", ytune));
 console.log(`site built for YTune v${ytune}, YTune TUI v${tui}`);
