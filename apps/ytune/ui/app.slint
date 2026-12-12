@@ -240,6 +240,8 @@ export component AppWindow inherits Window {
     callback hk-key(string, bool, bool, bool);
     callback hk-reset();
     callback set-prefer-video(bool);
+    in property <bool> lyrics-fallback: true;  // "Buscar letras em outras fontes" (LRCLIB)
+    callback set-lyrics-fallback(bool);
     callback set-gpu-off(bool);
     callback set-keep-playing(bool);
 
@@ -249,10 +251,11 @@ export component AppWindow inherits Window {
             vertical-stretch: 1;
             // ---------- sidebar ----------
             Rectangle {
-                width: 216px; background: Theme.panel;
+                // wide enough for "Listen together" / "Écouter ensemble" plus the BETA badge
+                width: 248px; background: Theme.panel;
                 Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
                 VerticalLayout {
-                    padding: 20px; padding-top: 22px; spacing: 4px;
+                    padding: 16px; padding-top: 22px; spacing: 4px;
                     HorizontalLayout {
                         spacing: 10px; height: 40px;
                         YIcon { size: 42px; }
@@ -270,7 +273,7 @@ export component AppWindow inherits Window {
                         border-width: item.p >= 0 && root.page == item.p && !root.expanded ? 2.5px : 0; border-color: Theme.edge;
                         sta := TouchArea { enabled: item.p >= 0; mouse-cursor: pointer; clicked => { root.expanded = false; root.nav(item.p); } }
                         if item.p >= 0: HorizontalLayout {
-                            padding-left: 12px; padding-right: 8px; spacing: 12px;
+                            padding-left: 12px; padding-right: 8px; spacing: 10px;
                             Icon { text: item.ic; color: root.page == item.p && !root.expanded ? Theme.a1 : Theme.muted; font-size: 16px; width: 20px; }
                             Text { text: item.t; color: root.page == item.p && !root.expanded ? Theme.ink : Theme.text; font-size: 14px; font-weight: root.page == item.p ? 800 : 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                             // "Ouvir junto" is still in beta
@@ -531,6 +534,9 @@ export component AppWindow inherits Window {
                                     }
                                     SettingRow { label: @tr("Pular anúncio automaticamente"); hint: @tr("Assim que o YouTube liberar o Pular (mostra o contador)"); soon: false;
                                         Toggle { on: root.skip-mode == 2; toggled(v) => { root.set-skip-mode(v ? 2 : 0); } }
+                                    }
+                                    SettingRow { label: @tr("Buscar letras em outras fontes"); hint: @tr("Usa o LRCLIB quando o YouTube Music não tem a letra"); soon: false;
+                                        Toggle { on: root.lyrics-fallback; toggled(v) => { root.set-lyrics-fallback(v); } }
                                     }
                                     if root.client-mode: SettingRow { label: @tr("Suspender o player"); hint: @tr("Parado por esse tempo, libera a memória; volta ao dar play"); soon: false;
                                         Seg { item: 64px; options: [@tr("Nunca"), "5 min", "10 min", "30 min", "1 h"]; selected: root.idle-index; picked(i) => { root.set-idle(i); } }

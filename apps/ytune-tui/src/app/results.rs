@@ -241,11 +241,12 @@ impl State {
                     Err(_) => self.queue.loading_more = false,
                 }
             }
-            Req::Lyrics { vid } => {
+            Req::Lyrics { vid, fallback, .. } => {
                 if self.lyrics.vid != vid {
                     return fx;
                 }
                 match r {
+                    Ok(l) if l["instrumental"] == true => self.lyrics.msg = tr("Instrumental"),
                     Ok(l) if !l.is_null() => {
                         self.lyrics.lines = l["lines"]
                             .as_array()
@@ -254,12 +255,12 @@ impl State {
                             .map(|x| (x["t"].as_str().unwrap_or("").trim().to_string(), x["ms"].as_u64()))
                             .collect();
                         self.lyrics.synced = l["synced"] == true;
-                        self.lyrics.source = l["source"].as_str().unwrap_or("").to_string();
+                        self.lyrics.source = if l["provider"] == "lrclib" { tr("Letra: LRCLIB") } else { l["source"].as_str().unwrap_or("").to_string() };
                         self.lyrics.msg.clear();
                         self.lyrics.scroll.set(0);
                         self.lyrics.manual = false;
                     }
-                    Ok(_) => self.lyrics.msg = tr("Esta música não tem letra no YouTube Music."),
+                    Ok(_) => self.lyrics.msg = tr(if fallback { "Não encontramos a letra desta música." } else { "Esta música não tem letra no YouTube Music." }),
                     Err(_) => {
                         self.lyrics.vid.clear();
                         self.lyrics.msg = tr("Não deu para carregar a letra.");

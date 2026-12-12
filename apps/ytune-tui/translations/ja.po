@@ -1077,3 +1077,18 @@ msgstr "コードで参加"
 
 msgid "Código copiado: {}"
 msgstr "コードをコピーしました：{}"
+
+msgid "Letra: LRCLIB"
+msgstr "歌詞：LRCLIB"
+
+msgid "Não encontramos a letra desta música."
+msgstr "この曲の歌詞が見つかりませんでした。"
+
+msgid "Instrumental"
+msgstr "インストゥルメンタル"
+
+msgid "Buscar letras em outras fontes"
+msgstr "ほかのソースから歌詞を検索"
+
+msgid "usa o LRCLIB quando o YouTube Music não tem a letra"
+msgstr "YouTube Music に歌詞がないときは LRCLIB を使います"

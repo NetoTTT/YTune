@@ -1077,3 +1077,18 @@ msgstr "用代码加入"
 
 msgid "Código copiado: {}"
 msgstr "已复制房间代码：{}"
+
+msgid "Letra: LRCLIB"
+msgstr "歌词：LRCLIB"
+
+msgid "Não encontramos a letra desta música."
+msgstr "找不到这首歌的歌词。"
+
+msgid "Instrumental"
+msgstr "纯音乐"
+
+msgid "Buscar letras em outras fontes"
+msgstr "从其他来源查找歌词"
+
+msgid "usa o LRCLIB quando o YouTube Music não tem a letra"
+msgstr "YouTube Music 没有歌词时使用 LRCLIB"

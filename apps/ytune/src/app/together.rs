@@ -18,8 +18,12 @@ pub struct EntryRow {
     pub id: String,
     pub vid: String,
     pub title: String,
-    /// artist · duration
+    /// the artist (may be empty)
     pub sub: String,
+    /// the cover URL (may be empty)
+    pub thumb: String,
+    /// the duration ("3:05", "" unknown), right-aligned with the likes beside it
+    pub dur: String,
     /// the sender's name ("Sem nome" when it gave none, "Você" for this member)
     pub from: String,
     /// 0 upcoming, 1 already played (dimmed), 2 the host's current track (v4)
@@ -28,6 +32,10 @@ pub struct EntryRow {
     pub num: i32,
     /// the room members who liked it (v5)
     pub likers: Vec<Liker>,
+    /// who added / suggested it (a face after the artist; None on the host's own list)
+    pub by: Option<Liker>,
+    /// its hover / accessible text: "Adicionada por …" / "Sugerida por …"
+    pub by_label: String,
 }
 
 /// A member as the page lists it (v3: the host's DJ toggle and the DJ badge).
@@ -92,7 +100,7 @@ impl TogetherView {
             .map(|(id, name, host)| MemberRow { id: id.clone(), name: member_label(name, *host), host: *host, dj: r.is_dj(id), me: !r.me.is_empty() && *id == r.me })
             .collect();
         let status = status_line(role, &r.code, r.connected, &r.last_error, &r.status, members.len(), r.requests());
-        let rows = |l: &[Entry]| -> Vec<EntryRow> { l.iter().map(|e| EntryRow { likers: r.likers(&e.vid), ..entry_row(e, &r.me) }).collect() };
+        let rows = |l: &[Entry], sug: bool| -> Vec<EntryRow> { l.iter().map(|e| with_by(EntryRow { likers: r.likers(&e.vid), ..entry_row(e, &r.me) }, e, &r, sug)).collect() };
         TogetherView {
             role,
             code: r.code.clone(),
@@ -111,9 +119,9 @@ impl TogetherView {
                         RowState::Played => 1,
                         RowState::Current => 2,
                     };
-                    // the host's own list has no sender to show
-                    let from = if r.requests() { row.from.clone() } else { String::new() };
-                    EntryRow { from, state, num: w.num as i32, likers: r.likers(&w.entry.vid), ..row }
+                    // the host's own list shows a sender only for what was added in the room (v5)
+                    let row = EntryRow { state, num: w.num as i32, likers: r.likers(&w.entry.vid), ..row };
+                    if r.requests() || !w.entry.by.is_empty() { with_by(row, &w.entry, &r, false) } else { EntryRow { from: String::new(), ..row } }
                 })
                 .collect(),
             up_cur: r.guest_cur_row().map(|c| c as i32).unwrap_or(-1),
@@ -123,8 +131,8 @@ impl TogetherView {
             accept_sends: r.settings.accept_sends,
             auto_play: r.settings.auto_play,
             can_send: r.can_send,
-            queue: rows(&r.room_queue),
-            suggestions: l_none(rows(&r.suggestions)),
+            queue: rows(&r.room_queue, false),
+            suggestions: l_none(rows(&r.suggestions, true)),
             room: r.clone(),
         }
     }
@@ -160,14 +168,6 @@ impl TogetherView {
 
 /// An entry as a page row.
 pub fn entry_row(e: &Entry, me: &str) -> EntryRow {
-    let mut sub: Vec<String> = Vec::new();
-    if !e.artist.is_empty() {
-        sub.push(e.artist.clone());
-    }
-    let d = ytune_core::together::dur_text(e.dur);
-    if !d.is_empty() {
-        sub.push(d);
-    }
     let from = if !me.is_empty() && e.by == me {
         tr("Você")
     } else if e.from.trim().is_empty() {
@@ -175,7 +175,46 @@ pub fn entry_row(e: &Entry, me: &str) -> EntryRow {
     } else {
         e.from.clone()
     };
-    EntryRow { id: e.id.clone(), vid: e.vid.clone(), title: e.title.clone(), sub: sub.join(" · "), from, state: 0, num: 0, likers: vec![] }
+    EntryRow {
+        id: e.id.clone(),
+        vid: e.vid.clone(),
+        title: e.title.clone(),
+        sub: e.artist.clone(),
+        thumb: e.thumb.clone(),
+        dur: ytune_core::together::dur_text(e.dur),
+        from,
+        ..Default::default()
+    }
+}
+
+/// The member who sent an entry, as a face: matched by member id, else by name; one who left
+/// keeps the stored name (an initial, no photo).
+pub fn sender_face(r: &RoomView, e: &Entry) -> Liker {
+    let photo = |id: &str| r.photos.iter().find(|(m, _)| m == id).map(|(_, p)| p.clone()).unwrap_or_default();
+    let by_id = (!e.by.is_empty()).then(|| r.members.iter().find(|(id, _, _)| *id == e.by)).flatten();
+    let by_name = || (!e.from.trim().is_empty()).then(|| r.members.iter().find(|(_, n, _)| n.trim() == e.from.trim())).flatten();
+    match by_id.or_else(by_name) {
+        Some((id, name, _)) => Liker { id: id.clone(), name: if name.trim().is_empty() { e.from.clone() } else { name.clone() }, photo: photo(id) },
+        None => Liker { id: e.by.clone(), name: e.from.clone(), photo: String::new() },
+    }
+}
+
+/// A room queue / suggestion row gets its sender's face and "Adicionada por …" / "Sugerida por …".
+fn with_by(row: EntryRow, e: &Entry, r: &RoomView, suggestion: bool) -> EntryRow {
+    let label = if suggestion { trf("Sugerida por {}", &[row.from.as_str()]) } else { trf("Adicionada por {}", &[row.from.as_str()]) };
+    EntryRow { by: Some(sender_face(r, e)), by_label: label, ..row }
+}
+
+/// Who added one of the host's own queue items while in the room (its `by` / `from` stamp, v5):
+/// the face and "Adicionada por …" / "Você"; None for an unstamped item or outside a room.
+pub fn queue_sender(r: &RoomView, x: &Value) -> Option<(Liker, String)> {
+    if r.role == "none" {
+        return None;
+    }
+    let (by, from) = ytune_core::together::sender(x)?;
+    let e = Entry { by, from, ..Default::default() };
+    let row = with_by(entry_row(&e, &r.me), &e, r, false);
+    Some((row.by?, row.by_label))
 }
 
 /// Suggestions are not in the room's shared lists: no likes on them.
@@ -262,7 +301,7 @@ fn member_model(v: &TogetherView) -> ModelRc<TogetherMember> {
     ModelRc::new(VecModel::from(l))
 }
 
-fn entry_model(rows: &[EntryRow], stack: &dyn Fn(&[Liker]) -> LikeStack) -> ModelRc<TogetherEntry> {
+fn entry_model(rows: &[EntryRow], stack: &dyn Fn(&[Liker]) -> LikeStack, face: &dyn Fn(&Liker) -> LikerFace, cover: &dyn Fn(&str) -> slint::Image) -> ModelRc<TogetherEntry> {
     let v: Vec<TogetherEntry> = rows
         .iter()
         .map(|e| TogetherEntry {
@@ -271,7 +310,12 @@ fn entry_model(rows: &[EntryRow], stack: &dyn Fn(&[Liker]) -> LikeStack) -> Mode
             vid: e.vid.as_str().into(),
             title: e.title.as_str().into(),
             sub: e.sub.as_str().into(),
+            img: cover(&e.thumb),
+            has_thumb: !e.thumb.is_empty(),
+            dur: e.dur.as_str().into(),
             from: e.from.as_str().into(),
+            by: e.by.as_ref().map(face).unwrap_or_default(),
+            by_label: e.by_label.as_str().into(),
             state: e.state,
             num: e.num,
         })
@@ -296,7 +340,9 @@ impl App {
         ui.set_together_dj(v.dj);
         ui.set_together_transport(v.transport_enabled());
         let stack = |l: &[Liker]| self.like_stack(l, &v.room.me);
-        ui.set_together_up_next(entry_model(&v.up_next, &stack));
+        let face = |l: &Liker| self.face(l);
+        let cover = |u: &str| self.img(u, super::ROW);
+        ui.set_together_up_next(entry_model(&v.up_next, &stack, &face, &cover));
         ui.set_together_up_cur(v.up_cur);
         ui.global::<crate::TogetherUi>().set_direct(v.dj);
         if v.role != 1 {
@@ -306,8 +352,8 @@ impl App {
         ui.set_together_accept_sends(v.accept_sends);
         ui.set_together_auto_play(v.auto_play);
         ui.set_together_can_send(v.can_send);
-        ui.set_together_queue(entry_model(&v.queue, &stack));
-        ui.set_together_sugs(entry_model(&v.suggestions, &stack));
+        ui.set_together_queue(entry_model(&v.queue, &stack, &face, &cover));
+        ui.set_together_sugs(entry_model(&v.suggestions, &stack, &face, &cover));
         *self.together.borrow_mut() = v;
         self.refresh_queue_likes();
     }
@@ -315,14 +361,14 @@ impl App {
     /// A row's stack of liker photos (an initial where there is none) for the UI.
     pub(super) fn like_stack(&self, likers: &[Liker], me: &str) -> LikeStack {
         let (shown, more) = like_faces(likers);
-        let faces: Vec<LikerFace> = shown
-            .iter()
-            .map(|l| {
-                let img = self.img(&l.photo, LIKER);
-                LikerFace { has_img: img.size().width > 0, img, initial: l.initial().into() }
-            })
-            .collect();
+        let faces: Vec<LikerFace> = shown.iter().map(|l| self.face(l)).collect();
         LikeStack { faces: ModelRc::new(VecModel::from(faces)), more, names: like_names(likers, me).into() }
+    }
+
+    /// A member's round photo (an initial where there is none) for the UI.
+    pub(super) fn face(&self, l: &Liker) -> LikerFace {
+        let img = self.img(&l.photo, LIKER);
+        LikerFace { has_img: img.size().width > 0, img, initial: l.initial().into() }
     }
 
     /// The likes on one of the host's own queue rows (empty when not hosting).
@@ -334,28 +380,44 @@ impl App {
         self.like_stack(&t.room.likers(vid), &t.room.me)
     }
 
-    /// Re-reads the likes of the host's queue rows (the room's likes changed, a photo arrived).
+    /// Who added one of the host's own queue items in the room (v5), as the row's face and label.
+    pub(super) fn queue_by(&self, x: &Value) -> crate::Item {
+        let t = self.together.borrow();
+        match queue_sender(&t.room, x) {
+            Some((l, label)) => crate::Item { by: self.face(&l), by_label: label.into(), ..Default::default() },
+            None => crate::Item::default(),
+        }
+    }
+
+    /// Re-reads the likes and senders of the host's queue rows (the room's likes changed, a
+    /// photo arrived, the room started or ended).
     pub(super) fn refresh_queue_likes(&self) {
-        let vids: Vec<String> = self.st.borrow().queue.iter().map(|x| x["videoId"].as_str().unwrap_or("").to_string()).collect();
-        for (i, vid) in vids.iter().enumerate().take(self.queue_model.row_count()) {
+        let items: Vec<Value> = self.st.borrow().queue.clone();
+        for (i, x) in items.iter().enumerate().take(self.queue_model.row_count()) {
             let Some(mut r) = self.queue_model.row_data(i) else { continue };
-            let l = self.queue_likes(vid);
-            if r.likes.names != l.names || r.likes.faces.row_count() != l.faces.row_count() || l.faces.row_count() > 0 {
+            let l = self.queue_likes(x["videoId"].as_str().unwrap_or(""));
+            let b = self.queue_by(x);
+            if r.likes.names != l.names || r.likes.faces.row_count() != l.faces.row_count() || l.faces.row_count() > 0 || r.by_label != b.by_label || !b.by_label.is_empty() {
                 r.likes = l;
+                r.by = b.by;
+                r.by_label = b.by_label;
                 self.queue_model.set_row_data(i, r);
             }
         }
     }
 
-    /// A liker photo arrived: the room lists and the host's queue rows show it.
+    /// A member photo arrived (a liker or a sender): the room lists and the host's queue rows show it.
     pub(super) fn refresh_likers(&self) {
         let v = self.together.borrow().clone();
         if v.role == 0 {
             return;
         }
         let stack = |l: &[Liker]| self.like_stack(l, &v.room.me);
-        self.ui.set_together_up_next(entry_model(&v.up_next, &stack));
-        self.ui.set_together_queue(entry_model(&v.queue, &stack));
+        let face = |l: &Liker| self.face(l);
+        let cover = |u: &str| self.img(u, super::ROW);
+        self.ui.set_together_up_next(entry_model(&v.up_next, &stack, &face, &cover));
+        self.ui.set_together_queue(entry_model(&v.queue, &stack, &face, &cover));
+        self.ui.set_together_sugs(entry_model(&v.suggestions, &stack, &face, &cover));
         self.refresh_queue_likes();
     }
 
@@ -556,7 +618,8 @@ mod tests {
             "suggestions": [{ "id": "g1", "from": "Bia", "by": "2", "vid": "s0000000000", "title": "Sug", "artist": "X", "dur": 125 }] }));
         assert_eq!((host.role, host.mode, host.accept_sends, host.auto_play, host.can_send), (1, 0, true, true, true));
         assert_eq!(host.members.iter().map(|m| m.name.clone()).collect::<Vec<_>>(), vec![member_label("Ana", true), tr("Sem nome")]);
-        assert_eq!(host.suggestions, vec![EntryRow { id: "g1".into(), vid: "s0000000000".into(), title: "Sug".into(), sub: "X · 2:05".into(), from: "Bia".into(), state: 0, num: 0, likers: vec![] }]);
+        assert_eq!(host.suggestions, vec![EntryRow { id: "g1".into(), vid: "s0000000000".into(), title: "Sug".into(), sub: "X".into(), dur: "2:05".into(), from: "Bia".into(),
+            by: Some(Liker { id: "2".into(), name: "Bia".into(), photo: "".into() }), by_label: trf("Sugerida por {}", &["Bia"]), ..Default::default() }]);
         assert_eq!(host.status, trf("Na sala como anfitrião · {} ouvindo", &["2"]));
         let guest = TogetherView::from_part(&json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "2", "can_send": false,
             "settings": { "mode": "requests", "accept_sends": false, "auto_play": false },
@@ -611,7 +674,7 @@ mod tests {
         // plain guest, host mode: read-only host list, transport off, no DJ switches
         let g = v3("guest", "host", "3", false);
         assert!(!g.dj && !g.transport_enabled() && !g.edits_room_queue() && !g.asks_pick);
-        assert_eq!(g.up_next, vec![EntryRow { id: "".into(), vid: "u0000000001".into(), title: "Up".into(), sub: "X · 2:05".into(), from: "".into(), state: 0, num: 1, likers: vec![] }]);
+        assert_eq!(g.up_next, vec![EntryRow { id: "".into(), vid: "u0000000001".into(), title: "Up".into(), sub: "X".into(), dur: "2:05".into(), num: 1, ..Default::default() }], "the host's own list: no sender face");
         assert!(g.members.iter().all(|m| !g.shows_dj_toggle(m)));
         assert_eq!(g.members.iter().map(|m| (m.dj, m.me)).collect::<Vec<_>>(), vec![(false, false), (true, false), (false, true)]);
         // the same guest in requests mode: the room queue
@@ -703,5 +766,46 @@ mod tests {
         // the host's own queue reads the same likes by video id
         let h = TogetherView::from_part(&json!({ "role": "host", "me": "1", "members": [m("1", "Ana", &["a0000000000"], ""), m("2", "Bia", &["a0000000000"], "")] }));
         assert_eq!(h.room.likers("a0000000000").len(), 2);
+    }
+
+    #[test]
+    fn sender_faces_on_room_rows() {
+        let v = TogetherView::from_part(&json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "3", "settings": { "mode": "requests" },
+            "members": [{ "id": "1", "name": "Ana", "host": true, "photo": "https://lh3.googleusercontent.com/a/ana" }, { "id": "2", "name": "Bia" }, { "id": "3", "name": "Caio" }],
+            "room_queue": [
+                { "id": "q1", "vid": "a0000000001", "title": "A", "from": "Ana", "by": "1" },
+                { "id": "q2", "vid": "a0000000002", "title": "B", "from": "Bia" },
+                { "id": "q3", "vid": "a0000000003", "title": "C", "from": "Zé", "by": "9" },
+                { "id": "q4", "vid": "a0000000004", "title": "D", "from": "Caio", "by": "3" }] }));
+        let by: Vec<(String, String, String)> = v.queue.iter().map(|e| { let b = e.by.clone().unwrap(); (b.id, b.name, b.photo) }).collect();
+        assert_eq!(by[0], ("1".into(), "Ana".into(), "https://lh3.googleusercontent.com/a/ana".into()), "by member id, with the photo");
+        assert_eq!(by[1].0, "2", "no id: matched by name");
+        assert_eq!((by[2].1.as_str(), by[2].2.as_str()), ("Zé", ""), "a member who left keeps the stored name");
+        assert_eq!(v.queue[2].by.as_ref().unwrap().initial(), "Z");
+        assert_eq!(v.queue[0].by_label, trf("Adicionada por {}", &["Ana"]));
+        assert_eq!(v.queue[3].by_label, trf("Adicionada por {}", &[&tr("Você")]));
+        assert_eq!(v.up_next[0].by_label, v.queue[0].by_label, "a guest's up next in requests mode is the room queue");
+    }
+
+    #[test]
+    fn sender_faces_on_the_host_queue() {
+        let members = json!([{ "id": "1", "name": "Ana", "host": true }, { "id": "2", "name": "Bia" }]);
+        // a guest's mirror of the host's window (host mode): a face only on stamped entries
+        let g = TogetherView::from_part(&json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "2", "members": members,
+            "host_upcoming": [{ "vid": "a0000000001", "title": "A", "artist": "X" }, { "vid": "a0000000002", "title": "B", "artist": "Y", "by": "1", "from": "Ana" },
+                { "vid": "a0000000003", "title": "C", "by": "2", "from": "Bia" }], "host_cur": 0 }));
+        assert!(g.up_next[0].by.is_none() && g.up_next[0].by_label.is_empty() && g.up_next[0].from.is_empty(), "unstamped: no face");
+        assert_eq!(g.up_next[1].by.as_ref().unwrap().id, "1");
+        assert_eq!((g.up_next[1].sub.as_str(), g.up_next[1].by_label.clone()), ("Y", trf("Adicionada por {}", &["Ana"])));
+        assert_eq!(g.up_next[2].by_label, trf("Adicionada por {}", &[&tr("Você")]));
+        // the host's own queue rows
+        let h = RoomView::from_part(&json!({ "role": "host", "me": "1", "members": members }));
+        assert!(queue_sender(&h, &json!({ "videoId": "a0000000001" })).is_none(), "unstamped");
+        let (f, label) = queue_sender(&h, &json!({ "videoId": "a0000000001", "by": "2", "from": "Bia" })).unwrap();
+        assert_eq!((f.id.as_str(), label), ("2", trf("Adicionada por {}", &["Bia"])));
+        assert_eq!(queue_sender(&h, &json!({ "videoId": "a0000000001", "by": "1", "from": "Ana" })).unwrap().1, trf("Adicionada por {}", &[&tr("Você")]));
+        assert_eq!(queue_sender(&h, &json!({ "videoId": "a0000000001", "by": "9", "from": "Zé" })).unwrap().0.initial(), "Z", "one who left: an initial");
+        let out = RoomView::from_part(&json!({}));
+        assert!(queue_sender(&out, &json!({ "videoId": "a0000000001", "by": "2", "from": "Bia" })).is_none(), "outside a room: none");
     }
 }

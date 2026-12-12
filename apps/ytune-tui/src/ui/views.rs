@@ -680,6 +680,15 @@ fn item_cols_ex(x: &serde_json::Value, w: usize, base: Style, row_bg: Color, pla
         let left = room - title - artist;
         cols = crate::model::Cols { title, artist, info: 0, pre_dur: cols.pre_dur + if cols.tail == 0 { left } else { 0 }, dur: cols.dur, tail: cols.tail + if cols.tail == 0 { 0 } else { left } };
     }
+    // the queue's "who liked it" mark (v5, `_like`) sits right before the duration: it takes the
+    // gap there, then the artist's room
+    let like = if cols.dur > 0 { x["_like"].as_str().unwrap_or("") } else { "" };
+    let lw = if like.is_empty() { 0 } else { like.width() + 1 };
+    if lw > 0 {
+        let from_gap = cols.pre_dur.min(lw);
+        cols.pre_dur -= from_gap;
+        cols.artist = cols.artist.saturating_sub(lw - from_gap);
+    }
     let (tw, aw, iw, dw) = (cols.title, cols.artist, cols.info, cols.dur);
     let title = x["title"].as_str().unwrap_or("").to_string();
     let kind = if crate::model::is_video(x) { "video" } else { x["kind"].as_str().unwrap_or("") };
@@ -713,8 +722,16 @@ fn item_cols_ex(x: &serde_json::Value, w: usize, base: Style, row_bg: Color, pla
     spans.push(Span::styled(pad(&artist, aw.saturating_sub(1)) + " ", astyle));
     spans.push(Span::styled(pad(&info, iw), base.fg(th.dim).remove_modifier(Modifier::BOLD)));
     if dw > 0 {
-        spans.push(Span::styled(" ".repeat(cols.pre_dur), base));
-        spans.push(Span::styled(format!("{:>w$}", x["duration"].as_str().unwrap_or(""), w = dw), base.fg(th.dim).remove_modifier(Modifier::BOLD)));
+        let d = x["duration"].as_str().unwrap_or("");
+        if lw > 0 {
+            // right against the (right-aligned) duration
+            spans.push(Span::styled(" ".repeat(cols.pre_dur + dw.saturating_sub(d.width())), base));
+            spans.push(Span::styled(format!("{like} "), base.fg(th.accent).remove_modifier(Modifier::BOLD)));
+            spans.push(Span::styled(fit(d, dw), base.fg(th.dim).remove_modifier(Modifier::BOLD)));
+        } else {
+            spans.push(Span::styled(" ".repeat(cols.pre_dur), base));
+            spans.push(Span::styled(format!("{:>w$}", d, w = dw), base.fg(th.dim).remove_modifier(Modifier::BOLD)));
+        }
     }
     spans.push(Span::styled(" ".repeat(cols.tail), base));
     spans
@@ -976,14 +993,14 @@ fn queue(f: &mut Frame, lr: Rect, st: &State, th: &Theme) {
             let base = if sel { Style::default().bg(th.sel_bg).fg(fg) } else { Style::default().fg(fg) };
             let mark = if cur { eq.clone() } else if sel { " ▸ ".to_string() } else { "   ".to_string() };
             let mut spans = vec![Span::styled(mark, base.fg(th.accent))];
-            // in a room: who liked it, right after the artist (v5)
+            // in a room: who liked it, beside the duration (v5)
             let liked = if st.together.in_room() { crate::app::together::like_mark(&st.together, x["videoId"].as_str().unwrap_or(""), glyphs::LIKE.get(t_)) } else { String::new() };
             let marked;
             let x = if liked.is_empty() {
                 x
             } else {
                 let mut m = x.clone();
-                m["artist"] = serde_json::json!(format!("{}  {liked}", crate::model::song_sub(x)));
+                m["_like"] = serde_json::json!(liked);
                 marked = m;
                 &marked
             };

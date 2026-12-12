@@ -7,7 +7,8 @@ import "../assets/fonts/ytune-icons.ttf";
 export struct Liker { img: image, initial: string, has-img: bool }
 export struct LikeStack { faces: [Liker], more: int, names: string }
 
-export struct Item { title: string, subtitle: string, duration: string, thumb: string, img: image, kind: string, playing: bool, likes: LikeStack }
+// `by` / `by-label`: who added a host queue song while in a room (v5; empty label: none)
+export struct Item { title: string, subtitle: string, duration: string, thumb: string, img: image, kind: string, playing: bool, likes: LikeStack, by: Liker, by-label: string }
 
 // rows: song list; grid: wrapped cards (library); else a card carousel. more: "Mostrar mais" at the end.
 export struct Shelf { title: string, rows: bool, grid: bool, more: bool, items: [Item] }

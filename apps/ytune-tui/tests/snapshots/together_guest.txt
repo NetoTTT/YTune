@@ -13,7 +13,7 @@
                  │   ▐Enviar música▌ [t]  ▐Sair da sala▌ [x]
                  │
                  │   Sugestões
-                 │    • Song S                                                               Você
+                 │    • Song S · Você
                  │
                  │
                  │

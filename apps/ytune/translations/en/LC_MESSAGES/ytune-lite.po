@@ -959,3 +959,24 @@ msgstr "In Listen together, the room sees which of its listed songs you liked"
 
 msgid "Curtida por {}"
 msgstr "Liked by {}"
+
+msgid "Adicionada por {}"
+msgstr "Added by {}"
+
+msgid "Sugerida por {}"
+msgstr "Suggested by {}"
+
+msgid "Letra: LRCLIB"
+msgstr "Lyrics: LRCLIB"
+
+msgid "Não encontramos a letra desta música."
+msgstr "We couldn't find the lyrics for this song."
+
+msgid "Instrumental"
+msgstr "Instrumental"
+
+msgid "Buscar letras em outras fontes"
+msgstr "Search lyrics from other sources"
+
+msgid "Usa o LRCLIB quando o YouTube Music não tem a letra"
+msgstr "Uses LRCLIB when YouTube Music has no lyrics"

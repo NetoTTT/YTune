@@ -29,20 +29,31 @@ impl App {
         self.ui.set_lyrics_synced(false);
         self.ui.set_lyrics_msg(tr("Carregando letra…").into());
         let api = self.api.clone();
+        let fallback = self.ui.get_lyrics_fallback();
+        let track = {
+            let st = self.st.borrow();
+            let x = st.idx.and_then(|i| st.queue.get(i)).filter(|x| x["videoId"].as_str() == Some(vid.as_str())).cloned().unwrap_or(Value::Null);
+            let mut t = ytune_core::item::track_of(&vid, &x);
+            if t.duration <= 0.0 {
+                t.duration = st.dur;
+            }
+            t
+        };
         let t0 = Instant::now();
         let v2 = vid.clone();
         bg(
             move || -> Result<Value, String> {
-                match api.lyrics_id(&v2)? {
-                    Some(id) => api.lyrics(&id),
-                    None => Ok(Value::Null),
-                }
+                api.lyrics_for(&v2, &track, fallback)
             },
             move |app, r| {
                 if app.lyr.borrow().vid != vid {
                     return;
                 }
                 match r {
+                    Ok(l) if l["instrumental"] == true => {
+                        log("lyrics", json!({ "id": vid, "ms": t0.elapsed().as_millis(), "instrumental": true }));
+                        app.ui.set_lyrics_msg(tr("Instrumental").into());
+                    }
                     Ok(l) if !l.is_null() => {
                         let lines = l["lines"].as_array().cloned().unwrap_or_default();
                         let synced = l["synced"] == true;
@@ -56,14 +67,14 @@ impl App {
                             lyr.cur = -1;
                         }
                         app.ui.set_lyrics_synced(synced);
-                        app.ui.set_lyrics_source(s(&l["source"]));
+                        app.ui.set_lyrics_source(if l["provider"] == "lrclib" { tr("Letra: LRCLIB").into() } else { s(&l["source"]) });
                         app.ui.set_lyrics_msg("".into());
                         app.ui.set_lyrics_y(0.0);
                         app.lyrics_clock();
                     }
                     Ok(_) => {
                         log("lyrics", json!({ "id": vid, "ms": t0.elapsed().as_millis(), "none": true }));
-                        app.ui.set_lyrics_msg(tr("Esta música não tem letra no YouTube Music.").into());
+                        app.ui.set_lyrics_msg(tr(if fallback { "Não encontramos a letra desta música." } else { "Esta música não tem letra no YouTube Music." }).into());
                     }
                     Err(e) => {
                         log("error", json!({ "where": "lyrics", "e": e }));

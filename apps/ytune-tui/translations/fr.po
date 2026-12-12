@@ -1077,3 +1077,18 @@ msgstr "Rejoindre avec un code"
 
 msgid "Código copiado: {}"
 msgstr "Code copié : {}"
+
+msgid "Letra: LRCLIB"
+msgstr "Paroles : LRCLIB"
+
+msgid "Não encontramos a letra desta música."
+msgstr "Nous n'avons pas trouvé les paroles de cette chanson."
+
+msgid "Instrumental"
+msgstr "Instrumental"
+
+msgid "Buscar letras em outras fontes"
+msgstr "Chercher les paroles dans d'autres sources"
+
+msgid "usa o LRCLIB quando o YouTube Music não tem a letra"
+msgstr "utilise LRCLIB quand YouTube Music n'a pas les paroles"

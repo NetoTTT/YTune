@@ -1,4 +1,4 @@
-  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Settings  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/20
+  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Settings  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/21
    ⌂  Home             │   Appearance ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ⌕  Search           │   ▸ Theme                      ▐From cover▌ ▐Mono▌
    ▤  Library          │     Background                 ▐Theme▌ ▐Terminal▌
@@ -9,6 +9,7 @@
                        │     Play as                    ▐Music▌ ▐Video▌
                        │     Skip ads                   ▐On▌ ▐Off▌
                        │     Ad notice                  ▐On▌ ▐Off▌
+                       │     Search lyrics from other … ▐On▌ ▐Off▌
                        │     Sleep the player           ▐Never▌ ▐5 min▌ ▐10 min▌ ▐30 min▌ ▐1 h▌
                        │
                        │   Integrations ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
@@ -34,7 +35,6 @@
                        │   Shortcuts ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
                        │     to change them, edit [keys] in tui.toml
                        │
-                       │     Navigation
                        │
                        │
  [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]

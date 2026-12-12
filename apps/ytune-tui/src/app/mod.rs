@@ -125,7 +125,9 @@ pub enum Req {
     More { gen: u64, vid: String, cont: String },
     /// next page of a long list (filtered search, library tab, playlist page)
     ListMore { target: MoreTarget, endpoint: &'static str, token: String },
-    Lyrics { vid: String },
+    /// `x`: the queue item (title/artist/album/duration for the LRCLIB fallback); `fallback`:
+    /// "Buscar letras em outras fontes"
+    Lyrics { vid: String, x: Value, fallback: bool },
     Rating { vid: String },
     Rate { vid: String, action: String, undo: String },
     Account,

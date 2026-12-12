@@ -959,3 +959,24 @@ msgstr "一緒に聴くで、ルームのリストのうちあなたが高評価
 
 msgid "Curtida por {}"
 msgstr "{} が高評価"
+
+msgid "Adicionada por {}"
+msgstr "{} が追加"
+
+msgid "Sugerida por {}"
+msgstr "{} がおすすめ"
+
+msgid "Letra: LRCLIB"
+msgstr "歌詞：LRCLIB"
+
+msgid "Não encontramos a letra desta música."
+msgstr "この曲の歌詞が見つかりませんでした。"
+
+msgid "Instrumental"
+msgstr "インストゥルメンタル"
+
+msgid "Buscar letras em outras fontes"
+msgstr "ほかのソースから歌詞を検索"
+
+msgid "Usa o LRCLIB quando o YouTube Music não tem a letra"
+msgstr "YouTube Music に歌詞がないときは LRCLIB を使います"

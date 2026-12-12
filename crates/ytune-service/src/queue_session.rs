@@ -2128,7 +2128,11 @@ impl QueueSession {
             return Err(tr("A sala não está aceitando músicas"));
         }
         if host && !r.settings.plays_room_queue() {
-            let x = ytune_core::together::entry_item(&m).ok_or("missing 'vid'")?;
+            let mut x = ytune_core::together::entry_item(&m).ok_or("missing 'vid'")?;
+            // who added it, for the room's view of the host's queue (v5)
+            if let Some((by, from)) = self.my_sender() {
+                ytune_core::together::stamp(&mut x, &by, &from);
+            }
             self.run_cmd("queue_add", &json!({ "x": x }))?;
             self.toast = Some(tr("Música adicionada à sua fila"));
             return Ok(());
@@ -2288,13 +2292,21 @@ impl QueueSession {
         Some(m.and_then(|m| self.send_ctl(m)))
     }
 
+    /// This member's `(id, name)` in the room (its name from the members list).
+    fn my_sender(&self) -> Option<(String, String)> {
+        let r = self.room.as_ref().filter(|r| !r.me.is_empty())?;
+        let name = r.members.as_array().and_then(|l| l.iter().find(|m| m["id"] == r.me.as_str())).and_then(|m| m["name"].as_str()).unwrap_or("");
+        Some((r.me.clone(), name.to_string()))
+    }
+
     /// Host: runs a DJ's `ctl` as if its own front end asked (the host stays the source of truth).
     fn run_ctl(&mut self, v: &Value) {
         let from = v["from"].as_str().unwrap_or("").to_string();
         let r = match v["op"].as_str().unwrap_or("") {
             op @ ("next" | "prev" | "play" | "pause") => self.run_cmd(op, &json!({})).map(|_| ()),
             "add" => {
-                let Some(x) = ytune_core::together::entry_item(v) else { return };
+                let Some(mut x) = ytune_core::together::entry_item(v) else { return };
+                ytune_core::together::stamp(&mut x, v["by"].as_str().unwrap_or(""), &from);
                 let title = x["title"].as_str().unwrap_or("").to_string();
                 let r = if self.plays_room_queue() {
                     ytune_core::together::send_args(&x).ok_or_else(|| "missing 'vid'".to_string()).and_then(|a| self.together_send(&a))
@@ -2574,6 +2586,16 @@ impl Session for QueueSession {
                     self.handing_over();
                 }
                 (Ok(Value::Null), true)
+            }
+            // the host's own additions while in a room carry who added them (v5)
+            "queue_add" | "queue_next" if self.room.as_ref().is_some_and(|r| r.role == Role::Host) => {
+                let mut a = a.clone();
+                if let Some((by, from)) = self.my_sender() {
+                    ytune_core::together::stamp(&mut a["x"], &by, &from);
+                }
+                let r = self.run_cmd(cmd, &a);
+                self.remember();
+                (r, false)
             }
             _ => {
                 let r = self.run_cmd(cmd, a);
@@ -3483,6 +3505,41 @@ mod tests {
         g.room.as_ref().unwrap().link.as_ref().unwrap().send(&json!({ "t": "ctl", "op": "next" }));
         assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.toast.as_deref().is_some_and(|t| t.contains("DJ"))), "refused");
         assert_eq!(h.want, want, "a non-DJ ctl changes nothing");
+    }
+
+    #[test]
+    fn together_v5_who_added_host_queue_items() {
+        let relay = MockRelay::start();
+        let (mut h, hr, mut g, gr) = host_and_guest(&relay, &["a0000000000", "b0000000000"], "g0000000000");
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| g.want == "a0000000000" && tog(h)["members"].as_array().is_some_and(|m| m.len() == 2)));
+        let (hid, gid) = (tog(&h)["me"].clone(), tog(&g)["me"].clone());
+        let item = |s: &QueueSession, v: &str| s.q.items.iter().find(|x| video_id(x) == v).cloned().unwrap();
+        // items queued before: no stamp
+        assert!(item(&h, "a0000000000").get("by").is_none());
+        // the host's own additions (a front end's queue_add, its "send" in host mode)
+        h.handle("queue_add", &json!({ "x": song("d0000000000") })).0.unwrap();
+        h.handle("together_send", &json!({ "vid": "e0000000000", "title": "E", "artist": "Art" })).0.unwrap();
+        let (d, e) = (item(&h, "d0000000000"), item(&h, "e0000000000"));
+        assert_eq!((d["by"].clone(), d["from"].clone()), (hid.clone(), json!("Host")));
+        assert_eq!((e["by"].clone(), e["from"].clone(), e["artist"].clone(), e["kind"].clone()), (hid.clone(), json!("Host"), json!("Art"), json!("song")));
+        // a DJ's add, run by the host: the DJ's stamp
+        h.handle("together_dj", &json!({ "id": gid, "on": true })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| tog(g)["my_role"] == "dj"));
+        g.handle("queue_add", &json!({ "x": song("f0000000000") })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, _| qvids(h).contains(&"f0000000000".to_string())));
+        let f = item(&h, "f0000000000");
+        assert_eq!((f["by"].clone(), f["from"].clone()), (gid.clone(), json!("Guest")));
+        // the guest's copy of the host's window carries them
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| vids(&tog(g)["host_upcoming"]).len() == 5), "window shared");
+        let up = tog(&g)["host_upcoming"].as_array().cloned().unwrap();
+        let by: Vec<(Value, Value)> = up.iter().map(|x| (x["by"].clone(), x["from"].clone())).collect();
+        assert_eq!(by[0], (Value::Null, Value::Null), "an unstamped item");
+        assert_eq!(by[2], (hid.clone(), json!("Host")));
+        assert_eq!(by[4], (gid, json!("Guest")));
+        // outside a room: nothing stamped
+        h.handle("together_leave", &json!({})).0.unwrap();
+        h.handle("queue_add", &json!({ "x": song("h0000000000") })).0.unwrap();
+        assert!(item(&h, "h0000000000").get("by").is_none());
     }
 
     #[test]

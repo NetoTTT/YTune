@@ -1,7 +1,7 @@
 // Lists and pages: song rows, queue rows, cards, shelf pages, page headers.
 import { ScrollView } from "std-widgets.slint";
 import { Item, Shelf, Theme } from "theme.slint";
-import { Icon, Paper, Btn, Cover, DragHandle, DragMath, LikeFaces } from "base.slint";
+import { Icon, Paper, Btn, Cover, DragHandle, DragMath, LikeBadge, ByFace } from "base.slint";
 
 // Listen together state the song rows read (set from Rust): `direct` = this member is DJ, so the
 // row button adds to the room's queue instead of suggesting.
@@ -92,16 +92,19 @@ export component QueueRow inherits Rectangle {
         VerticalLayout {
             alignment: center; spacing: 2px;
             Text { text: it.title; color: it.playing ? Theme.a1 : Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
-            // while hosting a room: who in it liked this song (v5)
+            // the artist, then who in the room added it (v5)
             HorizontalLayout {
                 spacing: 6px;
                 Text { text: it.subtitle; color: Theme.inkmute; font-size: 12px; overflow: elide; horizontal-stretch: 0; }
-                LikeFaces { s: it.likes; ring: root.hot ? Theme.paper2 : Theme.paper; y: (parent.height - self.height) / 2; }
+                ByFace { f: it.by; label: it.by-label; y: (parent.height - self.height) / 2; }
                 Rectangle { horizontal-stretch: 1; }
             }
         }
         Rectangle {
             width: root.can-send ? 162px : 129px;
+            // while hosting a room: who in it liked this song (v5), left of the duration; the hover
+            // buttons take this place
+            LikeBadge { visible: !root.hot && self.width > 0; s: it.likes; ring: Theme.paper; x: parent.width - 46px - self.width; y: (parent.height - self.height) / 2; }
             Text { visible: !root.hot; text: it.duration; color: Theme.inkmute; font-size: 12px; font-family: "Consolas"; vertical-alignment: center; horizontal-alignment: right; width: parent.width; }
             Rectangle { x: 0; width: 30px; height: 30px; border-radius: 15px; background: ua.has-hover ? Theme.paper : transparent;
                 visible: root.hot; opacity: root.index > 0 ? 1 : 0.3;

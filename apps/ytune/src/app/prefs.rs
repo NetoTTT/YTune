@@ -18,6 +18,18 @@ impl App {
         log("room-likes", json!({ "on": on }));
     }
 
+    /// "Buscar letras em outras fontes": LRCLIB when YouTube Music has no lyrics (off = YTM only).
+    pub fn set_lyrics_fallback(self: &Rc<Self>, on: bool) {
+        self.ui.set_lyrics_fallback(on);
+        self.set_setting("lyrics_fallback", json!(on));
+        log("lyrics-fallback", json!({ "on": on }));
+        // the open tab follows the new choice
+        self.lyr.borrow_mut().vid.clear();
+        if self.ui.get_np_tab() == 1 {
+            self.load_lyrics();
+        }
+    }
+
     pub fn set_hotkeys(&self, on: bool) {
         self.ui.set_hotkeys(on);
         self.set_setting("hotkeys", json!(on));

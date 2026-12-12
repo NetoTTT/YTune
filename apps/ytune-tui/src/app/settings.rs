@@ -62,6 +62,7 @@ fn all_rows(st: &State) -> Vec<Row> {
         row("prefer_video", "Reprodução", "Tocar como", Kind::Choice(opts(&[("music", "Música"), ("video", "Vídeo")])), true, String::new()),
         row("auto_skip_ads", "Reprodução", "Pular anúncios", Kind::Toggle(c.auto_skip_ads), true, tr("aperta o Pular do YouTube quando ele aparece")),
         row("ad_notice", "Reprodução", "Aviso de anúncio", Kind::Toggle(c.ad_notice), true, String::new()),
+        row("lyrics_fallback", "Reprodução", "Buscar letras em outras fontes", Kind::Toggle(c.lyrics_fallback), true, tr("usa o LRCLIB quando o YouTube Music não tem a letra")),
         // the background service frees the hidden player after this long with nothing playing
         row("idle_minutes", "Reprodução", "Suspender o player", Kind::Choice(idle_opts(c.idle_minutes)), true, tr("parado por esse tempo, libera a memória; volta ao dar play")),
         row("discord_presence", "Integrações", "Discord", Kind::Toggle(c.discord_presence), true, tr("mostra a música no seu perfil")),
@@ -207,6 +208,11 @@ impl State {
                         }
                     }
                     "room_likes" => self.cfg.room_likes = on,
+                    "lyrics_fallback" => {
+                        self.cfg.lyrics_fallback = on;
+                        // fetch again with the new choice next time the tab opens
+                        self.lyrics.vid.clear();
+                    }
                     "media_controls" => {
                         self.cfg.media_controls = on;
                         return vec![self.save_cfg(), Effect::MediaConfig(on)];

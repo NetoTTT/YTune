@@ -13,8 +13,8 @@
                  │   ▐Enviar música▌ [t]  ▐Sair da sala▌ [x]
                  │
                  │   Fila da sala
-                 │    1. Song Q · Artist                                                3:20  Bia
-                 │    2. Mine                                                                Você
+                 │    1. Song Q · Artist · Bia                                               3:20
+                 │    2. Mine · Você
                  │
                  │   [Enter] tocar agora  [d] remover  [J/K] mover  [C] limpar fila
                  │

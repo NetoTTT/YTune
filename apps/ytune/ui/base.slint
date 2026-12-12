@@ -1,5 +1,5 @@
 // Basic building blocks in the site's "paper" style: icons, cards, buttons, toggles, segments.
-import { Theme, LikeStack } from "theme.slint";
+import { Theme, LikeStack, Liker } from "theme.slint";
 
 export component Icon inherits Text {
     font-family: Theme.icons;
@@ -210,36 +210,85 @@ export component Bar inherits Rectangle {
 
 // Who in the room liked a song (v5): round photos (an initial when there is none) stacked left to
 // right, each overlapping the previous one and ringed in the row colour (`ring`), then "+N".
-// Hovering shows the names; the same text is the accessible label.
+// Hovering shows the names (unless `tip` is off: a parent shows them); the same text is the
+// accessible label.
 export component LikeFaces inherits Rectangle {
     in property <LikeStack> s;
     in property <color> ring: Theme.paper;
-    property <length> d: 18px;      // a face
-    property <length> step: 12px;   // the next face starts here (6px overlap)
-    property <length> chip: 24px;
+    in property <bool> tip: true;
+    in property <length> d: 18px;      // a face
+    in property <length> step: 12px;   // the next face starts here (6px overlap)
+    in property <length> chip: 24px;
     property <length> faces-w: root.s.faces.length == 0 ? 0px : (root.s.faces.length - 1) * root.step + root.d + 3px;
     width: root.s.faces.length == 0 ? 0px : root.faces-w + (root.s.more > 0 ? root.chip + 2px : 0px);
     height: root.d + 3px;
     accessible-role: text;
-    accessible-label: root.s.names;
+    accessible-label: root.tip ? root.s.names : "";
     for f[i] in root.s.faces: Rectangle {
         x: i * root.step; y: 0px; width: root.d + 3px; height: root.d + 3px; border-radius: self.height / 2; background: root.ring;
         Rectangle {
             x: 1.5px; y: 1.5px; width: root.d; height: root.d; border-radius: root.d / 2; clip: true; background: Theme.a3;
-            if !f.has-img: Text { text: f.initial; color: Theme.onacc; font-size: 10px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+            if !f.has-img: Text { text: f.initial; color: Theme.onacc; font-size: root.d < 16px ? 8px : 10px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
             if f.has-img: Image { width: parent.width; height: parent.height; source: f.img; image-fit: cover; }
         }
     }
     if root.s.more > 0: Rectangle {
         x: root.faces-w + 2px; y: 1.5px; width: root.chip; height: root.d; border-radius: root.d / 2;
         background: Theme.paper2; border-width: 1px; border-color: Theme.pline;
-        Text { text: "+" + root.s.more; color: Theme.inkmute; font-size: 10px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+        Text { text: "+" + root.s.more; color: Theme.inkmute; font-size: root.d < 16px ? 9px : 10px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
     }
-    hov := TouchArea { }
-    if hov.has-hover && root.s.names != "": Rectangle {
+    hov := TouchArea { enabled: root.tip; }
+    if root.tip && hov.has-hover && root.s.names != "": Rectangle {
         x: root.width + 6px; y: (root.height - self.height) / 2; z: 10;
         width: nt.preferred-width + 14px; height: 20px; border-radius: 10px; background: Theme.ink;
         nt := Text { text: root.s.names; color: Theme.paper; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+    }
+}
+
+// The likes beside a row's duration: a small heart, then the likers' small photo stack ("+N").
+// Nothing (0 wide) when nobody liked it. The hover bubble opens to the left (the row's right edge
+// is close); "Curtida por …" is the accessible label.
+export component LikeBadge inherits Rectangle {
+    in property <LikeStack> s;
+    in property <color> ring: Theme.paper;
+    property <bool> any: root.s.faces.length > 0;
+    width: root.any ? 14px + fs.width : 0px;
+    height: 17px;
+    visible: root.any;
+    accessible-role: text;
+    accessible-label: root.s.names;
+    Icon { x: 0; width: 12px; text: "\u{EB52}"; color: Theme.a1; font-size: 10px; }
+    fs := LikeFaces { x: 14px; y: 0; s: root.s; ring: root.ring; tip: false; d: 14px; step: 9px; chip: 20px; }
+    hov := TouchArea { }
+    if hov.has-hover && root.s.names != "": Rectangle {
+        x: -self.width - 6px; y: (root.height - self.height) / 2; z: 10;
+        width: nt.preferred-width + 14px; height: 20px; border-radius: 10px; background: Theme.ink;
+        nt := Text { text: root.s.names; color: Theme.paper; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+    }
+}
+
+// Who added (or suggested) a room song: their round photo (an initial when there is none), right
+// after the artist. `label` ("Adicionada por …") is the hover bubble and the accessible label;
+// empty: nothing shown.
+export component ByFace inherits Rectangle {
+    in property <Liker> f;
+    in property <string> label;
+    property <length> d: 16px;
+    width: root.label == "" ? 0px : root.d;
+    height: root.d;
+    visible: root.label != "";
+    accessible-role: text;
+    accessible-label: root.label;
+    Rectangle {
+        border-radius: root.d / 2; clip: true; background: Theme.a2;
+        if !root.f.has-img: Text { text: root.f.initial; color: Theme.onacc; font-size: 9px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+        if root.f.has-img: Image { width: parent.width; height: parent.height; source: root.f.img; image-fit: cover; }
+    }
+    hov := TouchArea { }
+    if hov.has-hover: Rectangle {
+        x: root.width + 6px; y: (root.height - self.height) / 2; z: 10;
+        width: nt.preferred-width + 14px; height: 20px; border-radius: 10px; background: Theme.ink;
+        nt := Text { text: root.label; color: Theme.paper; font-size: 11px; font-weight: 700; vertical-alignment: center; }
     }
 }
 

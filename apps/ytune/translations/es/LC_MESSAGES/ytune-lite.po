@@ -959,3 +959,24 @@ msgstr "En Escuchar juntos, la sala ve qué canciones de sus listas te gustan"
 
 msgid "Curtida por {}"
 msgstr "Les gusta a {}"
+
+msgid "Adicionada por {}"
+msgstr "Añadida por {}"
+
+msgid "Sugerida por {}"
+msgstr "Sugerida por {}"
+
+msgid "Letra: LRCLIB"
+msgstr "Letra: LRCLIB"
+
+msgid "Não encontramos a letra desta música."
+msgstr "No encontramos la letra de esta canción."
+
+msgid "Instrumental"
+msgstr "Instrumental"
+
+msgid "Buscar letras em outras fontes"
+msgstr "Buscar letras en otras fuentes"
+
+msgid "Usa o LRCLIB quando o YouTube Music não tem a letra"
+msgstr "Usa LRCLIB cuando YouTube Music no tiene la letra"

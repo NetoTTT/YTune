@@ -1,5 +1,17 @@
 # Changelog
 
+## YTune Lite 0.2.4 / YTune TUI 0.2.4
+
+### New
+- Lyrics from LRCLIB when YouTube Music has none (synced when available, credited "Letra: LRCLIB"); "Buscar letras em outras fontes" in Settings turns it off.
+- Listen together (BETA): likes now sit next to the duration (heart + photos), and the photo next to the artist shows who added or suggested the song, including songs the host or a DJ adds to the host's queue.
+- Listen together (BETA): listeners now see the covers in the host's list.
+- Linux: a one-command installer for both apps on any distro (`curl -fsSL https://netottt.github.io/YTune/install.sh | sh`), and a Linux tarball of YTune Lite.
+
+### Fixed
+- Songs added while in a room lost their artist line.
+- YTune Lite: "Listen together" and other long labels were cut off in the sidebar.
+
 ## YTune Lite 0.2.3 / YTune TUI 0.2.3
 
 ### New

@@ -1077,3 +1077,18 @@ msgstr "Entra con un codice"
 
 msgid "Código copiado: {}"
 msgstr "Codice copiato: {}"
+
+msgid "Letra: LRCLIB"
+msgstr "Testo: LRCLIB"
+
+msgid "Não encontramos a letra desta música."
+msgstr "Non abbiamo trovato il testo di questo brano."
+
+msgid "Instrumental"
+msgstr "Strumentale"
+
+msgid "Buscar letras em outras fontes"
+msgstr "Cerca i testi in altre fonti"
+
+msgid "usa o LRCLIB quando o YouTube Music não tem a letra"
+msgstr "usa LRCLIB quando YouTube Music non ha il testo"

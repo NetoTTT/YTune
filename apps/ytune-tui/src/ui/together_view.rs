@@ -257,7 +257,7 @@ fn room(out: &mut Out, st: &State, th: &Theme, w: u16) {
     }
     out.blank();
 
-    // the room queue or the suggestions, with the sender
+    // the room queue or the suggestions: who sent each, who liked it
     let (name, empty) = if requests { (tr("Fila da sala"), tr("Nenhuma música na fila da sala")) } else { (tr("Sugestões"), tr("Nenhuma sugestão ainda")) };
     out.push(Line::from(Span::styled(fit(&name, ws), bold)));
     let list = t.list();
@@ -271,14 +271,13 @@ fn room(out: &mut Out, st: &State, th: &Theme, w: u16) {
         if !e.artist.is_empty() {
             text.push_str(&format!(" · {}", crate::model::clean_text(&e.artist)));
         }
-        // who in the room liked it (v5)
+        // who added / suggested it, after the artist (cut first when the row is narrow)
+        text.push_str(&format!(" · {from}"));
+        // who in the room liked it (v5), beside the duration
         let mark = crate::app::together::like_mark(t, &e.vid, super::glyphs::LIKE.get(tr_));
-        if !mark.is_empty() {
-            text.push_str(&format!("  {mark}"));
-        }
         let dur = ytune_core::together::dur_text(e.dur);
         let num = if requests { format!("{:>2}.", i + 1) } else { " •".to_string() };
-        let right = if dur.is_empty() { format!("  {from}") } else { format!("  {dur}  {from}") };
+        let right: String = [mark, dur].iter().filter(|s| !s.is_empty()).map(|s| format!("  {s}")).collect();
         let right = fit(&right, ws.saturating_sub(num.width() + 4));
         let room = ws.saturating_sub(num.width() + right.width());
         let text = pad(&fit(&text, room), room);

@@ -127,6 +127,13 @@ function cleanTrack(v: any): { vid: string; title?: string; artist?: string; thu
   return { vid: v.vid, title: str(v.title, 200), artist: str(v.artist, 200), thumb: cleanThumb(v.thumb), dur: dur !== null && dur >= 0 ? dur : undefined };
 }
 
+/** v5: who added a host queue item (`by` member id, `from` name), kept only when well formed. */
+function cleanSender(v: any): { by?: string; from?: string } {
+  if (!v || typeof v.by !== "string" || !/^[A-Za-z0-9-]{1,16}$/.test(v.by)) return {};
+  const from = typeof v.from === "string" ? v.from.slice(0, 32) : "";
+  return from ? { by: v.by, from } : { by: v.by };
+}
+
 function cleanState(v: any): State | null {
   const t = cleanTrack(v);
   if (!t) return null;
@@ -401,9 +408,11 @@ export class Room extends DurableObject<Env> {
   private async upcoming(ws: WebSocket, tag: Tag, m: any) {
     const raw: any[] = (Array.isArray(m.list) ? m.list : []).slice(0, MAX_UPCOMING);
     const list = raw
-      .map(cleanTrack)
-      .filter((x: any) => !!x)
-      .map((x: any) => ({ ...x, title: x.title?.slice(0, 100), artist: x.artist?.slice(0, 100) }));
+      .map((r: any) => {
+        const x = cleanTrack(r);
+        return x && { ...x, title: x.title?.slice(0, 100), artist: x.artist?.slice(0, 100), ...cleanSender(r) };
+      })
+      .filter((x: any): x is NonNullable<typeof x> => !!x);
     // v4 window: the current index (kept only when every item was valid, so it still points at
     // the same track) and the host queue index of the first item
     const c = num(m.cur);

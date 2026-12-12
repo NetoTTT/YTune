@@ -300,12 +300,13 @@ pub fn dur_text(d: f64) -> String {
     format!("{}:{:02}", s / 60, s % 60)
 }
 
-/// A room queue or suggestion entry as a playable queue item (`videoId, title, artist, thumb,
-/// duration`); None without a valid video id.
+/// A room queue or suggestion entry as a playable queue item (`kind: song, videoId, title,
+/// artist, thumb, duration`; the kind lets the front ends show the artist line); None without a
+/// valid video id.
 pub fn entry_item(e: &serde_json::Value) -> Option<serde_json::Value> {
     let vid = e["vid"].as_str().filter(|v| valid_vid(v))?;
     let title = e["title"].as_str().filter(|t| !t.is_empty()).unwrap_or(vid);
-    Some(serde_json::json!({ "videoId": vid, "title": title, "artist": e["artist"].as_str().unwrap_or(""),
+    Some(serde_json::json!({ "kind": "song", "videoId": vid, "title": title, "artist": e["artist"].as_str().unwrap_or(""),
         "thumb": e["thumb"].as_str().unwrap_or(""), "duration": dur_text(e["dur"].as_f64().unwrap_or(0.0)) }))
 }
 
@@ -372,6 +373,41 @@ pub fn send_args(x: &serde_json::Value) -> Option<serde_json::Value> {
     Some(a)
 }
 
+/// Who added a host queue item while in a room (v5): its `by` (member id, 1-16 of
+/// `[A-Za-z0-9-]`) and `from` (name, at most 32 chars); None when unstamped or malformed.
+pub fn sender(x: &serde_json::Value) -> Option<(String, String)> {
+    let by = x["by"].as_str().filter(|b| (1..=16).contains(&b.len()) && b.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))?;
+    let from: String = x["from"].as_str().unwrap_or("").chars().take(32).collect();
+    Some((by.to_string(), from))
+}
+
+/// Stamps a queue item with who added it (`by` / `from`, validated as `sender` reads them).
+pub fn stamp(x: &mut serde_json::Value, by: &str, from: &str) {
+    let probe = serde_json::json!({ "by": by, "from": from });
+    if let (Some((by, from)), Some(o)) = (sender(&probe), x.as_object_mut()) {
+        o.insert("by".into(), by.into());
+        o.insert("from".into(), from.into());
+    }
+}
+
+/// A cover URL at its smallest useful size for a list row: YouTube's `default.jpg` (120x90) for
+/// an i.ytimg.com video frame, `=w120-h120` for a googleusercontent / ggpht picture; others as is.
+pub fn small_thumb(t: &str) -> String {
+    if let Some(rest) = t.strip_prefix("https://i.ytimg.com/vi/") {
+        if let Some((id, _)) = rest.split_once('/') {
+            return format!("https://i.ytimg.com/vi/{id}/default.jpg");
+        }
+    }
+    if t.contains("googleusercontent.com/") || t.contains("ggpht.com/") {
+        if let Some((base, sz)) = t.rsplit_once('=') {
+            if sz.starts_with('w') || sz.starts_with('s') {
+                return format!("{base}=w120-h120-l90-rj");
+            }
+        }
+    }
+    t.to_string()
+}
+
 /// Most items after the current one in the host's shared list (v3).
 pub const UPCOMING_MAX: usize = 20;
 /// Most already-played items before the current one in the host's shared list (v4 window).
@@ -390,9 +426,18 @@ pub fn upcoming_window(items: &[serde_json::Value], idx: Option<usize>) -> (Vec<
         let a = send_args(x)?;
         let mut m = send_msg(&a).ok()?;
         m.as_object_mut()?.remove("t");
+        if let Some(t) = m["thumb"].as_str() {
+            m["thumb"] = small_thumb(t).into();
+        }
         for k in ["title", "artist"] {
             if let Some(t) = m[k].as_str() {
                 m[k] = t.chars().take(100).collect::<String>().into();
+            }
+        }
+        if let Some((by, from)) = sender(x) {
+            m["by"] = by.into();
+            if !from.is_empty() {
+                m["from"] = from.into();
             }
         }
         Some(m)
@@ -420,15 +465,9 @@ pub fn upcoming_window(items: &[serde_json::Value], idx: Option<usize>) -> (Vec<
     }
     let from = idx.map(|i| i + 1).unwrap_or(0);
     list.extend(items.iter().skip(from).filter_map(track).take(UPCOMING_MAX));
-    // keep it small: drop thumbs, then shorten the texts
+    // keep it small: shorten the texts, then (a last resort) drop the covers farthest from the
+    // playing track first
     let size = |l: &[serde_json::Value]| serde_json::to_string(l).map(|s| s.len()).unwrap_or(0);
-    if size(&list) > UPCOMING_BYTES {
-        for m in list.iter_mut() {
-            if let Some(o) = m.as_object_mut() {
-                o.remove("thumb");
-            }
-        }
-    }
     for n in [60, 30] {
         if size(&list) <= UPCOMING_BYTES {
             break;
@@ -439,6 +478,17 @@ pub fn upcoming_window(items: &[serde_json::Value], idx: Option<usize>) -> (Vec<
                     m[k] = t.chars().take(n).collect::<String>().into();
                 }
             }
+        }
+    }
+    let c = cur.unwrap_or(0);
+    let mut far: Vec<usize> = (0..list.len()).collect();
+    far.sort_by_key(|&i| std::cmp::Reverse(i.abs_diff(c)));
+    for i in far {
+        if size(&list) <= UPCOMING_BYTES {
+            break;
+        }
+        if let Some(o) = list[i].as_object_mut() {
+            o.remove("thumb");
         }
     }
     (list, cur, at)
@@ -862,6 +912,31 @@ mod tests {
         let it = entry_item(&json!({ "id": "x", "vid": "a0000000000", "dur": 61, "from": "Ana" })).unwrap();
         assert_eq!(it["title"], "a0000000000");
         assert_eq!(it["duration"], "1:01");
+        assert_eq!(it["kind"], "song", "a song item: the front ends show its artist line");
+        // who added a host queue item (v5): kept in the window when well formed
+        let mut a = json!({ "kind": "song", "videoId": "a0000000000", "title": "A", "artist": "X" });
+        stamp(&mut a, "m-1", &"N".repeat(40));
+        let mut b = json!({ "kind": "song", "videoId": "b0000000000", "title": "B" });
+        stamp(&mut b, "bad id!", "Z");
+        let (w, _, _) = upcoming_window(&[a, b, json!({ "kind": "song", "videoId": "c0000000000", "by": "x".repeat(17) })], None);
+        assert_eq!((w[0]["by"].clone(), w[0]["from"].as_str().unwrap().chars().count()), (json!("m-1"), 32));
+        assert_eq!(w[0]["artist"], "X");
+        assert!(w[1].get("by").is_none() && w[1].get("from").is_none(), "a malformed stamp is not set");
+        assert!(w[2].get("by").is_none(), "a too long id is dropped");
+        // a typical 31-row window keeps every cover, at its small size
+        let items: Vec<serde_json::Value> = (0..31)
+            .map(|i| json!({ "kind": "song", "videoId": format!("v{i:010}"), "title": format!("A fairly long song title number {i} (Official Audio)"),
+                "artist": "Some Artist, Another Artist", "duration": "3:45", "by": "abcd1234", "from": "Somebody",
+                "thumb": if i % 2 == 0 { format!("https://lh3.googleusercontent.com/{}=w544-h544-l90-rj", "x".repeat(120)) } else { format!("https://i.ytimg.com/vi/v{i:010}/sddefault.jpg?sqp=abc&rs=xyz") } }))
+            .collect();
+        let (w, cur, _) = upcoming_window(&items, Some(10));
+        assert_eq!((w.len(), cur), (31, Some(10)));
+        assert!(w.iter().all(|m| m["thumb"].as_str().is_some_and(|t| t.ends_with("=w120-h120-l90-rj") || t.ends_with("/default.jpg"))), "{w:?}");
+        assert!(serde_json::to_string(&w).unwrap().len() <= UPCOMING_BYTES);
+        // past the cap the farthest covers go first
+        let huge: Vec<serde_json::Value> = items.iter().map(|x| { let mut x = x.clone(); x["thumb"] = format!("https://lh3.googleusercontent.com/{}", "y".repeat(290)).into(); x }).collect();
+        let (w, _, _) = upcoming_window(&huge, Some(10));
+        assert!(w[10]["thumb"].is_string() && w[30].get("thumb").is_none());
         let mut q: Vec<serde_json::Value> = ["a", "b", "c"].iter().map(|i| json!({ "id": i })).collect();
         assert!(apply_queue_op(&mut q, "move", "c", Some(0)).unwrap());
         assert_eq!(q[0]["id"], "c");

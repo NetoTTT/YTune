@@ -129,7 +129,7 @@ fn with_lyrics_and_playlists(st: &mut State) {
     let vid = st.lyrics.vid.clone();
     let lines = json!({ "synced": true, "source": "Source: Test", "lines": [
         { "t": "first line", "ms": 0 }, { "t": "second line is a long one that has to wrap inside the panel", "ms": 60000 }, { "t": "third line", "ms": 80000 } ] });
-    st.update(Msg::Loaded(Req::Lyrics { vid }, Ok(lines)));
+    st.update(Msg::Loaded(Req::Lyrics { vid, x: Value::Null, fallback: true }, Ok(lines)));
 }
 
 #[test]
@@ -318,7 +318,7 @@ fn snap_lyrics() {
     assert_eq!(vid, "aaaaaaaaaa1");
     let lines = json!({ "synced": true, "source": "Source: Test", "lines": [
         { "t": "first line", "ms": 0 }, { "t": "second line", "ms": 60000 }, { "t": "third line", "ms": 80000 } ] });
-    st.update(Msg::Loaded(Req::Lyrics { vid }, Ok(lines)));
+    st.update(Msg::Loaded(Req::Lyrics { vid, x: Value::Null, fallback: true }, Ok(lines)));
     assert_eq!(st.lyric_line(), Some(1));
     assert_eq!(st.focus, Focus::Lyrics);
     snapshot("lyrics", &sized(&mut st, 80, 16));
@@ -820,9 +820,29 @@ fn together_v5_like_marks() {
                        { "id": "q2", "vid": "b0000000000", "title": "Nobody", "artist": "Other", "from": "Ana", "by": "1" }] } } })));
     let out = render(&st, 100, 30);
     let liked = out.lines().find(|l| l.contains("Liked One")).unwrap();
-    assert!(liked.contains(&format!("Artist  {heart}2")), "{liked}");
+    assert!(liked.contains("Artist · Bia"), "who added it, after the artist: {liked}");
+    assert!(liked.trim_end().ends_with(&format!("{heart}2")), "the likes on the right: {liked}");
     let other = out.lines().find(|l| l.contains("Nobody")).unwrap();
-    assert!(!other.contains(heart), "{other}");
+    assert!(!other.contains(heart) && other.contains(&format!("Other · {}", ytune_core::i18n::tr("Você"))), "{other}");
+    // narrow: the row still fits, the likes stay
+    let out = render(&st, 60, 30);
+    let liked = out.lines().find(|l| l.contains("Liked")).unwrap();
+    assert!(liked.contains(&format!("{heart}2")), "{liked}");
+}
+
+#[test]
+fn queue_like_mark_sits_beside_the_duration() {
+    let mut st = playing_state();
+    st.remote = true;
+    let heart = crate::ui::glyphs::LIKE.get(crate::ui::tier(&st));
+    st.update(Msg::Remote(json!({ "ev": "session", "data": { "together": {
+        "role": "host", "code": "AB23XY", "connected": true, "me": "1",
+        "members": [{ "id": "1", "name": "Ana", "host": true, "likes": ["bbbbbbbbbb1"] }, { "id": "2", "name": "Bia", "likes": ["bbbbbbbbbb1"] }],
+        "settings": { "mode": "host" } } } })));
+    let out = sized(&mut st, 140, 34);
+    let row = out.lines().find(|l| l.contains("Next Song")).unwrap();
+    assert!(row.contains(&format!("{heart}2 2:59")), "{row}");
+    assert!(!out.lines().find(|l| l.contains("Song A") && l.contains("3:41")).is_some_and(|l| l.contains(heart)));
 }
 
 #[test]

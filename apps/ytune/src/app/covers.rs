@@ -31,6 +31,13 @@ impl App {
         }
         if px == self.px(ROW) {
             fill(&self.queue_model);
+            // the room page's rows (the host's window, the room queue, suggestions)
+            let t = self.together.borrow();
+            let shown = t.role != 0 && [&t.up_next, &t.queue, &t.suggestions].iter().any(|l| l.iter().any(|e| e.thumb == url));
+            drop(t);
+            if shown {
+                self.refresh_likers();
+            }
         }
         if px == self.px(together::LIKER) && self.together.borrow().room.photos.iter().any(|(_, p)| p == url) {
             self.refresh_likers();

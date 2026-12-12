@@ -1077,3 +1077,18 @@ msgstr "Unirse con un código"
 
 msgid "Código copiado: {}"
 msgstr "Código copiado: {}"
+
+msgid "Letra: LRCLIB"
+msgstr "Letra: LRCLIB"
+
+msgid "Não encontramos a letra desta música."
+msgstr "No encontramos la letra de esta canción."
+
+msgid "Instrumental"
+msgstr "Instrumental"
+
+msgid "Buscar letras em outras fontes"
+msgstr "Buscar letras en otras fuentes"
+
+msgid "usa o LRCLIB quando o YouTube Music não tem a letra"
+msgstr "usa LRCLIB cuando YouTube Music no tiene la letra"

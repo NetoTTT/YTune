@@ -190,6 +190,14 @@ w1.ws.close();
 host.ws.send(JSON.stringify({ t: "upcoming", list: small, cur: 1, at: 7 }));
 await wait(250);
 ok(last(guest.msgs, "upcoming")?.cur === 1 && last(guest.msgs, "upcoming")?.at === 7, "a cur change alone is broadcast");
+// v5: who added a host queue item survives in the window; a malformed sender is dropped
+host.ws.send(JSON.stringify({ t: "upcoming", list: [{ ...small[0], by: "abc-123", from: "Z".repeat(40) }, { ...small[1], by: "bad id!", from: "X" }, small[2]], cur: 1, at: 7 }));
+await wait(250);
+{
+  const l = last(guest.msgs, "upcoming")?.list ?? [];
+  ok(l[0]?.by === "abc-123" && l[0]?.from?.length === 32, "upcoming keeps a valid by / from (name trimmed)");
+  ok(!("by" in (l[1] ?? {})) && !("from" in (l[1] ?? {})), "upcoming drops an invalid sender");
+}
 const w2 = await connect(code, "guest", "Fabi");
 await wait(300);
 ok(last(w2.msgs, "upcoming")?.cur === 1 && last(w2.msgs, "upcoming")?.list?.length === 3, "window sent on join (attachment)");

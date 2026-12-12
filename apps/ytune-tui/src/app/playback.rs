@@ -550,7 +550,8 @@ impl State {
             return vec![];
         }
         self.lyrics = Lyrics { vid: vid.clone(), msg: tr("Carregando letra…"), ..Default::default() };
-        vec![Effect::Fetch(Req::Lyrics { vid })]
+        let x = self.queue.current().filter(|x| x["videoId"].as_str() == Some(vid.as_str())).cloned().unwrap_or(Value::Null);
+        vec![Effect::Fetch(Req::Lyrics { vid, x, fallback: self.cfg.lyrics_fallback })]
     }
 
     /// Index of the synced line being sung.

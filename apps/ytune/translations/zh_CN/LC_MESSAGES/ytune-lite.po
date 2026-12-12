@@ -959,3 +959,24 @@ msgstr "在一起听中，房间成员能看到你喜欢了房间列表中的哪
 
 msgid "Curtida por {}"
 msgstr "{} 喜欢"
+
+msgid "Adicionada por {}"
+msgstr "由 {} 添加"
+
+msgid "Sugerida por {}"
+msgstr "由 {} 推荐"
+
+msgid "Letra: LRCLIB"
+msgstr "歌词：LRCLIB"
+
+msgid "Não encontramos a letra desta música."
+msgstr "找不到这首歌的歌词。"
+
+msgid "Instrumental"
+msgstr "纯音乐"
+
+msgid "Buscar letras em outras fontes"
+msgstr "从其他来源查找歌词"
+
+msgid "Usa o LRCLIB quando o YouTube Music não tem a letra"
+msgstr "YouTube Music 没有歌词时使用 LRCLIB"

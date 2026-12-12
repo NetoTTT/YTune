@@ -62,6 +62,16 @@ scoop install ytune/ytune       # desktop app
 
 winget packages (`NetoTTT.YTune`, `NetoTTT.YTune.TUI`) are under review.
 
+### Linux, any distro (x86_64)
+
+One command installs both apps for your user (the player libraries come from your package manager; it asks for sudo):
+
+```sh
+curl -fsSL https://netottt.github.io/YTune/install.sh | sh
+```
+
+Only one app: add `-s -- tui` or `-s -- lite`; remove with `-s -- uninstall`. Run it again to update. It supports apt, dnf, pacman and zypper (tested on Linux Mint; Fedora, Arch and openSUSE are untested). The script is [site/install.sh](site/install.sh).
+
 ### Debian / Ubuntu / Mint (amd64)
 
 ```sh

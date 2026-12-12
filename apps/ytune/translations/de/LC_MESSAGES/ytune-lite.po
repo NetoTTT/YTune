@@ -959,3 +959,24 @@ msgstr "Bei Gemeinsam hören sieht der Raum, welche seiner Songs du geliked hast
 
 msgid "Curtida por {}"
 msgstr "Geliked von {}"
+
+msgid "Adicionada por {}"
+msgstr "Hinzugefügt von {}"
+
+msgid "Sugerida por {}"
+msgstr "Vorgeschlagen von {}"
+
+msgid "Letra: LRCLIB"
+msgstr "Songtext: LRCLIB"
+
+msgid "Não encontramos a letra desta música."
+msgstr "Wir haben den Songtext zu diesem Lied nicht gefunden."
+
+msgid "Instrumental"
+msgstr "Instrumental"
+
+msgid "Buscar letras em outras fontes"
+msgstr "Songtexte aus anderen Quellen suchen"
+
+msgid "Usa o LRCLIB quando o YouTube Music não tem a letra"
+msgstr "Nutzt LRCLIB, wenn YouTube Music keinen Songtext hat"

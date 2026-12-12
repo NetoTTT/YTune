@@ -163,6 +163,11 @@ jobs:
           # cargo-packager names the package "y-tune" without a Maintainer: rename it to ytune-lite
           # (taking over an installed y-tune) and fill in Maintainer and Description
           bash tools/fix-deb.sh "$(ls ../../target/packages/*.deb | head -1)" "out/ytune-lite_${VERSION}_amd64.deb"
+          # the same files as a tarball, for other distros (site/install.sh installs it under ~/.local)
+          D="ytune-lite_${VERSION}_linux_x86_64"
+          dpkg-deb -x "out/ytune-lite_${VERSION}_amd64.deb" "out/$D"
+          tar -C out -czf "out/$D.tar.gz" "$D"
+          rm -rf "out/$D"
           ls -l out
 
       - name: Upload artifacts (dry run)
@@ -176,7 +181,7 @@ jobs:
         if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" out/ytune-lite_${VERSION}_amd64.deb --clobber
+        run: gh release upload "$GITHUB_REF_NAME" out/ytune-lite_${VERSION}_amd64.deb out/ytune-lite_${VERSION}_linux_x86_64.tar.gz --clobber
 
       - name: Tell the package channels (APT/pacman repo, Scoop bucket) to update now
         if: env.DRY_RUN != 'true'

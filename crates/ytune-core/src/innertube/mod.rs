@@ -200,6 +200,28 @@ impl Api {
         Ok(json!({ "synced": false, "lines": lines, "source": p["source"] }))
     }
 
+    /// Lyrics of a track: YouTube Music first; when it has none and `fallback` is on, LRCLIB
+    /// (crate::lrclib, cached per video id). A YouTube Music error still tries LRCLIB and is
+    /// returned only when LRCLIB has nothing either.
+    pub fn lyrics_for(&self, video_id: &str, track: &crate::scrobble::Track, fallback: bool) -> Result<Value, String> {
+        let ytm = match self.lyrics_id(video_id) {
+            Ok(Some(id)) => self.lyrics(&id),
+            Ok(None) => Ok(Value::Null),
+            Err(e) => Err(e),
+        };
+        if !fallback || matches!(&ytm, Ok(v) if !v.is_null()) {
+            return ytm;
+        }
+        match crate::lrclib::fetch(video_id, &crate::lrclib::Query::from_track(track)) {
+            Ok(v) if !v.is_null() => Ok(v),
+            Ok(_) => ytm,
+            Err(e) => {
+                crate::log::log("error", json!({ "where": "lyrics-lrclib", "e": e }));
+                ytm
+            }
+        }
+    }
+
     /// Anonymous call as the YouTube Music Android client (the only one that returns lyric cue times).
     fn call_mobile(&self, endpoint: &str, mut body: Value) -> Result<Value, String> {
         let (hl, gl) = {
