@@ -1,19 +1,19 @@
-  YTune  ┄┄┄┄┄┄┄ │  Ouvir junto  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+  YTune  ┄┄┄┄┄┄┄ │  Ouvir junto BETA  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ⌂  Início     │   Conectado
    ⌕  Buscar     │
-   ▤  Biblioteca │   Código  A B 2 3 X Y   Você é convidado
+   ▤  Biblioteca │   Sala      A B 2 3 X Y · Você é convidado
    ✱  Configuraç…│
- ▸ ●  Ouvir junt…│   Membros  Ana (anfitrião), Bia
-   →  Entrar     │   Regras da sala  Playlist do anfitrião · Aceitar envios: sim · Tocar
- Playlists ┄┄┄┄┄ │   sugestões automaticamente: não
-  :login         │
+ ▸ ●  Ouvir junt…│   Pessoas   Ana (anfitrião)
+   →  Entrar     │             Bia
+ Playlists ┄┄┄┄┄ │
+  :login         │   Regras    Modo: Playlist do anfitrião
+                 │             Aceitar envios: sim
+                 │             Tocar sugestões automaticamente: não
+                 │
+                 │   ▐Enviar música▌ [t]  ▐Sair da sala▌ [x]
+                 │
                  │   Sugestões
                  │    • Song S                                                               Você
-                 │
-                 │   [t] enviar a música selecionada (nas listas)  [x] sair da sala
-                 │
-                 │
-                 │
                  │
                  │
                  │

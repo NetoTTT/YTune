@@ -1,0 +1,30 @@
+  Ouvir junto BETA  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+   Fora de uma sala
+
+   Ouça com amigos: cada um toca no
+   próprio player, em sincronia com o
+   anfitrião.
+
+   ▐Criar sala▌ [c]
+   ▐Entrar com um código▌ [e]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]

@@ -17,6 +17,17 @@ impl App {
         self.toast(&if set_clipboard(&link) { tr("Link copiado") } else { tr("Não deu para copiar o link") });
     }
 
+    /// A click on the big now-playing title: "Title - Artist" to the clipboard.
+    pub fn copy_title(&self) {
+        if self.st.borrow().ad {
+            return;
+        }
+        let title = self.ui.get_now_title().to_string();
+        let Some(text) = title_text(&title, &self.ui.get_now_artist()) else { return };
+        log("copy-title", json!({ "len": text.chars().count() }));
+        self.toast(&if set_clipboard(&text) { trf("Copiado: {}", &[title.trim()]) } else { tr("Não deu para copiar o título") });
+    }
+
     /// Click on a shelf item: songs play (with their radio; on an album/playlist page,
     /// the page's track list), everything else opens its page.
     pub fn activate(self: &Rc<Self>, which: i32, si: usize, ii: usize) {
@@ -91,5 +102,27 @@ impl App {
         log("tracks", json!({ "len": q.len(), "start": start, "shuffle": shuffled }));
         self.set_queue(q, start, None);
         self.play_index(start);
+    }
+}
+
+/// What "copy the title" puts on the clipboard: "Title - Artist" (just the title without an
+/// artist); None when nothing is playing.
+pub fn title_text(title: &str, artist: &str) -> Option<String> {
+    let (t, a) = (title.trim(), artist.trim());
+    if t.is_empty() {
+        return None;
+    }
+    Some(if a.is_empty() { t.to_string() } else { format!("{t} - {a}") })
+}
+
+#[cfg(test)]
+mod title_tests {
+    use super::title_text;
+
+    #[test]
+    fn title_and_artist() {
+        assert_eq!(title_text("The Meaning of Love", "Depeche Mode").as_deref(), Some("The Meaning of Love - Depeche Mode"));
+        assert_eq!(title_text(" Solo ", " ").as_deref(), Some("Solo"));
+        assert_eq!(title_text("", "X"), None);
     }
 }

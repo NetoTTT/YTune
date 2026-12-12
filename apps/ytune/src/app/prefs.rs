@@ -11,6 +11,13 @@ impl App {
         log("prefer", json!({ "video": v }));
     }
 
+    /// "Mostrar minhas curtidas na sala": the service stops (or starts) sharing them (v5).
+    pub fn set_room_likes(&self, on: bool) {
+        self.ui.set_room_likes(on);
+        self.set_setting("room_likes", json!(on));
+        log("room-likes", json!({ "on": on }));
+    }
+
     pub fn set_hotkeys(&self, on: bool) {
         self.ui.set_hotkeys(on);
         self.set_setting("hotkeys", json!(on));

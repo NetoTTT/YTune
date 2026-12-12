@@ -1,22 +1,22 @@
-  YTune  ┄┄┄┄┄┄┄ │  Ouvir junto  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+  YTune  ┄┄┄┄┄┄┄ │  Ouvir junto BETA  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ⌂  Início     │   Na sala como anfitrião · 2 ouvindo
    ⌕  Buscar     │
-   ▤  Biblioteca │   Código  A B 2 3 X Y   Você é o anfitrião
+   ▤  Biblioteca │   Sala      A B 2 3 X Y · Você é o anfitrião
    ✱  Configuraç…│
- ▸ ●  Ouvir junt…│   Membros  Ana (anfitrião), Bia
-   →  Entrar     │   Regras da sala  Só músicas enviadas · Aceitar envios: sim
- Playlists ┄┄┄┄┄ │
-  :login         │   Fila da sala
+ ▸ ●  Ouvir junt…│   Pessoas   Ana (anfitrião)
+   →  Entrar     │             Bia
+ Playlists ┄┄┄┄┄ │             ▐Escolher membro▌ [u]  ▐Dar / tirar DJ▌ [D]
+  :login         │
+                 │   Regras    Modo: Só músicas enviadas  ▐Trocar▌ [M]
+                 │             Aceitar envios: sim  ▐Desativar▌ [A]
+                 │
+                 │   ▐Enviar música▌ [t]  ▐Sair da sala▌ [x]
+                 │
+                 │   Fila da sala
                  │    1. Song Q · Artist                                                3:20  Bia
                  │    2. Mine                                                                Você
                  │
-                 │   [u] escolher membro  [D] DJ (dar / tirar)  [M] modo  [A] aceitar envios
-                 │   [Enter] tocar agora  [d] remover  [J/K] mover  [C] limpar fila  [t] enviar a
-                 │   música selecionada (nas listas)  [x] sair da sala
-                 │
-                 │
-                 │
-                 │
+                 │   [Enter] tocar agora  [d] remover  [J/K] mover  [C] limpar fila
                  │
                  │
                  │

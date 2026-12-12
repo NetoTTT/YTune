@@ -199,6 +199,69 @@ impl RoomSettings {
     }
 }
 
+/// The relay protocol version that carries members' likes and photos (`likes` message, v5).
+pub const RELAY_V_LIKES: u64 = 5;
+/// Most video ids a member's `likes` message carries (and the relay keeps).
+pub const LIKES_MAX: usize = 60;
+/// Longest profile photo URL sent to (and kept by) the relay.
+pub const PHOTO_MAX: usize = 400;
+
+/// A profile photo URL the relay accepts: https on Google's image hosts, sane length.
+pub fn valid_photo(url: &str) -> bool {
+    if url.len() > PHOTO_MAX || url.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return false;
+    }
+    let Some(rest) = url.strip_prefix("https://") else { return false };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    !host.contains(['@', ':']) && [".googleusercontent.com", ".ggpht.com"].iter().any(|d| host.ends_with(d) && host.len() > d.len())
+}
+
+/// The video ids of a room's shared lists (the host's window, the room queue), each once, valid
+/// ones only, at most `LIKES_MAX`, in list order.
+pub fn room_vids<'a>(lists: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for v in lists {
+        if out.len() >= LIKES_MAX {
+            break;
+        }
+        if valid_vid(v) && !out.iter().any(|o| o == v) {
+            out.push(v.to_string());
+        }
+    }
+    out
+}
+
+/// Which of the room's vids this account liked (`liked` answers per vid), in list order. Only the
+/// room's songs are ever shared, never the library.
+pub fn my_room_likes(room: &[String], liked: impl Fn(&str) -> bool) -> Vec<String> {
+    room.iter().filter(|v| liked(v)).take(LIKES_MAX).cloned().collect()
+}
+
+/// The relay `likes` message (v5): the liked vids (empty when sharing is off) and the photo when
+/// it is one the relay keeps.
+pub fn likes_msg(vids: &[String], photo: &str) -> serde_json::Value {
+    let mut m = serde_json::json!({ "t": "likes", "vids": room_vids(vids.iter().map(|s| s.as_str())) });
+    if valid_photo(photo) {
+        m["photo"] = serde_json::json!(photo);
+    }
+    m
+}
+
+/// A room member who liked a song: name and photo (empty: none, show the initial).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Liker {
+    pub id: String,
+    pub name: String,
+    pub photo: String,
+}
+
+impl Liker {
+    /// The letter shown when there is no photo.
+    pub fn initial(&self) -> String {
+        self.name.trim().chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_else(|| "?".into())
+    }
+}
+
 /// An 11-character YouTube video id.
 pub fn valid_vid(v: &str) -> bool {
     v.len() == 11 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
@@ -531,6 +594,9 @@ pub struct RoomView {
     pub host_cur: Option<usize>,
     /// guest: the host queue index of `host_upcoming[0]` (v4; 0 when unknown)
     pub host_at: usize,
+    /// members' photos (v5; empty: none) and the room vids each one liked
+    pub photos: Vec<(String, String)>,
+    pub likes: Vec<(String, Vec<String>)>,
 }
 
 /// Where a row of a guest's "up next" stands (v4).
@@ -577,6 +643,16 @@ impl RoomView {
             host_upcoming: if in_room { list("host_upcoming").iter().map(Entry::from_json).collect() } else { Vec::new() },
             host_cur: if in_room { d["host_cur"].as_u64().map(|c| c as usize).filter(|&c| c < list("host_upcoming").len()) } else { None },
             host_at: if in_room { d["host_at"].as_u64().unwrap_or(0) as usize } else { 0 },
+            photos: list("members").iter().map(|m| (s(&m["id"]), m["photo"].as_str().filter(|p| valid_photo(p)).unwrap_or("").to_string())).collect(),
+            likes: if in_room {
+                list("members")
+                    .iter()
+                    .map(|m| (s(&m["id"]), m["likes"].as_array().map(|l| l.iter().filter_map(|v| v.as_str()).filter(|v| valid_vid(v)).take(LIKES_MAX).map(String::from).collect()).unwrap_or_default()))
+                    .filter(|e: &(String, Vec<String>)| !e.1.is_empty())
+                    .collect()
+            } else {
+                Vec::new()
+            },
             role,
         }
     }
@@ -602,6 +678,19 @@ impl RoomView {
     /// The room plays only songs sent by its members.
     pub fn requests(&self) -> bool {
         self.settings.mode == Mode::Requests
+    }
+
+    /// The members (this one included) who liked `vid`, in member order (v5).
+    pub fn likers(&self, vid: &str) -> Vec<Liker> {
+        self.members
+            .iter()
+            .filter(|(id, _, _)| self.likes.iter().any(|(m, l)| m == id && l.iter().any(|v| v == vid)))
+            .map(|(id, name, _)| Liker {
+                id: id.clone(),
+                name: name.clone(),
+                photo: self.photos.iter().find(|(m, _)| m == id).map(|(_, p)| p.clone()).unwrap_or_default(),
+            })
+            .collect()
     }
 
     /// Whether a member id is DJ now (v3).
@@ -915,5 +1004,46 @@ mod tests {
         assert!(ctl_msg("jump", &json!({ "vid": "a0000000000", "id": "bad id!" })).is_err());
         assert_eq!(jump_args("a0000000000", ""), json!({ "vid": "a0000000000" }));
         assert_eq!(jump_args("a0000000000", "q1"), json!({ "vid": "a0000000000", "id": "q1" }));
+    }
+
+    #[test]
+    fn room_likes_mapping_and_caps() {
+        let a = "a0000000000";
+        let lists = [a, "bad", "b0000000000", a, "c0000000000"];
+        assert_eq!(room_vids(lists), ["a0000000000", "b0000000000", "c0000000000"], "valid, each once, in order");
+        let many: Vec<String> = (0..100).map(|i| format!("v{i:010}")).collect();
+        let room = room_vids(many.iter().map(|s| s.as_str()));
+        assert_eq!(room.len(), LIKES_MAX);
+        assert_eq!(my_room_likes(&room, |_| true).len(), LIKES_MAX);
+        let liked = ["b0000000000".to_string(), "zz000000000".to_string()];
+        let room = room_vids(lists);
+        assert_eq!(my_room_likes(&room, |v| liked.iter().any(|l| l == v)), ["b0000000000"], "only the room's songs");
+        assert_eq!(likes_msg(&[], ""), json!({ "t": "likes", "vids": [] }));
+        let m = likes_msg(&["b0000000000".into(), "x".into()], "https://lh3.googleusercontent.com/a/abc=s88");
+        assert_eq!(m["vids"], json!(["b0000000000"]));
+        assert_eq!(m["photo"], "https://lh3.googleusercontent.com/a/abc=s88");
+        for bad in ["http://lh3.googleusercontent.com/a", "https://evil.com/x.googleusercontent.com", "https://googleusercontent.com/a",
+            "https://lh3.googleusercontent.com.evil.com/a", "https://x@lh3.googleusercontent.com/a", "javascript:alert(1)"] {
+            assert!(!valid_photo(bad), "{bad}");
+        }
+        assert!(valid_photo("https://yt3.ggpht.com/abc"));
+        assert!(!valid_photo(&format!("https://yt3.ggpht.com/{}", "a".repeat(PHOTO_MAX))));
+    }
+
+    #[test]
+    fn room_view_likers() {
+        let members = json!([
+            { "id": "1", "name": "Ana", "host": true, "photo": "https://lh3.googleusercontent.com/a/x", "likes": ["a0000000000", "bad"] },
+            { "id": "2", "name": "bia", "photo": "https://evil.com/p.png", "likes": ["a0000000000", "b0000000000"] },
+            { "id": "3", "name": "Caio" }
+        ]);
+        let v = RoomView::from_part(&json!({ "role": "guest", "me": "2", "members": members }));
+        let l = v.likers("a0000000000");
+        assert_eq!(l.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["Ana", "bia"]);
+        assert_eq!(l[0].photo, "https://lh3.googleusercontent.com/a/x");
+        assert_eq!(l[1].photo, "", "a photo off Google's hosts is dropped");
+        assert_eq!(l[1].initial(), "B");
+        assert!(v.likers("c0000000000").is_empty());
+        assert!(RoomView::from_part(&json!({ "role": "none", "members": members })).likers("a0000000000").is_empty());
     }
 }

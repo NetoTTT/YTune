@@ -19,7 +19,7 @@ use crate::policy::{self, IdleAction};
 use crate::together::{Link, Role, TEv};
 use crate::{proto, server::Session};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 use ytune_core::discord::{self, Presence};
@@ -55,6 +55,8 @@ pub enum Fetch {
     Badge { url: String },
     /// a playlist / album the host of a room queues for the room (`together_host_pick` "queue")
     RoomList { x: Value },
+    /// a page of the account's "Liked music" (LM), for the room's likes (v5)
+    Liked { cont: Option<String>, page: u32 },
 }
 
 /// Cover size fetched to pick the badge colour.
@@ -69,6 +71,7 @@ fn run_fetch(api: &Api, f: &Fetch) -> Result<Value, String> {
         Fetch::Rate { vid, action, .. } => api.rate(vid, action).map(|_| Value::Null),
         Fetch::Rating { vid } => api.next(Some(vid), None, None),
         Fetch::Account => api.account(),
+        Fetch::Liked { cont, .. } => api.next(None, Some("LM"), cont.as_deref()),
         Fetch::Badge { .. } => Err("needs the agent".into()),
     }
 }
@@ -116,6 +119,8 @@ pub struct QueueCfg {
     pub language: String,
     /// the listen-together relay (http(s) base URL)
     pub together_relay: String,
+    /// share which of the room's songs this account liked ("Mostrar minhas curtidas na sala", v5)
+    pub room_likes: bool,
 }
 
 impl Default for QueueCfg {
@@ -132,6 +137,7 @@ impl Default for QueueCfg {
             prefer_video: false,
             language: String::new(),
             together_relay: ytune_core::together::DEFAULT_RELAY.into(),
+            room_likes: true,
         }
     }
 }
@@ -140,7 +146,8 @@ impl QueueCfg {
     pub fn to_json(&self) -> Value {
         json!({ "discord": self.discord, "discord_bar": self.discord_bar, "badge": self.badge, "badge_hue": self.badge_hue,
             "scrobble": self.scrobble, "auto_skip_ads": self.auto_skip_ads, "idle_minutes": self.idle_minutes, "media_controls": self.media_controls,
-            "prefer_video": self.prefer_video, "language": self.language, "together_relay": self.together_relay })
+            "prefer_video": self.prefer_video, "language": self.language, "together_relay": self.together_relay,
+            "room_likes": self.room_likes })
     }
 
     /// Applies the keys present in `a`; errors leave everything as it was.
@@ -166,6 +173,9 @@ impl QueueCfg {
         }
         if let Some(v) = b("prefer_video")? {
             c.prefer_video = v;
+        }
+        if let Some(v) = b("room_likes")? {
+            c.room_likes = v;
         }
         if let Some(v) = a.get("language").filter(|v| !v.is_null()) {
             c.language = v.as_str().ok_or("'language' must be text")?.chars().take(16).collect();
@@ -326,6 +336,15 @@ pub struct QueueSession {
     /// Signed in, as the last cookie read said (None: not read yet).
     logged: Option<bool>,
     account: String,
+    /// the account's profile photo (shared with a v5 room)
+    account_photo: String,
+    /// likes / unlikes made during this run (front end or service), newest state per vid
+    rated: HashMap<String, bool>,
+    /// the first pages of the account's "Liked music", when last read, and a read is running
+    liked_music: HashSet<String>,
+    liked_next: HashSet<String>,
+    liked_at: Option<Instant>,
+    liked_loading: bool,
     /// The last sign-in a player of an earlier run (or this one) reported, shown while `logged`
     /// is still unknown (player off, hibernating or starting).
     known_account: Option<(bool, String)>,
@@ -404,6 +423,9 @@ struct Room {
     /// host: the upcoming message last sent, and since when the current one differs (debounce)
     up_sent: Option<Value>,
     up_changed: Option<Instant>,
+    /// the `likes` message last sent, and since when the current one differs (debounce, v5)
+    likes_sent: Option<Value>,
+    likes_changed: Option<Instant>,
 }
 
 /// Most tracks of a playlist / album the host queues for the room at once.
@@ -411,6 +433,12 @@ const ROOM_PICK_MAX: usize = 50;
 
 /// The host waits this long for its queue to settle before sharing its upcoming list.
 const UPCOMING_DEBOUNCE: Duration = Duration::from_secs(1);
+
+/// A room's likes wait this long for its lists to settle before going to the relay (v5).
+const LIKES_DEBOUNCE: Duration = Duration::from_secs(2);
+/// How often "Liked music" is read again while in a v5 room, and how many pages of it.
+const LIKED_REFRESH: Duration = Duration::from_secs(4 * 60);
+const LIKED_PAGES: u32 = 4;
 
 /// Commands a guest cannot use while it follows the host (the host picks what plays).
 const GUEST_BLOCKED: &[&str] = &[
@@ -526,6 +554,12 @@ impl QueueSession {
             login_open: false,
             logged: None,
             account: String::new(),
+            account_photo: String::new(),
+            rated: HashMap::new(),
+            liked_music: HashSet::new(),
+            liked_next: HashSet::new(),
+            liked_at: None,
+            liked_loading: false,
             known_account,
             stale_check: Instant::now(),
             quit_now: false,
@@ -783,6 +817,9 @@ impl QueueSession {
             }
             .into(),
         );
+        if action != "dislike" {
+            self.rated.insert(self.want.clone(), action == "like");
+        }
         self.fetch(Fetch::Rate { vid: self.want.clone(), action: action.into(), undo });
         if action == "dislike" {
             self.banned.insert(self.want.clone());
@@ -916,6 +953,9 @@ impl QueueSession {
             }
             Fetch::Rate { vid, action, undo } => match r {
                 Err(e) => {
+                    if action != "dislike" {
+                        self.rated.insert(vid.clone(), undo == "like");
+                    }
                     if self.want == vid {
                         self.rating = undo;
                     }
@@ -936,7 +976,31 @@ impl QueueSession {
             Fetch::Account => {
                 if let Ok(a) = r {
                     self.account = a["name"].as_str().unwrap_or("").to_string();
+                    self.account_photo = a["photo"].as_str().unwrap_or("").to_string();
                     self.remember_account();
+                }
+            }
+            Fetch::Liked { page, .. } => {
+                let cont = r.as_ref().ok().and_then(|info| info["continuation"].as_str().map(String::from));
+                if let Ok(info) = &r {
+                    if page == 0 {
+                        self.liked_next.clear();
+                    }
+                    for x in info["queue"].as_array().into_iter().flatten() {
+                        if let Some(v) = x["videoId"].as_str() {
+                            self.liked_next.insert(v.to_string());
+                        }
+                    }
+                }
+                match cont.filter(|_| page + 1 < LIKED_PAGES) {
+                    Some(c) => self.fetch(Fetch::Liked { cont: Some(c), page: page + 1 }),
+                    None => {
+                        if r.is_ok() {
+                            self.liked_music = std::mem::take(&mut self.liked_next);
+                        }
+                        self.liked_loading = false;
+                        self.liked_at = Some(Instant::now());
+                    }
                 }
             }
             Fetch::Badge { url } => {
@@ -1397,7 +1461,11 @@ impl QueueSession {
             }
             "rating" => {
                 // the front end rated the track itself (likes through its own InnerTube)
-                self.rating = a["r"].as_str().unwrap_or("none").to_string();
+                let prev = std::mem::replace(&mut self.rating, a["r"].as_str().unwrap_or("none").to_string());
+                // a like, or an unlike of the track: what the room hears (v5)
+                if !self.want.is_empty() && (self.rating == "like" || prev == "like") {
+                    self.rated.insert(self.want.clone(), self.rating == "like");
+                }
             }
             "like" => self.rate("like")?,
             "unlike" => self.rate("removelike")?,
@@ -1748,6 +1816,8 @@ impl QueueSession {
             host_at: 0,
             up_sent: None,
             up_changed: None,
+            likes_sent: None,
+            likes_changed: None,
         });
         log_ev(json!({ "together": role.as_str() }));
     }
@@ -1904,6 +1974,9 @@ impl QueueSession {
             TEv::Up(v) => {
                 r.me = v["id"].as_str().unwrap_or("").to_string();
                 r.relay_v = v["v"].as_u64().unwrap_or(1);
+                // a new socket starts without likes on the relay
+                r.likes_sent = None;
+                r.likes_changed = None;
                 if r.role == Role::Host {
                     // the relay keeps the settings on the host's socket: a (re)connection restates them
                     // (a new host socket also starts with empty room lists)
@@ -2316,6 +2389,64 @@ impl QueueSession {
         r.up_changed = None;
     }
 
+    /// Whether this account liked `vid`: a like / unlike made this run, the playing track's
+    /// rating, the rating InnerTube gave a queue item, else the "Liked music" pages read.
+    fn liked(&self, vid: &str) -> bool {
+        if let Some(l) = self.rated.get(vid) {
+            return *l;
+        }
+        if vid == self.want && !self.want.is_empty() && self.rating != "none" {
+            return self.rating == "like";
+        }
+        if let Some(rt) = self.q.items.iter().find(|x| x["videoId"] == vid).and_then(|x| x["rating"].as_str()) {
+            if rt == "like" {
+                return true;
+            }
+        }
+        self.liked_music.contains(vid)
+    }
+
+    /// The room's shared lists (v5): the host's window (the guest's copy of it) and the room queue.
+    fn room_list_vids(&self) -> Vec<String> {
+        let Some(r) = self.room.as_ref() else { return vec![] };
+        let win: Vec<Value> = if r.role == Role::Host { ytune_core::together::upcoming_window(&self.q.items, self.q.idx).0 } else { r.host_upcoming.clone() };
+        let vids: Vec<&str> = win.iter().map(|x| x["vid"].as_str().or(x["videoId"].as_str()).unwrap_or("")).chain(r.room_queue.iter().map(|e| e["vid"].as_str().unwrap_or(""))).collect();
+        ytune_core::together::room_vids(vids)
+    }
+
+    /// v5 relays: tells the room which of its listed songs this account liked (none when the
+    /// setting is off) and the account photo; sent when it changes, settled for `LIKES_DEBOUNCE`.
+    /// "Liked music" is read again every `LIKED_REFRESH` while in such a room.
+    fn room_send_likes(&mut self) {
+        use ytune_core::together::{likes_msg, my_room_likes, RELAY_V_LIKES};
+        if !self.room.as_ref().is_some_and(|r| r.connected && r.relay_v >= RELAY_V_LIKES) {
+            return;
+        }
+        let share = self.cfg.room_likes && self.logged != Some(false);
+        if share && !self.liked_loading && self.liked_at.is_none_or(|t| t.elapsed() >= LIKED_REFRESH) {
+            self.liked_loading = true;
+            self.fetch(Fetch::Liked { cont: None, page: 0 });
+        }
+        let mine = if share { my_room_likes(&self.room_list_vids(), |v| self.liked(v)) } else { vec![] };
+        let photo = if self.logged == Some(false) { String::new() } else { self.account_photo.clone() };
+        let msg = likes_msg(&mine, &photo);
+        let Some(r) = self.room.as_mut() else { return };
+        if r.likes_sent.as_ref() == Some(&msg) {
+            r.likes_changed = None;
+            return;
+        }
+        // the first one goes at once; changes wait for the lists to settle
+        let since = *r.likes_changed.get_or_insert_with(Instant::now);
+        if r.likes_sent.is_some() && since.elapsed() < LIKES_DEBOUNCE {
+            return;
+        }
+        if let Some(l) = &r.link {
+            l.send(&msg);
+        }
+        r.likes_sent = Some(msg);
+        r.likes_changed = None;
+    }
+
     /// `together_jump {vid, id?}` (v4): play a listed track now. The host runs it; a DJ asks the
     /// host through the relay (a v4 relay only); a plain guest cannot.
     fn together_jump(&mut self, a: &Value) -> Result<(), String> {
@@ -2485,6 +2616,7 @@ impl Session for QueueSession {
         self.room_idle_start();
         self.host_send_state(false);
         self.host_send_upcoming();
+        self.room_send_likes();
         self.guest_follow();
         // a package upgrade replaced the binary under a running service (Linux .deb): stop while
         // nothing plays, handing the state over, so the next start runs the new version
@@ -2969,6 +3101,43 @@ mod tests {
         assert!(g.handle("together_join", &json!({ "code": "nope!!", "name": "Guest" })).0.is_err());
         g.handle("together_join", &json!({ "code": code.to_lowercase(), "name": "Guest" })).0.unwrap();
         (h, hr, g, gr)
+    }
+
+    /// The member `name`'s likes in a session's `together` part (v5).
+    fn likes_of(s: &QueueSession, name: &str) -> Vec<String> {
+        let m = tog(s)["members"].as_array().cloned().unwrap_or_default();
+        m.iter().find(|m| m["name"] == name).map(|m| vids_of(&m["likes"])).unwrap_or_default()
+    }
+
+    fn vids_of(l: &Value) -> Vec<String> {
+        l.as_array().map(|l| l.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default()
+    }
+
+    #[test]
+    fn together_v5_room_likes() {
+        let relay = MockRelay::start();
+        let (mut h, hr, mut g, gr) = host_and_guest(&relay, &["a0000000000", "b0000000000", "c0000000000"], "g0000000000");
+        // the host's queue item says it is liked (InnerTube's rating); its photo is shared too
+        h.q.items[1]["rating"] = json!("like");
+        h.account_photo = "https://lh3.googleusercontent.com/a/host=s88".into();
+        g.account_photo = "https://evil.example/x.png".into();
+        // a liked song outside the room's lists is never shared
+        h.liked_music.insert("z0000000000".into());
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| likes_of(g, "Host") == ["b0000000000"] && likes_of(h, "Host") == ["b0000000000"]), "the host's like reaches the room");
+        let host = tog(&g)["members"].as_array().unwrap().iter().find(|m| m["name"] == "Host").cloned().unwrap();
+        assert_eq!(host["photo"], "https://lh3.googleusercontent.com/a/host=s88");
+        let sent: Vec<String> = relay.log().iter().filter(|(_, m)| m.contains("\"likes\"")).map(|(_, m)| m.clone()).collect();
+        assert!(sent.iter().all(|m| !m.contains("z0000000000") && !m.contains("evil.example")), "{sent:?}");
+        // the guest likes the playing song: the room sees it
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.want == "a0000000000"));
+        g.handle("rating", &json!({ "r": "like" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, _| likes_of(h, "Guest") == ["a0000000000"]), "a like is shared");
+        let v = ytune_core::together::RoomView::from_part(&tog(&h));
+        assert_eq!(v.likers("a0000000000").iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Guest"]);
+        // the setting off: an empty list
+        g.handle("config", &json!({ "room_likes": false })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, _| likes_of(h, "Guest").is_empty()), "sharing stopped");
+        assert!(likes_of(&g, "Host") == ["b0000000000"], "others still show");
     }
 
     #[test]

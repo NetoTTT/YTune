@@ -1035,3 +1035,45 @@ msgstr "再生曲を選べるのはホストか DJ のみ"
 
 msgid "tocar agora"
 msgstr "今すぐ再生"
+
+msgid "Copiado: {}"
+msgstr "コピーしました：{}"
+
+msgid "Mostrar minhas curtidas na sala"
+msgstr "ルームで自分の高評価を表示"
+
+msgid "no Ouvir junto, a sala vê quais músicas das listas dela você curtiu"
+msgstr "一緒に聴くで、ルームのリストのうちあなたが高評価した曲がメンバーに表示されます"
+
+msgid "Sala"
+msgstr "ルーム"
+
+msgid "Pessoas"
+msgstr "メンバー"
+
+msgid "Regras"
+msgstr "ルール"
+
+msgid "Trocar"
+msgstr "切り替え"
+
+msgid "Ativar"
+msgstr "オンにする"
+
+msgid "Desativar"
+msgstr "オフにする"
+
+msgid "Escolher membro"
+msgstr "メンバーを選ぶ"
+
+msgid "Dar / tirar DJ"
+msgstr "DJ を付与 / 解除"
+
+msgid "Enviar música"
+msgstr "曲を送る"
+
+msgid "Entrar com um código"
+msgstr "コードで参加"
+
+msgid "Código copiado: {}"
+msgstr "コードをコピーしました：{}"

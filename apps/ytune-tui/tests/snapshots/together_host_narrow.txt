@@ -1,0 +1,30 @@
+  Ouvir junto BETA  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+   Na sala como anfitrião · 2 ouvindo
+
+   Sala
+     A B 2 3 X Y · Você é o anfitrião
+
+   Pessoas
+     Ana (anfitrião)
+     Bia [DJ]
+     ▐Escolher membro▌ [u]
+     ▐Dar / tirar DJ▌ [D]
+
+   Regras
+     Modo: Playlist do anfitrião
+     ▐Trocar▌ [M]
+     Aceitar envios: sim  ▐Desativar▌ [A]
+     Tocar sugestões automaticamente: não
+     ▐Ativar▌ [P]
+
+   ▐Enviar música▌ [t]
+   ▐Sair da sala▌ [x]
+
+   Sugestões
+    • A rather long suggested song …  Bia
+
+   [Enter] tocar a seguir  [d] descartar
+
+
+
+ [Enter] ▶  [/] ⌕  [Tab] ⇄    junto: AB23XY

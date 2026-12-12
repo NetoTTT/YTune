@@ -461,6 +461,7 @@ impl App {
             img: self.img(x["thumb"].as_str().unwrap_or(""), size),
             kind: s(&x["kind"]),
             playing: false,
+            likes: self.queue_likes(x["videoId"].as_str().unwrap_or("")),
         }
     }
 
@@ -767,6 +768,8 @@ pub fn run() {
     cb!(on_set_discord, |a, v: bool| a.set_discord(v));
     cb!(on_set_discord_bar, |a, i: i32| a.set_discord_bar(i));
     cb!(on_set_scrobble, |a, v: bool| a.set_scrobble(v));
+    cb!(on_set_room_likes, |a, v: bool| a.set_room_likes(v));
+    cb!(on_copy_title, |a| a.copy_title());
     cb!(on_lb_connect, |a, t: SharedString| a.lb_connect(t.to_string()));
     cb!(on_lb_disconnect, |a| a.lb_disconnect());
     cb!(on_lb_open_site, |a| a.lb_open_site());
@@ -831,6 +834,7 @@ pub fn run() {
         std::mem::forget(t);
     }
     app.ui.set_prefer_video(prefer_video);
+    app.ui.set_room_likes(settings["room_likes"].as_bool().unwrap_or(true));
     app.skip_mode.set(settings["skip_mode"].as_i64().unwrap_or(2).clamp(0, 2) as i32);
     app.ui.set_skip_mode(app.skip_mode.get());
     app.ui.set_hotkeys(settings["hotkeys"].as_bool().unwrap_or(true));

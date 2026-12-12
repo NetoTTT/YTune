@@ -164,6 +164,8 @@ pub enum Effect {
     Remote(Value),
     /// ListenBrainz worker (see app::scrobble)
     Scrobble(scrobble::ScrobbleFx),
+    /// text to the clipboard through the terminal (OSC 52)
+    Clipboard(String),
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -357,6 +359,8 @@ pub struct Hits {
     pub page_actions: Vec<(Rect, usize)>,
     /// Configurações: (rect, row, option; None = the row's button)
     pub settings: Vec<(Rect, usize, Option<usize>)>,
+    /// "Ouvir junto": its buttons, rule lines and member rows
+    pub together: Vec<(Rect, together::TogetherHit)>,
 }
 
 pub struct State {

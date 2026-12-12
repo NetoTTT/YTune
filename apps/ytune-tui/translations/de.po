@@ -1035,3 +1035,45 @@ msgstr "Nur der Gastgeber oder ein DJ wählt, was läuft"
 
 msgid "tocar agora"
 msgstr "jetzt abspielen"
+
+msgid "Copiado: {}"
+msgstr "Kopiert: {}"
+
+msgid "Mostrar minhas curtidas na sala"
+msgstr "Meine Likes im Raum zeigen"
+
+msgid "no Ouvir junto, a sala vê quais músicas das listas dela você curtiu"
+msgstr "bei Gemeinsam hören sieht der Raum, welche seiner Songs du geliked hast"
+
+msgid "Sala"
+msgstr "Raum"
+
+msgid "Pessoas"
+msgstr "Personen"
+
+msgid "Regras"
+msgstr "Regeln"
+
+msgid "Trocar"
+msgstr "Ändern"
+
+msgid "Ativar"
+msgstr "Einschalten"
+
+msgid "Desativar"
+msgstr "Ausschalten"
+
+msgid "Escolher membro"
+msgstr "Mitglied wählen"
+
+msgid "Dar / tirar DJ"
+msgstr "DJ geben / nehmen"
+
+msgid "Enviar música"
+msgstr "Song senden"
+
+msgid "Entrar com um código"
+msgstr "Mit Code beitreten"
+
+msgid "Código copiado: {}"
+msgstr "Code kopiert: {}"

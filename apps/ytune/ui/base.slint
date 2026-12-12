@@ -1,5 +1,5 @@
 // Basic building blocks in the site's "paper" style: icons, cards, buttons, toggles, segments.
-import { Theme } from "theme.slint";
+import { Theme, LikeStack } from "theme.slint";
 
 export component Icon inherits Text {
     font-family: Theme.icons;
@@ -205,6 +205,41 @@ export component Bar inherits Rectangle {
                 root.commit(clamp(self.mouse-x / self.width, 0, 1));
             }
         }
+    }
+}
+
+// Who in the room liked a song (v5): round photos (an initial when there is none) stacked left to
+// right, each overlapping the previous one and ringed in the row colour (`ring`), then "+N".
+// Hovering shows the names; the same text is the accessible label.
+export component LikeFaces inherits Rectangle {
+    in property <LikeStack> s;
+    in property <color> ring: Theme.paper;
+    property <length> d: 18px;      // a face
+    property <length> step: 12px;   // the next face starts here (6px overlap)
+    property <length> chip: 24px;
+    property <length> faces-w: root.s.faces.length == 0 ? 0px : (root.s.faces.length - 1) * root.step + root.d + 3px;
+    width: root.s.faces.length == 0 ? 0px : root.faces-w + (root.s.more > 0 ? root.chip + 2px : 0px);
+    height: root.d + 3px;
+    accessible-role: text;
+    accessible-label: root.s.names;
+    for f[i] in root.s.faces: Rectangle {
+        x: i * root.step; y: 0px; width: root.d + 3px; height: root.d + 3px; border-radius: self.height / 2; background: root.ring;
+        Rectangle {
+            x: 1.5px; y: 1.5px; width: root.d; height: root.d; border-radius: root.d / 2; clip: true; background: Theme.a3;
+            if !f.has-img: Text { text: f.initial; color: Theme.onacc; font-size: 10px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+            if f.has-img: Image { width: parent.width; height: parent.height; source: f.img; image-fit: cover; }
+        }
+    }
+    if root.s.more > 0: Rectangle {
+        x: root.faces-w + 2px; y: 1.5px; width: root.chip; height: root.d; border-radius: root.d / 2;
+        background: Theme.paper2; border-width: 1px; border-color: Theme.pline;
+        Text { text: "+" + root.s.more; color: Theme.inkmute; font-size: 10px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+    }
+    hov := TouchArea { }
+    if hov.has-hover && root.s.names != "": Rectangle {
+        x: root.width + 6px; y: (root.height - self.height) / 2; z: 10;
+        width: nt.preferred-width + 14px; height: 20px; border-radius: 10px; background: Theme.ink;
+        nt := Text { text: root.s.names; color: Theme.paper; font-size: 11px; font-weight: 700; vertical-alignment: center; }
     }
 }
 

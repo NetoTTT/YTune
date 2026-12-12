@@ -1,5 +1,15 @@
 # Changelog
 
+## YTune Lite 0.2.3 / YTune TUI 0.2.3
+
+### New
+- Listen together (BETA): the room's lists show who in the room liked each song (overlapping profile photos, "+N" when more; "♥N" in the TUI). Only likes among the room's songs are shared, and "Mostrar minhas curtidas na sala" in Settings turns it off.
+- Click the song title to copy "Title - Artist" (YTune Lite and TUI).
+- TUI: the Listen together screen was reorganised, with clickable buttons (create room, join with a code, room rules, DJ, send, leave); click the room code to copy it.
+
+### Fixed
+- YTune Lite: the "A seguir" queue did not scroll with the mouse wheel (since 0.2.0).
+
 ## YTune Lite 0.2.2 / YTune TUI 0.2.2
 
 ### Changed

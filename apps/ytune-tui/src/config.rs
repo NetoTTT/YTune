@@ -36,6 +36,8 @@ pub struct Config {
     pub discord_badge: [usize; 2],
     /// Scrobbling to ListenBrainz (the login lives in the shared data folder, not here).
     pub scrobble: bool,
+    /// Listen together (v5): the room sees which of its listed songs this account liked.
+    pub room_likes: bool,
     /// Background service: minutes with nothing playing before it drops the hidden web player to
     /// free memory (the next play brings it back on the same track and position); 0 = never.
     pub idle_minutes: u32,
@@ -75,6 +77,7 @@ impl Default for Config {
             ad_notice: false,
             discord_badge: [0, 0],
             scrobble: false,
+            room_likes: true,
             idle_minutes: ytune_service::policy::DEFAULT_IDLE_MINUTES,
             volume: 80,
             shuffle: false,
@@ -106,6 +109,7 @@ prefer_video = false     # play the music video instead of the song when both ex
 ad_notice = false        # show the ad chip instead of skipping (auto_skip_ads and ad_notice exclude each other)
 discord_badge = [0, 0]   # Discord liked badge: [0 heart | 1 star, 0 = colour of the music | 1..75 a gradient]
 scrobble = false         # send what you listen to ListenBrainz (connect it in Settings)
+room_likes = true        # listen together: the room sees which of its listed songs you liked
 idle_minutes = 10        # background service: free the hidden player after this many idle minutes (0 = never)
 volume = 80
 shuffle = false
@@ -205,6 +209,7 @@ pub fn merge(old: &str, c: &Config) -> Result<String, String> {
         ("prefer_video", c.prefer_video.to_string()),
         ("discord_presence", c.discord_presence.to_string()),
         ("media_controls", c.media_controls.to_string()),
+        ("room_likes", c.room_likes.to_string()),
         ("discord_bar", format!("{:?}", c.discord_bar)),
         ("discord_badge", format!("[{}, {}]", c.discord_badge[0], c.discord_badge[1])),
     ];
@@ -239,6 +244,7 @@ mod tests {
             prefer_video: true,
             discord_presence: false,
             media_controls: false,
+            room_likes: false,
             discord_bar: "elapsed".into(),
             discord_badge: [1, 7],
             volume: 33,

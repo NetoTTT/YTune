@@ -4,8 +4,13 @@
 // the service; nothing here talks to the relay. The mapping (`TogetherView`) is plain data so it is
 // tested without a window; parsing the part is shared (`ytune_core::together::RoomView`).
 use super::*;
-use crate::{TogetherEntry, TogetherMember};
-use ytune_core::together::{Entry, RoomView, RowState};
+use crate::{LikeStack, Liker as LikerFace, TogetherEntry, TogetherMember};
+use ytune_core::together::{Entry, Liker, RoomView, RowState};
+
+/// Size of a liker's round photo on a list row (logical px).
+pub(super) const LIKER: f32 = 18.0;
+/// Photos shown before "+N".
+const LIKERS_SHOWN: usize = 3;
 
 /// A room queue or suggestion row as the page shows it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -21,6 +26,8 @@ pub struct EntryRow {
     pub state: i32,
     /// its number in the host's queue (0: its place in the list)
     pub num: i32,
+    /// the room members who liked it (v5)
+    pub likers: Vec<Liker>,
 }
 
 /// A member as the page lists it (v3: the host's DJ toggle and the DJ badge).
@@ -65,6 +72,8 @@ pub struct TogetherView {
     pub can_send: bool,
     pub queue: Vec<EntryRow>,
     pub suggestions: Vec<EntryRow>,
+    /// the parsed part, for the likes on the host's own queue rows (v5)
+    pub room: RoomView,
 }
 
 impl TogetherView {
@@ -83,7 +92,7 @@ impl TogetherView {
             .map(|(id, name, host)| MemberRow { id: id.clone(), name: member_label(name, *host), host: *host, dj: r.is_dj(id), me: !r.me.is_empty() && *id == r.me })
             .collect();
         let status = status_line(role, &r.code, r.connected, &r.last_error, &r.status, members.len(), r.requests());
-        let rows = |l: &[Entry]| -> Vec<EntryRow> { l.iter().map(|e| entry_row(e, &r.me)).collect() };
+        let rows = |l: &[Entry]| -> Vec<EntryRow> { l.iter().map(|e| EntryRow { likers: r.likers(&e.vid), ..entry_row(e, &r.me) }).collect() };
         TogetherView {
             role,
             code: r.code.clone(),
@@ -104,7 +113,7 @@ impl TogetherView {
                     };
                     // the host's own list has no sender to show
                     let from = if r.requests() { row.from.clone() } else { String::new() };
-                    EntryRow { from, state, num: w.num as i32, ..row }
+                    EntryRow { from, state, num: w.num as i32, likers: r.likers(&w.entry.vid), ..row }
                 })
                 .collect(),
             up_cur: r.guest_cur_row().map(|c| c as i32).unwrap_or(-1),
@@ -115,7 +124,8 @@ impl TogetherView {
             auto_play: r.settings.auto_play,
             can_send: r.can_send,
             queue: rows(&r.room_queue),
-            suggestions: rows(&r.suggestions),
+            suggestions: l_none(rows(&r.suggestions)),
+            room: r.clone(),
         }
     }
 
@@ -165,7 +175,28 @@ pub fn entry_row(e: &Entry, me: &str) -> EntryRow {
     } else {
         e.from.clone()
     };
-    EntryRow { id: e.id.clone(), vid: e.vid.clone(), title: e.title.clone(), sub: sub.join(" · "), from, state: 0, num: 0 }
+    EntryRow { id: e.id.clone(), vid: e.vid.clone(), title: e.title.clone(), sub: sub.join(" · "), from, state: 0, num: 0, likers: vec![] }
+}
+
+/// Suggestions are not in the room's shared lists: no likes on them.
+fn l_none(mut rows: Vec<EntryRow>) -> Vec<EntryRow> {
+    rows.iter_mut().for_each(|r| r.likers.clear());
+    rows
+}
+
+/// Who liked a row, as its hover / accessible text ("Você" for this member).
+pub fn like_names(likers: &[Liker], me: &str) -> String {
+    if likers.is_empty() {
+        return String::new();
+    }
+    let names: Vec<String> = likers.iter().map(|l| if !me.is_empty() && l.id == me { tr("Você") } else { member_label(&l.name, false) }).collect();
+    trf("Curtida por {}", &[names.join(", ").as_str()])
+}
+
+/// The photos shown on a row (at most `LIKERS_SHOWN`) and how many more.
+pub fn like_faces(likers: &[Liker]) -> (&[Liker], i32) {
+    let n = likers.len().min(LIKERS_SHOWN);
+    (&likers[..n], (likers.len() - n) as i32)
 }
 
 /// A member's name as shown (the relay may send none).
@@ -231,10 +262,11 @@ fn member_model(v: &TogetherView) -> ModelRc<TogetherMember> {
     ModelRc::new(VecModel::from(l))
 }
 
-fn entry_model(rows: &[EntryRow]) -> ModelRc<TogetherEntry> {
+fn entry_model(rows: &[EntryRow], stack: &dyn Fn(&[Liker]) -> LikeStack) -> ModelRc<TogetherEntry> {
     let v: Vec<TogetherEntry> = rows
         .iter()
         .map(|e| TogetherEntry {
+            likes: stack(&e.likers),
             id: e.id.as_str().into(),
             vid: e.vid.as_str().into(),
             title: e.title.as_str().into(),
@@ -263,7 +295,8 @@ impl App {
         ui.set_together_members(member_model(&v));
         ui.set_together_dj(v.dj);
         ui.set_together_transport(v.transport_enabled());
-        ui.set_together_up_next(entry_model(&v.up_next));
+        let stack = |l: &[Liker]| self.like_stack(l, &v.room.me);
+        ui.set_together_up_next(entry_model(&v.up_next, &stack));
         ui.set_together_up_cur(v.up_cur);
         ui.global::<crate::TogetherUi>().set_direct(v.dj);
         if v.role != 1 {
@@ -273,9 +306,57 @@ impl App {
         ui.set_together_accept_sends(v.accept_sends);
         ui.set_together_auto_play(v.auto_play);
         ui.set_together_can_send(v.can_send);
-        ui.set_together_queue(entry_model(&v.queue));
-        ui.set_together_sugs(entry_model(&v.suggestions));
+        ui.set_together_queue(entry_model(&v.queue, &stack));
+        ui.set_together_sugs(entry_model(&v.suggestions, &stack));
         *self.together.borrow_mut() = v;
+        self.refresh_queue_likes();
+    }
+
+    /// A row's stack of liker photos (an initial where there is none) for the UI.
+    pub(super) fn like_stack(&self, likers: &[Liker], me: &str) -> LikeStack {
+        let (shown, more) = like_faces(likers);
+        let faces: Vec<LikerFace> = shown
+            .iter()
+            .map(|l| {
+                let img = self.img(&l.photo, LIKER);
+                LikerFace { has_img: img.size().width > 0, img, initial: l.initial().into() }
+            })
+            .collect();
+        LikeStack { faces: ModelRc::new(VecModel::from(faces)), more, names: like_names(likers, me).into() }
+    }
+
+    /// The likes on one of the host's own queue rows (empty when not hosting).
+    pub(super) fn queue_likes(&self, vid: &str) -> LikeStack {
+        let t = self.together.borrow();
+        if t.role != 1 || vid.is_empty() {
+            return LikeStack::default();
+        }
+        self.like_stack(&t.room.likers(vid), &t.room.me)
+    }
+
+    /// Re-reads the likes of the host's queue rows (the room's likes changed, a photo arrived).
+    pub(super) fn refresh_queue_likes(&self) {
+        let vids: Vec<String> = self.st.borrow().queue.iter().map(|x| x["videoId"].as_str().unwrap_or("").to_string()).collect();
+        for (i, vid) in vids.iter().enumerate().take(self.queue_model.row_count()) {
+            let Some(mut r) = self.queue_model.row_data(i) else { continue };
+            let l = self.queue_likes(vid);
+            if r.likes.names != l.names || r.likes.faces.row_count() != l.faces.row_count() || l.faces.row_count() > 0 {
+                r.likes = l;
+                self.queue_model.set_row_data(i, r);
+            }
+        }
+    }
+
+    /// A liker photo arrived: the room lists and the host's queue rows show it.
+    pub(super) fn refresh_likers(&self) {
+        let v = self.together.borrow().clone();
+        if v.role == 0 {
+            return;
+        }
+        let stack = |l: &[Liker]| self.like_stack(l, &v.room.me);
+        self.ui.set_together_up_next(entry_model(&v.up_next, &stack));
+        self.ui.set_together_queue(entry_model(&v.queue, &stack));
+        self.refresh_queue_likes();
     }
 
     pub(super) fn following(&self) -> bool {
@@ -475,7 +556,7 @@ mod tests {
             "suggestions": [{ "id": "g1", "from": "Bia", "by": "2", "vid": "s0000000000", "title": "Sug", "artist": "X", "dur": 125 }] }));
         assert_eq!((host.role, host.mode, host.accept_sends, host.auto_play, host.can_send), (1, 0, true, true, true));
         assert_eq!(host.members.iter().map(|m| m.name.clone()).collect::<Vec<_>>(), vec![member_label("Ana", true), tr("Sem nome")]);
-        assert_eq!(host.suggestions, vec![EntryRow { id: "g1".into(), vid: "s0000000000".into(), title: "Sug".into(), sub: "X · 2:05".into(), from: "Bia".into(), state: 0, num: 0 }]);
+        assert_eq!(host.suggestions, vec![EntryRow { id: "g1".into(), vid: "s0000000000".into(), title: "Sug".into(), sub: "X · 2:05".into(), from: "Bia".into(), state: 0, num: 0, likers: vec![] }]);
         assert_eq!(host.status, trf("Na sala como anfitrião · {} ouvindo", &["2"]));
         let guest = TogetherView::from_part(&json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "2", "can_send": false,
             "settings": { "mode": "requests", "accept_sends": false, "auto_play": false },
@@ -530,7 +611,7 @@ mod tests {
         // plain guest, host mode: read-only host list, transport off, no DJ switches
         let g = v3("guest", "host", "3", false);
         assert!(!g.dj && !g.transport_enabled() && !g.edits_room_queue() && !g.asks_pick);
-        assert_eq!(g.up_next, vec![EntryRow { id: "".into(), vid: "u0000000001".into(), title: "Up".into(), sub: "X · 2:05".into(), from: "".into(), state: 0, num: 1 }]);
+        assert_eq!(g.up_next, vec![EntryRow { id: "".into(), vid: "u0000000001".into(), title: "Up".into(), sub: "X · 2:05".into(), from: "".into(), state: 0, num: 1, likers: vec![] }]);
         assert!(g.members.iter().all(|m| !g.shows_dj_toggle(m)));
         assert_eq!(g.members.iter().map(|m| (m.dj, m.me)).collect::<Vec<_>>(), vec![(false, false), (true, false), (false, true)]);
         // the same guest in requests mode: the room queue
@@ -597,5 +678,30 @@ mod tests {
         assert_eq!(jump_command(&h.queue[0].vid, &h.queue[0].id).unwrap().1["id"], "q1");
         assert!(!TogetherView::from_part(&json!({ "role": "host", "connected": true, "settings": { "mode": "host" } })).queue_jumps);
         assert_eq!(jump_command("bad", ""), None);
+    }
+
+    #[test]
+    fn v5_likers_on_room_rows() {
+        let m = |id: &str, name: &str, likes: &[&str], photo: &str| json!({ "id": id, "name": name, "host": id == "1", "likes": likes, "photo": photo });
+        let v = TogetherView::from_part(&json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "3", "settings": { "mode": "host" },
+            "members": [m("1", "Ana", &["u0000000001"], "https://lh3.googleusercontent.com/a/ana"), m("2", "", &["u0000000001"], ""),
+                m("3", "Caio", &["u0000000001", "q0000000001"], ""), m("4", "Duda", &["u0000000001"], ""), m("5", "Eva", &[], "")],
+            "room_queue": [{ "id": "q1", "vid": "q0000000001", "title": "Room", "from": "Caio", "by": "3" }],
+            "suggestions": [{ "id": "s1", "vid": "u0000000001", "title": "Sug", "from": "Eva", "by": "5" }],
+            "host_upcoming": [{ "vid": "u0000000001", "title": "Up" }, { "vid": "n0000000001", "title": "None" }] }));
+        let up = &v.up_next[0].likers;
+        assert_eq!(up.iter().map(|l| l.id.as_str()).collect::<Vec<_>>(), ["1", "2", "3", "4"], "this member included");
+        assert_eq!(up[0].photo, "https://lh3.googleusercontent.com/a/ana");
+        assert!(v.up_next[1].likers.is_empty());
+        assert_eq!(v.queue[0].likers.len(), 1, "the room queue too");
+        assert!(v.suggestions[0].likers.is_empty(), "suggestions are not shared lists");
+        let (shown, more) = like_faces(up);
+        assert_eq!((shown.len(), more), (3, 1), "3 photos + \"+1\"");
+        assert_eq!(like_names(up, "3"), trf("Curtida por {}", &[&format!("Ana, {}, {}, Duda", tr("Sem nome"), tr("Você"))]));
+        assert_eq!(up[1].initial(), "?");
+        assert_eq!(like_names(&[], "3"), "");
+        // the host's own queue reads the same likes by video id
+        let h = TogetherView::from_part(&json!({ "role": "host", "me": "1", "members": [m("1", "Ana", &["a0000000000"], ""), m("2", "Bia", &["a0000000000"], "")] }));
+        assert_eq!(h.room.likers("a0000000000").len(), 2);
     }
 }

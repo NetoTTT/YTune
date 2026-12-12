@@ -1,4 +1,4 @@
-  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Configurações  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ conectado como neto  15/19
+  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Configurações  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ conectado como neto  16/20
    ⌂  Início           │   Aparência ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ⌕  Buscar           │     Tema                       ▐Da capa▌ ▐Mono▌
    ▤  Biblioteca       │     Fundo                      ▐Do tema▌ ▐Do terminal▌
@@ -17,6 +17,7 @@
                        │     Estilo do curtido          ▐♥ Coração▌ ▐★ Estrela▌
                        │     Cor do curtido             ▐Da música▌
                        │     Controles de mídia do sis… ▐Ligado▌ ▐Desligado▌
+                       │     Mostrar minhas curtidas n… ▐Ligado▌ ▐Desligado▌
                        │     Scrobbling                 ▐Ligado▌ ▐Desligado▌
                        │   ▸ ListenBrainz               ▐Desconectar▌
                        │     Iniciar com o sistema       Ligado   Desligado
@@ -54,7 +55,6 @@
                        │     [6]                        Tocando: Tocando
                        │     [Tab]                      próximo painel
                        │     [Shift-Tab]                painel anterior
-                       │     [Ctrl-b]                   mostrar / esconder o painel de navegação
                        │
                        │   ⓘ  conectado como neto
  ListenBrainz conectado como neto

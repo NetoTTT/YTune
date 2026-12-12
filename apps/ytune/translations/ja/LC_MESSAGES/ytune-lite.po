@@ -941,3 +941,21 @@ msgstr "再生曲を選べるのはホストか DJ のみ"
 
 msgid "O anfitrião caiu; esperando ele voltar"
 msgstr "ホストが切断しました。復帰を待っています"
+
+msgid "Copiado: {}"
+msgstr "コピーしました：{}"
+
+msgid "Não deu para copiar o título"
+msgstr "タイトルをコピーできませんでした"
+
+msgid "Copiar título"
+msgstr "タイトルをコピー"
+
+msgid "Mostrar minhas curtidas na sala"
+msgstr "ルームで自分の高評価を表示"
+
+msgid "No Ouvir junto, a sala vê quais músicas das listas dela você curtiu"
+msgstr "一緒に聴くで、ルームのリストのうちあなたが高評価した曲がメンバーに表示されます"
+
+msgid "Curtida por {}"
+msgstr "{} が高評価"

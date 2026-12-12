@@ -13,6 +13,8 @@ mod player;
 mod preview;
 mod theme;
 mod updater;
+#[cfg(test)]
+mod uitest;
 
 slint::include_modules!();
 

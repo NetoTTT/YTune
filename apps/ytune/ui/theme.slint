@@ -2,7 +2,12 @@
 import "../assets/YTuneBrush.otf";
 import "../assets/fonts/ytune-icons.ttf";
 
-export struct Item { title: string, subtitle: string, duration: string, thumb: string, img: image, kind: string, playing: bool }
+// Who in a listen-together room liked a song (v5): up to 3 faces (photo, or the initial when
+// `has-img` is false), `more` = how many beyond them, `names` = "Curtida por …" (hover / a11y).
+export struct Liker { img: image, initial: string, has-img: bool }
+export struct LikeStack { faces: [Liker], more: int, names: string }
+
+export struct Item { title: string, subtitle: string, duration: string, thumb: string, img: image, kind: string, playing: bool, likes: LikeStack }
 
 // rows: song list; grid: wrapped cards (library); else a card carousel. more: "Mostrar mais" at the end.
 export struct Shelf { title: string, rows: bool, grid: bool, more: bool, items: [Item] }

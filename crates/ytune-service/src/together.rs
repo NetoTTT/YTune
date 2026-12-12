@@ -474,6 +474,9 @@ pub(crate) mod mock {
         kill: Arc<AtomicU64>,
         /// v3 temporary DJ
         dj: bool,
+        /// v5 liked vids and photo
+        likes: Value,
+        photo: Value,
     }
 
     struct Room {
@@ -627,7 +630,19 @@ pub(crate) mod mock {
     }
 
     fn members(r: &Room) -> Value {
-        json!({ "t": "members", "list": r.members.iter().map(|m| if m.dj { json!({ "id": m.id.to_string(), "name": m.name, "host": m.host, "dj": true }) } else { json!({ "id": m.id.to_string(), "name": m.name, "host": m.host }) }).collect::<Vec<_>>() })
+        json!({ "t": "members", "list": r.members.iter().map(|m| {
+            let mut o = json!({ "id": m.id.to_string(), "name": m.name, "host": m.host });
+            if m.dj {
+                o["dj"] = json!(true);
+            }
+            if m.likes.as_array().is_some_and(|l| !l.is_empty()) {
+                o["likes"] = m.likes.clone();
+            }
+            if m.photo.is_string() {
+                o["photo"] = m.photo.clone();
+            }
+            o
+        }).collect::<Vec<_>>() })
     }
 
     fn conn(mut s: TcpStream, w: Arc<Mutex<World>>) {
@@ -686,7 +701,7 @@ pub(crate) mod mock {
         {
             let mut g = w.lock().unwrap();
             let r = g.rooms.entry(code.clone()).or_default();
-            let _ = ws.send(Message::text(json!({ "t": "hello", "v": 4, "id": id.to_string(), "host": host, "heartbeat": 1, "now": now() }).to_string()));
+            let _ = ws.send(Message::text(json!({ "t": "hello", "v": 5, "id": id.to_string(), "host": host, "heartbeat": 1, "now": now() }).to_string()));
             if !host {
                 if let Some(st) = &r.last {
                     let _ = ws.send(Message::text(st.to_string()));
@@ -704,7 +719,7 @@ pub(crate) mod mock {
                 r.up = Room::default().up;
                 r.settings = Room::default().settings;
             }
-            r.members.push(Member { id, name, host, tx, kill: kill.clone(), dj: false });
+            r.members.push(Member { id, name, host, tx, kill: kill.clone(), dj: false, likes: Value::Null, photo: Value::Null });
             broadcast(r, &members(r), None);
         }
         let leave = |w: &Arc<Mutex<World>>| {
@@ -768,6 +783,13 @@ pub(crate) mod mock {
                                 r.up = up;
                                 broadcast(r, &r.up, Some(id));
                             }
+                        }
+                        "likes" => {
+                            if let Some(m) = r.members.iter_mut().find(|m| m.id == id) {
+                                m.likes = v["vids"].clone();
+                                m.photo = v["photo"].clone();
+                            }
+                            broadcast(r, &members(r), None);
                         }
                         "role" if host => {
                             let on = v["dj"] == true;

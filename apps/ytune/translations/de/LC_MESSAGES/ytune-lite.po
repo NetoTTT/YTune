@@ -941,3 +941,21 @@ msgstr "Nur der Gastgeber oder ein DJ wählt, was läuft"
 
 msgid "O anfitrião caiu; esperando ele voltar"
 msgstr "Der Gastgeber ist weg; warte auf seine Rückkehr"
+
+msgid "Copiado: {}"
+msgstr "Kopiert: {}"
+
+msgid "Não deu para copiar o título"
+msgstr "Titel konnte nicht kopiert werden"
+
+msgid "Copiar título"
+msgstr "Titel kopieren"
+
+msgid "Mostrar minhas curtidas na sala"
+msgstr "Meine Likes im Raum zeigen"
+
+msgid "No Ouvir junto, a sala vê quais músicas das listas dela você curtiu"
+msgstr "Bei Gemeinsam hören sieht der Raum, welche seiner Songs du geliked hast"
+
+msgid "Curtida por {}"
+msgstr "Geliked von {}"

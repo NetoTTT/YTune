@@ -22,9 +22,9 @@ Relay → client:
 
 | t | fields | when |
 |---|---|---|
-| `hello` | `v` (relay protocol version: 4; 3 on v3 relays, absent on v1/v2 relays), `id, host, heartbeat` (seconds), `now` (relay ms) | on connect. Clients send v3-only messages (`upcoming`, over 2 KB) only when `v >= 3`, and v4-only ones (`upcoming` with `cur`, `ctl` `jump`) only when `v >= 4` |
+| `hello` | `v` (relay protocol version: 5; 4 / 3 on older relays, absent on v1/v2 relays), `id, host, heartbeat` (seconds), `now` (relay ms) | on connect. Clients send v3-only messages (`upcoming`, over 2 KB) only when `v >= 3`, v4-only ones (`upcoming` with `cur`, `ctl` `jump`) only when `v >= 4`, and `likes` only when `v >= 5` |
 | `state` | `vid, pos, playing, rt` (relay ms when received), `title?, artist?, thumb?, dur?` | to guests: on join (last state) and on every host change |
-| `members` | `list: [{id, name, host}]`; v3 adds `dj: true` for a DJ | on every join and leave, and when the DJ role changes (v3) |
+| `members` | `list: [{id, name, host}]`; v3 adds `dj: true` for a DJ; v5 adds `likes: [vid]` (when not empty) and `photo` (when the member sent a valid one) | on every join and leave, when the DJ role changes (v3) and when a member's likes / photo change (v5) |
 | `suggest` | `from, vid, title?`; v2 adds `id, by, artist?, thumb?, dur?` and `auto: true` when `auto_play` is on | to the host only, for each suggestion in `host` mode |
 | `room` | `mode` (`host`\|`requests`), `accept_sends`, `auto_play` | to guests on join; to everyone on change (v2) |
 | `queue` | `list: [entry]` (the shared room queue, in play order) | to guests on join; to everyone on change (v2) |
@@ -50,6 +50,7 @@ Client → relay:
 | `upcoming` | host | `list` (at most 31 used since v4, 20 on v3; each validated like `state`, title / artist trimmed to 100), v4: `cur?` (integer index into `list`; dropped when out of range or when an item was invalid) and `at?` (integer >= 0). Send only when it changes (v3) |
 | `role` | host | `id` (member id), `dj` (bool): grants / revokes the temporary DJ role (v3) |
 | `ctl` | DJ | `op`: `next`, `prev`, `play`, `pause`, `add` (+ a track like `send`), `queue_op` (`qop`: `remove`\|`move`\|`clear`, `id?`, `to?`), v4: `jump` (`vid` 11 chars, `id?` a room queue entry id, `[A-Za-z0-9-]{1,16}`; dropped when invalid). Forwarded to the host only when the sender is DJ; other ops are dropped (v3) |
+| `likes` | anyone | v5: `vids` (the room songs this member's account liked: 11-char ids, deduplicated, at most 60 kept, invalid ones dropped; `[]` clears them) and `photo?` (the account's profile photo: `https://` on `*.googleusercontent.com` / `*.ggpht.com`, 400 characters max, else dropped). Kept on the member's socket, shared in `members`. Unchanged messages are not broadcast |
 | `sugg_op` | host | `op`: `accept` / `dismiss` (`id`; accepting only removes it from the list, the host adds it to its own queue), `clear` |
 
 An `entry` is `{id, vid, title?, artist?, thumb?, dur?, from, by}`: `from` is the sender's display
@@ -91,6 +92,17 @@ Defaults: `mode: "host"`, `accept_sends: true`, `auto_play: false` (exactly v1 b
   plays that `vid` from its own queue (the first one after its current track, else anywhere); in
   `requests` mode it plays the room queue entry `id` at once and removes it (`queue_op remove`).
   Clients send it only when `hello.v >= 4`; the host checks it like any `ctl`.
+
+## Likes in the room (v5)
+
+- Each client works out which of the songs in the room's shared lists (the host's window and the
+  room queue, at most 60) its own account liked and sends `likes {vids, photo?}`; the relay never
+  sees the rest of a library. A client that turned sharing off sends `vids: []`.
+- Clients send it only when `hello.v >= 5`, again when the lists or their own likes change
+  (debounced) and after a reconnect. The relay keeps it in the member's socket attachment (no
+  storage write); when a host's attachment would no longer fit, its `upcoming` list moves to the
+  stored lists (as when it is too big by itself), and as a last resort the likes are cut.
+- Older clients ignore `likes` / `photo` in `members`; older relays never get the message.
 
 ## Following the host (client side)
 

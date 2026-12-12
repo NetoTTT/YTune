@@ -976,6 +976,17 @@ fn queue(f: &mut Frame, lr: Rect, st: &State, th: &Theme) {
             let base = if sel { Style::default().bg(th.sel_bg).fg(fg) } else { Style::default().fg(fg) };
             let mark = if cur { eq.clone() } else if sel { " ▸ ".to_string() } else { "   ".to_string() };
             let mut spans = vec![Span::styled(mark, base.fg(th.accent))];
+            // in a room: who liked it, right after the artist (v5)
+            let liked = if st.together.in_room() { crate::app::together::like_mark(&st.together, x["videoId"].as_str().unwrap_or(""), glyphs::LIKE.get(t_)) } else { String::new() };
+            let marked;
+            let x = if liked.is_empty() {
+                x
+            } else {
+                let mut m = x.clone();
+                m["artist"] = serde_json::json!(format!("{}  {liked}", crate::model::song_sub(x)));
+                marked = m;
+                &marked
+            };
             spans.extend(item_cols_ex(x, w, base, if sel { th.sel_bg } else { th.bg }, cur, th, t_, true));
             Line::from(spans)
         })

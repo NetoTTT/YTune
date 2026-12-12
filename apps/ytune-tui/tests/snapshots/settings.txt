@@ -1,4 +1,4 @@
-  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Configurações  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/19
+  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Configurações  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/20
    ⌂  Início           │   Aparência ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ⌕  Buscar           │   ▸ Tema                       ▐Da capa▌ ▐Mono▌
    ▤  Biblioteca       │     Fundo                      ▐Do tema▌ ▐Do terminal▌
@@ -17,6 +17,7 @@
                        │     Estilo do curtido          ▐♥ Coração▌ ▐★ Estrela▌
                        │     Cor do curtido             ▐Da música▌
                        │     Controles de mídia do sis… ▐Ligado▌ ▐Desligado▌
+                       │     Mostrar minhas curtidas n… ▐Ligado▌ ▐Desligado▌
                        │     Scrobbling                 ▐Ligado▌ ▐Desligado▌
                        │     ListenBrainz               ▐Colar token▌
                        │     Iniciar com o sistema       Ligado   Desligado
@@ -34,7 +35,6 @@
                        │     para mudar, edite [keys] no tui.toml
                        │
                        │     Navegação
-                       │     [j] [↓]                    descer (uma fileira de cards é um passo)
                        │
                        │
  [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]

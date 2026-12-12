@@ -4,13 +4,13 @@
 // it) and, in the host's playlist mode, the suggestions (the host accepts or dismisses them).
 // All state comes from Rust (src/app/together.rs).
 import { ScrollView } from "std-widgets.slint";
-import { Theme } from "theme.slint";
-import { Icon, Paper, IconBtn, Btn, Toggle, Seg, Section, DragHandle, DragMath } from "base.slint";
+import { Theme, LikeStack } from "theme.slint";
+import { Icon, Paper, IconBtn, Btn, Toggle, Seg, Section, DragHandle, DragMath, LikeFaces } from "base.slint";
 
 // A room queue or suggestion row: `sub` = artist · duration, `from` = the sender's name;
 // `state` 0 upcoming, 1 already played (dimmed), 2 the host's current track (highlighted);
-// `num` the row's number in the host's queue (0: its place in this list).
-export struct TogetherEntry { id: string, vid: string, title: string, sub: string, from: string, state: int, num: int }
+// `num` the row's number in the host's queue (0: its place in this list); `likes` who in the room liked it (v5).
+export struct TogetherEntry { id: string, vid: string, title: string, sub: string, from: string, state: int, num: int, likes: LikeStack }
 // A member: `can-toggle` = the host sees a DJ switch on this row.
 export struct TogetherMember { id: string, name: string, host: bool, dj: bool, can-toggle: bool }
 
@@ -45,7 +45,12 @@ component EntryRow inherits Rectangle {
         VerticalLayout {
             alignment: center; spacing: 2px; horizontal-stretch: 1;
             Text { text: root.e.title; color: root.e.state == 2 ? Theme.a1 : Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
-            Text { text: root.e.sub; color: Theme.inkmute; font-size: 12px; overflow: elide; }
+            HorizontalLayout {
+                spacing: 6px;
+                Text { text: root.e.sub; color: Theme.inkmute; font-size: 12px; overflow: elide; horizontal-stretch: 0; }
+                LikeFaces { s: root.e.likes; ring: root.hot ? Theme.paper2 : Theme.paper; y: (parent.height - self.height) / 2; }
+                Rectangle { horizontal-stretch: 1; }
+            }
         }
         // who sent it
         if root.e.from != "": Rectangle {

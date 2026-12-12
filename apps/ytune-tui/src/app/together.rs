@@ -21,6 +21,17 @@ pub struct Together {
     pub msel: usize,
 }
 
+/// A click area on the "Ouvir junto" screen: a button or a rule line (the screen key it stands
+/// for), a member row (host: picks that guest for the DJ button) or the send button.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TogetherHit {
+    Key(char),
+    Member(usize),
+    Send,
+    /// the room code: copied
+    Code,
+}
+
 /// The host's "play now or add to the room queue" prompt (v3): the clicked song or list, and what
 /// "play now" sends.
 #[derive(Debug)]
@@ -35,6 +46,12 @@ impl Deref for Together {
     fn deref(&self) -> &RoomView {
         &self.room
     }
+}
+
+/// The compact "who liked it" mark after a room row's artist (v5): "♥2", or "" when nobody did.
+pub fn like_mark(t: &RoomView, vid: &str, heart: &str) -> String {
+    let n = t.likers(vid).len();
+    if n == 0 { String::new() } else { format!("{heart}{n}") }
 }
 
 impl Together {
@@ -166,9 +183,11 @@ impl State {
             self.toast(if self.together.in_room() { tr("A sala não está aceitando envios agora") } else { tr("Fora de uma sala") });
             return vec![];
         }
+        // on the "Ouvir junto" screen (no track list there): the playing song
+        let picked = self.selection().or_else(|| if self.screen == Screen::Together && self.pages.is_empty() { self.queue.current().cloned() } else { None });
         let args = match id {
             Some(id) => json!({ "vid": id }),
-            None => match self.selection().and_then(|x| ytune_core::together::send_args(&x)) {
+            None => match picked.and_then(|x| ytune_core::together::send_args(&x)) {
                 Some(a) => a,
                 None => {
                     self.toast(tr("Selecione uma música"));
@@ -295,6 +314,29 @@ impl State {
             _ => return None,
         }
         Some(vec![])
+    }
+
+    /// A click on the screen's buttons, rule lines or member rows.
+    pub(super) fn together_click(&mut self, h: TogetherHit) -> Vec<Effect> {
+        self.focus = Focus::Main;
+        match h {
+            TogetherHit::Key(c) => self.together_raw_key(KeyCode::Char(c)).unwrap_or_default(),
+            TogetherHit::Member(i) => {
+                if self.together.host() && self.together.guests().contains(&i) {
+                    self.together.msel = i;
+                }
+                vec![]
+            }
+            TogetherHit::Send => self.send_to_room(None),
+            TogetherHit::Code => {
+                let code = self.together.code.clone();
+                if code.is_empty() {
+                    return vec![];
+                }
+                self.toast(ytune_core::i18n::trf("Código copiado: {}", &[code.as_str()]));
+                vec![Effect::Clipboard(code)]
+            }
+        }
     }
 
     /// The screen's key hints: (key, what it does).

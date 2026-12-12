@@ -941,3 +941,21 @@ msgstr "只有房主或 DJ 能选择播放内容"
 
 msgid "O anfitrião caiu; esperando ele voltar"
 msgstr "房主已掉线，等待其返回"
+
+msgid "Copiado: {}"
+msgstr "已复制：{}"
+
+msgid "Não deu para copiar o título"
+msgstr "无法复制标题"
+
+msgid "Copiar título"
+msgstr "复制标题"
+
+msgid "Mostrar minhas curtidas na sala"
+msgstr "在房间中显示我的喜欢"
+
+msgid "No Ouvir junto, a sala vê quais músicas das listas dela você curtiu"
+msgstr "在一起听中，房间成员能看到你喜欢了房间列表中的哪些歌曲"
+
+msgid "Curtida por {}"
+msgstr "{} 喜欢"

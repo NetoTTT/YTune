@@ -70,6 +70,17 @@ pub fn tabs(names: &[String], active: usize, focused: bool, th: &Theme, t: Tier)
     (p, areas)
 }
 
+/// Button: `label` on a filled pill (`fill`: the accent for the main action, the panel colour for
+/// the others), then its key as a dim keycap, like the back button.
+pub fn button(label: &str, keys: &str, fill: Color, th: &Theme, t: Tier) -> Piece {
+    let mut p = pill(label, th.on(fill), fill, th.bg, t, fill == th.accent);
+    if !keys.is_empty() {
+        p.push(" ", Style::default());
+        p.append(key(keys, th.dim, t));
+    }
+    p
+}
+
 /// Back button: a quiet pill with the back arrow and where it goes, then its key as a dim keycap.
 pub fn back_button(label: &str, keys: &str, th: &Theme, t: Tier) -> Piece {
     let mut p = pill(&format!("{} {label}", glyphs::BACK.get(t)), th.on(th.panel), th.panel, th.bg, t, false);

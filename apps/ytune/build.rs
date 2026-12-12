@@ -3,7 +3,9 @@ fn main() {
     // (also embedded by src/i18n.rs for the Rust-side texts). No context, so one msgid serves both.
     let cfg = slint_build::CompilerConfiguration::new()
         .with_bundled_translations("translations")
-        .with_default_translation_context(slint_build::DefaultTranslationContext::None);
+        .with_default_translation_context(slint_build::DefaultTranslationContext::None)
+        // element ids for the UI tests (src/uitest.rs, ElementHandle); debug builds only
+        .with_debug_info(std::env::var("PROFILE").as_deref() == Ok("debug"));
     slint_build::compile_with_config("ui/app.slint", cfg).unwrap();
     // Exe icon + version info (Explorer, taskbar pinned, Add/Remove Programs).
     println!("cargo:rerun-if-changed=assets/icon.ico");

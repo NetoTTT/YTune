@@ -1035,3 +1035,45 @@ msgstr "Seul l'hôte ou un DJ choisit ce qui joue"
 
 msgid "tocar agora"
 msgstr "lire maintenant"
+
+msgid "Copiado: {}"
+msgstr "Copié : {}"
+
+msgid "Mostrar minhas curtidas na sala"
+msgstr "Montrer mes j'aime dans le salon"
+
+msgid "no Ouvir junto, a sala vê quais músicas das listas dela você curtiu"
+msgstr "dans Écouter ensemble, le salon voit quels titres de ses listes vous avez aimés"
+
+msgid "Sala"
+msgstr "Salon"
+
+msgid "Pessoas"
+msgstr "Personnes"
+
+msgid "Regras"
+msgstr "Règles"
+
+msgid "Trocar"
+msgstr "Changer"
+
+msgid "Ativar"
+msgstr "Activer"
+
+msgid "Desativar"
+msgstr "Désactiver"
+
+msgid "Escolher membro"
+msgstr "Choisir un membre"
+
+msgid "Dar / tirar DJ"
+msgstr "Donner / retirer DJ"
+
+msgid "Enviar música"
+msgstr "Envoyer le titre"
+
+msgid "Entrar com um código"
+msgstr "Rejoindre avec un code"
+
+msgid "Código copiado: {}"
+msgstr "Code copié : {}"

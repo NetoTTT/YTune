@@ -1,10 +1,10 @@
-  YTune  ┄┄┄┄┄┄┄ │  Ouvir junto  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+  YTune  ┄┄┄┄┄┄┄ │  Ouvir junto BETA  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ⌂  Início     │   Fora de uma sala
    ⌕  Buscar     │
    ▤  Biblioteca │   Ouça com amigos: cada um toca no próprio player, em sincronia com o
    ✱  Configuraç…│   anfitrião.
  ▸ ●  Ouvir junt…│
-   →  Entrar     │   [c] criar sala  [e] entrar com código
+   →  Entrar     │   ▐Criar sala▌ [c]  ▐Entrar com um código▌ [e]
  Playlists ┄┄┄┄┄ │
   :login         │
                  │

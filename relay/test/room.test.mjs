@@ -44,7 +44,7 @@ ok(!(await opens(code, "guest")), "guest on a room that does not exist is refuse
 const host = await connect(code, "host", "Neto");
 await wait(200);
 ok(last(host.msgs, "hello")?.host === true, "host hello");
-ok(last(host.msgs, "hello")?.v === 4, "hello v4");
+ok(last(host.msgs, "hello")?.v === 5, "hello v5");
 
 const st = { t: "state", vid: "dQw4w9WgXcQ", pos: 42.5, playing: true, title: "Song", artist: "Artist", evil: "<script>" };
 host.ws.send(JSON.stringify(st));
@@ -290,6 +290,40 @@ guest.ws.close();
   h3.ws.close();
   h2.ws.close();
   g2.ws.close();
+}
+
+// v5: members share which of the room's songs they liked, and their photo
+{
+  const { code: c3 } = await (await fetch(BASE + "/room", { method: "POST" })).json();
+  const h = await connect(c3, "host", "Neto");
+  const g = await connect(c3, "guest", "Ana");
+  await wait(300);
+  // a big upcoming list first: the likes still fit (the list moves to storage)
+  const up = Array.from({ length: 20 }, (_, i) => ({ vid: `u${String(i).padStart(10, "0")}`, title: "T".repeat(60), artist: "A".repeat(40) }));
+  h.ws.send(JSON.stringify({ t: "upcoming", list: up }));
+  await wait(200);
+  const vids = Array.from({ length: 70 }, (_, i) => `v${String(i).padStart(10, "0")}`);
+  h.ws.send(JSON.stringify({ t: "likes", vids: ["dQw4w9WgXcQ", "dQw4w9WgXcQ", "bad", 5, ...vids], photo: "https://lh3.googleusercontent.com/a/abc=s88-c" }));
+  await wait(300);
+  const me = (msgs, name) => last(msgs, "members")?.list?.find((m) => m.name === name);
+  const hl = me(g.msgs, "Neto");
+  ok(hl?.likes?.[0] === "dQw4w9WgXcQ" && hl.likes.length === 60 && !hl.likes.includes("bad"), "likes broadcast: valid, deduped, capped at 60");
+  ok(hl?.photo === "https://lh3.googleusercontent.com/a/abc=s88-c", "a Google photo is kept");
+  g.ws.send(JSON.stringify({ t: "likes", vids: ["9bZkp7q19f0"], photo: "https://evil.example.com/a.png" }));
+  await wait(300);
+  const gl = me(h.msgs, "Ana");
+  ok(gl?.likes?.[0] === "9bZkp7q19f0" && !("photo" in gl), "a photo off Google's hosts is dropped");
+  g.ws.send(JSON.stringify({ t: "likes", vids: [], photo: "http://lh3.googleusercontent.com/a/x" }));
+  await wait(300);
+  const gc = me(h.msgs, "Ana");
+  ok(gc && !("likes" in gc) && !("photo" in gc), "an empty list clears the likes; http photos are dropped");
+  // the host's list survived the move and still reaches a new guest
+  const g3 = await connect(c3, "guest", "Bia");
+  await wait(300);
+  ok(last(g3.msgs, "upcoming")?.list?.length === 20 && me(g3.msgs, "Neto")?.likes?.length === 60, "a joining guest gets the upcoming list and the likes");
+  h.ws.close();
+  g.ws.close();
+  g3.ws.close();
 }
 
 console.log(failed ? `${failed} failed` : "all passed");

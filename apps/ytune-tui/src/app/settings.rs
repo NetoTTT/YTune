@@ -70,6 +70,7 @@ fn all_rows(st: &State) -> Vec<Row> {
         row("badge_style", "Integrações", "Estilo do curtido", Kind::Choice(opts(&[("0", "♥ Coração"), ("1", "★ Estrela")])), true, String::new()),
         row("badge_color", "Integrações", "Cor do curtido", Kind::Swatch(ytune_core::discord::BADGE_GRADIENTS.to_vec()), true, String::new()),
         row("media_controls", "Integrações", "Controles de mídia do sistema", Kind::Toggle(c.media_controls), true, tr("teclas de mídia e o painel de mídia do sistema")),
+        row("room_likes", "Integrações", "Mostrar minhas curtidas na sala", Kind::Toggle(c.room_likes), true, tr("no Ouvir junto, a sala vê quais músicas das listas dela você curtiu")),
         row("scrobble", "Integrações", "Scrobbling", Kind::Toggle(c.scrobble), true, scrobble_note(st)),
         row(
             "listenbrainz",
@@ -205,6 +206,7 @@ impl State {
                             self.cfg.auto_skip_ads = false;
                         }
                     }
+                    "room_likes" => self.cfg.room_likes = on,
                     "media_controls" => {
                         self.cfg.media_controls = on;
                         return vec![self.save_cfg(), Effect::MediaConfig(on)];

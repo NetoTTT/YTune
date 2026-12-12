@@ -14,6 +14,19 @@ fn inside(r: &Rect, x: u16, y: u16) -> bool {
 pub const WHEEL_LINES: isize = 3;
 
 impl State {
+    /// A click on the Now Playing title: "Title - Artist" to the clipboard (OSC 52) and a toast.
+    pub fn copy_title(&mut self) -> Vec<Effect> {
+        let Some(x) = self.queue.current() else { return vec![] };
+        let title = crate::model::clean_text(x["title"].as_str().unwrap_or("")).trim().to_string();
+        if title.is_empty() || self.now.ad {
+            return vec![];
+        }
+        let artist = crate::model::song_sub(x);
+        let text = if artist.trim().is_empty() { title.clone() } else { format!("{title} - {}", artist.trim()) };
+        self.toast(ytune_core::i18n::trf("Copiado: {}", &[title.as_str()]));
+        vec![Effect::Clipboard(text)]
+    }
+
     /// The list shown in the center panel (a page on the back stack, else the screen's list).
     pub fn current_list(&self) -> Option<&ListView> {
         if let Some(p) = self.pages.last() {
@@ -829,6 +842,13 @@ impl State {
                 }
                 if let Some((_, a)) = hits.buttons.iter().find(|(r, _)| inside(r, x, y)) {
                     return self.action(a.clone());
+                }
+                // the Now Playing title: "Title - Artist" to the clipboard
+                if hits.now_text.is_some_and(|r| r.y == y && inside(&r, x, y)) {
+                    return self.copy_title();
+                }
+                if let Some((_, h)) = hits.together.iter().find(|(r, _)| inside(r, x, y)) {
+                    return self.together_click(*h);
                 }
                 if let Some((_, row, opt)) = hits.settings.iter().find(|(r, _, _)| inside(r, x, y)) {
                     let (row, opt) = (*row, *opt);

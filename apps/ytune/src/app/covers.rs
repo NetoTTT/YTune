@@ -32,6 +32,9 @@ impl App {
         if px == self.px(ROW) {
             fill(&self.queue_model);
         }
+        if px == self.px(together::LIKER) && self.together.borrow().room.photos.iter().any(|(_, p)| p == url) {
+            self.refresh_likers();
+        }
         if px == self.px(AVATAR) && *self.account_photo.borrow() == url {
             self.ui.set_account_img(img.clone());
         }

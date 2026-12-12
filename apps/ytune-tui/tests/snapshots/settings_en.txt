@@ -1,4 +1,4 @@
-  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Settings  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/19
+  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Settings  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/20
    ⌂  Home             │   Appearance ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ⌕  Search           │   ▸ Theme                      ▐From cover▌ ▐Mono▌
    ▤  Library          │     Background                 ▐Theme▌ ▐Terminal▌
@@ -17,6 +17,7 @@
                        │     Liked badge style          ▐♥ Heart▌ ▐★ Star▌
                        │     Liked badge colour         ▐From the music▌
                        │     System media controls      ▐On▌ ▐Off▌
+                       │     Show my likes in the room  ▐On▌ ▐Off▌
                        │     Scrobbling                 ▐On▌ ▐Off▌
                        │     ListenBrainz               ▐Paste token▌
                        │     Start with the system       On   Off
@@ -34,7 +35,6 @@
                        │     to change them, edit [keys] in tui.toml
                        │
                        │     Navigation
-                       │     [j] [↓]                    move down (a row of cards is one step)
                        │
                        │
  [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]

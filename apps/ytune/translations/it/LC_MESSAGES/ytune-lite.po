@@ -941,3 +941,21 @@ msgstr "Solo l'host o un DJ sceglie cosa suonare"
 
 msgid "O anfitrião caiu; esperando ele voltar"
 msgstr "L'host si è disconnesso; in attesa che torni"
+
+msgid "Copiado: {}"
+msgstr "Copiato: {}"
+
+msgid "Não deu para copiar o título"
+msgstr "Impossibile copiare il titolo"
+
+msgid "Copiar título"
+msgstr "Copia titolo"
+
+msgid "Mostrar minhas curtidas na sala"
+msgstr "Mostra i miei Mi piace nella stanza"
+
+msgid "No Ouvir junto, a sala vê quais músicas das listas dela você curtiu"
+msgstr "In Ascolta insieme, la stanza vede quali brani delle sue liste ti piacciono"
+
+msgid "Curtida por {}"
+msgstr "Piace a {}"

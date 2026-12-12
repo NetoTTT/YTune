@@ -11,7 +11,7 @@ export { TogetherEntry, TogetherMember, TogetherUi }
 export { DragMath } from "base.slint";
 
 // Exported for the Rust side.
-export { Item, Shelf, LyricLine, ThemeOpt, Theme } from "theme.slint";
+export { Item, Shelf, LyricLine, ThemeOpt, Theme, Liker, LikeStack } from "theme.slint";
 export { PlayerHost, LoginHost } from "hosts.slint";
 export { HkRow } from "settings.slint";
 export { SkipToast } from "toast.slint";
@@ -143,6 +143,7 @@ export component AppWindow inherits Window {
     callback play-queue(int);
     callback queue-move(int, int);          // from, to
     callback queue-remove(int);
+    callback copy-title();                  // a click on the big now-playing title: "Title - Artist" to the clipboard
     callback copy-link(int, int, int);      // page, shelf, item; page -1 = queue (item), -2 = the playing track
     callback toggle-shuffle();
     callback cycle-repeat();
@@ -228,6 +229,8 @@ export component AppWindow inherits Window {
     callback set-discord(bool);
     callback set-discord-bar(int);
     callback set-scrobble(bool);
+    in property <bool> room-likes: true;    // "Mostrar minhas curtidas na sala" (listen together, v5)
+    callback set-room-likes(bool);
     callback lb-connect(string);
     callback lb-disconnect();
     callback lb-open-site();
@@ -630,6 +633,10 @@ export component AppWindow inherits Window {
                                                 clicked => { root.lb-connect(root.lb-token); } }
                                         }
                                     }
+                                    if root.client-mode: SettingRow { label: @tr("Mostrar minhas curtidas na sala"); soon: false;
+                                        hint: @tr("No Ouvir junto, a sala vê quais músicas das listas dela você curtiu");
+                                        Toggle { on: root.room-likes; toggled(v) => { root.set-room-likes(v); } }
+                                    }
                                 }
                                 s-sys := Section {
                                     title: @tr("Sistema");
@@ -768,7 +775,12 @@ export component AppWindow inherits Window {
                             alignment: center; spacing: 12px; width: cover-size;
                             Cover { width: cover-size; height: cover-size; radius: 16px; img: root.big-img;
                                     drop-shadow-offset-x: 9px; drop-shadow-offset-y: 9px; drop-shadow-blur: 0; drop-shadow-color: #00000066; }
-                            Text { text: root.now-title; color: Theme.text; font-size: 34px; font-family: Theme.brush; overflow: elide; }
+                            Text {
+                                text: root.now-title; color: Theme.text; font-size: 34px; font-family: Theme.brush; overflow: elide;
+                                accessible-role: button; accessible-label: @tr("Copiar título");
+                                accessible-action-default => { root.copy-title(); }
+                                TouchArea { enabled: root.has-track && !root.ad; mouse-cursor: pointer; clicked => { root.copy-title(); } }
+                            }
                             Text {
                                 text: root.ad ? @tr("Anúncio") : root.now-artist; color: root.ad ? Theme.a1 : (ara.has-hover && root.now-artist-link ? Theme.text : Theme.muted);
                                 font-size: 15px; overflow: elide;

@@ -87,6 +87,31 @@ interface State {
 const num = (x: any) => (typeof x === "number" && Number.isFinite(x) ? x : null);
 const str = (x: any, n: number) => (typeof x === "string" ? x.slice(0, n) : undefined);
 const validVid = (v: any): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{11}$/.test(v);
+/** v5: most liked vids a member shares, and the longest photo URL kept */
+const MAX_LIKES = 60;
+const PHOTO_MAX = 400;
+/** v5: a profile photo on Google's image hosts (https only), else dropped */
+function cleanPhoto(p: any): string | undefined {
+  if (typeof p !== "string" || p.length > PHOTO_MAX || /[\s\u0000-\u001f]/.test(p)) return undefined;
+  let u: URL;
+  try {
+    u = new URL(p);
+  } catch {
+    return undefined;
+  }
+  if (u.protocol !== "https:" || u.username || u.password || u.port) return undefined;
+  const h = u.hostname;
+  return [".googleusercontent.com", ".ggpht.com"].some((d) => h.endsWith(d) && h.length > d.length) ? p : undefined;
+}
+/** v5: the vids of a `likes` message, valid, each once, capped */
+function cleanLikes(v: any): string[] {
+  const out: string[] = [];
+  for (const x of Array.isArray(v) ? v.slice(0, MAX_LIKES * 2) : []) {
+    if (out.length >= MAX_LIKES) break;
+    if (validVid(x) && !out.includes(x)) out.push(x);
+  }
+  return out;
+}
 const cleanThumb = (t: any) =>
   typeof t === "string" && /^https:\/\/[a-z0-9.-]*(ytimg|googleusercontent|ggpht)\.com\//.test(t) ? t.slice(0, 300) : undefined;
 
@@ -164,6 +189,18 @@ interface Tag {
   upAt?: number;
   /** guest only: temporary DJ granted by the host (v3), for this connection only */
   dj?: boolean;
+  /** v5: the room songs this member liked, and its profile photo */
+  likes?: string[];
+  photo?: string;
+}
+
+/** A tag that still fits the attachment: as a last resort its likes are cut (v5). */
+function fitted(tag: Tag): Tag {
+  while (JSON.stringify(tag).length > ATTACH_MAX && tag.likes && tag.likes.length) {
+    tag.likes = tag.likes.slice(0, Math.floor(tag.likes.length / 2));
+  }
+  if (tag.likes && !tag.likes.length) delete tag.likes;
+  return tag;
 }
 
 interface Lists {
@@ -219,7 +256,7 @@ export class Room extends DurableObject<Env> {
     if (isHost && goodKey) tag.key = goodKey;
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(tag);
-    server.send(JSON.stringify({ t: "hello", v: 4, id: tag.id, host: isHost, heartbeat: HEARTBEAT_S, now: Date.now() }));
+    server.send(JSON.stringify({ t: "hello", v: 5, id: tag.id, host: isHost, heartbeat: HEARTBEAT_S, now: Date.now() }));
     const ht = host && this.tag(host);
     if (ht && ht.state) server.send(JSON.stringify({ t: "state", ...ht.state }));
     if (isHost && resumed) {
@@ -321,8 +358,43 @@ export class Room extends DurableObject<Env> {
       .filter((w) => w !== except)
       .map((w) => this.tag(w))
       .filter((t): t is Tag => !!t)
-      .map((t) => (t.dj ? { id: t.id, name: t.name, host: t.host, dj: true } : { id: t.id, name: t.name, host: t.host }));
+      .map((t) => {
+        const o: any = { id: t.id, name: t.name, host: t.host };
+        if (t.dj) o.dj = true;
+        if (t.photo) o.photo = t.photo;
+        if (t.likes && t.likes.length) o.likes = t.likes;
+        return o;
+      });
     this.broadcast({ t: "members", list }, except);
+  }
+
+  /** v5: a member's likes among the room's songs and its photo, kept on its socket and shared
+   *  with the members list. A host whose upcoming list no longer fits moves it to storage. */
+  private async likes(ws: WebSocket, tag: Tag, m: any) {
+    const likes = cleanLikes(m.vids);
+    const photo = cleanPhoto(m.photo);
+    if (JSON.stringify(likes) === JSON.stringify(tag.likes ?? []) && photo === tag.photo) return;
+    const next: Tag = { ...tag, likes };
+    if (!likes.length) delete next.likes;
+    if (photo) next.photo = photo;
+    else delete next.photo;
+    if (JSON.stringify(next).length > ATTACH_MAX && next.up) {
+      const l = await this.load();
+      l.up = next.up;
+      if (next.upCur === undefined) {
+        delete l.upCur;
+        delete l.upAt;
+      } else {
+        l.upCur = next.upCur;
+        l.upAt = next.upAt;
+      }
+      delete next.up;
+      delete next.upCur;
+      delete next.upAt;
+      await this.ctx.storage.put(STORE_KEY, l);
+    }
+    ws.serializeAttachment(fitted(next));
+    this.broadcastMembers();
   }
 
   /** Host (v3): its upcoming list changed. Kept in the attachment when it fits, else stored. */
@@ -391,6 +463,10 @@ export class Room extends DurableObject<Env> {
         if (!tag.host) return;
         await this.upcoming(ws, tag, m);
         break;
+      case "likes":
+        // v5: any member, its own likes among the room's songs (and its photo)
+        await this.likes(ws, tag, m);
+        break;
       case "role": {
         // v3: the host grants or revokes the temporary DJ role (never persisted)
         if (!tag.host || typeof m.dj !== "boolean") return;
@@ -437,7 +513,7 @@ export class Room extends DurableObject<Env> {
         if (!st) return;
         st.rt = Date.now();
         tag.state = st;
-        ws.serializeAttachment(tag); // no storage write
+        ws.serializeAttachment(fitted(tag)); // no storage write
         this.broadcast({ t: "state", ...st }, ws);
         break;
       }
@@ -462,7 +538,7 @@ export class Room extends DurableObject<Env> {
         };
         if (tag.room && JSON.stringify(tag.room) === JSON.stringify(room)) return;
         tag.room = room;
-        ws.serializeAttachment(tag); // no storage write
+        ws.serializeAttachment(fitted(tag)); // no storage write
         this.broadcast({ t: "room", ...room });
         break;
       }

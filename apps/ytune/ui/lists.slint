@@ -1,7 +1,7 @@
 // Lists and pages: song rows, queue rows, cards, shelf pages, page headers.
 import { ScrollView } from "std-widgets.slint";
 import { Item, Shelf, Theme } from "theme.slint";
-import { Icon, Paper, Btn, Cover, DragHandle, DragMath } from "base.slint";
+import { Icon, Paper, Btn, Cover, DragHandle, DragMath, LikeFaces } from "base.slint";
 
 // Listen together state the song rows read (set from Rust): `direct` = this member is DJ, so the
 // row button adds to the room's queue instead of suggesting.
@@ -92,7 +92,13 @@ export component QueueRow inherits Rectangle {
         VerticalLayout {
             alignment: center; spacing: 2px;
             Text { text: it.title; color: it.playing ? Theme.a1 : Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
-            Text { text: it.subtitle; color: Theme.inkmute; font-size: 12px; overflow: elide; }
+            // while hosting a room: who in it liked this song (v5)
+            HorizontalLayout {
+                spacing: 6px;
+                Text { text: it.subtitle; color: Theme.inkmute; font-size: 12px; overflow: elide; horizontal-stretch: 0; }
+                LikeFaces { s: it.likes; ring: root.hot ? Theme.paper2 : Theme.paper; y: (parent.height - self.height) / 2; }
+                Rectangle { horizontal-stretch: 1; }
+            }
         }
         Rectangle {
             width: root.can-send ? 162px : 129px;
@@ -132,6 +138,10 @@ export component QueueList inherits ScrollView {
     callback send(int);
     property <length> pad: 6px;
     property <length> pitch: 62px;     // row height + spacing
+    // The content is a Rectangle (it also holds the drop line and the floating row), not a layout,
+    // so the ScrollView can't derive the scrollable height from it by itself: without this the
+    // content stays as tall as the view and neither the wheel nor the drag auto-scroll move it.
+    content-height: max(root.visible-height, inner.height);
     property <int> drag-from: -1;
     property <length> ptr;             // pointer, window y
     property <length> vy: root.ptr - root.absolute-position.y;

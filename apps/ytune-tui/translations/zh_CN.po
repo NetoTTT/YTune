@@ -1035,3 +1035,45 @@ msgstr "只有房主或 DJ 能选择播放内容"
 
 msgid "tocar agora"
 msgstr "立即播放"
+
+msgid "Copiado: {}"
+msgstr "已复制：{}"
+
+msgid "Mostrar minhas curtidas na sala"
+msgstr "在房间中显示我的喜欢"
+
+msgid "no Ouvir junto, a sala vê quais músicas das listas dela você curtiu"
+msgstr "在一起听中，房间成员能看到你喜欢了房间列表中的哪些歌曲"
+
+msgid "Sala"
+msgstr "房间"
+
+msgid "Pessoas"
+msgstr "成员"
+
+msgid "Regras"
+msgstr "规则"
+
+msgid "Trocar"
+msgstr "切换"
+
+msgid "Ativar"
+msgstr "开启"
+
+msgid "Desativar"
+msgstr "关闭"
+
+msgid "Escolher membro"
+msgstr "选择成员"
+
+msgid "Dar / tirar DJ"
+msgstr "授予 / 取消 DJ"
+
+msgid "Enviar música"
+msgstr "发送歌曲"
+
+msgid "Entrar com um código"
+msgstr "用代码加入"
+
+msgid "Código copiado: {}"
+msgstr "已复制房间代码：{}"

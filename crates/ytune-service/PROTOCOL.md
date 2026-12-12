@@ -141,7 +141,7 @@ Any of `discord` (bool), `discord_bar` (`full` / `elapsed` / `none`), `badge` ([
 (bool), `auto_skip_ads` (bool: press YouTube's Skip once offered, never anything else),
 `idle_minutes` (0..1440, 0 = never hibernate), `media_controls` (bool), `prefer_video` (bool: lists
 built by the service prefer the clip over the song version), `language` (code of the service's own
-texts; empty = the system's), `together_relay` (http(s) base URL of the listen-together relay). Absent keys stay; no args only reads; a bad value changes nothing.
+texts; empty = the system's), `together_relay` (http(s) base URL of the listen-together relay), `room_likes` (bool, default true: share which of a room's songs this account liked, v5). Absent keys stay; no args only reads; a bad value changes nothing.
 Answers every setting. Persisted in `service.json` in the data folder (shared by every binary).
 Front ends push theirs when they link up and when the user changes one (desktop: from
 settings.json; TUI: from tui.toml); with two front ends open the last change wins.
@@ -287,7 +287,7 @@ room_queue: [entry], suggestions: [entry], can_send, status, my_role, can_contro
 `host_cur`: the index of the host's playing track in `host_upcoming` or null, `host_at`: the host
 queue index of `host_upcoming[0]`; the
 last three v3: `my_role` `"none" | "host" | "dj" | "guest"`, `can_control` true for the host and a
-connected DJ, `host_upcoming` see below; `members` entries carry `dj: true` for a DJ). An `entry` is `{id, vid, title?, artist?,
+connected DJ, `host_upcoming` see below; `members` entries carry `dj: true` for a DJ, and with a v5 relay `likes: [vid]` and `photo` as the relay sent them). An `entry` is `{id, vid, title?, artist?,
 thumb?, dur?, from, by}` (`from`: the sender's name, `by`: its member id, compare with `me`).
 `can_send` is what a front end uses to show a "send to the room" action on songs: connected, and
 the host, or the room accepts sends. `status` is empty while in a room; after one ends it says why (translated: the host
@@ -384,6 +384,18 @@ commands above and draw `session.together`; the shared player link (`remote.rs`)
   scrolls to it and numbers rows like the host's queue (`RoomView::guest_rows`); a DJ's click /
   Enter on a row sends the jump (`RoomView::guest_rows_jump`), and the host or a DJ can play a room
   queue entry now (`RoomView::room_queue_jumps`).
+
+### Likes in the room (relay v5)
+
+With a relay `hello.v >= 5` the service sends the relay `likes {vids, photo?}`: which songs of the
+room's shared lists (its window / the host's window it mirrors, and the room queue; at most 60,
+`ytune_core::together::room_vids`) this account liked, and the account photo (only Google image
+hosts, `valid_photo`). Whether a song is liked comes from, in order: a like / unlike made this run
+(the front end's `rating` or the service's own `like` / `unlike`), the playing track's rating, the
+`rating` InnerTube gave a queue item, else the first 4 pages of the account's "Liked music" (`LM`),
+read on entering such a room and again every 4 minutes. It is sent again (2 s debounce) when the
+lists or likes change and after a reconnect. With `room_likes` off (or signed out) it sends
+`vids: []`. Front ends read `RoomView::likers(vid)` (this member included) to show who liked a row.
 
 Front ends (v3): a guest's "up next" view shows `host_upcoming` (host mode) or `room_queue`
 (requests mode) read-only (`RoomView::guest_up_next`); the host's members list has a per-member DJ

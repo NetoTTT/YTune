@@ -235,6 +235,12 @@ impl Runner {
                 Effect::Scrobble(_) if self.remote.is_some() => {}
                 Effect::Scrobble(op) => self.integrations.scrobble(op),
                 Effect::Clear => clear = true,
+                Effect::Clipboard(text) => {
+                    use std::io::Write;
+                    let mut o = std::io::stdout();
+                    let _ = o.write_all(crate::fontsetup::osc52(&text).as_bytes());
+                    let _ = o.flush();
+                }
                 Effect::Setup(op) => {
                     use crate::app::setup::SetupOp;
                     let (name, r) = match op {

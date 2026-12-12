@@ -41,6 +41,7 @@ pub fn service_config(c: &crate::config::Config) -> Value {
         "media_controls": c.media_controls,
         "prefer_video": c.prefer_video,
         "language": c.language,
+        "room_likes": c.room_likes,
     })
 }
 

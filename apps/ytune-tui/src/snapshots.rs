@@ -695,6 +695,137 @@ fn now_playing_cover_and_text_never_overlap() {
 }
 
 #[test]
+fn clicking_the_now_playing_title_copies_it() {
+    let mut st = playing_state();
+    let _ = sized(&mut st, 110, 32);
+    let text = st.hits.borrow().now_text.unwrap();
+    let click = |x, y| Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
+    let fx = st.update(click(text.x + 1, text.y));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Clipboard(t) if t == "Song A - Artist One")), "{fx:?}");
+    assert_eq!(st.toast.as_ref().map(|t| t.0.clone()), Some(ytune_core::i18n::trf("Copiado: {}", &["Song A"])));
+    // the artist row below does not copy
+    st.last_click = None;
+    let fx = st.update(click(text.x + 1, text.y + 1));
+    assert!(!fx.iter().any(|e| matches!(e, Effect::Clipboard(_))));
+}
+
+#[test]
+fn together_buttons_click() {
+    use crate::app::together::TogetherHit;
+    let mut st = state();
+    st.remote = true;
+    let session = |t: Value| Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "together": t } }));
+    let click_on = |st: &mut State, h: TogetherHit| -> Vec<Effect> {
+        let _ = render(st, 100, 30);
+        let r = st.hits.borrow().together.iter().find(|(_, x)| *x == h).map(|(r, _)| *r).unwrap_or_else(|| panic!("no {h:?} on screen"));
+        st.last_click = None;
+        st.update(Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: r.x + r.width / 2, row: r.y, modifiers: KeyModifiers::NONE }))
+    };
+    let sent = |fx: &[Effect], cmd: &str| fx.iter().find_map(|e| match e { Effect::Remote(v) if v["cmd"] == cmd => Some(v["args"].clone()), _ => None });
+    st.update(key(KeyCode::Char(':')));
+    typed(&mut st, "together");
+    st.update(key(KeyCode::Enter));
+    // the landing: "Criar sala" creates, "Entrar com um código" opens the code prompt like "e"
+    assert!(sent(&click_on(&mut st, TogetherHit::Key('c')), "together_create").is_some());
+    click_on(&mut st, TogetherHit::Key('e'));
+    assert!(matches!(&st.overlay, Overlay::Palette(i, _) if i.text == "together join "));
+    st.update(key(KeyCode::Esc));
+    // host in playlist mode with two guests: every rule, the DJ buttons, a member row, send, leave
+    let members = json!([{ "id": "1", "name": "Ana", "host": true }, { "id": "2", "name": "Bia" }, { "id": "3", "name": "Caio" }]);
+    st.update(session(json!({ "role": "host", "code": "AB23XY", "connected": true, "me": "1", "can_send": true, "my_role": "host", "can_control": true,
+        "members": members, "settings": { "mode": "host", "accept_sends": true, "auto_play": false }, "suggestions": [] })));
+    st.update(Msg::Remote(json!({ "ev": "queue", "data": { "idx": 0, "items": [song("h0000000000", "Host Now", "Ana Band", "3:00")] } })));
+    assert_eq!(st.screen, Screen::Together);
+    // the room code copies itself
+    assert!(click_on(&mut st, TogetherHit::Code).iter().any(|e| matches!(e, Effect::Clipboard(c) if c == "AB23XY")));
+    assert_eq!(sent(&click_on(&mut st, TogetherHit::Key('M')), "together_settings").unwrap()["mode"], "requests");
+    assert_eq!(sent(&click_on(&mut st, TogetherHit::Key('A')), "together_settings").unwrap()["accept_sends"], false);
+    assert_eq!(sent(&click_on(&mut st, TogetherHit::Key('P')), "together_settings").unwrap()["auto_play"], true);
+    // a rule line itself (its left end, away from the button) toggles too
+    let _ = render(&st, 100, 30);
+    let line = st.hits.borrow().together.iter().find(|(_, x)| *x == TogetherHit::Key('A')).unwrap().0;
+    st.last_click = None;
+    let fx = st.update(Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: line.x, row: line.y, modifiers: KeyModifiers::NONE }));
+    assert_eq!(sent(&fx, "together_settings").unwrap()["accept_sends"], false);
+    assert_eq!(sent(&click_on(&mut st, TogetherHit::Key('D')), "together_dj").unwrap(), json!({ "id": "2", "on": true }));
+    click_on(&mut st, TogetherHit::Member(2));
+    assert_eq!(sent(&click_on(&mut st, TogetherHit::Key('D')), "together_dj").unwrap(), json!({ "id": "3", "on": true }));
+    click_on(&mut st, TogetherHit::Key('u'));
+    assert_eq!(st.together.picked_member(), Some(1));
+    assert_eq!(sent(&click_on(&mut st, TogetherHit::Send), "together_send").unwrap()["vid"], "h0000000000", "the playing song");
+    assert!(sent(&click_on(&mut st, TogetherHit::Key('x')), "together_leave").is_some());
+    // a guest: send and leave only (no rule buttons)
+    st.update(session(json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "2", "can_send": true,
+        "members": members, "settings": { "mode": "host", "accept_sends": true, "auto_play": false }, "suggestions": [] })));
+    let _ = render(&st, 100, 30);
+    let kinds: Vec<TogetherHit> = st.hits.borrow().together.iter().map(|(_, h)| *h).collect();
+    assert_eq!(kinds, vec![TogetherHit::Code, TogetherHit::Send, TogetherHit::Key('x')]);
+    assert!(sent(&click_on(&mut st, TogetherHit::Send), "together_send").is_some());
+    assert!(sent(&click_on(&mut st, TogetherHit::Key('x')), "together_leave").is_some());
+}
+
+#[test]
+fn together_narrow_stacks() {
+    let mut st = state();
+    st.remote = true;
+    st.update(key(KeyCode::Char(':')));
+    typed(&mut st, "together");
+    st.update(key(KeyCode::Enter));
+    let _ = sized(&mut st, 44, 30);
+    snapshot("together_none_narrow", &render(&st, 44, 30));
+    st.update(Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "together": {
+        "role": "host", "code": "AB23XY", "connected": true, "me": "1", "can_send": true,
+        "members": [{ "id": "1", "name": "Ana", "host": true }, { "id": "2", "name": "Bia", "dj": true }],
+        "settings": { "mode": "host", "accept_sends": true, "auto_play": false },
+        "suggestions": [{ "id": "g1", "vid": "s0000000000", "title": "A rather long suggested song title", "artist": "Somebody", "from": "Bia", "by": "2" }] } } })));
+    let out = render(&st, 44, 30);
+    snapshot("together_host_narrow", &out);
+    // nothing runs past the panel, every click area is inside it
+    let main = st.hits.borrow().panels.iter().find(|(_, f)| *f == Focus::Main).unwrap().0;
+    for (r, h) in st.hits.borrow().together.iter() {
+        assert!(r.x >= main.x && r.right() <= main.right() && r.bottom() <= main.bottom(), "{h:?} at {r:?} outside {main:?}");
+    }
+    assert!(st.hits.borrow().together.iter().any(|(_, h)| *h == crate::app::together::TogetherHit::Key('x')), "leave reachable at 44 columns");
+    // the other languages: translated, and still inside the panel at 44 columns
+    ytune_core::i18n::load(&crate::ui::CATALOGS);
+    for lang in ["en", "es", "de", "fr", "it", "zh_CN", "ja"] {
+        ytune_core::i18n::set_thread(Some(lang));
+        let out = render(&st, 44, 30);
+        let hits = st.hits.borrow().together.clone();
+        ytune_core::i18n::set_thread(None);
+        for pt in ["Pessoas", "Regras", "Escolher membro", "Sair da sala", "Enviar música"] {
+            assert!(!out.contains(pt), "{lang}: {pt} left
+{out}");
+        }
+        for (r, h) in hits {
+            assert!(r.right() <= main.right() && r.bottom() <= main.bottom(), "{lang}: {h:?} at {r:?} outside {main:?}
+{out}");
+        }
+    }
+}
+
+#[test]
+fn together_v5_like_marks() {
+    let mut st = state();
+    st.remote = true;
+    let heart = crate::ui::glyphs::LIKE.get(crate::ui::tier(&st));
+    st.update(key(KeyCode::Char(':')));
+    typed(&mut st, "together");
+    st.update(key(KeyCode::Enter));
+    st.update(Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "together": {
+        "role": "host", "code": "AB23XY", "connected": true, "me": "1", "can_send": true,
+        "members": [{ "id": "1", "name": "Ana", "host": true, "likes": ["a0000000000"] }, { "id": "2", "name": "Bia", "likes": ["a0000000000", "x"] }, { "id": "3", "name": "Caio" }],
+        "settings": { "mode": "requests", "accept_sends": true, "auto_play": false },
+        "room_queue": [{ "id": "q1", "vid": "a0000000000", "title": "Liked One", "artist": "Artist", "from": "Bia", "by": "2" },
+                       { "id": "q2", "vid": "b0000000000", "title": "Nobody", "artist": "Other", "from": "Ana", "by": "1" }] } } })));
+    let out = render(&st, 100, 30);
+    let liked = out.lines().find(|l| l.contains("Liked One")).unwrap();
+    assert!(liked.contains(&format!("Artist  {heart}2")), "{liked}");
+    let other = out.lines().find(|l| l.contains("Nobody")).unwrap();
+    assert!(!other.contains(heart), "{other}");
+}
+
+#[test]
 fn byline_drops_the_type_word() {
     assert_eq!(crate::model::song_sub(&json!({ "subtitle": "Música • Dearveni" })), "Dearveni");
     assert_eq!(crate::model::song_sub(&json!({ "artist": "Daft Punk" })), "Daft Punk");
