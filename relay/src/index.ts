@@ -18,7 +18,22 @@ import { DurableObject } from "cloudflare:workers";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
+  /** per-IP limits (wrangler.toml [[ratelimits]]); optional so local tests run without them */
+  LIMIT_ROOMS?: RateLimit;
+  LIMIT_JOIN?: RateLimit;
 }
+
+/** false when this client IP went over `rl` (keys are per IP; a missing binding never limits). */
+async function allowed(rl: RateLimit | undefined, req: Request): Promise<boolean> {
+  if (!rl) return true;
+  const ip = req.headers.get("CF-Connecting-IP") ?? "local";
+  try {
+    return (await rl.limit({ key: ip })).success;
+  } catch {
+    return true;
+  }
+}
+const tooMany = () => new Response("too many requests", { status: 429 });
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I
 const CODE_LEN = 6;
@@ -565,10 +580,14 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/" || url.pathname === "/health") return new Response("ytune relay ok\n");
     // POST /room: a fresh code (the host then connects with role=host); no object is touched
-    if (url.pathname === "/room" && req.method === "POST") return Response.json({ code: newCode() });
+    if (url.pathname === "/room" && req.method === "POST") {
+      if (!(await allowed(env.LIMIT_ROOMS, req))) return tooMany();
+      return Response.json({ code: newCode() });
+    }
     const m = url.pathname.match(/^\/room\/([A-Z0-9]+)$/);
     if (m) {
       if (!validCode(m[1])) return new Response("bad room code", { status: 400 });
+      if (!(await allowed(env.LIMIT_JOIN, req))) return tooMany();
       return env.ROOMS.getByName(m[1]).fetch(req);
     }
     return new Response("not found", { status: 404 });

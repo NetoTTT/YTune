@@ -21,7 +21,8 @@ pub use ytune_platform::{chrome, fx, hotkeys, tray};
 
 fn main() {
     i18n::init();
-    log::init(&log::arg("log", ""));
+    // --log=path, or YTUNE_LITE_LOG=path (a developer's own machine: nothing is logged otherwise)
+    log::init(&log::arg("log", &std::env::var("YTUNE_LITE_LOG").unwrap_or_default()));
     // the background service (started detached in client mode): no window, no Slint
     if std::env::args().skip(1).any(|a| a == "service" || a == "--service") {
         std::process::exit(app::service::run_service());

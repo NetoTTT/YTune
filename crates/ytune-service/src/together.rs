@@ -265,6 +265,36 @@ fn host_key() -> String {
     out
 }
 
+/// The relay to use: a relay set by hand in the config wins; otherwise the address last read from
+/// the published index (refreshed in the background once per run), else the built-in default.
+pub fn relay_for(configured: &str) -> String {
+    use ytune_core::together::{DEFAULT_RELAY, RELAY_INDEX};
+    if configured != DEFAULT_RELAY {
+        return configured.to_string();
+    }
+    let cache = ytune_core::paths::data_dir().join("relay_index.json");
+    static REFRESH: std::sync::Once = std::sync::Once::new();
+    REFRESH.call_once(|| {
+        let cache = cache.clone();
+        let _ = std::thread::Builder::new().name("ytune-relay-index".into()).spawn(move || {
+            let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(8))).build().into();
+            let Ok(mut r) = agent.get(RELAY_INDEX).call() else { return };
+            let Ok(body) = r.body_mut().read_to_string() else { return };
+            if relay_from_index(&body).is_some() {
+                let _ = std::fs::write(&cache, body);
+            }
+        });
+    });
+    std::fs::read_to_string(&cache).ok().and_then(|s| relay_from_index(&s)).unwrap_or_else(|| DEFAULT_RELAY.to_string())
+}
+
+/// The `relay` address of an index document, when it is a plain https URL.
+pub fn relay_from_index(s: &str) -> Option<String> {
+    let v: Value = serde_json::from_str(s).ok()?;
+    let u = v["relay"].as_str()?.trim().trim_end_matches('/');
+    (u.starts_with("https://") && u.len() > 8 && !u.contains(char::is_whitespace)).then(|| u.to_string())
+}
+
 pub fn backoff(attempt: u32) -> Duration {
     Duration::from_secs(1u64 << attempt.min(5)).min(BACKOFF_MAX)
 }
@@ -397,6 +427,13 @@ fn open(url: &str) -> Result<WebSocket<Stream>, OpenErr> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn relay_index() {
+        assert_eq!(relay_from_index(r#"{"relay":"https://relay.example.com/"}"#).as_deref(), Some("https://relay.example.com"));
+        assert_eq!(relay_from_index(r#"{"relay":"http://x"}"#), None);
+        assert_eq!(relay_from_index("nope"), None);
+    }
 
     #[test]
     fn urls_and_backoff() {

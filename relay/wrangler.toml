@@ -1,5 +1,7 @@
 name = "ytune-relay"
 main = "src/index.ts"
+# older app versions still use the workers.dev address
+workers_dev = true
 compatibility_date = "2026-12-01"
 
 [[durable_objects.bindings]]
@@ -10,3 +12,21 @@ class_name = "Room"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
+
+# Per-IP limits against quota abuse (a normal user creates a room now and then and reconnects
+# on network drops). Period: 10 or 60 seconds.
+[[ratelimits]]
+name = "LIMIT_ROOMS"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "LIMIT_JOIN"
+namespace_id = "1002"
+simple = { limit = 60, period = 60 }
+
+# The public address (the app reads it from the project site's relay.json; the workers.dev one
+# keeps working for older versions)
+[[routes]]
+pattern = "relay.asktome.com.br"
+custom_domain = true

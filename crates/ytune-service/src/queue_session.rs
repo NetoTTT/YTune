@@ -1721,7 +1721,7 @@ impl QueueSession {
         self.room_gen += 1;
         let gen = self.room_gen;
         let tx = self.tx.clone();
-        let link = Link::start(&self.cfg.together_relay, role, code.clone(), name, std::sync::Arc::new(move |e| {
+        let link = Link::start(&crate::together::relay_for(&self.cfg.together_relay), role, code.clone(), name, std::sync::Arc::new(move |e| {
             let _ = tx.send(QMsg::Together(gen, e));
         }));
         self.room_end.clear();

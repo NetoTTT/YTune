@@ -6,8 +6,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// A guest seeks when its position is further than this from the host's (seconds).
 pub const DRIFT_SECS: f64 = 2.0;
 
-/// The default relay (a Cloudflare Worker; spec in relay/PROTOCOL.md).
-pub const DEFAULT_RELAY: &str = "https://ytune-relay.foque222.workers.dev";
+/// The default relay (a Cloudflare Worker; spec in relay/PROTOCOL.md). The address in use can move:
+/// clients follow RELAY_INDEX and only fall back to this one.
+pub const DEFAULT_RELAY: &str = "https://relay.asktome.com.br";
+/// Where the current relay address is published (the project site): `{"relay": "https://..."}`.
+pub const RELAY_INDEX: &str = "https://netottt.github.io/YTune/relay.json";
 
 /// This machine's clock in ms since the epoch.
 pub fn now_ms() -> i64 {
