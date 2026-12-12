@@ -6,7 +6,7 @@
 # Not published anywhere yet; the updater only points Linux users at the release page.
 name = "ytune-lite"
 product-name = "YTune"
-version = "0.2.1"
+version = "0.2.2"
 identifier = "io.github.netottt.ytune-lite"
 publisher = "netottt"
 authors = ["NetoTTT <netottt@users.noreply.github.com>"]

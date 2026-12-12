@@ -1,5 +1,11 @@
 # Changelog
 
+## YTune Lite 0.2.2 / YTune TUI 0.2.2
+
+### Changed
+- Listen together (BETA): the relay moved to its own address, and the apps now read the current address from the project site, so it can change later without breaking installed versions.
+- The relay limits how many rooms and connections one IP can open per minute (abuse protection; normal use never reaches it).
+
 ## YTune Lite 0.2.1 / YTune TUI 0.2.1
 
 ### Fixed
