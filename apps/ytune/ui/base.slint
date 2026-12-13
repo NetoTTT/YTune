@@ -248,6 +248,16 @@ export component LikeFaces inherits Rectangle {
 // The likes beside a row's duration: a small heart, then the likers' small photo stack ("+N").
 // Nothing (0 wide) when nobody liked it. The hover bubble opens to the left (the row's right edge
 // is close); "Curtida por …" is the accessible label.
+// "IA": YouTube labels the track "made with AI" (shown next to the title).
+export component AiBadge inherits Rectangle {
+    in property <color> ink: Theme.inkmute;
+    width: 22px; height: 15px; border-radius: 4px;
+    border-width: 1.5px; border-color: root.ink;
+    accessible-role: text;
+    accessible-label: @tr("Feita com IA");
+    Text { text: "IA"; color: root.ink; font-size: 9px; font-weight: 800; }
+}
+
 export component LikeBadge inherits Rectangle {
     in property <LikeStack> s;
     in property <color> ring: Theme.paper;

@@ -462,9 +462,10 @@ fn palette(f: &mut Frame, area: Rect, text: &str, cursor: usize, sel: usize, th:
 fn pick(f: &mut Frame, area: Rect, p: &crate::app::together::Pick, th: &Theme) {
     use ytune_core::i18n::tr;
     let title = if p.title.is_empty() { tr("Ouvir junto") } else { p.title.clone() };
-    let opts = [format!("1  {}", tr("Tocar agora")), format!("2  {}", tr("Adicionar à fila da sala")), format!("Esc  {}", tr("cancelar"))];
+    let mut opts: Vec<String> = p.choices().into_iter().map(|(k, _, l)| format!("{k}  {l}")).collect();
+    opts.push(format!("Esc  {}", tr("cancelar")));
     let w = opts.iter().map(|o| o.width()).chain([title.width()]).max().unwrap_or(10) as u16 + 4;
-    let r = centered(area, w.min(area.width.saturating_sub(2)), 7);
+    let r = centered(area, w.min(area.width.saturating_sub(2)), opts.len() as u16 + 4);
     let inner = boxed(f, r, "YTune", th);
     let inner_w = inner.width as usize;
     let mut lines = vec![Line::from(Span::styled(fit(&title, inner_w), Style::default().fg(th.fg).add_modifier(Modifier::BOLD)))];

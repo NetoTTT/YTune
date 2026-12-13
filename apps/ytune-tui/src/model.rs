@@ -19,6 +19,35 @@ pub fn parse_t(s: &str) -> Option<f64> {
     Some(total)
 }
 
+thread_local! {
+    /// Video ids the service found labelled "made with AI" (its `now` part's `ai_ids`).
+    static AI_IDS: std::cell::RefCell<HashSet<String>> = std::cell::RefCell::new(HashSet::new());
+}
+
+thread_local! {
+    /// "Detectar músicas feitas com IA (alpha)": off = no "IA" badge anywhere.
+    static AI_SCAN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub fn set_ai_scan(on: bool) {
+    AI_SCAN.with(|c| c.set(on));
+}
+
+pub fn ai_scan() -> bool {
+    AI_SCAN.with(|c| c.get())
+}
+
+/// Takes the service's list of AI-labelled ids (absent: kept).
+pub fn set_ai_ids(v: &Value) {
+    let Some(a) = v.as_array() else { return };
+    AI_IDS.with(|s| *s.borrow_mut() = a.iter().filter_map(|x| x.as_str().map(String::from)).collect());
+}
+
+/// A row YouTube labels "made with AI" (badged "IA").
+pub fn is_ai(x: &Value) -> bool {
+    ai_scan() && (x["ai"] == true || x["videoId"].as_str().is_some_and(|v| AI_IDS.with(|s| s.borrow().contains(v))))
+}
+
 pub fn is_video(x: &Value) -> bool {
     matches!(x["mvt"].as_str(), Some("OMV") | Some("UGC") | Some("OFFICIAL_SOURCE_MUSIC"))
 }

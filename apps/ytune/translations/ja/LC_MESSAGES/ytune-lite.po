@@ -980,3 +980,36 @@ msgstr "ほかのソースから歌詞を検索"
 
 msgid "Usa o LRCLIB quando o YouTube Music não tem a letra"
 msgstr "YouTube Music に歌詞がないときは LRCLIB を使います"
+
+msgid "Tocar em seguida"
+msgstr "次に再生"
+
+msgid "Adicionar à fila"
+msgstr "キューに追加"
+
+msgid "{} músicas adicionadas à fila"
+msgstr "{} 曲をキューに追加しました"
+
+msgid "{} músicas enviadas ao anfitrião"
+msgstr "{} 曲をホストに送りました"
+
+msgid "Pular músicas feitas com IA"
+msgstr "AI で作られた曲をスキップ"
+
+msgid "Quando a fila ou o rádio chega numa música marcada como feita com IA"
+msgstr "キューやラジオで AI 製と表示された曲になったとき"
+
+msgid "Feita com IA"
+msgstr "AI で作成"
+
+msgid "Pulada: música feita com IA"
+msgstr "スキップ: AI で作られた曲"
+
+msgid "Opções avançadas"
+msgstr "詳細オプション"
+
+msgid "Detectar músicas feitas com IA (alpha)"
+msgstr "AI で作られた曲を検出（アルファ版）"
+
+msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
+msgstr "曲に AI バッジを付け、スキップできるようにします。曲ごとに YouTube に問い合わせ（約 350 KB）、誤判定することがあります。"

@@ -980,3 +980,36 @@ msgstr "Buscar letras en otras fuentes"
 
 msgid "Usa o LRCLIB quando o YouTube Music não tem a letra"
 msgstr "Usa LRCLIB cuando YouTube Music no tiene la letra"
+
+msgid "Tocar em seguida"
+msgstr "Reproducir a continuación"
+
+msgid "Adicionar à fila"
+msgstr "Añadir a la cola"
+
+msgid "{} músicas adicionadas à fila"
+msgstr "{} canciones añadidas a la cola"
+
+msgid "{} músicas enviadas ao anfitrião"
+msgstr "{} canciones enviadas al anfitrión"
+
+msgid "Pular músicas feitas com IA"
+msgstr "Saltar canciones hechas con IA"
+
+msgid "Quando a fila ou o rádio chega numa música marcada como feita com IA"
+msgstr "Cuando la cola o la radio llega a una canción marcada como hecha con IA"
+
+msgid "Feita com IA"
+msgstr "Hecha con IA"
+
+msgid "Pulada: música feita com IA"
+msgstr "Saltada: canción hecha con IA"
+
+msgid "Opções avançadas"
+msgstr "Opciones avanzadas"
+
+msgid "Detectar músicas feitas com IA (alpha)"
+msgstr "Detectar canciones hechas con IA (alfa)"
+
+msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
+msgstr "Marca las canciones con la insignia IA y permite saltarlas. Consulta YouTube en cada canción (≈350 KB) y puede equivocarse."

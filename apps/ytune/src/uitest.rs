@@ -40,3 +40,30 @@ fn queue_panel_scrolls_with_the_wheel() {
     }
     assert!(pos(&app, "Song 39").is_some(), "the last row never came into view");
 }
+
+// "IA" (made with AI): on the rows YouTube labels so, and next to the playing title.
+#[test]
+fn ai_badge_on_rows_and_now_playing() {
+    i_slint_backend_testing::init_no_event_loop();
+    i_slint_backend_testing::set_motion_preference(i_slint_backend_testing::MotionPreference::Reduced);
+    let app = AppWindow::new().unwrap();
+    app.window().set_size(LogicalSize::new(1280., 800.));
+    let row = |i: usize, ai: bool| Item { title: format!("Song {i}").into(), subtitle: "Artist".into(), duration: "3:00".into(), kind: "song".into(), ai, ..Default::default() };
+    let count = |app: &AppWindow| ElementHandle::find_by_accessible_label(app, "Feita com IA").count();
+    app.set_queue(ModelRc::new(VecModel::from(vec![row(0, false), row(1, false)])));
+    app.set_expanded(true);
+    app.set_has_track(true);
+    app.set_now_title("Song 0".into());
+    app.show().unwrap();
+    slint::platform::update_timers_and_animations();
+    assert_eq!(count(&app), 0, "no badge without the label");
+    app.set_queue(ModelRc::new(VecModel::from(vec![row(0, false), row(1, true)])));
+    slint::platform::update_timers_and_animations();
+    assert_eq!(count(&app), 1, "the AI row");
+    app.set_now_ai(true);
+    slint::platform::update_timers_and_animations();
+    assert_eq!(count(&app), 1, "the playing title only with the alpha scan on");
+    app.set_ai_scan(true);
+    slint::platform::update_timers_and_animations();
+    assert!(count(&app) >= 2, "and the playing title");
+}

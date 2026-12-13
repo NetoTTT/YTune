@@ -410,12 +410,43 @@ fn snap_together_v3() {
     assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_host_pick" && v["args"]["how"] == "queue" && v["args"]["x"]["videoId"] == "aaaaaaaaaa1")), "{fx:?}");
     st.update(key(KeyCode::Enter));
     let fx = st.update(key(KeyCode::Char('1')));
-    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "radio")), "play now keeps the radio: {fx:?}");
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_host_pick" && v["args"]["how"] == "now" && v["args"]["cmd"] == "radio")),
+        "play now keeps the radio: {fx:?}");
+    st.update(key(KeyCode::Enter));
+    let fx = st.update(key(KeyCode::Char('3')));
+    assert!(fx.is_empty() && matches!(st.overlay, crate::app::Overlay::None), "no play next in requests mode: {fx:?}");
     // the service refused a list play (room_pick_needed): the same prompt
     st.update(Msg::Remote(json!({ "ev": "error", "data": { "text": "room_pick_needed", "cmd": "play_list", "args": { "x": { "playlistId": "PL1", "title": "Mix 1" } } } })));
     assert!(matches!(&st.overlay, crate::app::Overlay::Pick(p) if p.title == "Mix 1"));
     let fx = st.update(key(KeyCode::Char('1')));
     assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_host_pick" && v["args"]["how"] == "now")), "{fx:?}");
+    // host in "host" mode: asked too, with play next
+    st.update(session(json!({ "role": "host", "code": "AB23XY", "connected": true, "me": "1", "can_send": true, "my_role": "host", "can_control": true,
+        "members": members, "settings": { "mode": "host", "accept_sends": true, "auto_play": false }, "suggestions": [] })));
+    let fx = st.update(key(KeyCode::Enter));
+    assert!(!fx.iter().any(|e| matches!(e, Effect::Remote(_))), "nothing plays before the host picks: {fx:?}");
+    snapshot("together_pick_host", &render(&st, 100, 30));
+    let fx = st.update(key(KeyCode::Char('2')));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_host_pick" && v["args"]["how"] == "next" && v["args"].get("cmd").is_none())), "{fx:?}");
+    st.update(key(KeyCode::Enter));
+    let fx = st.update(key(KeyCode::Char('3')));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_host_pick" && v["args"]["how"] == "queue")), "{fx:?}");
+    st.update(key(KeyCode::Enter));
+    let fx = st.update(key(KeyCode::Esc));
+    assert!(fx.is_empty() && matches!(st.overlay, crate::app::Overlay::None), "Esc cancels");
+    // a list the service refused (play_tracks from a page): "play now" replays the whole list
+    let args = json!({ "tracks": [{ "videoId": "aaaaaaaaaa1", "title": "One" }, { "videoId": "aaaaaaaaaa2", "title": "Two" }], "i": 1 });
+    st.update(Msg::Remote(json!({ "ev": "error", "data": { "text": "room_pick_needed", "cmd": "play_tracks", "args": args } })));
+    assert!(matches!(&st.overlay, crate::app::Overlay::Pick(p) if p.title == "Two" && p.next));
+    let fx = st.update(key(KeyCode::Enter));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_host_pick" && v["args"]["how"] == "now" && v["args"]["args"] == args)), "{fx:?}");
+    // a DJ guest: asked as well (its picks go to the host)
+    st.update(session(json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "2", "can_send": true, "my_role": "dj", "can_control": true,
+        "members": [{ "id": "1", "name": "Host", "host": true }, { "id": "2", "name": "Dj", "dj": true }], "settings": { "mode": "host", "accept_sends": true, "auto_play": false } })));
+    st.update(Msg::Remote(json!({ "ev": "error", "data": { "text": "room_pick_needed", "cmd": "play_list", "args": { "x": { "playlistId": "PL1", "title": "Mix 1" } } } })));
+    assert!(matches!(&st.overlay, crate::app::Overlay::Pick(p) if p.title == "Mix 1" && p.next));
+    let fx = st.update(key(KeyCode::Char('3')));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "together_host_pick" && v["args"]["how"] == "queue" && v["args"]["x"]["playlistId"] == "PL1")), "{fx:?}");
     // guest in "host" mode: the queue view is the host's track and its upcoming list
     st.update(session(json!({ "role": "guest", "code": "AB23XY", "connected": true, "me": "3", "can_send": true, "my_role": "guest", "can_control": false,
         "members": members, "settings": { "mode": "host", "accept_sends": true, "auto_play": false },
@@ -843,6 +874,32 @@ fn queue_like_mark_sits_beside_the_duration() {
     let row = out.lines().find(|l| l.contains("Next Song")).unwrap();
     assert!(row.contains(&format!("{heart}2 2:59")), "{row}");
     assert!(!out.lines().find(|l| l.contains("Song A") && l.contains("3:41")).is_some_and(|l| l.contains(heart)));
+}
+
+#[test]
+fn ai_rows_and_now_playing_carry_the_ia_badge() {
+    let mut st = playing_state();
+    // off (the default): no badge even with known ids
+    crate::model::set_ai_ids(&json!(["bbbbbbbbbb1"]));
+    st.now.ai = true;
+    st.update(key(KeyCode::Char('4')));
+    let out = sized(&mut st, 140, 34);
+    assert!(!out.lines().find(|l| l.contains("Next Song")).unwrap().contains("IA"), "scan off: no badge
+{out}");
+    st.cfg.ai_scan = true;
+    crate::model::set_ai_scan(true);
+    st.now.ai = true;
+    st.update(key(KeyCode::Char('4')));
+    let out = sized(&mut st, 140, 34);
+    let row = out.lines().find(|l| l.contains("Next Song")).unwrap();
+    assert!(row.contains("IA"), "{row}");
+    assert!(!out.lines().filter(|l| l.contains("Song A") && l.contains("3:41")).any(|l| l.contains("IA")), "only the AI row in lists");
+    st.update(key(KeyCode::Char('6')));
+    let out = render(&st, 100, 20);
+    assert!(out.lines().any(|l| l.contains("Song A") && l.contains("IA")), "{out}");
+    crate::model::set_ai_ids(&json!([]));
+    assert!(!crate::model::is_ai(&json!({ "videoId": "bbbbbbbbbb1" })));
+    assert!(crate::model::is_ai(&json!({ "videoId": "x", "ai": true })));
 }
 
 #[test]
@@ -1709,7 +1766,7 @@ fn settings_page_keys_mouse_and_saving() {
     assert_eq!(st.screen, Screen::Settings);
     st.focus = Focus::Main;
     let out = sized(&mut st, 120, 40);
-    assert!(out.contains("Aparência") && out.contains("Reprodução") && out.contains("Atalhos"), "{out}");
+    assert!(out.contains("Aparência") && out.contains("Reprodução"), "{out}");
     snapshot("settings", &out);
     // Tema: only "Da capa" and "Mono"; the test state is Mono, ← picks "Da capa", saved
     let fx = st.update(key(KeyCode::Left));
@@ -3214,4 +3271,29 @@ fn cjk_titles_and_labels_keep_the_layout() {
         snapshot(&format!("cjk_{lang}"), &format!("{now}
 {set}"));
     }
+}
+
+#[test]
+fn ai_scan_is_an_advanced_opt_in_that_gates_skip_ai() {
+    let mut st = playing_state();
+    let ids = |st: &State| crate::app::settings::rows(st).iter().map(|r| (r.id, r.section.clone())).collect::<Vec<_>>();
+    // off by default: the scan sits last, under Opções avançadas; "Pular" is hidden
+    let v = ids(&st);
+    assert_eq!(v.last().unwrap(), &("ai_scan", "Opções avançadas".to_string()));
+    assert!(!v.iter().any(|(id, _)| *id == "skip_ai"));
+    let scan = v.iter().position(|(id, _)| *id == "ai_scan").unwrap();
+    let fx = st.settings_set(scan, Some(0));
+    assert!(st.cfg.ai_scan && crate::model::ai_scan());
+    assert!(fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
+    assert_eq!(crate::service::client::service_config(&st.cfg)["ai_scan"], true);
+    let v = ids(&st);
+    assert_eq!(v.last().unwrap(), &("skip_ai", "Opções avançadas".to_string()), "shown under the scan");
+    // off again: badges go, the known ids are dropped
+    crate::model::set_ai_ids(&json!(["bbbbbbbbbb1"]));
+    st.settings_set(scan, Some(1));
+    assert!(!st.cfg.ai_scan && !crate::model::ai_scan());
+    assert!(!crate::model::is_ai(&json!({ "videoId": "bbbbbbbbbb1", "ai": true })));
+    crate::model::set_ai_scan(true);
+    assert!(!crate::model::is_ai(&json!({ "videoId": "bbbbbbbbbb1" })), "ids cleared");
+    crate::model::set_ai_scan(false);
 }

@@ -263,6 +263,8 @@ pub struct Now {
     pub volume: u8,
     pub muted: bool,
     pub rating: String,
+    /// YouTube labels the playing track "made with AI" (from the service)
+    pub ai: bool,
     pub auto_skip: (u32, Option<Instant>),
     pub stale_check: Option<(Instant, String, f64)>,
     pub err_check: Option<(Instant, String, f64)>,
@@ -289,6 +291,7 @@ impl Default for Now {
             volume: 80,
             muted: false,
             rating: "none".into(),
+            ai: false,
             auto_skip: (0, None),
             stale_check: None,
             err_check: None,
@@ -481,6 +484,7 @@ pub fn cmd_str(op: &str, extra: &str) -> String {
 impl State {
     pub fn new(cfg: Config, browse_only: Option<String>) -> (State, Vec<String>) {
         let (keymap, errors) = Keymap::new(&cfg.keys);
+        crate::model::set_ai_scan(cfg.ai_scan);
         let palette = if cfg.theme == "fixed" { fixed_palette(&cfg) } else { theme::mono() };
         let mut queue = Queue::default();
         queue.prefer_video = cfg.prefer_video;

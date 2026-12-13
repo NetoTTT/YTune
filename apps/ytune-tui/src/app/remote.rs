@@ -23,11 +23,11 @@ impl State {
             "time" => self.mirror_time(d),
             "queue" => self.mirror_queue(d),
             "session" => fx.extend(self.mirror_session(d)),
-            // the host played past the room queue: ask what it meant (v3)
+            // the host (or a DJ) played something in a room: ask what it meant
             "error" if d["text"] == ytune_core::together::ROOM_PICK_NEEDED => {
-                if let Some(x) = ytune_core::together::pick_item(d["cmd"].as_str().unwrap_or(""), &d["args"]) {
-                    let now = self.rc("together_host_pick", ytune_core::together::host_pick_args(&x, true));
-                    fx.extend(self.ask_pick(x, now));
+                let cmd = d["cmd"].as_str().unwrap_or("");
+                if let Some(x) = ytune_core::together::pick_item(cmd, &d["args"]) {
+                    fx.extend(self.ask_pick(x, cmd, d["args"].clone()));
                 }
             }
             "toast" | "error" => self.toast(d["text"].as_str().unwrap_or("?").to_string()),
@@ -137,6 +137,8 @@ impl State {
             fx.extend(self.want_cover(c, HIRES_PX));
         }
         self.now.rating = d["rating"].as_str().unwrap_or("none").to_string();
+        self.now.ai = d["ai"] == true;
+        crate::model::set_ai_ids(&d["ai_ids"]);
         self.now.ad = d["ad"] == true;
         self.now.can_skip = d["can_skip"] == true;
         let pair = |k: &str, i: usize| d[k][i].as_f64().unwrap_or(-1.0);

@@ -27,7 +27,7 @@ pub fn subscribe(ep: &str, app: Sender<Msg>) -> Result<Value, String> {
 }
 
 /// What the TUI needs from the service (it mirrors the queue and has the service build lists).
-pub const NEEDS: &[&str] = &[super::proto::CAP_QUEUE, super::proto::CAP_LISTS];
+pub const NEEDS: &[&str] = &[super::proto::CAP_QUEUE, super::proto::CAP_LISTS, super::proto::CAP_TOGETHER_V5];
 
 /// The tui.toml settings the service acts on, for its `config` command (PROTOCOL.md).
 pub fn service_config(c: &crate::config::Config) -> Value {
@@ -42,6 +42,8 @@ pub fn service_config(c: &crate::config::Config) -> Value {
         "prefer_video": c.prefer_video,
         "language": c.language,
         "room_likes": c.room_likes,
+        "skip_ai": c.skip_ai,
+        "ai_scan": c.ai_scan,
     })
 }
 

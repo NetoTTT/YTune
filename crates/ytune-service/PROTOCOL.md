@@ -24,7 +24,7 @@ match: newer versions only add commands, fields and caps.
 service too old for the front end (a leftover of a previous release without those caps) is asked to
 `shutdown` and started again, so there is never a second service next to it.
 
-Caps (hello `caps`): `badge`, `config`, `hibernate`, `scrobble`, `player`, `queue`, `lists`, `together`, `together_v2`, `together_v3`, `together_v4`.
+Caps (hello `caps`): `badge`, `config`, `hibernate`, `scrobble`, `player`, `queue`, `lists`, `together`, `together_v2`, `together_v3`, `together_v4`, `together_v5` (room likes and who-added stamps, pick `how: next`, AI scan; front ends require it so an older service is replaced).
 
 Version history: 2 = `badge` command, service-side covers; 3 = `config` command, hibernation, `caps`;
 4 = one session for every binary (queue host + player link + lists built by the service, cap `lists`).
@@ -60,7 +60,7 @@ On subscribe the service sends `state` (all four parts), then only what changed:
 
 - `state`: `{"now", "time", "queue", "session"}`
 - `now`: `want` (video id playing), `idx` (its queue index), `title`, `artist`, `cover` (thumbnail
-  URL), `rating` (`like` / `dislike` / `none`), `ad`, `can_skip`, `ad_cd` [countdown, left],
+  URL), `rating` (`like` / `dislike` / `none`), `ai` (YouTube labels the playing track "made with AI"; asked with one anonymous YouTube WEB `next`, the `howThisWasMadeSectionViewModel` of its description), `ai_ids` (video ids known to carry that label, for row badges), `ad`, `can_skip`, `ad_cd` [countdown, left],
   `ad_pos` [seconds in, length], `volume` (see Volume below),
   `muted`
 - `time`: `t`, `dur`, `playing` (at most every 250 ms, at once on play state changes and jumps)
@@ -141,7 +141,7 @@ Any of `discord` (bool), `discord_bar` (`full` / `elapsed` / `none`), `badge` ([
 (bool), `auto_skip_ads` (bool: press YouTube's Skip once offered, never anything else),
 `idle_minutes` (0..1440, 0 = never hibernate), `media_controls` (bool), `prefer_video` (bool: lists
 built by the service prefer the clip over the song version), `language` (code of the service's own
-texts; empty = the system's), `together_relay` (http(s) base URL of the listen-together relay), `room_likes` (bool, default true: share which of a room's songs this account liked, v5). Absent keys stay; no args only reads; a bad value changes nothing.
+texts; empty = the system's), `together_relay` (http(s) base URL of the listen-together relay), `room_likes` (bool, default true: share which of a room's songs this account liked, v5), `skip_ai` (bool, default false: when the queue or radio moves on by itself onto a track YouTube labels "made with AI", it is skipped; at most 30 in a row; a picked track always plays), `ai_scan` (bool, default false, alpha: checks each track for the "made with AI" label; off = no such requests, `ai` false, `ai_ids` empty, nothing skipped; turning it off forgets the ids found). Absent keys stay; no args only reads; a bad value changes nothing.
 Answers every setting. Persisted in `service.json` in the data folder (shared by every binary).
 Front ends push theirs when they link up and when the user changes one (desktop: from
 settings.json; TUI: from tui.toml); with two front ends open the last change wins.
@@ -278,7 +278,7 @@ Commands (all answer the snapshot, like the other commands):
 | `together_accept` | `id` (or `vid`) | host: plays that suggestion next (`queue_next`) and drops it from the list |
 | `together_dismiss` | `id` (or `vid`) | host: drops a suggestion |
 | `together_dj` | `id` (member id), `on` (default true) | host (v3): grants / revokes the temporary DJ role |
-| `together_host_pick` | `x` (a song, or a playlist / album item), `how` (`now`\|`queue`) | host (v3): what the host clicked while the room is in `requests` mode, see below |
+| `together_host_pick` | `x` (a song, or a playlist / album item), `how` (`now`\|`next`\|`queue`), `cmd?` + `args?` (for `now`: the refused `play_tracks` / `play_list` / `radio` to replay) | host or DJ: what was clicked while in a room, see below |
 | `together_jump` | `vid` (11 chars), `id?` (a room queue entry) | host, or a DJ through a v4 relay (v4): play that listed track now, see below |
 
 `session.together`: `{role: "none" | "host" | "guest", code, me (this member's id), members: [{id, name, host}],
@@ -358,12 +358,18 @@ commands above and draw `session.together`; the shared player link (`remote.rs`)
   (`remove`, `move`, `clear`) from a DJ is run by the host. The relay forwards `ctl` only from a
   current DJ (anyone else gets a `refused`, shown as a translated `toast`), and the host checks the
   sender against its members list too.
-- Host's pick: while the room is in `requests` mode, `play_tracks` and `play_list` from the host's
-  front end answer the error `room_pick_needed` instead of silently playing past the room queue.
-  The front end then asks the host and sends `together_host_pick {x, how}`: `now` plays it at once
-  (as before); `queue` adds the song to the end of the room queue, or for a playlist / album the
-  service fetches its tracks and sends up to 50 of them in order. In `host` mode `queue` adds a
-  song to the host's own queue.
+- Pick: while in a room, `play_tracks` and `play_list` from the host's (either mode) or a DJ's
+  front end answer the error `room_pick_needed` instead of replacing what the room hears. The
+  front end asks and sends `together_host_pick {x, how, cmd?, args?}`. Host: `now` replays `cmd` /
+  `args` (the click's own command: a page's whole list from the clicked song, a radio, a list;
+  `requests` mode plays just `x`), everyone follows; `next` puts the song (a list: up to 50 of its
+  tracks, in order) right after the current track (`host` mode); `queue` adds it at the end of the
+  host's queue (`host` mode) or of the room queue (`requests` mode; `next` acts as `queue` there).
+  DJ: `queue` / `next` become `ctl add` (with `next: true`; a relay that predates it drops the flag
+  and the song goes at the end), or a `send` in `requests` mode; `now` adds it and then asks the
+  host to `jump` to it (a `ctl` cannot load a list: a list's tracks, up to 50, are added and the
+  first is jumped to; a list's `next` from a DJ is added at the end). Clicks on the queue itself
+  (`play_index`, `together_jump`) are never asked.
 
 ### Queue window and jump (cap `together_v4`)
 
@@ -400,7 +406,8 @@ lists or likes change and after a reconnect. With `room_likes` off (or signed ou
 Front ends (v3): a guest's "up next" view shows `host_upcoming` (host mode) or `room_queue`
 (requests mode) read-only (`RoomView::guest_up_next`); the host's members list has a per-member DJ
 switch (`together_dj`) and DJs get a badge; a DJ's transport buttons stay enabled, its "send" action
-reads "add to the room queue", and it gets the room queue's reorder / remove controls. A host in
-requests mode is asked "play now / add to the room queue" before a song or list plays
+reads "add to the room queue", and it gets the room queue's reorder / remove controls. The host
+(and a DJ) is asked "play now / play next (host mode) / add to the (room) queue" before a song or
+list plays
 (`RoomView::asks_pick`; also on a `room_pick_needed` answer, `ytune_core::together::pick_item` finds
 what it was about). The front-end link's `error` event carries the refused `cmd` and `args`.

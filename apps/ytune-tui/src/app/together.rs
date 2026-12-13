@@ -32,13 +32,27 @@ pub enum TogetherHit {
     Code,
 }
 
-/// The host's "play now or add to the room queue" prompt (v3): the clicked song or list, and what
-/// "play now" sends.
+/// The "play now, play next or add to the queue" prompt of the host or a DJ in a room: the
+/// clicked song or list, and the command the click meant (`orig`, replayed by "play now").
 #[derive(Debug)]
 pub struct Pick {
     pub x: Value,
     pub title: String,
-    pub now: Vec<Effect>,
+    pub orig: (String, Value),
+    /// "Tocar em seguida" offered ("host" mode); else the add goes to the room queue
+    pub next: bool,
+}
+
+impl Pick {
+    /// The choices in key order: (key, `how`, label).
+    pub fn choices(&self) -> Vec<(char, &'static str, String)> {
+        use ytune_core::i18n::tr;
+        if self.next {
+            vec![('1', "now", tr("Tocar agora")), ('2', "next", tr("Tocar em seguida")), ('3', "queue", tr("Adicionar à fila"))]
+        } else {
+            vec![('1', "now", tr("Tocar agora")), ('2', "queue", tr("Adicionar à fila da sala"))]
+        }
+    }
 }
 
 impl Deref for Together {
@@ -200,12 +214,19 @@ impl State {
         self.rc("together_send", args)
     }
 
-    /// The host clicked a song or a list while the room plays its queue: ask play now or add to
-    /// the room queue (`now` is what "play now" sends).
-    pub(super) fn ask_pick(&mut self, x: Value, now: Vec<Effect>) -> Vec<Effect> {
+    /// The host or a DJ clicked a song or a list in a room: ask play now, play next or add to the
+    /// queue (`cmd` / `args`: what the click meant, replayed by "play now").
+    pub(super) fn ask_pick(&mut self, x: Value, cmd: &str, args: Value) -> Vec<Effect> {
         let title = crate::model::clean_text(x["title"].as_str().unwrap_or(""));
-        self.overlay = Overlay::Pick(Pick { x, title, now });
+        let next = self.together.pick_offers_next();
+        self.overlay = Overlay::Pick(Pick { x, title, orig: (cmd.to_string(), args), next });
         vec![]
+    }
+
+    /// The prompt's answer (`how`: now / next / queue) as the service command.
+    pub(super) fn pick_answer(&mut self, p: &Pick, how: &str) -> Vec<Effect> {
+        let orig = Some((p.orig.0.as_str(), &p.orig.1)).filter(|_| how == "now");
+        self.rc("together_host_pick", ytune_core::together::pick_args(&p.x, how, orig))
     }
 
     /// Host: grants or revokes the DJ role of the selected guest.

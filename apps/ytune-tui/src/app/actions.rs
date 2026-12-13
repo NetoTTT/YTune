@@ -203,10 +203,15 @@ impl State {
             }
             Overlay::Pick(_) => {
                 let Overlay::Pick(p) = std::mem::replace(&mut self.overlay, Overlay::None) else { return vec![] };
-                return match k.code {
-                    KeyCode::Char('1') | KeyCode::Enter => p.now,
-                    KeyCode::Char('2') => self.rc("together_host_pick", ytune_core::together::host_pick_args(&p.x, false)),
-                    _ => vec![],
+                let how = match k.code {
+                    KeyCode::Enter => Some("now"),
+                    KeyCode::Char(c) => p.choices().into_iter().find(|ch| ch.0 == c).map(|ch| ch.1),
+                    _ => None,
+                };
+                return match how {
+                    Some(how) => self.pick_answer(&p, how),
+                    // any other key (Esc) cancels
+                    None => vec![],
                 };
             }
             Overlay::None => {}

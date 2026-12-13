@@ -38,6 +38,10 @@ pub struct Config {
     pub scrobble: bool,
     /// Listen together (v5): the room sees which of its listed songs this account liked.
     pub room_likes: bool,
+    /// The queue / radio skips tracks YouTube labels "made with AI" (done by the service).
+    pub skip_ai: bool,
+    /// Alpha: the service checks each track for YouTube's "made with AI" label (badge + `skip_ai`).
+    pub ai_scan: bool,
     /// Lyrics from other sources (LRCLIB) when YouTube Music has none.
     pub lyrics_fallback: bool,
     /// Background service: minutes with nothing playing before it drops the hidden web player to
@@ -80,6 +84,8 @@ impl Default for Config {
             discord_badge: [0, 0],
             scrobble: false,
             room_likes: true,
+            skip_ai: false,
+            ai_scan: false,
             lyrics_fallback: true,
             idle_minutes: ytune_service::policy::DEFAULT_IDLE_MINUTES,
             volume: 80,
@@ -113,6 +119,8 @@ ad_notice = false        # show the ad chip instead of skipping (auto_skip_ads a
 discord_badge = [0, 0]   # Discord liked badge: [0 heart | 1 star, 0 = colour of the music | 1..75 a gradient]
 scrobble = false         # send what you listen to ListenBrainz (connect it in Settings)
 room_likes = true        # listen together: the room sees which of its listed songs you liked
+skip_ai = false          # skip tracks YouTube labels "made with AI" when the queue or radio reaches them (needs ai_scan)
+ai_scan = false          # alpha: check each track for YouTube's "made with AI" label (~350 KB per track; may be wrong)
 lyrics_fallback = true   # lyrics from LRCLIB (lrclib.net) when YouTube Music has none
 idle_minutes = 10        # background service: free the hidden player after this many idle minutes (0 = never)
 volume = 80
@@ -214,6 +222,8 @@ pub fn merge(old: &str, c: &Config) -> Result<String, String> {
         ("discord_presence", c.discord_presence.to_string()),
         ("media_controls", c.media_controls.to_string()),
         ("room_likes", c.room_likes.to_string()),
+        ("skip_ai", c.skip_ai.to_string()),
+        ("ai_scan", c.ai_scan.to_string()),
         ("discord_bar", format!("{:?}", c.discord_bar)),
         ("discord_badge", format!("[{}, {}]", c.discord_badge[0], c.discord_badge[1])),
     ];
@@ -249,6 +259,8 @@ mod tests {
             discord_presence: false,
             media_controls: false,
             room_likes: false,
+            skip_ai: true,
+            ai_scan: true,
             discord_bar: "elapsed".into(),
             discord_badge: [1, 7],
             volume: 33,

@@ -159,7 +159,7 @@ fn dispatch(id: u64, v: Value) {
 /// Connects to the service at `ep`, starting it with `spawn` when none answers (or replacing an
 /// older one that does not host the player). Blocking: call it off the UI thread.
 pub fn ensure_service(ep: &str, spawn: &dyn Fn() -> Result<(), String>) -> Result<Value, String> {
-    client::ensure_service(ep, spawn, &[proto::CAP_PLAYER])
+    client::ensure_service(ep, spawn, &[proto::CAP_PLAYER, proto::CAP_TOGETHER_V5])
 }
 
 pub struct RemotePlayer {

@@ -1092,3 +1092,33 @@ msgstr "Songtexte aus anderen Quellen suchen"
 
 msgid "usa o LRCLIB quando o YouTube Music não tem a letra"
 msgstr "nutzt LRCLIB, wenn YouTube Music keinen Songtext hat"
+
+msgid "Tocar em seguida"
+msgstr "Als Nächstes abspielen"
+
+msgid "Adicionar à fila"
+msgstr "Zur Warteschlange hinzufügen"
+
+msgid "{} músicas adicionadas à fila"
+msgstr "{} Songs zur Warteschlange hinzugefügt"
+
+msgid "{} músicas enviadas ao anfitrião"
+msgstr "{} Songs an den Gastgeber gesendet"
+
+msgid "Pular músicas feitas com IA"
+msgstr "Mit KI erstellte Songs überspringen"
+
+msgid "quando a fila ou o rádio chega numa música marcada como feita com IA"
+msgstr "wenn Warteschlange oder Radio einen als mit KI erstellt markierten Song erreicht"
+
+msgid "Pulada: música feita com IA"
+msgstr "Übersprungen: mit KI erstellter Song"
+
+msgid "Opções avançadas"
+msgstr "Erweiterte Optionen"
+
+msgid "Detectar músicas feitas com IA (alpha)"
+msgstr "KI-generierte Songs erkennen (Alpha)"
+
+msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
+msgstr "Markiert Songs mit dem KI-Abzeichen und ermöglicht es, sie zu überspringen. Fragt YouTube bei jedem Song ab (≈350 KB) und kann sich irren."

@@ -693,9 +693,10 @@ fn item_cols_ex(x: &serde_json::Value, w: usize, base: Style, row_bg: Color, pla
     let title = x["title"].as_str().unwrap_or("").to_string();
     let kind = if crate::model::is_video(x) { "video" } else { x["kind"].as_str().unwrap_or("") };
     let explicit = x["explicit"] == true;
+    let ai = crate::model::is_ai(x);
     let mut spans = vec![];
     // the title cell keeps one blank before the next column
-    let room = tw.saturating_sub(1 + if explicit { 4 } else { 0 });
+    let room = tw.saturating_sub(1 + if explicit { 4 } else { 0 } + if ai { 5 } else { 0 });
     if x["kind"] == "action" || x["kind"] == "more" {
         spans.push(Span::styled(pad(&format!("    {title}"), room), base.fg(th.accent)));
     } else {
@@ -714,6 +715,10 @@ fn item_cols_ex(x: &serde_json::Value, w: usize, base: Style, row_bg: Color, pla
     if explicit {
         spans.push(Span::styled(" ", base));
         spans.extend(on_row(components::chip(&glyphs::explicit_badge().text, th.on(th.dim), th.dim, th, t), base));
+    }
+    if ai {
+        spans.push(Span::styled(" ", base));
+        spans.extend(on_row(components::chip(&glyphs::ai_badge().text, th.on(th.dim), th.dim, th, t), base));
     }
     spans.push(Span::styled(" ", base));
     let (artist, info) = crate::model::row_cols(x);
@@ -1332,9 +1337,17 @@ fn title_spans(title: &str, style: Style, w: usize, st: &State, th: &Theme) -> (
         spans.extend(c.spans);
         spans.push(Span::raw(" "));
     }
-    let t = fit(title, w - used);
+    // "IA" after the title when YouTube labels the track made with AI
+    let ai = (crate::model::ai_scan() && st.now.ai || st.queue.current().is_some_and(crate::model::is_ai)).then(|| components::chip(&glyphs::ai_badge().text, th.on(th.dim), th.dim, th, tier(st)));
+    let ai = ai.filter(|c| used + c.width as usize + 6 < w);
+    let t = fit(title, w - used - ai.as_ref().map(|c| c.width as usize + 1).unwrap_or(0));
     used += t.width();
     spans.push(Span::styled(t, style));
+    if let Some(c) = ai {
+        used += c.width as usize + 1;
+        spans.push(Span::raw(" "));
+        spans.extend(c.spans);
+    }
     (spans, used)
 }
 

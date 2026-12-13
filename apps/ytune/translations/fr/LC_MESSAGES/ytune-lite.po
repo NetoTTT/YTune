@@ -980,3 +980,36 @@ msgstr "Chercher les paroles dans d'autres sources"
 
 msgid "Usa o LRCLIB quando o YouTube Music não tem a letra"
 msgstr "Utilise LRCLIB quand YouTube Music n'a pas les paroles"
+
+msgid "Tocar em seguida"
+msgstr "Lire ensuite"
+
+msgid "Adicionar à fila"
+msgstr "Ajouter à la file d'attente"
+
+msgid "{} músicas adicionadas à fila"
+msgstr "{} titres ajoutés à la file d'attente"
+
+msgid "{} músicas enviadas ao anfitrião"
+msgstr "{} titres envoyés à l'hôte"
+
+msgid "Pular músicas feitas com IA"
+msgstr "Passer les titres créés avec l'IA"
+
+msgid "Quando a fila ou o rádio chega numa música marcada como feita com IA"
+msgstr "Quand la file ou la radio arrive sur un titre marqué comme créé avec l'IA"
+
+msgid "Feita com IA"
+msgstr "Créé avec l'IA"
+
+msgid "Pulada: música feita com IA"
+msgstr "Passé : titre créé avec l'IA"
+
+msgid "Opções avançadas"
+msgstr "Options avancées"
+
+msgid "Detectar músicas feitas com IA (alpha)"
+msgstr "Détecter les morceaux créés par IA (alpha)"
+
+msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
+msgstr "Marque les morceaux du badge IA et permet de les passer. Interroge YouTube à chaque morceau (≈350 Ko) et peut se tromper."

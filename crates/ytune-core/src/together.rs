@@ -541,6 +541,10 @@ pub fn ctl_msg(op: &str, a: &serde_json::Value) -> Result<serde_json::Value, Str
             let mut m = send_msg(a)?;
             m["t"] = "ctl".into();
             m["op"] = "add".into();
+            // "play next" (a relay that predates it drops the flag: added at the end)
+            if a["next"] == true {
+                m["next"] = true.into();
+            }
             Ok(m)
         }
         "queue_op" => {
@@ -797,10 +801,15 @@ impl RoomView {
         self.host() || (self.dj() && self.can_control)
     }
 
-    /// The host's front end asks "play now or add to the room queue" before playing a song or a
-    /// list (v3 `together_host_pick`): only while the room plays its own queue.
+    /// The front end asks "play now, play next or add to the queue" before playing a song or a
+    /// list (`together_host_pick`): the host (both modes), or a connected DJ (v3).
     pub fn asks_pick(&self) -> bool {
-        self.host() && self.requests()
+        self.host() || (self.following() && self.dj() && self.can_control)
+    }
+
+    /// The pick offers "Tocar em seguida": only in "host" mode (the room queue keeps arrival order).
+    pub fn pick_offers_next(&self) -> bool {
+        self.asks_pick() && !self.requests()
     }
 
     /// Whether this member may edit the room queue (the host, or a connected DJ) (v3).
@@ -821,6 +830,18 @@ impl Entry {
 /// (else add it to the room queue) (v3).
 pub fn host_pick_args(x: &serde_json::Value, now: bool) -> serde_json::Value {
     serde_json::json!({ "x": x, "how": if now { "now" } else { "queue" } })
+}
+
+/// `together_host_pick` arguments with every choice: `how` `now` / `next` / `queue`; for `now`,
+/// `orig` the command the click meant (`play_tracks` / `play_list` / `radio` and its arguments),
+/// which the host's service replays (a DJ's becomes an add + jump).
+pub fn pick_args(x: &serde_json::Value, how: &str, orig: Option<(&str, &serde_json::Value)>) -> serde_json::Value {
+    let mut a = serde_json::json!({ "x": x, "how": how });
+    if let Some((cmd, args)) = orig {
+        a["cmd"] = cmd.into();
+        a["args"] = args.clone();
+    }
+    a
 }
 
 /// `together_dj` arguments: grant (`on`) or revoke the DJ role of member `id` (v3).
@@ -980,11 +1001,17 @@ mod tests {
         assert_eq!(part("guest", "requests", false).guest_up_next()[0].vid, "a0000000000");
         let d = part("guest", "requests", true);
         assert!(d.dj() && d.is_dj("2") && d.sends_directly() && d.edits_room_queue());
+        assert!(d.asks_pick() && !d.pick_offers_next() && part("guest", "host", true).pick_offers_next(), "a DJ is asked too");
         let h = part("host", "requests", false);
         assert!(h.asks_pick() && h.guest_up_next().is_empty() && h.edits_room_queue());
-        assert!(!part("host", "host", false).asks_pick());
+        assert!(part("host", "host", false).asks_pick() && part("host", "host", false).pick_offers_next());
+        assert!(!h.pick_offers_next(), "requests mode: no play next");
         assert_eq!(g.host_upcoming[0].item()["duration"], "1:01");
         assert_eq!(host_pick_args(&json!({ "playlistId": "PL" }), false), json!({ "x": { "playlistId": "PL" }, "how": "queue" }));
+        assert_eq!(pick_args(&json!({ "videoId": "v" }), "next", None), json!({ "x": { "videoId": "v" }, "how": "next" }));
+        assert_eq!(pick_args(&json!({}), "now", Some(("play_tracks", &json!({ "i": 2 })))), json!({ "x": {}, "how": "now", "cmd": "play_tracks", "args": { "i": 2 } }));
+        assert_eq!(ctl_msg("add", &json!({ "vid": "a0000000000", "next": true })).unwrap()["next"], true);
+        assert!(ctl_msg("add", &json!({ "vid": "a0000000000" })).unwrap().get("next").is_none());
         assert_eq!(dj_args("2", true), json!({ "id": "2", "on": true }));
         assert_eq!(pick_item("play_tracks", &json!({ "tracks": [{ "videoId": "a" }, { "videoId": "b" }], "i": 1 })).unwrap()["videoId"], "b");
         assert_eq!(pick_item("play_list", &json!({ "x": { "playlistId": "PL" } })).unwrap()["playlistId"], "PL");

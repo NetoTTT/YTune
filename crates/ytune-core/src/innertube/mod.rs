@@ -258,6 +258,26 @@ impl Api {
         Ok(parse::next_info(&raw))
     }
 
+    /// Whether YouTube labels `video_id` "Made with AI" (see `parse::ai_made`): one anonymous
+    /// YouTube (WEB client) `next`, as YouTube Music's own answers carry no such marker.
+    pub fn ai_made(&self, video_id: &str) -> Result<bool, String> {
+        let hl = self.cfg.lock().unwrap().hl.clone().unwrap_or_else(|| crate::i18n::hl());
+        let body = json!({ "videoId": video_id, "context": { "client": {
+            "clientName": "WEB", "clientVersion": format!("2.{}.00.00", today()), "hl": hl, "gl": "US" } } });
+        let mut resp = self
+            .agent
+            .post("https://www.youtube.com/youtubei/v1/next?prettyPrint=false")
+            .header("Origin", "https://www.youtube.com")
+            .header("User-Agent", UA)
+            .send_json(&body)
+            .map_err(|e| e.to_string())?;
+        let v: Value = resp.body_mut().with_config().limit(32 << 20).read_json().map_err(|e| e.to_string())?;
+        if v["engagementPanels"].is_null() && v["contents"].is_null() {
+            return Err("empty answer".into());
+        }
+        Ok(parse::ai_made(&v))
+    }
+
     /// like / dislike / removelike (YTM: dislike also takes the track out of recommendations).
     pub fn rate(&self, video_id: &str, action: &str) -> Result<(), String> {
         let ep = match action {

@@ -61,8 +61,11 @@ pub struct TogetherView {
     pub members: Vec<MemberRow>,
     /// a guest the host made DJ, connected: transport and room-queue controls, sends go in directly (v3)
     pub dj: bool,
-    /// the host: playing a song or a list asks "play now or add to the room queue" first (v3)
+    /// the host or a connected DJ: playing a song or a list asks "play now, play next or add to
+    /// the queue" first
     pub asks_pick: bool,
+    /// the pick offers "Tocar em seguida" ("host" mode; the room queue keeps arrival order)
+    pub pick_next: bool,
     /// a guest's "A seguir": the host's queue window (played, current, next; v4), or the room
     /// queue in requests mode (v3); read-only for a plain guest
     pub up_next: Vec<EntryRow>,
@@ -109,6 +112,7 @@ impl TogetherView {
             members,
             dj: r.dj() && r.can_control,
             asks_pick: r.asks_pick(),
+            pick_next: r.pick_offers_next(),
             up_next: r
                 .guest_rows()
                 .iter()
@@ -263,12 +267,25 @@ pub fn status_line(role: i32, code: &str, connected: bool, last_error: &str, end
     }
 }
 
-/// What the host picked in the "play now or add to the room queue" popup.
+/// What the host or a DJ picked in the "play now, play next or add to the queue" popup.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PickChoice {
     Now,
+    Next,
     Queue,
     Cancel,
+}
+
+impl PickChoice {
+    /// The popup's callback code (0 now, 1 add, 2 cancel, 3 next).
+    pub fn from_code(k: i32) -> PickChoice {
+        match k {
+            0 => PickChoice::Now,
+            1 => PickChoice::Queue,
+            3 => PickChoice::Next,
+            _ => PickChoice::Cancel,
+        }
+    }
 }
 
 /// The host clicked a song or a list while the room plays its queue: what it was, and how to play
@@ -278,13 +295,16 @@ pub struct PendingPick {
     pub now: Box<dyn FnOnce(&Rc<App>)>,
 }
 
-/// The service command a pick choice becomes: None for "play now" (the app plays it itself) and
-/// for cancel.
-pub fn pick_command(choice: PickChoice, x: &Value) -> Option<(&'static str, Value)> {
-    match choice {
-        PickChoice::Queue => Some(("together_host_pick", ytune_core::together::host_pick_args(x, false))),
-        PickChoice::Now | PickChoice::Cancel => None,
-    }
+/// The service command a pick choice becomes: None for the host's "play now" (the app plays it
+/// itself; a DJ's goes to the host as an add + jump) and for cancel.
+pub fn pick_command(choice: PickChoice, x: &Value, dj: bool) -> Option<(&'static str, Value)> {
+    let how = match choice {
+        PickChoice::Now if dj => "now",
+        PickChoice::Next => "next",
+        PickChoice::Queue => "queue",
+        PickChoice::Now | PickChoice::Cancel => return None,
+    };
+    Some(("together_host_pick", ytune_core::together::pick_args(x, how, None)))
 }
 
 /// A typed room code as the field keeps it: upper case, only the relay's alphabet, at most 6.
@@ -345,7 +365,7 @@ impl App {
         ui.set_together_up_next(entry_model(&v.up_next, &stack, &face, &cover));
         ui.set_together_up_cur(v.up_cur);
         ui.global::<crate::TogetherUi>().set_direct(v.dj);
-        if v.role != 1 {
+        if !v.asks_pick {
             self.close_pick();
         }
         ui.set_together_mode(v.mode);
@@ -431,12 +451,17 @@ impl App {
         t.following() && t.dj
     }
 
-    /// The host clicked a song or a list while the room plays its queue: shows the "play now or
-    /// add to the room queue" popup and returns true (`now` runs on "Tocar agora").
+    /// The host or a DJ clicked a song or a list in a room: shows the "play now, play next or add
+    /// to the queue" popup and returns true (`now` runs on the host's "Tocar agora").
     pub(super) fn ask_pick(&self, x: Value, now: impl FnOnce(&Rc<App>) + 'static) -> bool {
-        if !self.together.borrow().asks_pick {
-            return false;
-        }
+        let next = {
+            let t = self.together.borrow();
+            if !t.asks_pick {
+                return false;
+            }
+            t.pick_next
+        };
+        self.ui.set_together_pick_next(next);
         let title = x["title"].as_str().unwrap_or("").to_string();
         log("together-pick-ask", json!({ "title": title }));
         *self.pick.borrow_mut() = Some(PendingPick { x, now: Box::new(now) });
@@ -456,10 +481,11 @@ impl App {
         self.ui.set_together_pick_open(false);
         let Some(p) = p else { return };
         log("together-pick", json!({ "choice": format!("{choice:?}") }));
+        let dj = self.following();
         match choice {
-            PickChoice::Now => (p.now)(self),
+            PickChoice::Now if !dj => (p.now)(self),
             _ => {
-                if let Some((cmd, args)) = pick_command(choice, &p.x) {
+                if let Some((cmd, args)) = pick_command(choice, &p.x, dj) {
                     self.svc(cmd, args);
                 }
             }
@@ -572,11 +598,7 @@ impl App {
         cb!(on_together_set_dj, |a, id: SharedString, on: bool| {
             a.svc("together_dj", ytune_core::together::dj_args(&id, on));
         });
-        cb!(on_together_pick, |a, k: i32| a.pick_done(match k {
-            0 => PickChoice::Now,
-            1 => PickChoice::Queue,
-            _ => PickChoice::Cancel,
-        }));
+        cb!(on_together_pick, |a, k: i32| a.pick_done(PickChoice::from_code(k)));
         ui.on_together_norm(|c| norm_code(&c).into());
     }
 }
@@ -682,12 +704,16 @@ mod tests {
         // a DJ: transport and room queue controls
         let d = v3("guest", "requests", "2", true);
         assert!(d.dj && d.transport_enabled() && d.edits_room_queue() && d.following());
+        assert!(d.asks_pick && !d.pick_next, "a DJ is asked too (requests mode: no play next)");
+        assert!(v3("guest", "host", "2", true).pick_next);
         assert!(!v3("guest", "requests", "2", false).dj, "a DJ that lost its link controls nothing");
         // host: DJ switches on the guests only, the pick in requests mode
         let h = v3("host", "requests", "1", true);
         assert!(h.transport_enabled() && h.edits_room_queue() && h.asks_pick && h.up_next.is_empty());
         assert_eq!(h.members.iter().map(|m| h.shows_dj_toggle(m)).collect::<Vec<_>>(), vec![false, true, true]);
-        assert!(!v3("host", "host", "1", true).asks_pick);
+        let hm = v3("host", "host", "1", true);
+        assert!(hm.asks_pick && hm.pick_next, "host mode: asked too, with play next");
+        assert!(!h.pick_next, "requests mode: the room queue's order");
         // nobody in a room: the player bar is the user's own
         assert!(TogetherView::from_part(&json!({ "role": "none" })).transport_enabled());
     }
@@ -696,10 +722,14 @@ mod tests {
     fn pick_choices_become_commands() {
         let song = json!({ "kind": "song", "videoId": "a0000000000", "title": "T" });
         let list = json!({ "kind": "playlist", "playlistId": "PL1", "title": "L" });
-        assert_eq!(pick_command(PickChoice::Queue, &song), Some(("together_host_pick", json!({ "x": song, "how": "queue" }))));
-        assert_eq!(pick_command(PickChoice::Queue, &list).unwrap().1["x"]["playlistId"], "PL1");
-        assert_eq!(pick_command(PickChoice::Now, &song), None, "play now: the app's own path");
-        assert_eq!(pick_command(PickChoice::Cancel, &song), None);
+        assert_eq!(pick_command(PickChoice::Queue, &song, false), Some(("together_host_pick", json!({ "x": song, "how": "queue" }))));
+        assert_eq!(pick_command(PickChoice::Queue, &list, false).unwrap().1["x"]["playlistId"], "PL1");
+        assert_eq!(pick_command(PickChoice::Next, &song, false), Some(("together_host_pick", json!({ "x": song, "how": "next" }))));
+        assert_eq!(pick_command(PickChoice::Now, &song, false), None, "the host's play now: the app's own path");
+        assert_eq!(pick_command(PickChoice::Now, &list, true), Some(("together_host_pick", json!({ "x": list, "how": "now" }))), "a DJ's: through the host");
+        assert_eq!(pick_command(PickChoice::Next, &list, true).unwrap().1["how"], "next");
+        assert_eq!(pick_command(PickChoice::Cancel, &song, true), None);
+        assert_eq!([0, 1, 2, 3, 9].map(PickChoice::from_code), [PickChoice::Now, PickChoice::Queue, PickChoice::Cancel, PickChoice::Next, PickChoice::Cancel]);
         assert_eq!(ytune_core::together::dj_args("2", false), json!({ "id": "2", "on": false }));
     }
 

@@ -53,10 +53,13 @@ pub enum Fetch {
     Account,
     /// the badge colour of a cover (no front end connected to pick it)
     Badge { url: String },
-    /// a playlist / album the host of a room queues for the room (`together_host_pick` "queue")
-    RoomList { x: Value },
+    /// a playlist / album the host or a DJ picked for the room (`together_host_pick`
+    /// "next" / "queue", a DJ's "now"): its tracks, `how` the pick
+    PickList { x: Value, how: String },
     /// a page of the account's "Liked music" (LM), for the room's likes (v5)
     Liked { cont: Option<String>, page: u32 },
+    /// whether YouTube labels a track "made with AI" (badge; skipped with `skip_ai`)
+    Ai { vid: String },
 }
 
 /// Cover size fetched to pick the badge colour.
@@ -65,13 +68,14 @@ const BADGE_PX: u32 = 96;
 fn run_fetch(api: &Api, f: &Fetch) -> Result<Value, String> {
     match f {
         Fetch::Radio { song, .. } => api.next(song["videoId"].as_str(), None, None),
-        Fetch::List { x, .. } | Fetch::RoomList { x } => api.list_queue(x),
+        Fetch::List { x, .. } | Fetch::PickList { x, .. } => api.list_queue(x),
         Fetch::Query { q, .. } => api.first_song(q),
         Fetch::More { vid, cont, .. } => api.next(Some(vid), None, Some(cont)),
         Fetch::Rate { vid, action, .. } => api.rate(vid, action).map(|_| Value::Null),
         Fetch::Rating { vid } => api.next(Some(vid), None, None),
         Fetch::Account => api.account(),
         Fetch::Liked { cont, .. } => api.next(None, Some("LM"), cont.as_deref()),
+        Fetch::Ai { vid } => api.ai_made(vid).map(|b| json!(b)),
         Fetch::Badge { .. } => Err("needs the agent".into()),
     }
 }
@@ -121,6 +125,10 @@ pub struct QueueCfg {
     pub together_relay: String,
     /// share which of the room's songs this account liked ("Mostrar minhas curtidas na sala", v5)
     pub room_likes: bool,
+    /// "Pular músicas feitas com IA": the queue / radio moves past tracks YouTube labels made with AI
+    pub skip_ai: bool,
+    /// "Detectar músicas feitas com IA (alpha)": off = no "made with AI" requests at all (no badge, no skip)
+    pub ai_scan: bool,
 }
 
 impl Default for QueueCfg {
@@ -138,6 +146,8 @@ impl Default for QueueCfg {
             language: String::new(),
             together_relay: ytune_core::together::DEFAULT_RELAY.into(),
             room_likes: true,
+            skip_ai: false,
+            ai_scan: false,
         }
     }
 }
@@ -147,7 +157,7 @@ impl QueueCfg {
         json!({ "discord": self.discord, "discord_bar": self.discord_bar, "badge": self.badge, "badge_hue": self.badge_hue,
             "scrobble": self.scrobble, "auto_skip_ads": self.auto_skip_ads, "idle_minutes": self.idle_minutes, "media_controls": self.media_controls,
             "prefer_video": self.prefer_video, "language": self.language, "together_relay": self.together_relay,
-            "room_likes": self.room_likes })
+            "room_likes": self.room_likes, "skip_ai": self.skip_ai, "ai_scan": self.ai_scan })
     }
 
     /// Applies the keys present in `a`; errors leave everything as it was.
@@ -176,6 +186,12 @@ impl QueueCfg {
         }
         if let Some(v) = b("room_likes")? {
             c.room_likes = v;
+        }
+        if let Some(v) = b("skip_ai")? {
+            c.skip_ai = v;
+        }
+        if let Some(v) = b("ai_scan")? {
+            c.ai_scan = v;
         }
         if let Some(v) = a.get("language").filter(|v| !v.is_null()) {
             c.language = v.as_str().ok_or("'language' must be text")?.chars().take(16).collect();
@@ -384,7 +400,22 @@ pub struct QueueSession {
     room_gen: u64,
     /// how the last room ended (shown until the next one starts)
     room_end: String,
+    /// "made with AI" answers per video id, and the questions in flight
+    ai: HashMap<String, bool>,
+    ai_pending: HashSet<String>,
+    /// the playing track was reached by the queue moving on by itself (not picked)
+    ai_auto: bool,
+    /// AI tracks skipped in a row (bounded: a queue of nothing else still plays), toasts shown
+    ai_skips: u32,
+    ai_toasts: u32,
 }
+
+/// At most this many AI-labelled tracks are skipped in a row; then one plays anyway.
+const AI_SKIP_MAX: u32 = 30;
+/// "Pulada: música feita com IA" is said the first times only.
+const AI_TOASTS: u32 = 3;
+/// Known answers kept (then forgotten all at once).
+const AI_KEEP: usize = 5000;
 
 /// A listen-together room (see PROTOCOL.md "Listen together").
 struct Room {
@@ -581,6 +612,11 @@ impl QueueSession {
             room: None,
             room_gen: 0,
             room_end: String::new(),
+            ai: HashMap::new(),
+            ai_pending: HashSet::new(),
+            ai_auto: false,
+            ai_skips: 0,
+            ai_toasts: 0,
         }
     }
 
@@ -835,7 +871,21 @@ impl QueueSession {
             return if self.room_play_next() { Ok(()) } else { Err(tr("A fila da sala está vazia")) };
         }
         match self.q.next_index(auto) {
-            Some(j) => self.play_at(j),
+            Some(j) if auto && Some(j) != self.q.idx && self.ai_skip_due(j) => {
+                // a known AI track: moved past without loading it
+                self.q.idx = Some(j);
+                self.ai_skipped();
+                self.next(true)
+            }
+            Some(j) => {
+                let skips = self.ai_skips;
+                let r = self.play_at(j);
+                if auto {
+                    self.ai_auto = true;
+                    self.ai_skips = skips;
+                }
+                r
+            }
             None => match self.q.current().cloned() {
                 Some(x) if !self.opts.offline || !auto => {
                     log_ev(json!({ "queue-end": true, "radio": true }));
@@ -912,15 +962,14 @@ impl QueueSession {
                     Err(e) => self.toast = Some(trf("Não deu para abrir: {}", &[&e])),
                 }
             }
-            Fetch::RoomList { x } => match r {
+            Fetch::PickList { x, how } => match r {
                 Ok(v) => {
                     let mut q = v["queue"].as_array().cloned().unwrap_or_default();
                     for t in q.iter_mut().filter(|t| t["thumb"].is_null()) {
                         t["thumb"] = x["thumb"].clone();
                     }
                     let q = prep(q, &[], &self.banned, self.cfg.prefer_video);
-                    let n = self.room_queue_items(&q);
-                    self.toast = Some(if n == 0 { tr("Nada para tocar aqui") } else { trf("{} músicas enviadas para a fila da sala", &[&n.to_string()]) });
+                    self.pick_items(&q, &how);
                 }
                 Err(e) => self.toast = Some(trf("Não deu para abrir: {}", &[&e])),
             },
@@ -1001,6 +1050,28 @@ impl QueueSession {
                         self.liked_loading = false;
                         self.liked_at = Some(Instant::now());
                     }
+                }
+            }
+            Fetch::Ai { vid } => {
+                self.ai_pending.remove(&vid);
+                if !self.cfg.ai_scan {
+                    return;
+                }
+                let Some(ai) = r.ok().and_then(|v| v.as_bool()) else { return };
+                if self.ai.len() >= AI_KEEP {
+                    self.ai.clear();
+                }
+                self.ai.insert(vid.clone(), ai);
+                if vid != self.want {
+                    return;
+                }
+                if !ai {
+                    self.ai_skips = 0;
+                } else if self.ai_auto && self.ai_skip_on() && self.ai_skips < AI_SKIP_MAX {
+                    // the queue moved onto it by itself: on to the next one (its end is handled)
+                    self.ended_for = self.want.clone();
+                    self.ai_skipped();
+                    let _ = self.next(true);
                 }
             }
             Fetch::Badge { url } => {
@@ -1134,6 +1205,45 @@ impl QueueSession {
     }
 
     /// Plays items[i] from the start.
+    /// Asks once whether `vid` is labelled "made with AI".
+    fn want_ai(&mut self, vid: &str) {
+        if !self.cfg.ai_scan || vid.is_empty() || self.ai.contains_key(vid) || !self.ai_pending.insert(vid.to_string()) {
+            return;
+        }
+        self.fetch(Fetch::Ai { vid: vid.to_string() });
+    }
+
+    /// AI tracks are skipped here (a guest follows the host's player instead).
+    fn ai_skip_on(&self) -> bool {
+        self.cfg.ai_scan && self.cfg.skip_ai && !self.following()
+    }
+
+    /// items[j], reached by the queue moving on, is a known AI track to skip.
+    fn ai_skip_due(&self, j: usize) -> bool {
+        self.ai_skip_on()
+            && self.ai_skips < AI_SKIP_MAX
+            && self.q.items.get(j).is_some_and(|x| x["ai"] == true || self.ai.get(video_id(x)) == Some(&true))
+    }
+
+    fn ai_skipped(&mut self) {
+        self.ai_skips += 1;
+        log_ev(json!({ "ai-skip": self.want, "n": self.ai_skips }));
+        if self.ai_toasts < AI_TOASTS {
+            self.ai_toasts += 1;
+            self.toast = Some(tr("Pulada: música feita com IA"));
+        }
+    }
+
+    /// Video ids known to be labelled "made with AI" (front ends badge these rows).
+    fn ai_ids(&self) -> Vec<&str> {
+        if !self.cfg.ai_scan {
+            return Vec::new();
+        }
+        let mut v: Vec<&str> = self.ai.iter().filter(|(_, a)| **a).map(|(k, _)| k.as_str()).collect();
+        v.sort_unstable();
+        v
+    }
+
     fn play_at(&mut self, i: usize) -> Result<(), String> {
         self.play_at_from(i, 0.0)
     }
@@ -1147,6 +1257,15 @@ impl QueueSession {
         }
         self.q.idx = Some(i);
         self.want = id.clone();
+        self.ai_auto = false;
+        self.ai_skips = 0;
+        self.want_ai(&id);
+        if self.ai_skip_on() {
+            // the next one too, so a known AI track is passed over before it loads
+            if let Some(n) = self.q.next_index(true).and_then(|j| self.q.items.get(j)).map(|x| video_id(x).to_string()) {
+                self.want_ai(&n);
+            }
+        }
         self.ended_for.clear();
         self.ended = false;
         self.started = Some(Instant::now());
@@ -1281,6 +1400,11 @@ impl QueueSession {
     }
 
     fn run_cmd(&mut self, cmd: &str, a: &Value) -> Result<Value, String> {
+        // in a room, the host's (and a DJ's) song or list click asks first: play now (everyone
+        // follows), play next or add to the queue; the front end answers `together_host_pick`
+        if matches!(cmd, "play_tracks" | "play_list") && !self.pick_now && (self.hosting() || self.is_dj()) {
+            return Err("room_pick_needed".into());
+        }
         if self.following() && GUEST_BLOCKED.contains(&cmd) {
             // a DJ's playback and queue commands go to the host, which runs them
             if let Some(r) = self.dj_forward(cmd, a) {
@@ -1288,10 +1412,6 @@ impl QueueSession {
                 return Ok(self.parts().snapshot());
             }
             return Err(tr("Ouvindo junto: quem escolhe as músicas é o anfitrião"));
-        }
-        // a room in "requests" mode plays its queue: the host's front end asks play now or queue
-        if matches!(cmd, "play_tracks" | "play_list") && self.plays_room_queue() && !self.pick_now {
-            return Err("room_pick_needed".into());
         }
         if let Some(r) = self.together_cmd(cmd, a) {
             r?;
@@ -1523,6 +1643,15 @@ impl QueueSession {
     fn config_changed(&mut self, before: &QueueCfg) {
         if !self.opts.bare {
             self.cfg.save();
+        }
+        if before.ai_scan && !self.cfg.ai_scan {
+            // off: forget what was found, so nothing is badged or skipped
+            self.ai.clear();
+            self.ai_pending.clear();
+            self.ai_skips = 0;
+        } else if !before.ai_scan && self.cfg.ai_scan && !self.want.is_empty() {
+            let w = self.want.clone();
+            self.want_ai(&w);
         }
         if before.idle_minutes != self.cfg.idle_minutes {
             self.idle.reset();
@@ -2079,6 +2208,11 @@ impl QueueSession {
         }
     }
 
+    /// The host of a room (either mode).
+    fn hosting(&self) -> bool {
+        self.room.as_ref().is_some_and(|r| r.role == Role::Host)
+    }
+
     /// The host of a room in "requests" mode: its player plays the room queue.
     fn plays_room_queue(&self) -> bool {
         self.room.as_ref().is_some_and(|r| r.role == Role::Host && r.settings.plays_room_queue())
@@ -2311,7 +2445,8 @@ impl QueueSession {
                 let r = if self.plays_room_queue() {
                     ytune_core::together::send_args(&x).ok_or_else(|| "missing 'vid'".to_string()).and_then(|a| self.together_send(&a))
                 } else {
-                    self.run_cmd("queue_add", &json!({ "x": x })).map(|_| ())
+                    // a DJ's "play next" (v6 relay)
+                    self.run_cmd(if v["next"] == true { "queue_next" } else { "queue_add" }, &json!({ "x": x })).map(|_| ())
                 };
                 if r.is_ok() {
                     self.toast = Some(trf("{} adicionou: {}", &[&from, &title]));
@@ -2507,58 +2642,109 @@ impl QueueSession {
         self.play_at(i)
     }
 
-    /// Host, "requests" mode: `items` (queue items) into the room queue, at most `ROOM_PICK_MAX`.
-    /// Returns how many were sent.
-    fn room_queue_items(&mut self, items: &[Value]) -> usize {
-        let Some(r) = self.room.as_ref().filter(|r| r.role == Role::Host && r.connected) else { return 0 };
-        let mut n = 0;
-        for x in items.iter().take(ROOM_PICK_MAX) {
-            let Some(m) = ytune_core::together::send_args(x).and_then(|a| ytune_core::together::send_msg(&a).ok()) else { continue };
-            if let Some(l) = &r.link {
-                l.send(&m);
-                n += 1;
-            }
+    /// One picked song (`together_host_pick` "next" / "queue"): the room queue in "requests" mode;
+    /// in "host" mode the host's own queue (stamped), or for a DJ a `ctl add` (`next`: play next).
+    fn pick_song(&mut self, x: &Value, next: bool) -> Result<(), String> {
+        let Some(mut args) = ytune_core::together::send_args(x) else { return Err("missing 'vid'".into()) };
+        let requests = self.room.as_ref().is_some_and(|r| r.settings.plays_room_queue());
+        if requests {
+            return self.together_send(&args);
         }
-        n
+        if self.hosting() {
+            let mut x = x.clone();
+            if let Some((by, from)) = self.my_sender() {
+                ytune_core::together::stamp(&mut x, &by, &from);
+            }
+            return self.run_cmd(if next { "queue_next" } else { "queue_add" }, &json!({ "x": x })).map(|_| ());
+        }
+        if !self.is_dj() {
+            return Err(tr("Só o anfitrião ou um DJ escolhe o que toca"));
+        }
+        if next {
+            args["next"] = true.into();
+        }
+        self.send_ctl(ytune_core::together::ctl_msg("add", &args)?)
     }
 
-    /// `together_host_pick {x, how}`: what the host clicked while the room plays its queue:
-    /// "now" plays it at once, "queue" adds the song (or the list's tracks) to the room queue.
+    /// A DJ's "play now": the song goes in (the host's queue, or the room queue) and the host
+    /// jumps to it (a DJ cannot load a list on the host: its tracks are added, the first plays).
+    fn dj_play_now(&mut self, x: &Value) -> Result<(), String> {
+        let vid = video_id(x).to_string();
+        self.pick_song(x, false)?;
+        self.together_jump(&json!({ "vid": vid }))
+    }
+
+    /// A picked list's tracks (at most `ROOM_PICK_MAX`), `how` the pick: "next" keeps the list's
+    /// order right after the current track (the host's own queue; a DJ's go at the end), "now"
+    /// (a DJ) adds them and jumps to the first.
+    fn pick_items(&mut self, items: &[Value], how: &str) {
+        let items: Vec<Value> = items.iter().filter(|x| ytune_core::together::send_args(x).is_some()).take(ROOM_PICK_MAX).cloned().collect();
+        let requests = self.room.as_ref().is_some_and(|r| r.settings.plays_room_queue());
+        let next = how == "next" && self.hosting() && !requests;
+        let mut n = 0;
+        let mut err = None;
+        let order: Vec<&Value> = if next { items.iter().rev().collect() } else { items.iter().collect() };
+        for x in order {
+            match self.pick_song(x, next) {
+                Ok(()) => n += 1,
+                Err(e) => err = Some(e),
+            }
+        }
+        if how == "now" && n > 0 {
+            if let Some(first) = items.first() {
+                if let Err(e) = self.together_jump(&json!({ "vid": video_id(first) })) {
+                    err = Some(e);
+                }
+            }
+        }
+        let ns = n.to_string();
+        self.toast = Some(match (n, err) {
+            (0, Some(e)) => e,
+            (0, None) => tr("Nada para tocar aqui"),
+            _ if requests => trf("{} músicas enviadas para a fila da sala", &[&ns]),
+            _ if self.hosting() => trf("{} músicas adicionadas à fila", &[&ns]),
+            _ => trf("{} músicas enviadas ao anfitrião", &[&ns]),
+        });
+    }
+
+    /// `together_host_pick {x, how, cmd?, args?}`: what the host or a DJ clicked in a room.
+    /// "now" plays it at once (the host replays `cmd` / `args`, the click's own command, when
+    /// given; a DJ adds it and asks the host to jump to it), "next" plays it after the current
+    /// track ("host" mode; the room queue keeps arrival order), "queue" adds the song (or the
+    /// list's tracks) to the queue: the room queue in "requests" mode, else the host's.
     fn host_pick(&mut self, a: &Value) -> Result<(), String> {
-        if !self.room.as_ref().is_some_and(|r| r.role == Role::Host) {
-            return Err(tr("Só o anfitrião escolhe o que toca"));
+        let dj = self.is_dj();
+        if !self.hosting() && !dj {
+            return Err(tr("Só o anfitrião ou um DJ escolhe o que toca"));
         }
         let x = Self::list_arg(a, "x")?;
-        let song = ytune_core::together::send_args(&x);
-        match a["how"].as_str().unwrap_or("") {
-            "now" => {
-                self.pick_now = true;
-                let r = if song.is_some() { self.run_cmd("play_tracks", &json!({ "tracks": [x] })) } else { self.run_cmd("play_list", &json!({ "x": x })) };
-                self.pick_now = false;
-                r.map(|_| ())
-            }
-            "queue" => {
-                if !self.room.as_ref().is_some_and(|r| r.settings.plays_room_queue()) {
-                    // "host" mode: the host's own queue
-                    return match song {
-                        Some(_) => self.run_cmd("queue_add", &json!({ "x": x })).map(|_| ()),
-                        None => Err("'queue' takes a song in host mode".into()),
-                    };
-                }
-                if !self.room.as_ref().is_some_and(|r| r.connected) {
-                    return Err(tr("Sem conexão com a sala"));
-                }
-                match song {
-                    Some(s) => self.together_send(&s),
-                    None => {
-                        self.toast = Some(trf("Abrindo {}…", &[x["title"].as_str().unwrap_or("")]));
-                        self.fetch(Fetch::RoomList { x });
-                        Ok(())
-                    }
-                }
-            }
-            _ => Err("'how' must be \"now\" or \"queue\"".into()),
+        let song = ytune_core::together::send_args(&x).is_some();
+        let how = a["how"].as_str().unwrap_or("");
+        if !matches!(how, "now" | "next" | "queue") {
+            return Err("'how' must be \"now\", \"next\" or \"queue\"".into());
         }
+        let requests = self.room.as_ref().is_some_and(|r| r.settings.plays_room_queue());
+        if how == "now" && !dj {
+            self.pick_now = true;
+            // "requests" mode plays just the picked song (the room queue goes on after it)
+            let orig = a["cmd"].as_str().filter(|c| matches!(*c, "play_tracks" | "play_list" | "radio")).filter(|_| a["args"].is_object() && !requests);
+            let r = match orig {
+                Some(c) => self.run_cmd(c, &a["args"]),
+                None if song => self.run_cmd("play_tracks", &json!({ "tracks": [x] })),
+                None => self.run_cmd("play_list", &json!({ "x": x })),
+            };
+            self.pick_now = false;
+            return r.map(|_| ());
+        }
+        if requests && !self.room.as_ref().is_some_and(|r| r.connected) {
+            return Err(tr("Sem conexão com a sala"));
+        }
+        if song {
+            return if how == "now" { self.dj_play_now(&x) } else { self.pick_song(&x, how == "next") };
+        }
+        self.toast = Some(trf("Abrindo {}…", &[x["title"].as_str().unwrap_or("")]));
+        self.fetch(Fetch::PickList { x, how: how.to_string() });
+        Ok(())
     }
 }
 
@@ -2706,7 +2892,7 @@ impl Session for QueueSession {
         proto::Parts {
             now: json!({ "want": self.want, "idx": self.q.idx, "title": title, "artist": artist, "cover": cover, "rating": self.rating,
                 "ad": self.ad, "can_skip": self.can_skip, "ad_cd": self.ad_cd, "ad_pos": [self.ad_pos[0].round(), self.ad_pos[1].round()],
-                "volume": self.volume.max(0), "muted": self.muted }),
+                "volume": self.volume.max(0), "muted": self.muted, "ai": self.cfg.ai_scan && self.ai.get(&self.want) == Some(&true), "ai_ids": self.ai_ids() }),
             time: json!({ "t": self.t, "dur": self.dur, "playing": self.playing }),
             queue: self.q.to_json(),
             session: json!({ "player": player, "reason": "", "host": "queue", "ended": self.ended, "idle_minutes": self.cfg.idle_minutes,
@@ -2773,6 +2959,107 @@ mod tests {
             }
         }
         false
+    }
+
+    /// The track ends by itself.
+    fn ends(s: &mut QueueSession) {
+        s.started = None;
+        let id = s.want.clone();
+        s.on_player(json!({ "ev": "yt-state", "p": { "s": 0, "id": id } }));
+    }
+
+    #[test]
+    fn skips_ai_tracks_the_queue_moves_to() {
+        let (mut s, _rx) = session();
+        s.cfg.ai_scan = true;
+        s.cfg.skip_ai = true;
+        let ids = ["a0000000000", "b0000000000", "c0000000000", "d0000000000"];
+        s.handle("play_tracks", &json!({ "tracks": ids.iter().map(|i| song(i)).collect::<Vec<_>>(), "i": 0 })).0.unwrap();
+        // b is known to be AI before it comes up: passed over without loading
+        s.on_fetched(Fetch::Ai { vid: ids[1].into() }, Ok(json!(true)));
+        assert_eq!(s.parts().now["ai"], false);
+        assert_eq!(s.parts().now["ai_ids"], json!([ids[1]]));
+        ends(&mut s);
+        assert_eq!(s.parts().now["want"], ids[2]);
+        assert_eq!(s.take_toast().as_deref(), Some("Pulada: música feita com IA"));
+        // c turns out to be AI once it loaded by itself: on to d
+        s.on_fetched(Fetch::Ai { vid: ids[2].into() }, Ok(json!(true)));
+        assert_eq!(s.parts().now["want"], ids[3]);
+        // a picked AI track plays
+        s.handle("play_index", &json!({ "i": 1 })).0.unwrap();
+        assert_eq!(s.parts().now["want"], ids[1]);
+        assert_eq!(s.parts().now["ai"], true);
+        s.on_fetched(Fetch::Ai { vid: ids[1].into() }, Ok(json!(true)));
+        assert_eq!(s.parts().now["want"], ids[1], "picked, not skipped");
+    }
+
+    #[test]
+    fn ai_skip_off_or_all_ai_never_loops() {
+        let (mut s, _rx) = session();
+        s.cfg.ai_scan = true;
+        let ids = ["a0000000000", "b0000000000"];
+        s.handle("play_tracks", &json!({ "tracks": ids.iter().map(|i| song(i)).collect::<Vec<_>>(), "i": 0 })).0.unwrap();
+        s.on_fetched(Fetch::Ai { vid: ids[1].into() }, Ok(json!(true)));
+        ends(&mut s);
+        assert_eq!(s.parts().now["want"], ids[1], "setting off: plays, only badged");
+        assert_eq!(s.parts().now["ai"], true);
+        // everything AI with repeat all: bounded, then one plays anyway
+        s.cfg.skip_ai = true;
+        s.handle("repeat", &json!({ "r": 1 })).0.unwrap();
+        s.on_fetched(Fetch::Ai { vid: ids[0].into() }, Ok(json!(true)));
+        ends(&mut s);
+        assert!(s.ai_skips <= AI_SKIP_MAX);
+        assert!(!s.parts().now["want"].as_str().unwrap().is_empty());
+        let mut toasts = 0;
+        while s.take_toast().is_some() {
+            toasts += 1;
+        }
+        assert!(toasts <= 1, "one toast slot");
+        assert!(s.ai_toasts <= AI_TOASTS);
+    }
+
+    #[test]
+    fn skip_ai_config_key() {
+        let mut c = QueueCfg::default();
+        assert!(!c.skip_ai, "off by default");
+        c.apply(&json!({ "skip_ai": true })).unwrap();
+        assert!(c.skip_ai);
+        assert_eq!(c.to_json()["skip_ai"], true);
+        assert!(c.apply(&json!({ "skip_ai": 1 })).is_err());
+        assert!(!c.ai_scan, "alpha scan off by default");
+        c.apply(&json!({ "ai_scan": true })).unwrap();
+        assert!(c.ai_scan);
+        assert_eq!(c.to_json()["ai_scan"], true);
+        let mut back = QueueCfg::default();
+        back.apply(&c.to_json()).unwrap();
+        assert_eq!(back, c, "round trip");
+        assert!(c.apply(&json!({ "ai_scan": "yes" })).is_err());
+    }
+
+    #[test]
+    fn ai_scan_off_asks_nothing_and_skips_nothing() {
+        let (mut s, rx) = session();
+        s.cfg.skip_ai = true;
+        let ids = ["a0000000000", "b0000000000", "c0000000000"];
+        let tracks: Vec<Value> = ids.iter().map(|i| { let mut x = song(i); x["ai"] = json!(true); x }).collect();
+        s.handle("play_tracks", &json!({ "tracks": tracks, "i": 0 })).0.unwrap();
+        assert!(s.ai_pending.is_empty(), "no request queued");
+        // a late answer (or a stray one) changes nothing
+        s.on_fetched(Fetch::Ai { vid: ids[1].into() }, Ok(json!(true)));
+        assert_eq!(s.parts().now["ai_ids"], json!([]));
+        ends(&mut s);
+        assert_eq!(s.parts().now["want"], ids[1], "not skipped while the scan is off");
+        assert_eq!(s.parts().now["ai"], false);
+        let asked = rx.try_iter().filter(|m| matches!(m, QMsg::Fetched(Fetch::Ai { .. }, _))).count();
+        assert_eq!(asked, 0, "no ai_made fetch issued");
+        // on: checks; off again: forgets
+        s.handle("config", &json!({ "ai_scan": true })).0.unwrap();
+        assert!(s.ai_pending.contains(ids[1]));
+        s.on_fetched(Fetch::Ai { vid: ids[1].into() }, Ok(json!(true)));
+        assert_eq!(s.parts().now["ai"], true);
+        s.handle("config", &json!({ "ai_scan": false })).0.unwrap();
+        assert!(s.ai.is_empty());
+        assert_eq!(s.parts().now["ai_ids"], json!([]));
     }
 
     #[test]
@@ -3372,6 +3659,10 @@ mod tests {
         assert_eq!(sent, 3, "one pop per room song played (r1, r3, r4)");
     }
 
+    fn qitem(s: &QueueSession, v: &str) -> Value {
+        s.q.items.iter().find(|x| video_id(x) == v).cloned().unwrap()
+    }
+
     fn qvids(s: &QueueSession) -> Vec<String> {
         s.q.items.iter().map(|x| video_id(x).to_string()).collect()
     }
@@ -3558,18 +3849,85 @@ mod tests {
         assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| vids(&tog(g)["room_queue"]) == ["p0000000000"]));
         assert_eq!(h.want, "a0000000000");
         // a list's tracks (fetched) go in order
-        h.on_fetched(Fetch::RoomList { x: json!({ "playlistId": "PL1" }) }, Ok(json!({ "queue": [song("l1000000000"), song("l2000000000")] })));
+        h.on_fetched(Fetch::PickList { x: json!({ "playlistId": "PL1" }), how: "queue".into() }, Ok(json!({ "queue": [song("l1000000000"), song("l2000000000")] })));
         assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| vids(&tog(g)["room_queue"]) == ["p0000000000", "l1000000000", "l2000000000"]));
         // "now": plays at once
         h.handle("together_host_pick", &json!({ "x": song("n0000000000"), "how": "now" })).0.unwrap();
         assert_eq!(h.want, "n0000000000");
         assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.want == "n0000000000"));
         assert!(h.handle("together_host_pick", &json!({ "x": song("n0000000000"), "how": "later" })).0.is_err());
-        assert!(g.handle("together_host_pick", &json!({ "x": song("n0000000000"), "how": "now" })).0.is_err(), "host only");
-        // host mode: plain plays work as before
-        h.handle("together_settings", &json!({ "mode": "host" })).0.unwrap();
-        h.handle("play_tracks", &json!({ "tracks": [song("q0000000000")] })).0.unwrap();
-        assert_eq!(h.want, "q0000000000");
+        assert!(g.handle("together_host_pick", &json!({ "x": song("n0000000000"), "how": "now" })).0.is_err(), "host or DJ only");
+        // "now" with the click's own list: requests mode plays just the song
+        h.handle("together_host_pick", &json!({ "x": song("m0000000000"), "how": "now", "cmd": "play_tracks",
+            "args": { "tracks": [song("o0000000000"), song("m0000000000")], "i": 1 } })).0.unwrap();
+        assert_eq!((h.want.as_str(), h.q.items.len()), ("m0000000000", 1));
+    }
+
+    #[test]
+    fn together_host_pick_in_host_mode() {
+        let relay = MockRelay::start();
+        let (mut h, hr, mut g, gr) = host_and_guest(&relay, &["a0000000000", "b0000000000"], "g0000000000");
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| g.want == "a0000000000"));
+        // a song or a list click asks first; the queue row (play_index) does not
+        assert_eq!(h.handle("play_tracks", &json!({ "tracks": [song("p0000000000")] })).0.unwrap_err(), "room_pick_needed");
+        assert_eq!(h.handle("play_list", &json!({ "x": { "playlistId": "PL1" } })).0.unwrap_err(), "room_pick_needed");
+        assert_eq!(h.want, "a0000000000");
+        // "next": right after the current track; "queue": at the end (both stamped)
+        h.handle("together_host_pick", &json!({ "x": song("n0000000000"), "how": "next" })).0.unwrap();
+        h.handle("together_host_pick", &json!({ "x": song("q0000000000"), "how": "queue" })).0.unwrap();
+        assert_eq!(qvids(&h), ["a0000000000", "n0000000000", "b0000000000", "q0000000000"]);
+        assert_eq!(h.want, "a0000000000");
+        assert_eq!(qitem(&h, "n0000000000")["from"], "Host");
+        // a list: its tracks (fetched), "next" keeps their order after the current track
+        h.on_fetched(Fetch::PickList { x: json!({ "playlistId": "PL1" }), how: "next".into() }, Ok(json!({ "queue": [song("l1000000000"), song("l2000000000")] })));
+        assert_eq!(qvids(&h)[1..3], ["l1000000000", "l2000000000"]);
+        let many: Vec<Value> = (0..60).map(|i| song(&format!("m{i:010}"))).collect();
+        let before = h.q.items.len();
+        h.on_fetched(Fetch::PickList { x: json!({ "playlistId": "PL2" }), how: "queue".into() }, Ok(json!({ "queue": many })));
+        assert_eq!(h.q.items.len(), before + ROOM_PICK_MAX, "capped");
+        assert_eq!(qvids(&h).last().unwrap(), &format!("m{:010}", ROOM_PICK_MAX - 1));
+        // "now": the click's own command, the whole list from the clicked song; everyone follows
+        h.handle("together_host_pick", &json!({ "x": song("y0000000000"), "how": "now", "cmd": "play_tracks",
+            "args": { "tracks": [song("x0000000000"), song("y0000000000"), song("z0000000000")], "i": 1 } })).0.unwrap();
+        assert_eq!(qvids(&h), ["x0000000000", "y0000000000", "z0000000000"]);
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| h.want == "y0000000000" && g.want == "y0000000000"));
+        // outside a room: plain plays again
+        h.handle("together_leave", &json!({})).0.unwrap();
+        h.handle("play_tracks", &json!({ "tracks": [song("w0000000000")] })).0.unwrap();
+        assert_eq!(h.want, "w0000000000");
+    }
+
+    #[test]
+    fn together_dj_pick_goes_through_the_host() {
+        let relay = MockRelay::start();
+        let (mut h, hr, mut g, gr) = host_and_guest(&relay, &["a0000000000", "b0000000000"], "g0000000000");
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| g.want == "a0000000000" && tog(h)["members"].as_array().is_some_and(|m| m.len() == 2)));
+        // a plain guest: still refused (it sends / suggests instead)
+        assert_ne!(g.handle("play_tracks", &json!({ "tracks": [song("p0000000000")] })).0.unwrap_err(), "room_pick_needed");
+        assert!(g.handle("together_host_pick", &json!({ "x": song("p0000000000"), "how": "queue" })).0.is_err());
+        let gid = tog(&g)["me"].clone();
+        h.handle("together_dj", &json!({ "id": gid, "on": true })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| tog(g)["my_role"] == "dj" && tog(g)["can_control"] == true));
+        // a DJ is asked too
+        assert_eq!(g.handle("play_tracks", &json!({ "tracks": [song("p0000000000")] })).0.unwrap_err(), "room_pick_needed");
+        assert_eq!(g.handle("play_list", &json!({ "x": { "playlistId": "PL1" } })).0.unwrap_err(), "room_pick_needed");
+        // "queue" / "next": ctl add (next flag) run by the host
+        g.handle("together_host_pick", &json!({ "x": song("q0000000000"), "how": "queue" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, _| qvids(h).last().map(String::as_str) == Some("q0000000000")));
+        g.handle("together_host_pick", &json!({ "x": song("n0000000000"), "how": "next" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, _| qvids(h).get(1).map(String::as_str) == Some("n0000000000")));
+        assert_eq!(qitem(&h, "n0000000000")["from"], "Guest");
+        // "now": added, then the host jumps to it; everyone follows
+        g.handle("together_host_pick", &json!({ "x": song("k0000000000"), "how": "now" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| h.want == "k0000000000" && g.want == "k0000000000"));
+        // a list: its tracks added through the host, "now" jumps to the first
+        g.on_fetched(Fetch::PickList { x: json!({ "playlistId": "PL1" }), how: "now".into() }, Ok(json!({ "queue": [song("l1000000000"), song("l2000000000")] })));
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, g| h.want == "l1000000000" && g.want == "l1000000000" && qvids(h).contains(&"l2000000000".to_string())));
+        // requests mode: into the room queue
+        h.handle("together_settings", &json!({ "mode": "requests" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|_, g| tog(g)["settings"]["mode"] == "requests"));
+        g.handle("together_host_pick", &json!({ "x": song("r1000000000"), "how": "queue" })).0.unwrap();
+        assert!(pump2(&mut h, &hr, &mut g, &gr, &|h, _| vids(&tog(h)["room_queue"]) == ["r1000000000"]));
     }
 
     /// Against the deployed relay (network), or the one in `YTUNE_TEST_RELAY` (a local `wrangler

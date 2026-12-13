@@ -333,6 +333,10 @@ struct St {
     rating: String,
     /// Disliked tracks: never queued again.
     banned: HashSet<String>,
+    /// Video ids the service found labelled "made with AI" (badged "IA").
+    ai_ids: HashSet<String>,
+    /// "Detectar músicas feitas com IA (alpha)": off = no "IA" badge anywhere.
+    ai_scan: bool,
     prefer_video: bool,
     logged: bool,
     lib_tab: usize,
@@ -462,6 +466,7 @@ impl App {
             kind: s(&x["kind"]),
             playing: false,
             likes: self.queue_likes(x["videoId"].as_str().unwrap_or("")),
+            ai: { let st = self.st.borrow(); service::is_ai(x, &st.ai_ids, st.ai_scan) },
             ..self.queue_by(x)
         }
     }
@@ -770,6 +775,8 @@ pub fn run() {
     cb!(on_set_discord_bar, |a, i: i32| a.set_discord_bar(i));
     cb!(on_set_scrobble, |a, v: bool| a.set_scrobble(v));
     cb!(on_set_room_likes, |a, v: bool| a.set_room_likes(v));
+    cb!(on_set_skip_ai, |a, v: bool| a.set_skip_ai(v));
+    cb!(on_set_ai_scan, |a, v: bool| a.set_ai_scan(v));
     cb!(on_set_lyrics_fallback, |a, v: bool| a.set_lyrics_fallback(v));
     cb!(on_copy_title, |a| a.copy_title());
     cb!(on_lb_connect, |a, t: SharedString| a.lb_connect(t.to_string()));
@@ -837,6 +844,9 @@ pub fn run() {
     }
     app.ui.set_prefer_video(prefer_video);
     app.ui.set_room_likes(settings["room_likes"].as_bool().unwrap_or(true));
+    app.ui.set_skip_ai(settings["skip_ai"].as_bool().unwrap_or(false));
+    app.st.borrow_mut().ai_scan = settings["ai_scan"].as_bool().unwrap_or(false);
+    app.ui.set_ai_scan(app.st.borrow().ai_scan);
     app.ui.set_lyrics_fallback(settings["lyrics_fallback"].as_bool().unwrap_or(true));
     app.skip_mode.set(settings["skip_mode"].as_i64().unwrap_or(2).clamp(0, 2) as i32);
     app.ui.set_skip_mode(app.skip_mode.get());

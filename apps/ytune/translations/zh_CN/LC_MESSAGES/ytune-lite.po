@@ -980,3 +980,36 @@ msgstr "从其他来源查找歌词"
 
 msgid "Usa o LRCLIB quando o YouTube Music não tem a letra"
 msgstr "YouTube Music 没有歌词时使用 LRCLIB"
+
+msgid "Tocar em seguida"
+msgstr "下一首播放"
+
+msgid "Adicionar à fila"
+msgstr "添加到播放队列"
+
+msgid "{} músicas adicionadas à fila"
+msgstr "已将 {} 首歌曲添加到队列"
+
+msgid "{} músicas enviadas ao anfitrião"
+msgstr "已将 {} 首歌曲发送给房主"
+
+msgid "Pular músicas feitas com IA"
+msgstr "跳过 AI 制作的歌曲"
+
+msgid "Quando a fila ou o rádio chega numa música marcada como feita com IA"
+msgstr "当队列或电台播到标记为 AI 制作的歌曲时"
+
+msgid "Feita com IA"
+msgstr "AI 制作"
+
+msgid "Pulada: música feita com IA"
+msgstr "已跳过：AI 制作的歌曲"
+
+msgid "Opções avançadas"
+msgstr "高级选项"
+
+msgid "Detectar músicas feitas com IA (alpha)"
+msgstr "检测 AI 制作的歌曲（Alpha）"
+
+msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
+msgstr "为歌曲标记 AI 徽章并允许跳过。每首歌都会查询 YouTube（约 350 KB），可能出错。"

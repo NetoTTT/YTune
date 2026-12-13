@@ -43,6 +43,9 @@ pub fn rows(st: &State) -> Vec<Row> {
     if !st.cfg.discord_presence {
         v.retain(|r| !r.id.starts_with("badge_") && r.id != "discord_bar");
     }
+    if !st.cfg.ai_scan {
+        v.retain(|r| r.id != "skip_ai");
+    }
     v
 }
 
@@ -99,6 +102,8 @@ fn all_rows(st: &State) -> Vec<Row> {
             st.remote || st.player == PlayerState::Ready,
             if st.remote || st.player == PlayerState::Ready { String::new() } else { tr("precisa do player") },
         ),
+        row("ai_scan", "Opções avançadas", "Detectar músicas feitas com IA (alpha)", Kind::Toggle(c.ai_scan), true, tr("Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar.")),
+        row("skip_ai", "Opções avançadas", "Pular músicas feitas com IA", Kind::Toggle(c.skip_ai), true, tr("quando a fila ou o rádio chega numa música marcada como feita com IA")),
     ]
 }
 
@@ -208,6 +213,15 @@ impl State {
                         }
                     }
                     "room_likes" => self.cfg.room_likes = on,
+                    "skip_ai" => self.cfg.skip_ai = on,
+                    "ai_scan" => {
+                        self.cfg.ai_scan = on;
+                        crate::model::set_ai_scan(on);
+                        if !on {
+                            crate::model::set_ai_ids(&serde_json::json!([]));
+                            self.now.ai = false;
+                        }
+                    }
                     "lyrics_fallback" => {
                         self.cfg.lyrics_fallback = on;
                         // fetch again with the new choice next time the tab opens

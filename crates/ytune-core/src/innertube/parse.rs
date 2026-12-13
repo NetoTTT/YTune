@@ -616,6 +616,29 @@ pub fn timed_lyrics(raw: &Value) -> Value {
 }
 
 /// Lyrics browse id from a `next` response (the "Letra" tab).
+/// "Made with AI" disclosure of one video. YouTube Music's own (WEB_REMIX) search / next / browse
+/// carry no marker; the label it shows on the player page comes from the description's "How this
+/// was made" section, which only the YouTube (WEB) `next` answer has:
+/// engagementPanels[].engagementPanelSectionListRenderer.content.structuredDescriptionContentRenderer
+/// .items[].howThisWasMadeSectionViewModel (bodyHeader "Made with AI", support answer 15447836).
+pub fn ai_made(raw: &Value) -> bool {
+    find_key(&raw["engagementPanels"], "howThisWasMadeSectionViewModel").is_some()
+}
+
 pub fn lyrics_id(raw: &Value) -> Option<String> {
     next_info(raw)["lyricsId"].as_str().map(String::from)
+}
+
+#[cfg(test)]
+mod ai_tests {
+    use super::*;
+
+    #[test]
+    fn ai_disclosure_from_real_web_next() {
+        let ai: Value = serde_json::from_str(include_str!("fixtures/web_next_ai.json")).unwrap();
+        let human: Value = serde_json::from_str(include_str!("fixtures/web_next_human.json")).unwrap();
+        assert!(ai_made(&ai));
+        assert!(!ai_made(&human));
+        assert!(!ai_made(&Value::Null));
+    }
 }

@@ -11,6 +11,27 @@ impl App {
         log("prefer", json!({ "video": v }));
     }
 
+    /// "Pular músicas feitas com IA": the service skips them when the queue / radio reaches one.
+    pub fn set_skip_ai(&self, on: bool) {
+        self.ui.set_skip_ai(on);
+        self.set_setting("skip_ai", json!(on));
+        log("skip-ai", json!({ "on": on }));
+    }
+
+    /// "Detectar músicas feitas com IA (alpha)": the service checks each track (off = no requests,
+    /// no badge, no skip). Off forgets the ids found.
+    pub fn set_ai_scan(&self, on: bool) {
+        self.ui.set_ai_scan(on);
+        self.st.borrow_mut().ai_scan = on;
+        if !on {
+            self.st.borrow_mut().ai_ids.clear();
+            self.ui.set_now_ai(false);
+        }
+        self.set_setting("ai_scan", json!(on));
+        self.refresh_queue_ai();
+        log("ai-scan", json!({ "on": on }));
+    }
+
     /// "Mostrar minhas curtidas na sala": the service stops (or starts) sharing them (v5).
     pub fn set_room_likes(&self, on: bool) {
         self.ui.set_room_likes(on);

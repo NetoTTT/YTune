@@ -1,0 +1,30 @@
+{
+ "engagementPanels": [
+  {
+   "engagementPanelSectionListRenderer": {
+    "panelIdentifier": "engagement-panel-structured-description",
+    "content": {
+     "structuredDescriptionContentRenderer": {
+      "items": [
+       {
+        "videoDescriptionHeaderRenderer": {}
+       },
+       {
+        "expandableVideoDescriptionBodyRenderer": {}
+       },
+       {
+        "horizontalCardListRenderer": {}
+       },
+       {
+        "videoDescriptionTranscriptSectionRenderer": {}
+       },
+       {
+        "videoDescriptionInfocardsSectionRenderer": {}
+       }
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

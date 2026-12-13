@@ -18,7 +18,7 @@ pub const PROTO_VERSION: u32 = 4;
 pub const CAP_LISTS: &str = "lists";
 
 /// Optional features the service offers (hello `caps`).
-pub const CAPS: &[&str] = &["badge", "config", "hibernate", "scrobble", CAP_PLAYER, CAP_QUEUE, CAP_LISTS, CAP_TOGETHER, CAP_TOGETHER_V2, CAP_TOGETHER_V3, CAP_TOGETHER_V4];
+pub const CAPS: &[&str] = &["badge", "config", "hibernate", "scrobble", CAP_PLAYER, CAP_QUEUE, CAP_LISTS, CAP_TOGETHER, CAP_TOGETHER_V2, CAP_TOGETHER_V3, CAP_TOGETHER_V4, CAP_TOGETHER_V5];
 
 /// The cap of a service that can listen together through the relay (`together_*` commands,
 /// `session.together`; see PROTOCOL.md "Listen together").
@@ -36,6 +36,11 @@ pub const CAP_TOGETHER_V3: &str = "together_v3";
 /// Listen together v4: the host's queue window for guests (`session.together.host_cur /
 /// host_at`) and `together_jump` (the host, or a DJ through a v4 relay, plays a listed track now).
 pub const CAP_TOGETHER_V4: &str = "together_v4";
+
+/// 0.2.5 service: room likes and who-added stamps, `together_host_pick` with `how: next` for the host
+/// and DJs, the alpha AI scan. Front ends require it so an older service (e.g. one started by an
+/// older install of the other app) is replaced instead of refusing their commands.
+pub const CAP_TOGETHER_V5: &str = "together_v5";
 
 /// The cap of a service that hosts the player for a front end that keeps its own queue
 /// (`player` command, `player` events; see PROTOCOL.md "Player link").

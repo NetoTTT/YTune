@@ -1092,3 +1092,33 @@ msgstr "Cerca i testi in altre fonti"
 
 msgid "usa o LRCLIB quando o YouTube Music não tem a letra"
 msgstr "usa LRCLIB quando YouTube Music non ha il testo"
+
+msgid "Tocar em seguida"
+msgstr "Riproduci dopo"
+
+msgid "Adicionar à fila"
+msgstr "Aggiungi alla coda"
+
+msgid "{} músicas adicionadas à fila"
+msgstr "{} brani aggiunti alla coda"
+
+msgid "{} músicas enviadas ao anfitrião"
+msgstr "{} brani inviati all'host"
+
+msgid "Pular músicas feitas com IA"
+msgstr "Salta i brani creati con l'IA"
+
+msgid "quando a fila ou o rádio chega numa música marcada como feita com IA"
+msgstr "quando la coda o la radio arriva a un brano segnalato come creato con l'IA"
+
+msgid "Pulada: música feita com IA"
+msgstr "Saltato: brano creato con l'IA"
+
+msgid "Opções avançadas"
+msgstr "Opzioni avanzate"
+
+msgid "Detectar músicas feitas com IA (alpha)"
+msgstr "Rileva brani creati con l'IA (alpha)"
+
+msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
+msgstr "Contrassegna i brani con il badge IA e permette di saltarli. Interroga YouTube per ogni brano (≈350 KB) e può sbagliare."

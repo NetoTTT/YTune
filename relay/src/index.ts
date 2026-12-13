@@ -498,6 +498,8 @@ export class Room extends DurableObject<Env> {
           const tr = cleanTrack(m);
           if (!tr) return;
           Object.assign(out, tr);
+          // "play next" on the host's own queue (an older host adds it at the end)
+          if (m.next === true) out.next = true;
         } else if (m.op === "queue_op") {
           if (!["remove", "move", "clear"].includes(m.qop)) return;
           out.qop = m.qop;

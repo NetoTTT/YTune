@@ -355,11 +355,10 @@ impl State {
             return vec![];
         }
         if self.remote {
-            let fx = self.rc("radio", json!({ "song": song }));
             if self.together.asks_pick() {
-                return self.ask_pick(song, fx);
+                return self.ask_pick(song.clone(), "radio", json!({ "song": song }));
             }
-            return fx;
+            return self.rc("radio", json!({ "song": song }));
         }
         self.queue.gen += 1;
         let gen = self.queue.gen;
@@ -371,8 +370,8 @@ impl State {
 
     pub fn play_list(&mut self, x: Value) -> Vec<Effect> {
         if self.remote && self.together.asks_pick() {
-            let now = self.rc("together_host_pick", ytune_core::together::host_pick_args(&x, true));
-            return self.ask_pick(x, now);
+            let args = json!({ "x": x });
+            return self.ask_pick(x, "play_list", args);
         }
         self.queue.gen += 1;
         self.toast(ytune_core::i18n::trf("Abrindo {}…", &[x["title"].as_str().unwrap_or("")]));
@@ -388,8 +387,7 @@ impl State {
             let a = json!({ "tracks": tracks, "i": i, "shuffled": shuffled });
             if self.together.asks_pick() {
                 if let Some(x) = ytune_core::together::pick_item("play_tracks", &a) {
-                    let now = self.rc("together_host_pick", ytune_core::together::host_pick_args(&x, true));
-                    return self.ask_pick(x, now);
+                    return self.ask_pick(x, "play_tracks", a);
                 }
             }
             return self.rc("play_tracks", a);

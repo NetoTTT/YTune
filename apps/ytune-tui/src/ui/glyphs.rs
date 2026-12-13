@@ -266,6 +266,11 @@ pub struct Badge {
     pub role: Role,
 }
 
+/// "Made with AI" (YouTube's label), next to the title.
+pub fn ai_badge() -> Badge {
+    Badge { text: "IA".into(), role: Role::Dim }
+}
+
 pub fn explicit_badge() -> Badge {
     Badge { text: "E".into(), role: Role::Dim }
 }

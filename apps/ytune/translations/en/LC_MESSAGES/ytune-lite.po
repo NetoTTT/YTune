@@ -980,3 +980,36 @@ msgstr "Search lyrics from other sources"
 
 msgid "Usa o LRCLIB quando o YouTube Music não tem a letra"
 msgstr "Uses LRCLIB when YouTube Music has no lyrics"
+
+msgid "Tocar em seguida"
+msgstr "Play next"
+
+msgid "Adicionar à fila"
+msgstr "Add to queue"
+
+msgid "{} músicas adicionadas à fila"
+msgstr "{} songs added to the queue"
+
+msgid "{} músicas enviadas ao anfitrião"
+msgstr "{} songs sent to the host"
+
+msgid "Pular músicas feitas com IA"
+msgstr "Skip AI-made songs"
+
+msgid "Quando a fila ou o rádio chega numa música marcada como feita com IA"
+msgstr "When the queue or radio reaches a song labeled as made with AI"
+
+msgid "Feita com IA"
+msgstr "Made with AI"
+
+msgid "Pulada: música feita com IA"
+msgstr "Skipped: song made with AI"
+
+msgid "Opções avançadas"
+msgstr "Advanced options"
+
+msgid "Detectar músicas feitas com IA (alpha)"
+msgstr "Detect AI-made songs (alpha)"
+
+msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
+msgstr "Marks songs with the AI badge and lets you skip them. Checks YouTube for every song (≈350 KB) and may be wrong."

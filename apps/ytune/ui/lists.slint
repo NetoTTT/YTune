@@ -1,7 +1,7 @@
 // Lists and pages: song rows, queue rows, cards, shelf pages, page headers.
 import { ScrollView } from "std-widgets.slint";
 import { Item, Shelf, Theme } from "theme.slint";
-import { Icon, Paper, Btn, Cover, DragHandle, DragMath, LikeBadge, ByFace } from "base.slint";
+import { Icon, Paper, Btn, Cover, DragHandle, DragMath, LikeBadge, ByFace, AiBadge } from "base.slint";
 
 // Listen together state the song rows read (set from Rust): `direct` = this member is DJ, so the
 // row button adds to the room's queue instead of suggesting.
@@ -42,7 +42,12 @@ export component Row inherits Rectangle {
         Cover { width: 46px; height: 46px; img: it.img; radius: it.kind == "artist" ? 23px : 7px; }
         VerticalLayout {
             alignment: center; spacing: 2px;
-            Text { text: it.title; color: it.playing ? Theme.a1 : Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
+            HorizontalLayout {
+                spacing: 6px;
+                Text { text: it.title; color: it.playing ? Theme.a1 : Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; horizontal-stretch: 0; }
+                if it.ai: AiBadge { y: (parent.height - self.height) / 2; }
+                Rectangle { horizontal-stretch: 1; }
+            }
             Text { text: it.subtitle; color: Theme.inkmute; font-size: 12px; overflow: elide; }
         }
         // send to the room (listen together; on hover), right before the link
@@ -91,7 +96,12 @@ export component QueueRow inherits Rectangle {
         Cover { width: 46px; height: 46px; img: it.img; radius: 7px; }
         VerticalLayout {
             alignment: center; spacing: 2px;
-            Text { text: it.title; color: it.playing ? Theme.a1 : Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
+            HorizontalLayout {
+                spacing: 6px;
+                Text { text: it.title; color: it.playing ? Theme.a1 : Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; horizontal-stretch: 0; }
+                if it.ai: AiBadge { y: (parent.height - self.height) / 2; }
+                Rectangle { horizontal-stretch: 1; }
+            }
             // the artist, then who in the room added it (v5)
             HorizontalLayout {
                 spacing: 6px;
@@ -237,7 +247,8 @@ export component Card inherits Rectangle {
         visible: ta.has-hover;
         Icon { text: "\u{E768}"; color: Theme.onacc; font-size: 15px; }
     }
-    Text { x: 6px; y: root.cs + 16px; width: root.cs; text: it.title; color: Theme.text; font-size: 13px; font-weight: 700; overflow: elide; }
+    Text { x: 6px; y: root.cs + 16px; width: root.cs - (it.ai ? 28px : 0px); text: it.title; color: Theme.text; font-size: 13px; font-weight: 700; overflow: elide; }
+    if it.ai: AiBadge { x: 6px + root.cs - self.width; y: root.cs + 18px; ink: Theme.muted; }
     Text { x: 6px; y: root.cs + 36px; width: root.cs; text: it.subtitle; color: Theme.muted; font-size: 12px; overflow: elide; wrap: word-wrap; height: 32px; }
     ta := TouchArea { mouse-cursor: pointer; clicked => { if (root.on-play) { root.play(); } else { root.clicked(); } } }
 }

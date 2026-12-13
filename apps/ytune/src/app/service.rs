@@ -154,12 +154,24 @@ pub fn service_config(s: &Value) -> Value {
         "auto_skip_ads": s["skip_mode"].as_i64().unwrap_or(2) == 2,
         "idle_minutes": s["idle_minutes"].as_u64().unwrap_or(ytune_service::policy::DEFAULT_IDLE_MINUTES as u64).min(24 * 60),
         "room_likes": s["room_likes"].as_bool().unwrap_or(true),
+        "skip_ai": s["skip_ai"].as_bool().unwrap_or(false),
+        "ai_scan": s["ai_scan"].as_bool().unwrap_or(false),
     })
+}
+
+/// A row YouTube labels "made with AI": marked on the item, or among the ids the service found.
+pub fn is_ai(x: &Value, ids: &HashSet<String>, scan: bool) -> bool {
+    scan && (x["ai"] == true || x["videoId"].as_str().is_some_and(|v| ids.contains(v)))
+}
+
+/// The service's `ai_ids` (a `now` part), when present.
+pub fn ai_ids(now: &Value) -> Option<HashSet<String>> {
+    Some(now["ai_ids"].as_array()?.iter().filter_map(|v| v.as_str().map(String::from)).collect())
 }
 
 /// Settings keys the service cares about.
 pub fn is_service_key(k: &str) -> bool {
-    matches!(k, "discord" | "discord_bar" | "discord_badge" | "scrobble" | "skip_mode" | "idle_minutes" | "room_likes")
+    matches!(k, "discord" | "discord_bar" | "discord_badge" | "scrobble" | "skip_mode" | "idle_minutes" | "room_likes" | "skip_ai" | "ai_scan")
 }
 
 /// What the app does with a mirrored queue part.
@@ -266,7 +278,7 @@ impl App {
             std::thread::spawn(|| {
                 // only a running service: the fallback never starts one again by itself
                 let ep = ipc::endpoint();
-                let ok = ipc::alive(&ep).is_some_and(|h| client::check_hello(&h, &[proto::CAP_PLAYER]).is_ok());
+                let ok = ipc::alive(&ep).is_some_and(|h| client::check_hello(&h, &[proto::CAP_PLAYER, proto::CAP_TOGETHER_V5]).is_ok());
                 if ok {
                     let st = ipc::Client::connect(&ep).and_then(|mut c| c.call("status", json!({}))).unwrap_or(Value::Null);
                     let at_once = hand_back_at_once(st["session"]["restored"] == true, st["time"]["playing"] == true);
@@ -399,6 +411,21 @@ impl App {
         self.svc("config", c);
     }
 
+    /// The queue rows follow the service's "made with AI" ids.
+    pub(super) fn refresh_queue_ai(&self) {
+        let items: Vec<Value> = self.st.borrow().queue.clone();
+        let ids = self.st.borrow().ai_ids.clone();
+        let scan = self.st.borrow().ai_scan;
+        for (i, x) in items.iter().enumerate().take(self.queue_model.row_count()) {
+            let Some(mut r) = self.queue_model.row_data(i) else { continue };
+            let ai = is_ai(x, &ids, scan);
+            if r.ai != ai {
+                r.ai = ai;
+                self.queue_model.set_row_data(i, r);
+            }
+        }
+    }
+
     /// Hands the app's queue to the service (it keeps the playing track); `new` = another list.
     pub(super) fn push_queue(&self, new: bool) {
         if !queue_remote() {
@@ -437,6 +464,13 @@ impl App {
         if v["ev"] == "session" {
             self.mirror_login(d);
             self.mirror_together(&d["together"]);
+        }
+        if v["ev"] == "now" && !d.is_null() {
+            self.ui.set_now_ai(self.st.borrow().ai_scan && d["ai"] == true);
+            if let Some(ids) = ai_ids(d).filter(|ids| *ids != self.st.borrow().ai_ids) {
+                self.st.borrow_mut().ai_ids = ids;
+                self.refresh_queue_ai();
+            }
         }
         if v["ev"] == "now" {
             let cur = self.st.borrow().volume;
@@ -564,8 +598,12 @@ mod tests {
     #[test]
     fn settings_reach_the_service() {
         let c = service_config(&json!({ "discord": false, "discord_bar": "elapsed", "discord_badge": [1, 4], "scrobble": true, "skip_mode": 1, "idle_minutes": 30 }));
-        assert_eq!(c, json!({ "discord": false, "discord_bar": "elapsed", "badge": [1, 4], "scrobble": true, "auto_skip_ads": false, "idle_minutes": 30, "room_likes": true }));
+        assert_eq!(c, json!({ "discord": false, "discord_bar": "elapsed", "badge": [1, 4], "scrobble": true, "auto_skip_ads": false, "idle_minutes": 30, "room_likes": true, "skip_ai": false, "ai_scan": false }));
         assert_eq!(service_config(&json!({ "room_likes": false }))["room_likes"], false);
+        assert_eq!(service_config(&json!({ "skip_ai": true }))["skip_ai"], true);
+        assert!(is_service_key("skip_ai"));
+        assert!(is_service_key("ai_scan"));
+        assert_eq!(service_config(&json!({ "ai_scan": true }))["ai_scan"], true);
         assert!(is_service_key("room_likes"));
         let d = service_config(&json!({}));
         assert_eq!(d["auto_skip_ads"], true);
@@ -607,6 +645,18 @@ mod tests {
         // an older service: only the live value
         assert_eq!(login_code(&json!({ "logged": true })), LOGIN_IN);
         assert_eq!(login_code(&json!({ "logged": null })), LOGIN_NONE);
+    }
+
+    #[test]
+    fn ai_ids_mark_rows() {
+        let ids = ai_ids(&json!({ "ai_ids": ["a0000000000"] })).unwrap();
+        assert!(is_ai(&json!({ "videoId": "a0000000000" }), &ids, true));
+        assert!(!is_ai(&json!({ "videoId": "b0000000000" }), &ids, true));
+        assert!(is_ai(&json!({ "videoId": "b0000000000", "ai": true }), &ids, true));
+        // the alpha scan off: no badge at all
+        assert!(!is_ai(&json!({ "videoId": "a0000000000" }), &ids, false));
+        assert!(!is_ai(&json!({ "videoId": "b0000000000", "ai": true }), &ids, false));
+        assert!(ai_ids(&json!({ "want": "x" })).is_none(), "absent: kept");
     }
 
     #[test]

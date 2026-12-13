@@ -228,7 +228,7 @@ host.ws.send(JSON.stringify({ t: "role", id: djId, dj: true }));
 await wait(250);
 ok(last(guest.msgs, "members")?.list?.find((m) => m.id === djId)?.dj === true, "members list marks the DJ");
 dj.ws.send(JSON.stringify({ t: "ctl", op: "next" }));
-dj.ws.send(JSON.stringify({ t: "ctl", op: "add", vid: "DDDDDDDDDD1", title: "Dj song", evil: 1 }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "add", vid: "DDDDDDDDDD1", title: "Dj song", evil: 1, next: true }));
 dj.ws.send(JSON.stringify({ t: "ctl", op: "queue_op", qop: "move", id: "abc", to: 2 }));
 dj.ws.send(JSON.stringify({ t: "ctl", op: "rm -rf" }));
 dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "UUUUUUUUUU2", evil: 1 }));
@@ -242,6 +242,7 @@ ok(ctl[3]?.vid === "UUUUUUUUUU2" && !("id" in ctl[3]) && !("evil" in ctl[3]), "c
 ok(ctl[4]?.id === "ab12cd34" && ctl[4]?.by === djId, "ctl jump carries the entry id");
 ok(ctl[0]?.by === djId && ctl[0]?.from === "Caio", "ctl carries the sender");
 ok(ctl[1]?.vid === "DDDDDDDDDD1" && !("evil" in ctl[1]), "ctl add is a cleaned track");
+ok(ctl[1]?.next === true, "ctl add carries play next");
 ok(ctl[2]?.qop === "move" && ctl[2]?.to === 2, "ctl queue_op carries the queue op");
 ok(!guest.msgs.some((m) => m.t === "ctl"), "ctl goes to the host only");
 // a DJ sends past "sends off" in requests mode

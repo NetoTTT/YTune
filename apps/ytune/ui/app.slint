@@ -3,7 +3,7 @@
 // shadows, flat accents and the YTune Brush font for titles.
 import { ScrollView } from "std-widgets.slint";
 import { Item, Shelf, LyricLine, ThemeOpt, Theme } from "theme.slint";
-import { Icon, Paper, IconBtn, YIcon, YMark, Toggle, Seg, SizePick, SettingRow, Btn, Avatar, Section, Chip, Bar, Cover } from "base.slint";
+import { Icon, Paper, IconBtn, YIcon, YMark, Toggle, Seg, SizePick, SettingRow, Btn, Avatar, Section, Chip, Bar, Cover, AiBadge } from "base.slint";
 import { HkRow, ShortcutRow, SecRail } from "settings.slint";
 import { QueueList, ShelfPage, PageHeader, TogetherUi } from "lists.slint";
 import { TogetherPage, TogetherEntry, TogetherMember, EntryList } from "together.slint";
@@ -187,7 +187,8 @@ export component AppWindow inherits Window {
     in property <bool> together-dj;         // a guest the host made DJ (v3)
     in property <bool> together-transport: true;  // prev / play-pause / next enabled (not a plain guest)
     in property <[TogetherEntry]> together-up-next;  // a guest's "A seguir": the host's list or the room queue
-    in property <bool> together-pick-open;  // the host's "play now or add to the room queue" popup
+    in property <bool> together-pick-open;  // the host's / a DJ's "play now, next or add to the queue" popup
+    in property <bool> together-pick-next;  // it offers "Tocar em seguida" ("host" mode); else the add goes to the room queue
     in property <string> together-pick-title;
     in property <int> together-mode;        // 0 the host's playlist, 1 only sent songs
     in property <bool> together-accept-sends;
@@ -209,7 +210,7 @@ export component AppWindow inherits Window {
     callback together-dismiss(string);
     callback together-copy();
     callback together-set-dj(string, bool); // host: member id, on
-    callback together-pick(int);            // 0 play now, 1 add to the room queue, 2 cancel
+    callback together-pick(int);            // 0 play now, 1 add to the (room) queue, 2 cancel, 3 play next
     pure callback together-norm(string) -> string;
     callback set-idle(int);
     callback set-lang(int);
@@ -229,6 +230,11 @@ export component AppWindow inherits Window {
     callback set-discord(bool);
     callback set-discord-bar(int);
     callback set-scrobble(bool);
+    in property <bool> now-ai;              // YouTube labels the playing track "made with AI"
+    in property <bool> skip-ai;             // "Pular músicas feitas com IA" (the service skips them)
+    callback set-skip-ai(bool);
+    in property <bool> ai-scan;             // "Detectar músicas feitas com IA (alpha)": badges + skip need it
+    callback set-ai-scan(bool);
     in property <bool> room-likes: true;    // "Mostrar minhas curtidas na sala" (listen together, v5)
     callback set-room-likes(bool);
     callback lb-connect(string);
@@ -462,8 +468,8 @@ export component AppWindow inherits Window {
                           spacing: 8px;
                           // section in view (the last one once the page cannot scroll further)
                           property <length> top: -root.settings-y + 90px;
-                          property <int> seen: root.settings-y <= sv.visible-height - sv.content-height + 2px ? 5
-                              : top >= s-sys.y ? 4 : top >= s-int.y ? 3 : top >= s-acc.y ? 2 : top >= s-play.y ? 1 : 0;
+                          property <int> seen: root.settings-y <= sv.visible-height - sv.content-height + 2px ? 6
+                              : top >= s-adv.y ? 6 : top >= s-about.y ? 5 : top >= s-sys.y ? 4 : top >= s-int.y ? 3 : top >= s-acc.y ? 2 : top >= s-play.y ? 1 : 0;
                           // a clicked section stays marked while the page sits where the click put it
                           // (near the end the page cannot bring it to the top, so "seen" would say Sobre)
                           property <int> picked: -1;
@@ -471,7 +477,7 @@ export component AppWindow inherits Window {
                           property <int> cur: picked >= 0 && root.settings-y == picked-y ? picked : seen;
                           function go(i: int) {
                               root.settings-y = max(sv.visible-height - sv.content-height,
-                                  -(i == 0 ? s-look.y : i == 1 ? s-play.y : i == 2 ? s-acc.y : i == 3 ? s-int.y : i == 4 ? s-sys.y : s-about.y) + 4px);
+                                  -(i == 0 ? s-look.y : i == 1 ? s-play.y : i == 2 ? s-acc.y : i == 3 ? s-int.y : i == 4 ? s-sys.y : i == 5 ? s-about.y : s-adv.y) + 4px);
                               picked = i;
                               picked-y = root.settings-y;
                           }
@@ -731,12 +737,22 @@ export component AppWindow inherits Window {
                                             enabled: root.upd-state != 1 && root.upd-state != 4; clicked => { root.update-check(); } }
                                     }
                                 }
+                                s-adv := Section {
+                                    title: @tr("Opções avançadas");
+                                    SettingRow { label: @tr("Detectar músicas feitas com IA (alpha)"); soon: false;
+                                        hint: @tr("Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar.");
+                                        Toggle { on: root.ai-scan; toggled(v) => { root.set-ai-scan(v); } }
+                                    }
+                                    if root.client-mode && root.ai-scan: SettingRow { label: @tr("Pular músicas feitas com IA"); hint: @tr("Quando a fila ou o rádio chega numa música marcada como feita com IA"); soon: false;
+                                        Toggle { on: root.skip-ai; toggled(v) => { root.set-skip-ai(v); } }
+                                    }
+                                }
                             }
                         }
                             VerticalLayout {
                                 width: 160px; padding-top: 70px; alignment: start;
                                 SecRail {
-                                    items: [@tr("Aparência"), @tr("Reprodução"), @tr("Conta"), @tr("Integrações"), @tr("Sistema"), @tr("Sobre")];
+                                    items: [@tr("Aparência"), @tr("Reprodução"), @tr("Conta"), @tr("Integrações"), @tr("Sistema"), @tr("Sobre"), @tr("Opções avançadas")];
                                     cur: sp.cur;
                                     go(i) => { sp.go(i); }
                                 }
@@ -781,11 +797,15 @@ export component AppWindow inherits Window {
                             alignment: center; spacing: 12px; width: cover-size;
                             Cover { width: cover-size; height: cover-size; radius: 16px; img: root.big-img;
                                     drop-shadow-offset-x: 9px; drop-shadow-offset-y: 9px; drop-shadow-blur: 0; drop-shadow-color: #00000066; }
-                            Text {
-                                text: root.now-title; color: Theme.text; font-size: 34px; font-family: Theme.brush; overflow: elide;
-                                accessible-role: button; accessible-label: @tr("Copiar título");
-                                accessible-action-default => { root.copy-title(); }
-                                TouchArea { enabled: root.has-track && !root.ad; mouse-cursor: pointer; clicked => { root.copy-title(); } }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Text {
+                                    text: root.now-title; color: Theme.text; font-size: 34px; font-family: Theme.brush; overflow: elide; horizontal-stretch: 1;
+                                    accessible-role: button; accessible-label: @tr("Copiar título");
+                                    accessible-action-default => { root.copy-title(); }
+                                    TouchArea { enabled: root.has-track && !root.ad; mouse-cursor: pointer; clicked => { root.copy-title(); } }
+                                }
+                                if root.ai-scan && root.now-ai && root.has-track && !root.ad: AiBadge { y: (parent.height - self.height) / 2; ink: Theme.muted; }
                             }
                             Text {
                                 text: root.ad ? @tr("Anúncio") : root.now-artist; color: root.ad ? Theme.a1 : (ara.has-hover && root.now-artist-link ? Theme.text : Theme.muted);
@@ -890,7 +910,12 @@ export component AppWindow inherits Window {
                     }
                     VerticalLayout {
                         alignment: center; spacing: 3px;
-                        Text { text: root.now-title; color: Theme.ink; font-size: 15px; font-weight: 800; overflow: elide; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text { text: root.now-title; color: Theme.ink; font-size: 15px; font-weight: 800; overflow: elide; horizontal-stretch: 0; }
+                            if root.ai-scan && root.now-ai && root.has-track && !root.ad: AiBadge { y: (parent.height - self.height) / 2; }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
                         HorizontalLayout {
                             spacing: 6px;
                             if root.ad: Rectangle { width: 64px; height: 18px; border-radius: 9px; background: Theme.a1;
@@ -979,10 +1004,17 @@ export component AppWindow inherits Window {
         drop-shadow-offset-x: 4px; drop-shadow-offset-y: 4px; drop-shadow-blur: 0; drop-shadow-color: #00000066;
         tt := Text { text: root.toast; color: Theme.ink; font-weight: 700; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
     }
-    // "Ouvir junto", host in "only sent songs" mode: play what was clicked now, or add it to the room queue
+    // "Ouvir junto", the host or a DJ clicked a song or a list: play it now, next, or add it to the queue
     if root.together-pick-open: Rectangle {
         background: #00000066;
         TouchArea { clicked => { root.together-pick(2); } }
+        pick-keys := FocusScope {
+            init => { self.focus(); }
+            key-pressed(e) => {
+                if (e.text == Key.Escape) { root.together-pick(2); return accept; }
+                reject
+            }
+        }
         Paper {
             width: min(root.width - 40px, 380px); height: pl.preferred-height;
             x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
@@ -991,7 +1023,8 @@ export component AppWindow inherits Window {
                 padding: 20px; spacing: 10px;
                 Text { text: root.together-pick-title; color: Theme.ink; font-size: 15px; font-weight: 800; overflow: elide; }
                 Btn { label: @tr("Tocar agora"); clicked => { root.together-pick(0); } }
-                Btn { label: @tr("Adicionar à fila da sala"); primary: true; clicked => { root.together-pick(1); } }
+                if root.together-pick-next: Btn { label: @tr("Tocar em seguida"); clicked => { root.together-pick(3); } }
+                Btn { label: root.together-pick-next ? @tr("Adicionar à fila") : @tr("Adicionar à fila da sala"); primary: true; clicked => { root.together-pick(1); } }
                 Btn { label: @tr("Cancelar"); clicked => { root.together-pick(2); } }
             }
         }

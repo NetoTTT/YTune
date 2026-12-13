@@ -31,7 +31,7 @@ Relay → client:
 | `suggestions` | `list: [entry]` (pending suggestions in `host` mode) | to guests on join; to everyone on change (v2) |
 | `refused` | `what: "send"`, `why` (`sends off`, `host mode`, `queue full`, `suggestions full`, `too many pending`); v3: `what: "ctl"`, `why: "not dj"` | to the sender of a refused `send` (v2) or `ctl` (v3) |
 | `upcoming` | `list: [{vid, title?, artist?, thumb?, dur?, by?, from?}]` (the host's next tracks); v4: `cur` (index of the host's playing track in `list`) and `at` (the host queue index of `list[0]`) when the host sent a window | to guests on join; to guests when the host's list changes (v3) |
-| `ctl` | `op`, `from`, `by` (the DJ's name and id), plus `vid, title?, artist?, thumb?, dur?` for `add`, `qop, id?, to?` for `queue_op` and `vid, id?` for `jump` (v4) | to the host only, from a DJ (v3) |
+| `ctl` | `op`, `from`, `by` (the DJ's name and id), plus `vid, title?, artist?, thumb?, dur?, next?` for `add`, `qop, id?, to?` for `queue_op` and `vid, id?` for `jump` (v4) | to the host only, from a DJ (v3) |
 | `pong` | (exactly `{"t":"pong"}`) | automatic answer to the heartbeat |
 | `sync` | `at` (echoed), `now` (relay ms) | answer to `sync` |
 | `closed` | `why` | the room ended (host left or silent) |
@@ -49,7 +49,7 @@ Client → relay:
 | `queue_op` | host | `op`: `remove` (`id`), `move` (`id`, `to` = new index), `clear`, `pop` (the host took the head to play; optional `id` must match the head) |
 | `upcoming` | host | `list` (at most 31 used since v4, 20 on v3; each validated like `state`, title / artist trimmed to 100; since v5 an item may carry `by` (member id, `[A-Za-z0-9-]{1,16}`) and `from` (name, trimmed to 32): who added it to the host's queue, dropped when invalid), v4: `cur?` (integer index into `list`; dropped when out of range or when an item was invalid) and `at?` (integer >= 0). Send only when it changes (v3) |
 | `role` | host | `id` (member id), `dj` (bool): grants / revokes the temporary DJ role (v3) |
-| `ctl` | DJ | `op`: `next`, `prev`, `play`, `pause`, `add` (+ a track like `send`), `queue_op` (`qop`: `remove`\|`move`\|`clear`, `id?`, `to?`), v4: `jump` (`vid` 11 chars, `id?` a room queue entry id, `[A-Za-z0-9-]{1,16}`; dropped when invalid). Forwarded to the host only when the sender is DJ; other ops are dropped (v3) |
+| `ctl` | DJ | `op`: `next`, `prev`, `play`, `pause`, `add` (+ a track like `send`, `next: true` for "play next"), `queue_op` (`qop`: `remove`\|`move`\|`clear`, `id?`, `to?`), v4: `jump` (`vid` 11 chars, `id?` a room queue entry id, `[A-Za-z0-9-]{1,16}`; dropped when invalid). Forwarded to the host only when the sender is DJ; other ops are dropped (v3) |
 | `likes` | anyone | v5: `vids` (the room songs this member's account liked: 11-char ids, deduplicated, at most 60 kept, invalid ones dropped; `[]` clears them) and `photo?` (the account's profile photo: `https://` on `*.googleusercontent.com` / `*.ggpht.com`, 400 characters max, else dropped). Kept on the member's socket, shared in `members`. Unchanged messages are not broadcast |
 | `sugg_op` | host | `op`: `accept` / `dismiss` (`id`; accepting only removes it from the list, the host adds it to its own queue), `clear` |
 
