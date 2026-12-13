@@ -1,5 +1,14 @@
 # Changelog
 
+## YTune Lite 0.2.5 / YTune TUI 0.2.5
+
+### New
+- Listen together (BETA): in a room, the host and DJs get a choice when they click a song, mix or playlist outside the queue: play now, play next or add to the queue (instead of replacing the queue at once).
+- Advanced options: "Detectar músicas feitas com IA (alpha)", off by default. When on, songs YouTube marks as made with AI get an "IA" badge and can be skipped automatically. It checks YouTube for each song (about 350 KB) and only knows songs that played or were next, so it is experimental.
+
+### Fixed
+- An app could keep talking to an older background service started by an older install of the other app (e.g. "'how' must be now or queue"); it now replaces it.
+
 ## YTune Lite 0.2.4 / YTune TUI 0.2.4
 
 ### New
