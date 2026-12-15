@@ -199,6 +199,10 @@ YTune and YTune TUI (not Old) also call YouTube Music's own web API (the same re
 
 Settings (such as popup position and preferences) are stored only locally on your computer.
 
+## Development
+
+- [YouTube Music InnerTube API notes](docs/ytmusic-api.md): endpoints, auth and parsers used by the Rust workspace, and how to re-capture them when YouTube changes something.
+
 ## License
 
 [GPL-3.0](LICENSE)

@@ -77,6 +77,44 @@ pub fn track_of(vid: &str, x: &Value) -> Track {
     Track { video_id: vid.to_string(), title: x["title"].as_str().unwrap_or("").to_string(), artist, album, duration: parse_dur(x["duration"].as_str().unwrap_or("")) }
 }
 
+/// Lower case without accents, for the playlist searches (save-queue dialog, Library > Playlists).
+pub fn fold(s: &str) -> String {
+    s.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            c => c,
+        })
+        .collect()
+}
+
+/// Indexes of the items whose title contains `q` (case and accents ignored); all when blank.
+pub fn filter_lists(lists: &[Value], q: &str) -> Vec<usize> {
+    let q = fold(q.trim());
+    (0..lists.len()).filter(|&i| q.is_empty() || fold(lists[i]["title"].as_str().unwrap_or("")).contains(&q)).collect()
+}
+
+/// Each shelf keeps only the items `filter_lists` matches; the items are kept whole, so a click on
+/// a filtered row needs no mapping back. All when `q` is blank.
+pub fn filter_shelves(shelves: &[Value], q: &str) -> Vec<Value> {
+    shelves
+        .iter()
+        .map(|sh| {
+            let items = sh["items"].as_array().cloned().unwrap_or_default();
+            let keep: Vec<Value> = filter_lists(&items, q).into_iter().map(|i| items[i].clone()).collect();
+            let mut sh = sh.clone();
+            sh["items"] = Value::Array(keep);
+            sh
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

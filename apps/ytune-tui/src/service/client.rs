@@ -27,7 +27,7 @@ pub fn subscribe(ep: &str, app: Sender<Msg>) -> Result<Value, String> {
 }
 
 /// What the TUI needs from the service (it mirrors the queue and has the service build lists).
-pub const NEEDS: &[&str] = &[super::proto::CAP_QUEUE, super::proto::CAP_LISTS, super::proto::CAP_TOGETHER_V5];
+pub const NEEDS: &[&str] = &[super::proto::CAP_QUEUE, super::proto::CAP_LISTS, super::proto::CAP_TOGETHER_V5, super::proto::CAP_SAVE_QUEUE];
 
 /// The tui.toml settings the service acts on, for its `config` command (PROTOCOL.md).
 pub fn service_config(c: &crate::config::Config) -> Value {

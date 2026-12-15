@@ -473,10 +473,16 @@ impl State {
     }
 
     pub fn seek_to(&mut self, t: f64) -> Vec<Effect> {
+        self.seek_exact(t.floor())
+    }
+
+    /// Like `seek_to` without rounding down to whole seconds (a lyrics line starts mid-second).
+    fn seek_exact(&mut self, t: f64) -> Vec<Effect> {
         if self.now.ad || self.now.want.is_empty() {
             return vec![];
         }
-        let t = if self.now.dur > 0.0 { t.clamp(0.0, (self.now.dur - 1.0).max(0.0)) } else { t.max(0.0) }.floor();
+        let t = if self.now.dur > 0.0 { t.clamp(0.0, (self.now.dur - 1.0).max(0.0)) } else { t.max(0.0) };
+        let t = (t * 1000.0).round() / 1000.0;
         self.now.t = t;
         self.now.t_at = Some(Instant::now());
         self.now.seek_hold = Some((t, Instant::now()));
@@ -550,6 +556,24 @@ impl State {
         self.lyrics = Lyrics { vid: vid.clone(), msg: tr("Carregando letra…"), ..Default::default() };
         let x = self.queue.current().filter(|x| x["videoId"].as_str() == Some(vid.as_str())).cloned().unwrap_or(Value::Null);
         vec![Effect::Fetch(Req::Lyrics { vid, x, fallback: self.cfg.lyrics_fallback })]
+    }
+
+    /// Seeks to the start of synced lyrics line `i` (a click, or Enter on the ↑/↓ pick). The seek
+    /// bar's rules: nothing during an ad, and a "Ouvir junto" guest can't move the host's position
+    /// (a DJ neither: the service refuses a guest's seek, the room protocol has no seek op for DJs).
+    /// Plain lyrics: nothing.
+    pub fn lyric_seek(&mut self, i: usize) -> Vec<Effect> {
+        if !self.lyrics.synced || self.lyrics.vid != self.now.want || self.now.ad {
+            return vec![];
+        }
+        let Some(ms) = self.lyrics.lines.get(i).and_then(|l| l.1) else { return vec![] };
+        if self.together.following() {
+            self.toast(tr("Ouvindo junto: quem escolhe as músicas é o anfitrião"));
+            return vec![];
+        }
+        self.lyrics.manual = false;
+        self.lyrics.sel = None;
+        self.seek_exact(ms as f64 / 1000.0)
     }
 
     /// Index of the synced line being sung.

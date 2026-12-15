@@ -1,0 +1,30 @@
+  Tocando  ▐← Início▌ [b]  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │ ▐Fila▌  Letra  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ▐Salvar▌ [S] 2/3
+                                                  │    ♪  First             Band A             3:00
+                                                  │ ‖  ♪  Second            Band B             3:10
+                                                  │    ♪  Later             Band C             2:00
+                                                  │
+                                                  │
+                                                  │
+                                                  │
+  ╭ Salvar fila ─────────────────────────────────┬───────────────────────────────────────────────╮
+  │ Músicas que serão salvas (2)                 │ Playlists                        ▐+ Nova▌ [n] │
+  │  1 First                                     │ ⌕ Buscar playlist…                            │
+  │    Band A                                    │ › Road trip                           4 itens │
+  │  2 Second                                    │   Focus                                       │
+  │    Band B                                    │                                               │
+  │                                              │                                               │
+  │                                              │                                               │
+  │                                              │                                               │
+  │                                              │                                               │
+  ├──────────────────────────────────────────────┴───────────────────────────────────────────────┤
+  │ Opções:  [d] ○ Adicionar mesmo assim as repetidas             [Esc] fechar  ▐Salvar▌ [Enter] │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+                                                  │
+                                                  │
+   Second                                         │
+   Band B                                         │
+   Album X                                        │
+                                                  │
+   ⇤  ▶  ⇥   ♡  ↻  ⤮                              │
+   0:00 ●────────────── -:--  ◀  ━━━━━━●──  80%   │
+ [Enter] ▶  [d] ×  [J] [K] ≡  [S] ≣  [L] ❝  [b] ←

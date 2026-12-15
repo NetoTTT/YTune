@@ -24,7 +24,7 @@ match: newer versions only add commands, fields and caps.
 service too old for the front end (a leftover of a previous release without those caps) is asked to
 `shutdown` and started again, so there is never a second service next to it.
 
-Caps (hello `caps`): `badge`, `config`, `hibernate`, `scrobble`, `player`, `queue`, `lists`, `together`, `together_v2`, `together_v3`, `together_v4`, `together_v5` (room likes and who-added stamps, pick `how: next`, AI scan; front ends require it so an older service is replaced).
+Caps (hello `caps`): `badge`, `config`, `hibernate`, `scrobble`, `player`, `queue`, `lists`, `together`, `together_v2`, `together_v3`, `together_v4`, `together_v5` (room likes and who-added stamps, pick `how: next`, AI scan; front ends require it so an older service is replaced), `save_queue` (`save_queue_options` / `save_queue`; front ends require it too).
 
 Version history: 2 = `badge` command, service-side covers; 3 = `config` command, hibernation, `caps`;
 4 = one session for every binary (queue host + player link + lists built by the service, cap `lists`).
@@ -128,6 +128,8 @@ Most commands answer with the `state` snapshot. Errors come back as `ok: false`.
 | `reload` | reloads the playing track on the page (same position) |
 | `badge` | `url`, `hue`: the badge colour a front end picked from the cover it shows (used while that cover plays) |
 | `scrobble` | ListenBrainz operation: `{op:"lb_connect", token}` or `{op:"lb_disconnect"}` (`integrations::ScrobbleOp::from_remote`) |
+| `save_queue_options` | answered when YouTube answers (cap `save_queue`): `{signed_in, songs: [{videoId, title, artist, thumb}], playlists: [{id, title, count_text, thumb}]}`. `songs` = what `save_queue` saves: the queue up to and including the playing track, in order, each video once. Signed out (or nothing played yet): answered at once with `playlists: []` and no request. Liked music (`LM`) and Watch Later (`WL`) are never listed. See "Save the queue" |
+| `save_queue` | `playlist_id` + `title` (for the answer) **or** `new: {title, privacy: PRIVATE (default) / UNLISTED / PUBLIC}`; `add_duplicates` (bool, default false). Answered when done: `{status: saved / all_present / created, playlist_id, title, added, skipped}`. Errors: `signed_out`, `nothing to save`, `playlist_id or new required`, `empty title`, or YouTube's |
 | `config` | see below |
 | `reload_config` | accepted and ignored (older TUI clients; settings now come with `config`) |
 | `player` | the player link, see below |
@@ -411,3 +413,27 @@ reads "add to the room queue", and it gets the room queue's reorder / remove con
 list plays
 (`RoomView::asks_pick`; also on a `room_pick_needed` answer, `ytune_core::together::pick_item` finds
 what it was about). The front-end link's `error` event carries the refused `cmd` and `args`.
+
+## Save the queue
+
+YouTube Music's "Salvar" on its queue panel, as two commands (cap `save_queue`). Both are
+answered later: the service runs the InnerTube requests on a worker and replies when they are back
+(`server::Session::handle_deferred`); the loop keeps serving meanwhile (the client's 30 s answer
+timeout applies).
+
+1. `save_queue_options`: the songs and the account's playlists (`playlist/get_add_to_playlist`
+   with the songs' ids). A front end shows both, plus "Nova playlist" (title + privacy).
+2. `save_queue`:
+   - existing playlist, `add_duplicates` false (the default and the normal path, the user's
+     choice): the service reads the playlist's ids (`browse VL<id>` + up to 20 continuations),
+     sends only the songs it does not have (`browse/edit_playlist`, `DEDUPE_OPTION_CHECK`) and,
+     should YouTube still answer its duplicates dialog (a longer playlist), sends that filtered
+     list again with `DEDUPE_OPTION_SKIP`. Nothing is sent when every song is there:
+     `status: all_present`. `skipped` counts the songs left out.
+   - `add_duplicates` true ("Adicionar mesmo assim", a secondary option): every song with
+     `DEDUPE_OPTION_SKIP` (what the web's confirm button sends; it seems to add repeats).
+   - `new`: `playlist/create` with the songs (`privacyStatus`), `status: created`.
+
+A guest of a "Ouvir junto" room may save too: it saves its own mirrored list's played part into its
+own account. Toasts are the front end's ("Salvo em <playlist>", "Playlist criada: <nome>", ...).
+Requests and answers: docs/ytmusic-api.md.

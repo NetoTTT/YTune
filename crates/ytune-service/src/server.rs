@@ -10,12 +10,20 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// What a front end plugs into the service: the state machine behind the protocol.
+/// Answers one request later (a command that waits for network work, e.g. `save_queue`).
+pub type Reply = Box<dyn FnOnce(Result<Value, String>) + Send>;
+
 pub trait Session {
     /// Messages its workers (player, network, integrations) send back to the loop.
     type Msg: Send + 'static;
     /// Runs one IPC command: the answer and whether the service should stop.
     fn handle(&mut self, cmd: &str, args: &Value) -> (Result<Value, String>, bool);
     fn message(&mut self, m: Self::Msg);
+    /// A command answered later: the session keeps `reply` and calls it when done (the loop goes
+    /// on meanwhile). Hands `reply` back for the commands `handle` answers at once.
+    fn handle_deferred(&mut self, _cmd: &str, _args: &Value, reply: Reply) -> Option<Reply> {
+        Some(reply)
+    }
     /// Every `proto::TIME_EVERY`: delayed checks (stale ad, broken track).
     fn tick(&mut self);
     /// The parts clients mirror (see proto::Parts).
@@ -172,15 +180,20 @@ pub fn run<S: Session>(opts: ServeOpts, make: impl FnOnce(Sender<S::Msg>) -> S) 
                 }
                 // built in, for every session: who is subscribed (front ends decide on quit with it)
                 // (a front end that just quit must not count: its subscription is probed first)
-                let (result, quit) = if cmd == "clients" {
+                if cmd == "clients" {
                     prune_gone(&mut subs);
                     st.ui_connected(!subs.is_empty());
-                    (Ok(clients_info(&subs)), false)
+                    let _ = reply.send(Ok(clients_info(&subs)));
+                    false
+                } else if let Some(reply) = st.handle_deferred(&cmd, &args, Box::new(move |r| {
+                    let _ = reply.send(r);
+                })) {
+                    let (result, quit) = st.handle(&cmd, &args);
+                    reply(result);
+                    quit
                 } else {
-                    st.handle(&cmd, &args)
-                };
-                let _ = reply.send(result);
-                quit
+                    false
+                }
             }
             Ok(In::Sub(s, info)) => {
                 if s.send(Out::Line(proto::event("state", st.parts().snapshot()))).is_ok() {

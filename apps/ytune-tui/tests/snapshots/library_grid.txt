@@ -1,5 +1,5 @@
   YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Biblioteca  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 0 músicas  1/12
-   ⌂  Início           │   ▐Playlists▌  Músicas curtidas   Álbuns   Artistas   Histórico
+   ⌂  Início           │   ▐Playlists▌  Músicas curtidas   Álbuns   Artistas   Histórico    ⌕ Buscar playlist (Ctrl+…
    ⌕  Buscar           │   Playlists
  ▸ ▤  Biblioteca       │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ✱  Configurações    │

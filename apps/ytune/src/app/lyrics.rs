@@ -58,8 +58,7 @@ impl App {
                         let lines = l["lines"].as_array().cloned().unwrap_or_default();
                         let synced = l["synced"] == true;
                         log("lyrics", json!({ "id": vid, "ms": t0.elapsed().as_millis(), "synced": synced, "lines": lines.len(), "source": l["source"] }));
-                        let st = if synced { 2 } else { 3 };
-                        app.lyrics_model.set_vec(lines.iter().map(|x| LyricLine { text: x["t"].as_str().unwrap_or("").trim().into(), st }).collect::<Vec<_>>());
+                        app.lyrics_model.set_vec(lyric_rows(&lines, synced));
                         {
                             let mut lyr = app.lyr.borrow_mut();
                             lyr.lines = lines;
@@ -114,6 +113,32 @@ impl App {
             let extra = if st.playing && !st.ad { st.t_at.map(|t| t.elapsed().as_secs_f64().min(1.5)).unwrap_or(0.0) } else { 0.0 };
             ((st.t + extra) * 1000.0) as i64
         };
+        self.lyrics_show(ms);
+    }
+
+    /// A synced line was clicked: seek there and highlight it right away.
+    pub fn lyric_click(self: &Rc<Self>, i: i32) {
+        let ms = {
+            let lyr = self.lyr.borrow();
+            if !lyr.synced || lyr.vid != self.st.borrow().want {
+                return;
+            }
+            match lyr.lines.get(i.max(0) as usize).and_then(|l| l["ms"].as_i64()) {
+                Some(m) if i >= 0 => m,
+                _ => return,
+            }
+        };
+        log("lyric-click", json!({ "i": i, "ms": ms }));
+        // the seek bar's rules: no seek during an ad; a "Ouvir junto" guest (DJ too: the room
+        // protocol has no seek op for DJs) can't move the host's position
+        if self.seek_to(ms as f64 / 1000.0) {
+            // the seek floors to whole seconds; highlight by the line's own time
+            self.lyrics_show(ms);
+        }
+    }
+
+    /// Highlights the line at `ms` and scrolls it to ~1/3 of the panel.
+    fn lyrics_show(self: &Rc<Self>, ms: i64) {
         let (cur, old, heights) = {
             let lyr = self.lyr.borrow();
             let cur = lyr.lines.iter().rposition(|l| l["ms"].as_i64().map(|m| m <= ms).unwrap_or(false)).map(|i| i as i32).unwrap_or(-1);
@@ -142,5 +167,35 @@ impl App {
         let y = if cur < 0 { 0.0 } else { -(LYR_PAD + heights - panel * 0.33).max(0.0) };
         self.ui.set_lyrics_y(y);
         log("lyric-line", json!({ "i": cur, "ms": ms, "y": y }));
+    }
+}
+
+/// Lyrics rows for the panel: synced lines carry their start (ms) so a click can seek; plain lines get -1.
+pub(super) fn lyric_rows(lines: &[Value], synced: bool) -> Vec<LyricLine> {
+    lines
+        .iter()
+        .map(|x| LyricLine {
+            text: x["t"].as_str().unwrap_or("").trim().into(),
+            st: if synced { 2 } else { 3 },
+            ms: if synced { x["ms"].as_i64().map(|m| m as i32).unwrap_or(-1) } else { -1 },
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn synced_rows_carry_ms_plain_rows_dont() {
+        let lines = vec![json!({"t": " Hello ", "ms": 1500}), json!({"t": "", "ms": 4000}), json!({"t": "World", "ms": 6200})];
+        let r = lyric_rows(&lines, true);
+        assert_eq!(r.iter().map(|l| l.ms).collect::<Vec<_>>(), vec![1500, 4000, 6200]);
+        assert_eq!(r[0].text.as_str(), "Hello");
+        assert!(r.iter().all(|l| l.st == 2));
+        let p = lyric_rows(&[json!({"t": "Plain"})], false);
+        assert_eq!((p[0].ms, p[0].st), (-1, 3));
+        // even if a plain set happened to carry times, it isn't clickable
+        assert_eq!(lyric_rows(&lines, false)[0].ms, -1);
     }
 }

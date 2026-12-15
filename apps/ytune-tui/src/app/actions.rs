@@ -92,6 +92,7 @@ impl State {
     pub fn set_focus(&mut self, f: Focus) -> Vec<Effect> {
         if f != Focus::Main {
             self.search.editing = false;
+            self.library.filtering = false;
             self.search.suggestions.clear();
         }
         self.focus = f;
@@ -126,6 +127,21 @@ impl State {
     pub fn on_paste(&mut self, s: &str) -> Vec<Effect> {
         if let Overlay::Palette(inp, _) = &mut self.overlay {
             inp.insert(s);
+            return vec![];
+        }
+        if let Overlay::Save(d) = &mut self.overlay {
+            if let Some(f) = &mut d.form {
+                f.title.insert(s);
+            } else if d.typing {
+                d.query.insert(s);
+                d.sel = 0;
+                d.list_off.set(0);
+            }
+            return vec![];
+        }
+        if self.lib_filter_on() && self.library.filtering {
+            self.library.filter.insert(s);
+            self.lib_refilter();
             return vec![];
         }
         if self.screen == Screen::Search && self.search.editing {
@@ -214,10 +230,14 @@ impl State {
                     None => vec![],
                 };
             }
+            Overlay::Save(_) => return self.save_key(k),
             Overlay::None => {}
         }
         if self.screen == Screen::Search && self.search.editing && self.pages.is_empty() && self.focus == Focus::Main {
             return self.search_key(k);
+        }
+        if let Some(fx) = self.lib_filter_key(&k) {
+            return fx;
         }
         if self.on_together_screen() && k.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
             if let Some(fx) = self.together_raw_key(k.code) {
@@ -232,6 +252,56 @@ impl State {
                 vec![]
             }
         }
+    }
+
+    /// The Library > Playlists search field applies (that tab on screen, nothing on top of it).
+    pub fn lib_filter_on(&self) -> bool {
+        self.screen == Screen::Library && self.library.tab == 0 && self.pages.is_empty() && self.focus == Focus::Main && self.logged
+    }
+
+    /// Library > Playlists search: Ctrl+F opens it, typing filters the grid live, Enter opens the
+    /// first match, Esc clears it, ↓ goes back to the grid. None: the key is not the field's.
+    fn lib_filter_key(&mut self, k: &KeyEvent) -> Option<Vec<Effect>> {
+        if !self.lib_filter_on() {
+            return None;
+        }
+        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        let lib = &mut self.library;
+        if !lib.filtering {
+            return match k.code {
+                KeyCode::Char('f') if ctrl => {
+                    lib.filtering = true;
+                    Some(vec![])
+                }
+                KeyCode::Esc if !lib.filter.text.is_empty() => {
+                    lib.filter.set("");
+                    self.lib_refilter();
+                    Some(vec![])
+                }
+                _ => None,
+            };
+        }
+        match k.code {
+            KeyCode::Down | KeyCode::Up | KeyCode::Tab | KeyCode::BackTab => lib.filtering = false,
+            KeyCode::Enter => {
+                lib.filtering = false;
+                if lib.list.selected().is_some() {
+                    lib.list.sel = lib.list.rows.iter().position(|r| matches!(r, crate::model::Row::Item { .. })).unwrap_or(0);
+                    return Some(self.play_or_open());
+                }
+            }
+            KeyCode::Esc => {
+                lib.filtering = false;
+                lib.filter.set("");
+                self.lib_refilter();
+            }
+            _ => {
+                if let Edit::Changed = lib.filter.key(k) {
+                    self.lib_refilter();
+                }
+            }
+        }
+        Some(vec![])
     }
 
     fn search_key(&mut self, k: KeyEvent) -> Vec<Effect> {
@@ -352,10 +422,13 @@ impl State {
                 Focus::Nav => self.nav_open(),
                 Focus::Main => self.play_or_open(),
                 Focus::Queue => self.play_index(self.qsel),
-                Focus::Lyrics => {
-                    self.lyrics.manual = false;
-                    vec![]
-                }
+                Focus::Lyrics => match self.lyrics.sel.filter(|_| self.lyrics.synced) {
+                    Some(i) => self.lyric_seek(i),
+                    None => {
+                        self.lyrics.manual = false;
+                        vec![]
+                    }
+                },
                 Focus::Now if self.view == View::Browse => self.open_now(None),
                 Focus::Now => self.toggle(),
             },
@@ -477,7 +550,10 @@ impl State {
                 }
                 vec![]
             }
+            // `S` on the queue panel saves the queue (an ad playing still gets its Skip)
+            Action::SkipAd if self.focus == Focus::Queue && !self.now.ad => self.open_save(),
             Action::SkipAd => self.skip_ad(),
+            Action::SaveQueue => self.open_save(),
             Action::SendToRoom => self.send_to_room(None),
             Action::ToggleSidebar => {
                 self.cfg.sidebar = !self.cfg.sidebar;
@@ -514,6 +590,14 @@ impl State {
                 if n > 0 {
                     self.qsel = (self.qsel as isize + d).clamp(0, n as isize - 1) as usize;
                 }
+                return vec![];
+            }
+            Focus::Lyrics if self.lyrics.synced && !self.lyrics.lines.is_empty() => {
+                // synced: ↑/↓ pick a line (from the one being sung), Enter seeks there
+                let n = self.lyrics.lines.len() as isize;
+                let base = self.lyrics.sel.or(self.lyric_line()).map(|s| s as isize).unwrap_or(-1);
+                self.lyrics.sel = Some((base + d).clamp(0, n - 1) as usize);
+                self.lyrics.manual = true;
                 return vec![];
             }
             Focus::Lyrics => {
@@ -750,6 +834,7 @@ impl State {
                 vec![]
             }
             Command::Skip => self.skip_ad(),
+            Command::Save => self.open_save(),
             Command::Covers(m) => {
                 self.cfg.covers = m;
                 vec![self.save_cfg()]
@@ -797,6 +882,10 @@ impl State {
                     *s = (*s as isize + d).max(0) as usize;
                     return vec![];
                 }
+                if matches!(self.overlay, Overlay::Save(_)) {
+                    self.save_wheel(&hits.save, x, y, d);
+                    return vec![];
+                }
                 match hits.panels.iter().find(|(r, _)| inside(r, x, y)).map(|(_, f)| *f) {
                     Some(Focus::Main) | None if self.pages.is_empty() && matches!(self.screen, Screen::Settings | Screen::Together) => {
                         // screens without a list: the wheel moves their selection one row per notch
@@ -833,6 +922,9 @@ impl State {
             MouseEventKind::Down(MouseButton::Left) => {
                 let double = self.last_click.map(|(t, lx, ly)| t.elapsed() < Duration::from_millis(400) && lx == x && ly == y).unwrap_or(false);
                 self.last_click = Some((Instant::now(), x, y));
+                if matches!(self.overlay, Overlay::Save(_)) {
+                    return self.save_click(&hits.save, x, y, double);
+                }
                 if !matches!(self.overlay, Overlay::None) {
                     self.overlay = Overlay::None;
                     return vec![];
@@ -844,6 +936,9 @@ impl State {
                 if let Some(r) = hits.volume.filter(|r| inside(r, x, y)) {
                     self.drag = Some("volume");
                     return self.volume_at(&r, x);
+                }
+                if let Some(&(_, i)) = hits.lyrics.iter().find(|(r, _)| inside(r, x, y)) {
+                    return self.lyric_seek(i);
                 }
                 if let Some((_, a)) = hits.buttons.iter().find(|(r, _)| inside(r, x, y)) {
                     return self.action(a.clone());
@@ -887,6 +982,11 @@ impl State {
                         return self.do_search();
                     }
                 }
+                if hits.lib_filter.map(|r| inside(&r, x, y)).unwrap_or(false) {
+                    self.focus = Focus::Main;
+                    self.library.filtering = true;
+                    return vec![];
+                }
                 if hits.search_input.map(|r| inside(&r, x, y)).unwrap_or(false) {
                     self.focus = Focus::Main;
                     self.search.editing = true;
@@ -910,6 +1010,7 @@ impl State {
                     if self.screen == Screen::Search {
                         self.search.editing = false;
                     }
+                    self.library.filtering = false;
                     if hit && double {
                         return self.play_or_open();
                     }

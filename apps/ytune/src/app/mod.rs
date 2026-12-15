@@ -42,6 +42,7 @@ mod updates;
 mod script;
 pub mod service;
 pub mod together;
+mod save;
 use crate::os::{autostart_on, compact_heap_soon, data_dir, set_autostart, set_clipboard};
 
 use script::run_script;
@@ -340,6 +341,10 @@ struct St {
     prefer_video: bool,
     logged: bool,
     lib_tab: usize,
+    /// Library: the tab's shelves as loaded (the page shows them through `lib_query`, the
+    /// Playlists tab's search)
+    lib_all: Vec<Value>,
+    lib_query: String,
     /// Last presence sent to the Discord worker.
     presence: Option<Presence>,
     /// Queue modes: shuffle (with the order to restore) and repeat 0 off / 1 all / 2 one.
@@ -693,6 +698,7 @@ pub fn run() {
     cb!(on_more, |a, p: i32, s: i32| a.more(p, s as usize));
     cb!(on_back, |a| a.back());
     cb!(on_set_lib_tab, |a, i: i32| a.set_lib_tab(i));
+    cb!(on_lib_filter, |a, q: SharedString| a.lib_filter(&q));
     cb!(on_detail_play, |a, k: i32| a.detail_play(k));
     cb!(on_open_artist, |a| a.open_artist());
     cb!(on_set_np_tab, |a, i: i32| a.set_np_tab(i));
@@ -720,6 +726,7 @@ pub fn run() {
     cb!(on_next, |a| a.step(1));
     cb!(on_prev, |a| a.prev());
     cb!(on_seek, |a, f: f32| a.seek(f));
+    cb!(on_lyric_click, |a, i: i32| a.lyric_click(i));
     cb!(on_set_volume, |a, f: f32| a.set_volume(f));
     cb!(on_set_skip_mode, |a, m: i32| a.set_skip_mode(m));
     cb!(on_set_idle, |a, i: i32| a.set_idle(i));
@@ -793,6 +800,7 @@ pub fn run() {
     cb!(on_update_check, |a| a.update_check());
     cb!(on_update_install, |a| a.update_install());
     app.wire_together();
+    app.wire_save();
     app.ui.set_app_version(crate::updater::VERSION.into());
 
     // Close button -> tray (the app keeps playing). Quit lives in the tray menu.

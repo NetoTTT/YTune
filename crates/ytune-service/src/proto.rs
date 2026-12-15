@@ -17,8 +17,11 @@ pub const PROTO_VERSION: u32 = 4;
 /// continuation, a fresh radio when the queue runs out; see PROTOCOL.md "Lists").
 pub const CAP_LISTS: &str = "lists";
 
+/// `save_queue_options` / `save_queue` (saving the played part of the queue into a playlist).
+pub const CAP_SAVE_QUEUE: &str = "save_queue";
+
 /// Optional features the service offers (hello `caps`).
-pub const CAPS: &[&str] = &["badge", "config", "hibernate", "scrobble", CAP_PLAYER, CAP_QUEUE, CAP_LISTS, CAP_TOGETHER, CAP_TOGETHER_V2, CAP_TOGETHER_V3, CAP_TOGETHER_V4, CAP_TOGETHER_V5];
+pub const CAPS: &[&str] = &["badge", "config", "hibernate", "scrobble", CAP_PLAYER, CAP_QUEUE, CAP_LISTS, CAP_TOGETHER, CAP_TOGETHER_V2, CAP_TOGETHER_V3, CAP_TOGETHER_V4, CAP_TOGETHER_V5, CAP_SAVE_QUEUE];
 
 /// The cap of a service that can listen together through the relay (`together_*` commands,
 /// `session.together`; see PROTOCOL.md "Listen together").

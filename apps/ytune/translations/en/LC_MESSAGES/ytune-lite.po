@@ -1013,3 +1013,84 @@ msgstr "Detect AI-made songs (alpha)"
 
 msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
 msgstr "Marks songs with the AI badge and lets you skip them. Checks YouTube for every song (≈350 KB) and may be wrong."
+
+msgid "Salvar"
+msgstr "Save"
+
+msgid "Salvar fila"
+msgstr "Save queue"
+
+msgid "Carregando playlists…"
+msgstr "Loading playlists…"
+
+msgid "Entre na sua conta do YouTube Music para salvar a fila."
+msgstr "Sign in to YouTube Music to save the queue."
+
+msgid "Nova playlist"
+msgstr "New playlist"
+
+msgid "Nenhuma playlist ainda: crie uma nova."
+msgstr "No playlists yet: create a new one."
+
+msgid "Nome da playlist"
+msgstr "Playlist name"
+
+msgid "Particular"
+msgstr "Private"
+
+msgid "Não listada"
+msgstr "Unlisted"
+
+msgid "Pública"
+msgstr "Public"
+
+msgid "Músicas que serão salvas"
+msgstr "Songs that will be saved"
+
+msgid "Nada tocou ainda nesta fila."
+msgstr "Nothing in this queue has played yet."
+
+msgid "Adicionar mesmo assim as repetidas"
+msgstr "Add duplicates anyway"
+
+msgid "Opções"
+msgstr "Options"
+
+msgid "Voltar"
+msgstr "Back"
+
+msgid "Salvando…"
+msgstr "Saving…"
+
+msgid "Criar e salvar"
+msgstr "Create and save"
+
+msgid "playlist"
+msgstr "playlist"
+
+msgid "Playlist criada: {}"
+msgstr "Playlist created: {}"
+
+msgid "Todas as músicas já estão em {}"
+msgstr "All songs are already in {}"
+
+msgid "Salvo em {} ({} repetidas ignoradas)"
+msgstr "Saved to {} ({} repeated skipped)"
+
+msgid "Salvo em {}"
+msgstr "Saved to {}"
+
+msgid "Não deu para salvar: {}"
+msgstr "Couldn't save: {}"
+
+msgid "Salvar a fila precisa do serviço do YTune"
+msgstr "Saving the queue needs the YTune service"
+
+msgid "Dê um nome à playlist"
+msgstr "Give the playlist a name"
+
+msgid "Buscar playlist"
+msgstr "Search playlists"
+
+msgid "Nenhuma playlist com esse nome"
+msgstr "No playlist with that name"

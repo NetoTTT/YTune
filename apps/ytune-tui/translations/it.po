@@ -1122,3 +1122,96 @@ msgstr "Rileva brani creati con l'IA (alpha)"
 
 msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
 msgstr "Contrassegna i brani con il badge IA e permette di saltarli. Interroga YouTube per ogni brano (≈350 KB) e può sbagliare."
+
+msgid "Salvar a fila precisa do serviço do YTune"
+msgstr "Per salvare la coda serve il servizio di YTune"
+
+msgid "Dê um nome à playlist"
+msgstr "Dai un nome alla playlist"
+
+msgid "playlist"
+msgstr "playlist"
+
+msgid "Playlist criada: {}"
+msgstr "Playlist creata: {}"
+
+msgid "Todas as músicas já estão em {}"
+msgstr "Tutti i brani sono già in {}"
+
+msgid "Salvo em {} ({} repetidas ignoradas)"
+msgstr "Salvato in {} ({} ripetuti ignorati)"
+
+msgid "Salvo em {}"
+msgstr "Salvato in {}"
+
+msgid "Entre na sua conta do YouTube Music para salvar a fila."
+msgstr "Accedi a YouTube Music per salvare la coda."
+
+msgid "Nada tocou ainda nesta fila."
+msgstr "Nessun brano di questa coda è ancora stato riprodotto."
+
+msgid "Não deu para salvar: {}"
+msgstr "Impossibile salvare: {}"
+
+msgid "Particular"
+msgstr "Privata"
+
+msgid "Não listada"
+msgstr "Non in elenco"
+
+msgid "Pública"
+msgstr "Pubblica"
+
+msgid "Salvar fila"
+msgstr "Salva coda"
+
+msgid "Nova playlist"
+msgstr "Nuova playlist"
+
+msgid "Nome"
+msgstr "Nome"
+
+msgid "Privacidade"
+msgstr "Privacy"
+
+msgid "criar"
+msgstr "crea"
+
+msgid "privacidade"
+msgstr "privacy"
+
+msgid "Carregando playlists…"
+msgstr "Caricamento playlist…"
+
+msgid "entrar"
+msgstr "accedi"
+
+msgid "salvar"
+msgstr "salva"
+
+msgid "nova"
+msgstr "nuova"
+
+msgid "incluir repetidas"
+msgstr "includi ripetuti"
+
+msgid "Músicas que serão salvas ({})"
+msgstr "Brani che verranno salvati ({})"
+
+msgid "… e mais {}"
+msgstr "… e altri {}"
+
+msgid "Salvando…"
+msgstr "Salvataggio…"
+
+msgid "salvar a fila numa playlist (S no painel da fila)"
+msgstr "salva la coda in una playlist (S nel pannello della coda)"
+
+msgid "salvar a fila (até a música tocando) numa playlist"
+msgstr "salva la coda (fino al brano in riproduzione) in una playlist"
+
+msgid "Nova"
+msgstr "Nuova"
+
+msgid "Ícones do YTune atualizados: reinicie o terminal para ver os novos"
+msgstr "Icone di YTune aggiornate: riavvia il terminale per vedere le nuove"

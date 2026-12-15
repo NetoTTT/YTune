@@ -104,7 +104,9 @@ pub fn map_event(v: &Value) -> Incoming {
             }
         }
         "gone" => Incoming::Gone,
-        "state" | "now" | "time" | "queue" | "session" | "toast" | "scrobble" | "hello" | "restarting" => Incoming::Service(v.clone()),
+        "state" | "now" | "time" | "queue" | "session" | "toast" | "scrobble" | "hello" | "restarting" | "save_queue_options" | "save_queue" => Incoming::Service(v.clone()),
+        // a refused slow command (client::SLOW): its own answer
+        "error" if v["data"]["cmd"].as_str().is_some_and(|c| client::SLOW.contains(&c)) => Incoming::Service(v.clone()),
         _ => Incoming::Ignore,
     }
 }
@@ -159,7 +161,7 @@ fn dispatch(id: u64, v: Value) {
 /// Connects to the service at `ep`, starting it with `spawn` when none answers (or replacing an
 /// older one that does not host the player). Blocking: call it off the UI thread.
 pub fn ensure_service(ep: &str, spawn: &dyn Fn() -> Result<(), String>) -> Result<Value, String> {
-    client::ensure_service(ep, spawn, &[proto::CAP_PLAYER, proto::CAP_TOGETHER_V5])
+    client::ensure_service(ep, spawn, &[proto::CAP_PLAYER, proto::CAP_TOGETHER_V5, proto::CAP_SAVE_QUEUE])
 }
 
 pub struct RemotePlayer {
@@ -230,6 +232,23 @@ fn worker(ep: String, spawn: Spawn, post: Post, id: u64, rx: mpsc::Receiver<Op>,
     }
     let mut conn: Option<ipc::Client> = None;
     for op in rx {
+        // answered after network work: on their own connection, the answer comes back as a
+        // service event named after the command (or `error` with `cmd`), see client::SLOW
+        if let Op::Call(cmd, args) = &op {
+            if client::SLOW.contains(&cmd.as_str()) {
+                let (ep, post, cmd, args) = (ep.clone(), post.clone(), cmd.clone(), args.clone());
+                std::thread::spawn(move || {
+                    let r = ipc::Client::connect(&ep).and_then(|mut c| c.call_raw(&cmd, args));
+                    let ev = match r {
+                        Ok(Ok(d)) => json!({ "ev": cmd, "data": d }),
+                        Ok(Err(e)) => json!({ "ev": "error", "data": { "text": e, "cmd": cmd } }),
+                        Err(e) => json!({ "ev": "error", "data": { "text": e, "cmd": cmd } }),
+                    };
+                    post(Box::new(move || dispatch(id, ev)));
+                });
+                continue;
+            }
+        }
         let close = op == Op::Close;
         let mut sent = false;
         // one reconnect: the connection may have dropped
@@ -332,6 +351,10 @@ mod tests {
         assert_eq!(map_event(&json!({ "ev": "gone" })), Incoming::Gone);
         assert_eq!(map_event(&json!({ "ev": "time", "data": {} })), Incoming::Service(json!({ "ev": "time", "data": {} })));
         assert_eq!(map_event(&json!({ "ev": "other" })), Incoming::Ignore);
+        // slow commands answer as events of their own name, their refusals as `error` with `cmd`
+        assert!(matches!(map_event(&json!({ "ev": "save_queue", "data": {} })), Incoming::Service(_)));
+        assert!(matches!(map_event(&json!({ "ev": "error", "data": { "cmd": "save_queue_options" } })), Incoming::Service(_)));
+        assert_eq!(map_event(&json!({ "ev": "error", "data": { "cmd": "next" } })), Incoming::Ignore);
         assert_eq!(op_args(&Op::Call("queue_set".into(), json!({ "tracks": [] }))), json!({ "tracks": [] }));
         assert_eq!(gone_event("x", false)["ev"], "process-failed");
         assert_eq!(gone_event("x", true)["p"]["restarting"], true);

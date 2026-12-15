@@ -1,6 +1,6 @@
 // Tests only: the real AppWindow on Slint's headless testing backend (no window, no player).
 // Needs the Slint debug info build.rs turns on for debug builds (ElementHandle lookups).
-use crate::{AppWindow, Item};
+use crate::{AppWindow, Item, SaveRow};
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::WindowEvent;
 use slint::{ComponentHandle, LogicalPosition, LogicalSize, ModelRc, VecModel};
@@ -66,4 +66,32 @@ fn ai_badge_on_rows_and_now_playing() {
     app.set_ai_scan(true);
     slint::platform::update_timers_and_animations();
     assert!(count(&app) >= 2, "and the playing title");
+}
+
+// "Salvar": the songs (left column) and the playlists (right column) side by side, both scrolling.
+#[test]
+fn save_modal_shows_songs_and_playlists_side_by_side() {
+    i_slint_backend_testing::init_no_event_loop();
+    i_slint_backend_testing::set_motion_preference(i_slint_backend_testing::MotionPreference::Reduced);
+    let app = AppWindow::new().unwrap();
+    app.window().set_size(LogicalSize::new(1280., 800.));
+    let row = |t: String, s: &str| SaveRow { title: t.into(), sub: s.into(), ..Default::default() };
+    let songs: Vec<SaveRow> = (0..30).map(|i| row(format!("Saved song {i}"), "Band")).collect();
+    let lists: Vec<SaveRow> = (0..3).map(|i| row(format!("List {i}"), "4 itens")).collect();
+    app.set_save_songs(ModelRc::new(VecModel::from(songs)));
+    app.set_save_playlists(ModelRc::new(VecModel::from(lists)));
+    app.set_save_count(30);
+    app.set_save_signed_in(true);
+    app.set_save_open(true);
+    app.show().unwrap();
+    slint::platform::update_timers_and_animations();
+    let song = pos(&app, "Saved song 0").expect("first song row");
+    let list = pos(&app, "List 0").expect("first playlist row");
+    assert!(list.x > song.x + 200., "playlists should sit right of the songs: song x {}, list x {}", song.x, list.x);
+    assert!(pos(&app, "Saved song 29").is_none(), "the song list scrolls (last row out of view)");
+    // signed out: the sign-in prompt instead of the playlists, the songs still listed
+    app.set_save_signed_in(false);
+    slint::platform::update_timers_and_animations();
+    assert!(pos(&app, "List 0").is_none());
+    assert!(pos(&app, "Saved song 0").is_some());
 }

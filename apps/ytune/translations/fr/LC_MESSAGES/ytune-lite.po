@@ -1013,3 +1013,84 @@ msgstr "Détecter les morceaux créés par IA (alpha)"
 
 msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
 msgstr "Marque les morceaux du badge IA et permet de les passer. Interroge YouTube à chaque morceau (≈350 Ko) et peut se tromper."
+
+msgid "Salvar"
+msgstr "Enregistrer"
+
+msgid "Salvar fila"
+msgstr "Enregistrer la file"
+
+msgid "Carregando playlists…"
+msgstr "Chargement des playlists…"
+
+msgid "Entre na sua conta do YouTube Music para salvar a fila."
+msgstr "Connectez-vous à YouTube Music pour enregistrer la file."
+
+msgid "Nova playlist"
+msgstr "Nouvelle playlist"
+
+msgid "Nenhuma playlist ainda: crie uma nova."
+msgstr "Aucune playlist pour l'instant : créez-en une."
+
+msgid "Nome da playlist"
+msgstr "Nom de la playlist"
+
+msgid "Particular"
+msgstr "Privée"
+
+msgid "Não listada"
+msgstr "Non répertoriée"
+
+msgid "Pública"
+msgstr "Publique"
+
+msgid "Músicas que serão salvas"
+msgstr "Titres qui seront enregistrés"
+
+msgid "Nada tocou ainda nesta fila."
+msgstr "Rien n'a encore été lu dans cette file."
+
+msgid "Adicionar mesmo assim as repetidas"
+msgstr "Ajouter quand même les doublons"
+
+msgid "Opções"
+msgstr "Options"
+
+msgid "Voltar"
+msgstr "Retour"
+
+msgid "Salvando…"
+msgstr "Enregistrement…"
+
+msgid "Criar e salvar"
+msgstr "Créer et enregistrer"
+
+msgid "playlist"
+msgstr "playlist"
+
+msgid "Playlist criada: {}"
+msgstr "Playlist créée : {}"
+
+msgid "Todas as músicas já estão em {}"
+msgstr "Tous les titres sont déjà dans {}"
+
+msgid "Salvo em {} ({} repetidas ignoradas)"
+msgstr "Enregistré dans {} ({} en double ignorés)"
+
+msgid "Salvo em {}"
+msgstr "Enregistré dans {}"
+
+msgid "Não deu para salvar: {}"
+msgstr "Impossible d'enregistrer : {}"
+
+msgid "Salvar a fila precisa do serviço do YTune"
+msgstr "L'enregistrement de la file nécessite le service YTune"
+
+msgid "Dê um nome à playlist"
+msgstr "Donnez un nom à la playlist"
+
+msgid "Buscar playlist"
+msgstr "Rechercher une playlist"
+
+msgid "Nenhuma playlist com esse nome"
+msgstr "Aucune playlist avec ce nom"

@@ -1013,3 +1013,84 @@ msgstr "Detectar canciones hechas con IA (alfa)"
 
 msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
 msgstr "Marca las canciones con la insignia IA y permite saltarlas. Consulta YouTube en cada canción (≈350 KB) y puede equivocarse."
+
+msgid "Salvar"
+msgstr "Guardar"
+
+msgid "Salvar fila"
+msgstr "Guardar cola"
+
+msgid "Carregando playlists…"
+msgstr "Cargando playlists…"
+
+msgid "Entre na sua conta do YouTube Music para salvar a fila."
+msgstr "Inicia sesión en YouTube Music para guardar la cola."
+
+msgid "Nova playlist"
+msgstr "Nueva playlist"
+
+msgid "Nenhuma playlist ainda: crie uma nova."
+msgstr "Aún no hay playlists: crea una nueva."
+
+msgid "Nome da playlist"
+msgstr "Nombre de la playlist"
+
+msgid "Particular"
+msgstr "Privada"
+
+msgid "Não listada"
+msgstr "No listada"
+
+msgid "Pública"
+msgstr "Pública"
+
+msgid "Músicas que serão salvas"
+msgstr "Canciones que se guardarán"
+
+msgid "Nada tocou ainda nesta fila."
+msgstr "Aún no ha sonado nada en esta cola."
+
+msgid "Adicionar mesmo assim as repetidas"
+msgstr "Añadir igualmente las repetidas"
+
+msgid "Opções"
+msgstr "Opciones"
+
+msgid "Voltar"
+msgstr "Volver"
+
+msgid "Salvando…"
+msgstr "Guardando…"
+
+msgid "Criar e salvar"
+msgstr "Crear y guardar"
+
+msgid "playlist"
+msgstr "playlist"
+
+msgid "Playlist criada: {}"
+msgstr "Playlist creada: {}"
+
+msgid "Todas as músicas já estão em {}"
+msgstr "Todas las canciones ya están en {}"
+
+msgid "Salvo em {} ({} repetidas ignoradas)"
+msgstr "Guardado en {} ({} repetidas omitidas)"
+
+msgid "Salvo em {}"
+msgstr "Guardado en {}"
+
+msgid "Não deu para salvar: {}"
+msgstr "No se pudo guardar: {}"
+
+msgid "Salvar a fila precisa do serviço do YTune"
+msgstr "Guardar la cola requiere el servicio de YTune"
+
+msgid "Dê um nome à playlist"
+msgstr "Ponle un nombre a la playlist"
+
+msgid "Buscar playlist"
+msgstr "Buscar playlist"
+
+msgid "Nenhuma playlist com esse nome"
+msgstr "Ninguna playlist con ese nombre"

@@ -34,7 +34,7 @@ pub const BRUSH_BASE: u32 = 0xF2100;
 /// Big two-row brush headers: each letter is 2 cells wide (char + blank), top row then bottom row.
 pub const BIG_TOP: u32 = 0xF2300;
 pub const BIG_BOTTOM: u32 = 0xF2500;
-pub const BRUSH_CHARS: &str = "!&()*,.0123456789?@ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÀÁÂÃÇÉÊÍÓÔÕÚàáâãçéêíóôõú";
+pub const BRUSH_CHARS: &str = "!&()*,.0123456789?@ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÀÁÂÃÇÉÊÍÓÔÕÚàáâãçéêíóôõú-–—_'\"’‘”“:;/+=#~%«»";
 
 /// Keycaps: a printable ASCII key at KEY_BASE + the character, 2 cells (glyph + blank).
 pub const KEY_BASE: u32 = 0xF2700;

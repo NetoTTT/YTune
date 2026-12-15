@@ -12,6 +12,7 @@ pub mod cover;
 pub mod gfx;
 pub mod glyphs;
 pub mod icons_gen;
+mod save_view;
 mod settings_view;
 mod setup_view;
 mod together_view;
@@ -191,6 +192,7 @@ pub fn draw(f: &mut Frame, st: &State) {
         Overlay::ConfirmQuit => confirm(f, area, &ytune_core::i18n::tr("Há música tocando. Sair? (y/n)"), &th),
         Overlay::ConfirmLogout => confirm(f, area, &ytune_core::i18n::tr("Sair do YouTube Music? Isso também sai do app de desktop. (y/n)"), &th),
         Overlay::Pick(p) => pick(f, area, p, &th),
+        Overlay::Save(s) => save_view::draw(f, area, st, s, &th),
     }
     fill_wide_continuations(f.buffer_mut());
     plain_brush(f.buffer_mut());
@@ -287,7 +289,7 @@ pub fn footer_hints(st: &State) -> Vec<(&'static str, glyphs::Icon)> {
     match st.focus {
         Focus::Now if st.view == View::Browse => vec![("Enter", EXPAND), ("Space", PLAY), ("Up Down", VOL_HIGH), ("?", NONE)],
         Focus::Now => vec![("Space", PLAY), ("Tab", SWAP), ("b", BACK), ("?", NONE)],
-        Focus::Queue => vec![("Enter", PLAY), ("d", REMOVE), ("J K", QUEUE), ("L", LYRICS), ("b", BACK)],
+        Focus::Queue => vec![("Enter", PLAY), ("d", REMOVE), ("J K", QUEUE), ("S", PLAYLIST), ("L", LYRICS), ("b", BACK)],
         Focus::Lyrics => vec![("j k", LYRICS), ("Enter", CHECK), ("L", QUEUE), ("b", BACK)],
         Focus::Main if st.search.editing && st.pages.is_empty() => vec![("Enter", SEARCH), ("Tab", SWAP), ("Esc", BACK)],
         Focus::Main if st.has_track() => vec![("Enter", PLAY), ("o", EXPAND), ("/", SEARCH), ("Tab", SWAP), ("?", NONE)],

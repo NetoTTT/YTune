@@ -1,0 +1,30 @@
+  Tocando  ▐← Início▌ [b]  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │ ▐Fila▌  Letra  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ▐Salvar▌ [S] 2/3
+                                                  │    ♪  First             Band A             3:00
+                                                  │ ‖  ♪  Second            Band B             3:10
+                                                  │    ♪  Later             Band C             2:00
+                                                  │
+                                                  │
+                                                  │
+                                                  │
+  ╭ Salvar fila ─────────────────────────────────┬───────────────────────────────────────────────╮
+  │ Músicas que serão salvas (2)                 │ Nova playlist                                 │
+  │  1 First                                     │                                               │
+  │    Band A                                    │ Nome: Mix▏                                    │
+  │  2 Second                                    │ Privacidade: ‹ Particular ›                   │
+  │    Band B                                    │                                               │
+  │                                              │ Tab privacidade · Esc voltar                  │
+  │                                              │                                               │
+  │                                              │                                               │
+  │                                              │                                               │
+  ├──────────────────────────────────────────────┴───────────────────────────────────────────────┤
+  │                                                       [Esc] Voltar  ▐Criar e salvar▌ [Enter] │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+                                                  │
+                                                  │
+   Second                                         │
+   Band B                                         │
+   Album X                                        │
+                                                  │
+   ⇤  ▶  ⇥   ♡  ↻  ⤮                              │
+   0:00 ●────────────── -:--  ◀  ━━━━━━●──  80%   │
+ Salvo em Road trip (1 repetidas ignoradas)

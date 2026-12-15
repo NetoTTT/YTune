@@ -30,6 +30,8 @@ impl State {
                     fx.extend(self.ask_pick(x, cmd, d["args"].clone()));
                 }
             }
+            "save_queue_options" | "save_queue" => fx.extend(self.on_save_answer(v["ev"].as_str().unwrap_or(""), d)),
+            "error" if d["cmd"].as_str().is_some_and(|c| c.starts_with("save_queue")) => fx.extend(self.on_save_answer("error", d)),
             "toast" | "error" => self.toast(d["text"].as_str().unwrap_or("?").to_string()),
             // ListenBrainz results of the service's worker (connected, failed...)
             "scrobble" => fx.extend(self.on_scrobble(d)),
@@ -221,8 +223,13 @@ mod tests {
         assert!(fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "get_cookies")));
         let mut c = ytune_core::player::Cookies::default();
         c.insert("SAPISID".into(), "x".into());
-        st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": c, "ytcfg": null } })));
+        st.library.loaded_for = Some(0);
+        let fx = st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": c, "ytcfg": null } })));
         assert!(st.logged && !st.logged_remembered);
+        // the anonymous first load is not final: Home, the playlists and the library (history) again
+        assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Home))));
+        assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::NavPlaylists))));
+        assert!(st.library.loaded_for.is_none());
         // the service says signed out: shown signed out
         st.update(Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "logged": false, "logged_live": false } })));
         st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": {}, "ytcfg": null } })));

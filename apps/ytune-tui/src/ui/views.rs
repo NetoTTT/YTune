@@ -872,10 +872,50 @@ fn library(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         return;
     }
     let names: Vec<String> = LIB_TABS.iter().map(|(_, l)| tr(l)).collect();
+    let mut used = inner.x;
     for (cr, i) in tab_strip(f, row(Rect { x: inner.x + 1, width: inner.width.saturating_sub(1), ..inner }, 0), &names, st.library.tab, st.focus == Focus::Main, th, tier(st)) {
+        used = used.max(cr.right());
         st.hits.borrow_mut().lib_tabs.push((cr, i));
     }
-    list(f, below(inner, 1), &st.library.list, st, th);
+    let mut top = 1;
+    if st.library.tab == 0 {
+        // the playlist search: right of the tabs when it fits, else on a line of its own
+        let want = 30.min(inner.width.saturating_sub(2));
+        let avail = inner.right().saturating_sub(used + 2);
+        let fr = if avail >= 20 {
+            let w = want.min(avail);
+            Rect { x: inner.right() - w, y: inner.y, width: w, height: 1 }
+        } else {
+            top = 2;
+            Rect { x: inner.x + 1, width: want, ..row(inner, 1) }
+        };
+        lib_filter(f, fr, st, th);
+    }
+    list(f, below(inner, top), &st.library.list, st, th);
+}
+
+/// Library > Playlists search field: magnifier, the text (or a hint with its key) and the caret.
+fn lib_filter(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    if r.width < 6 || r.height == 0 {
+        return;
+    }
+    let l = &st.library;
+    let editing = l.filtering && st.focus == Focus::Main;
+    let icon = format!(" {} ", glyphs::SEARCH.get(tier(st)));
+    let room = (r.width as usize).saturating_sub(icon.width() + 1);
+    let (text, fg) = if l.filter.text.is_empty() && !editing {
+        (format!("{} (Ctrl+F)", tr("Buscar playlist")), th.dim)
+    } else {
+        (l.filter.text.clone(), th.fg)
+    };
+    let bg = if editing { th.panel } else { th.bg };
+    let line = Line::from(vec![Span::styled(icon.clone(), Style::default().fg(if editing { th.accent } else { th.dim }).bg(bg)), Span::styled(pad(&fit(&text, room), room + 1), Style::default().fg(fg).bg(bg))]);
+    put(f, r, Paragraph::new(line));
+    st.hits.borrow_mut().lib_filter = Some(r);
+    if editing {
+        let cx = r.x + icon.width() as u16 + l.filter.text.chars().take(l.filter.cursor).collect::<String>().width() as u16;
+        f.set_cursor_position((cx.min(r.right().saturating_sub(1)), r.y));
+    }
 }
 
 // ---------------- Fila ----------------
@@ -933,7 +973,25 @@ pub fn side(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         }
         if l.source.is_empty() { None } else { Some(l.source.clone()) }
     };
-    let body = panel(f, r, st, th, tab, Line::from(title), count);
+    let title = Line::from(title);
+    let title_w = title.width() as u16;
+    let count_w = count.as_ref().filter(|c| (c.width() as u16 + 6) < r.width).map(|c| c.width() as u16 + 1).unwrap_or(0);
+    let body = panel(f, r, st, th, tab, title, count);
+    // "Salvar [S]": at the right end of the header, before the counter (over the rule's tail)
+    if tab == Focus::Queue && st.remote {
+        let mut b = components::pill(&tr("Salvar"), th.on(th.panel), th.panel, th.side, t, false);
+        b.spans.push(Span::styled(" ", Style::default().bg(th.side)));
+        let k = components::key("S", th.dim, t);
+        b.width += 1 + k.width;
+        b.spans.extend(k.spans);
+        let end = r.right().saturating_sub(count_w + 2);
+        let bx = end.saturating_sub(b.width);
+        if bx > r.x + 1 + title_w + 3 {
+            let br = Rect { x: bx, y: r.y, width: b.width, height: 1 };
+            put(f, Rect { x: bx - 1, width: b.width + 1, ..br }, Paragraph::new(Line::from([vec![Span::styled(" ", Style::default().bg(th.side))], b.spans].concat())));
+            st.hits.borrow_mut().buttons.push((br, Action::SaveQueue));
+        }
+    }
     if tab == Focus::Queue {
         queue(f, body, st, th);
     } else {
@@ -1049,8 +1107,27 @@ fn lyrics(f: &mut Frame, body: Rect, st: &State, th: &Theme) {
             l.scroll.set(li);
             o
         }
-        _ => first_row.get(l.scroll.get().min(l.lines.len().saturating_sub(1))).copied().unwrap_or(0),
+        _ => {
+            // the ↑/↓ pick stays on screen
+            if let Some(s) = l.sel.filter(|s| *s < l.lines.len()) {
+                let top = first_row.get(l.scroll.get().min(l.lines.len() - 1)).copied().unwrap_or(0);
+                if first_row[s] < top || first_row[s] >= top + h {
+                    let o = first_row[s].saturating_sub(h / 3);
+                    l.scroll.set(rows.get(o).map(|r| r.0).unwrap_or(0));
+                }
+            }
+            first_row.get(l.scroll.get().min(l.lines.len().saturating_sub(1))).copied().unwrap_or(0)
+        }
     };
+    let pick = l.sel.filter(|_| l.synced && st.focus == Focus::Lyrics);
+    if l.synced && l.vid == st.now.want {
+        let mut hits = st.hits.borrow_mut();
+        for (y, (_, (i, _))) in rows.iter().enumerate().skip(off).take(h).enumerate() {
+            if l.lines[*i].1.is_some() {
+                hits.lyrics.push((Rect { x: body.x, y: body.y + y as u16, width: body.width, height: 1 }, *i));
+            }
+        }
+    }
     let lines: Vec<Line> = rows
         .iter()
         .enumerate()
@@ -1062,6 +1139,7 @@ fn lyrics(f: &mut Frame, body: Rect, st: &State, th: &Theme) {
                 Some(c) if *i < c => (Style::default().fg(th.dim), false),
                 _ => (Style::default().fg(th.fg), false),
             };
+            let style = if pick == Some(*i) { style.bg(th.sel_bg) } else { style };
             Line::from(vec![Span::styled(if head { "▸ " } else { "  " }, style), Span::styled(t.clone(), style)])
         })
         .collect();

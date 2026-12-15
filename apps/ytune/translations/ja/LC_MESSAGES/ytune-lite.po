@@ -1013,3 +1013,84 @@ msgstr "AI で作られた曲を検出（アルファ版）"
 
 msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
 msgstr "曲に AI バッジを付け、スキップできるようにします。曲ごとに YouTube に問い合わせ（約 350 KB）、誤判定することがあります。"
+
+msgid "Salvar"
+msgstr "保存"
+
+msgid "Salvar fila"
+msgstr "キューを保存"
+
+msgid "Carregando playlists…"
+msgstr "プレイリストを読み込み中…"
+
+msgid "Entre na sua conta do YouTube Music para salvar a fila."
+msgstr "キューを保存するには YouTube Music にログインしてください。"
+
+msgid "Nova playlist"
+msgstr "新しいプレイリスト"
+
+msgid "Nenhuma playlist ainda: crie uma nova."
+msgstr "プレイリストがまだありません。新しく作成してください。"
+
+msgid "Nome da playlist"
+msgstr "プレイリスト名"
+
+msgid "Particular"
+msgstr "非公開"
+
+msgid "Não listada"
+msgstr "限定公開"
+
+msgid "Pública"
+msgstr "公開"
+
+msgid "Músicas que serão salvas"
+msgstr "保存される曲"
+
+msgid "Nada tocou ainda nesta fila."
+msgstr "このキューではまだ何も再生されていません。"
+
+msgid "Adicionar mesmo assim as repetidas"
+msgstr "重複している曲も追加する"
+
+msgid "Opções"
+msgstr "オプション"
+
+msgid "Voltar"
+msgstr "戻る"
+
+msgid "Salvando…"
+msgstr "保存中…"
+
+msgid "Criar e salvar"
+msgstr "作成して保存"
+
+msgid "playlist"
+msgstr "プレイリスト"
+
+msgid "Playlist criada: {}"
+msgstr "プレイリストを作成しました：{}"
+
+msgid "Todas as músicas já estão em {}"
+msgstr "すべての曲はすでに {} にあります"
+
+msgid "Salvo em {} ({} repetidas ignoradas)"
+msgstr "{} に保存しました（重複 {} 曲をスキップ）"
+
+msgid "Salvo em {}"
+msgstr "{} に保存しました"
+
+msgid "Não deu para salvar: {}"
+msgstr "保存できませんでした：{}"
+
+msgid "Salvar a fila precisa do serviço do YTune"
+msgstr "キューの保存には YTune サービスが必要です"
+
+msgid "Dê um nome à playlist"
+msgstr "プレイリストに名前を付けてください"
+
+msgid "Buscar playlist"
+msgstr "プレイリストを検索"
+
+msgid "Nenhuma playlist com esse nome"
+msgstr "その名前のプレイリストはありません"

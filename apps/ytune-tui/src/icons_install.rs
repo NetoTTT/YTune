@@ -113,6 +113,30 @@ pub fn write_fragment() -> Result<(), String> {
 }
 
 /// Installs the font for the current user (and the "YTune" Windows Terminal launcher profile).
+/// An older build of the icon font is installed (this build's glyphs, e.g. new brush symbols, are
+/// missing until it is replaced).
+pub fn outdated() -> bool {
+    installed() && std::fs::read(font_path()).ok().as_deref() != Some(FONT)
+}
+
+/// The automatic update at start, from inside a running terminal: only writes the new file and points
+/// the registration at it. Nothing is loaded, unloaded or broadcast (Windows Terminal's renderer breaks
+/// when the font it is drawing with is removed under it); the new glyphs show after a restart, and
+/// older copies stay (a few KB) until the next `--install-icons`, which unloads them: deleting a file a
+/// running terminal draws with is what breaks it.
+pub fn update_quiet() -> Result<(), String> {
+    let font = font_path();
+    if std::fs::read(&font).ok().as_deref() != Some(FONT) {
+        write(&font, FONT)?;
+    }
+    #[cfg(windows)]
+    reg(&["add", REG_KEY, "/v", REG_NAME, "/t", "REG_SZ", "/d", &font.to_string_lossy(), "/f"])?;
+    #[cfg(not(windows))]
+    let _ = std::process::Command::new("fc-cache").arg("-f").status();
+    Ok(())
+}
+
+
 pub fn install() -> Result<String, String> {
     let font = font_path();
     if std::fs::read(&font).ok().as_deref() != Some(FONT) {

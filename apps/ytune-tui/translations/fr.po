@@ -1122,3 +1122,96 @@ msgstr "Détecter les morceaux créés par IA (alpha)"
 
 msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
 msgstr "Marque les morceaux du badge IA et permet de les passer. Interroge YouTube à chaque morceau (≈350 Ko) et peut se tromper."
+
+msgid "Salvar a fila precisa do serviço do YTune"
+msgstr "L'enregistrement de la file nécessite le service YTune"
+
+msgid "Dê um nome à playlist"
+msgstr "Donnez un nom à la playlist"
+
+msgid "playlist"
+msgstr "playlist"
+
+msgid "Playlist criada: {}"
+msgstr "Playlist créée : {}"
+
+msgid "Todas as músicas já estão em {}"
+msgstr "Tous les titres sont déjà dans {}"
+
+msgid "Salvo em {} ({} repetidas ignoradas)"
+msgstr "Enregistré dans {} ({} en double ignorés)"
+
+msgid "Salvo em {}"
+msgstr "Enregistré dans {}"
+
+msgid "Entre na sua conta do YouTube Music para salvar a fila."
+msgstr "Connectez-vous à YouTube Music pour enregistrer la file."
+
+msgid "Nada tocou ainda nesta fila."
+msgstr "Rien n'a encore été lu dans cette file."
+
+msgid "Não deu para salvar: {}"
+msgstr "Impossible d'enregistrer : {}"
+
+msgid "Particular"
+msgstr "Privée"
+
+msgid "Não listada"
+msgstr "Non répertoriée"
+
+msgid "Pública"
+msgstr "Publique"
+
+msgid "Salvar fila"
+msgstr "Enregistrer la file"
+
+msgid "Nova playlist"
+msgstr "Nouvelle playlist"
+
+msgid "Nome"
+msgstr "Nom"
+
+msgid "Privacidade"
+msgstr "Confidentialité"
+
+msgid "criar"
+msgstr "créer"
+
+msgid "privacidade"
+msgstr "confidentialité"
+
+msgid "Carregando playlists…"
+msgstr "Chargement des playlists…"
+
+msgid "entrar"
+msgstr "se connecter"
+
+msgid "salvar"
+msgstr "enregistrer"
+
+msgid "nova"
+msgstr "nouvelle"
+
+msgid "incluir repetidas"
+msgstr "inclure les doublons"
+
+msgid "Músicas que serão salvas ({})"
+msgstr "Titres qui seront enregistrés ({})"
+
+msgid "… e mais {}"
+msgstr "… et {} de plus"
+
+msgid "Salvando…"
+msgstr "Enregistrement…"
+
+msgid "salvar a fila numa playlist (S no painel da fila)"
+msgstr "enregistrer la file dans une playlist (S dans le panneau de la file)"
+
+msgid "salvar a fila (até a música tocando) numa playlist"
+msgstr "enregistrer la file (jusqu'au titre en cours) dans une playlist"
+
+msgid "Nova"
+msgstr "Nouvelle"
+
+msgid "Ícones do YTune atualizados: reinicie o terminal para ver os novos"
+msgstr "Icônes de YTune mises à jour : redémarrez le terminal pour voir les nouvelles"

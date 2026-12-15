@@ -1013,3 +1013,84 @@ msgstr "Rileva brani creati con l'IA (alpha)"
 
 msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
 msgstr "Contrassegna i brani con il badge IA e permette di saltarli. Interroga YouTube per ogni brano (≈350 KB) e può sbagliare."
+
+msgid "Salvar"
+msgstr "Salva"
+
+msgid "Salvar fila"
+msgstr "Salva coda"
+
+msgid "Carregando playlists…"
+msgstr "Caricamento playlist…"
+
+msgid "Entre na sua conta do YouTube Music para salvar a fila."
+msgstr "Accedi a YouTube Music per salvare la coda."
+
+msgid "Nova playlist"
+msgstr "Nuova playlist"
+
+msgid "Nenhuma playlist ainda: crie uma nova."
+msgstr "Ancora nessuna playlist: creane una nuova."
+
+msgid "Nome da playlist"
+msgstr "Nome della playlist"
+
+msgid "Particular"
+msgstr "Privata"
+
+msgid "Não listada"
+msgstr "Non in elenco"
+
+msgid "Pública"
+msgstr "Pubblica"
+
+msgid "Músicas que serão salvas"
+msgstr "Brani che verranno salvati"
+
+msgid "Nada tocou ainda nesta fila."
+msgstr "Nessun brano di questa coda è ancora stato riprodotto."
+
+msgid "Adicionar mesmo assim as repetidas"
+msgstr "Aggiungi comunque i duplicati"
+
+msgid "Opções"
+msgstr "Opzioni"
+
+msgid "Voltar"
+msgstr "Indietro"
+
+msgid "Salvando…"
+msgstr "Salvataggio…"
+
+msgid "Criar e salvar"
+msgstr "Crea e salva"
+
+msgid "playlist"
+msgstr "playlist"
+
+msgid "Playlist criada: {}"
+msgstr "Playlist creata: {}"
+
+msgid "Todas as músicas já estão em {}"
+msgstr "Tutti i brani sono già in {}"
+
+msgid "Salvo em {} ({} repetidas ignoradas)"
+msgstr "Salvato in {} ({} ripetuti ignorati)"
+
+msgid "Salvo em {}"
+msgstr "Salvato in {}"
+
+msgid "Não deu para salvar: {}"
+msgstr "Impossibile salvare: {}"
+
+msgid "Salvar a fila precisa do serviço do YTune"
+msgstr "Per salvare la coda serve il servizio di YTune"
+
+msgid "Dê um nome à playlist"
+msgstr "Dai un nome alla playlist"
+
+msgid "Buscar playlist"
+msgstr "Cerca playlist"
+
+msgid "Nenhuma playlist com esse nome"
+msgstr "Nessuna playlist con questo nome"

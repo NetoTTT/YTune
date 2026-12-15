@@ -48,6 +48,8 @@ pub enum Command {
     Settings,
     Logout,
     Skip,
+    /// "Salvar": the played part of the queue into a playlist
+    Save,
     Covers(String),
     Reload,
     /// ListenBrainz user token (Configurações > ListenBrainz)
@@ -87,6 +89,7 @@ pub const COMMANDS: &[(&str, &str, &str)] = &[
     ("settings", "", "abrir Configurações"),
     ("logout", "", "sair (também sai do app de desktop)"),
     ("skip", "", "apertar o Pular do YouTube (só quando houver)"),
+    ("save", "", "salvar a fila (até a música tocando) numa playlist"),
     ("covers", "auto|halfblocks|off", "capas"),
     ("reload", "", "recarregar o player"),
     ("together", "[create|join CÓDIGO|leave]", "ouvir junto: criar sala, entrar com código ou sair"),
@@ -192,6 +195,7 @@ pub fn parse(line: &str) -> Result<Command, String> {
         "settings" => Command::Settings,
         "logout" => Command::Logout,
         "skip" => Command::Skip,
+        "save" => Command::Save,
         "covers" => match arg {
             "auto" | "halfblocks" | "off" => Command::Covers(arg.to_string()),
             _ => return Err("covers: auto|halfblocks|off".into()),

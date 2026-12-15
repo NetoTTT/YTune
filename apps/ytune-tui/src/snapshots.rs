@@ -325,6 +325,77 @@ fn snap_lyrics() {
 }
 
 #[test]
+fn lyrics_click_and_enter_seek() {
+    let mut st = playing_state();
+    st.update(key(KeyCode::Char('5')));
+    let vid = st.lyrics.vid.clone();
+    let lines = json!({ "synced": true, "lines": [
+        { "t": "first line", "ms": 0 }, { "t": "second line", "ms": 60000 }, { "t": "third line", "ms": 81500 } ] });
+    st.update(Msg::Loaded(Req::Lyrics { vid: vid.clone(), x: Value::Null, fallback: true }, Ok(lines)));
+    let seek = |fx: &[Effect]| {
+        fx.iter().find_map(|e| match e {
+            Effect::Player(PCmd::Cmd(c)) if c.contains("op:'seek'") => Some(c.clone()),
+            Effect::Remote(v) if v["cmd"] == "seek" => Some(format!("remote {}", v["args"]["t"])),
+            _ => None,
+        })
+    };
+    let click = |st: &mut State, i: usize| -> Vec<Effect> {
+        let _ = sized(st, 80, 16);
+        let r = st.hits.borrow().lyrics.iter().find(|(_, x)| *x == i).map(|(r, _)| *r);
+        let Some(r) = r else { return vec![] };
+        st.last_click = None;
+        st.update(Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: r.x + 3, row: r.y, modifiers: KeyModifiers::NONE }))
+    };
+    // a click on a synced line seeks to its start (mid-second kept) and highlights it right away
+    let fx = click(&mut st, 2);
+    assert_eq!(seek(&fx).as_deref(), Some("{op:'seek',t:81.5}"));
+    assert_eq!(st.lyric_line(), Some(2));
+    // keyboard: ↑ picks from the sung line, Enter seeks there
+    st.update(key(KeyCode::Up));
+    assert_eq!((st.lyrics.sel, st.lyrics.manual), (Some(1), true));
+    let fx = st.update(key(KeyCode::Enter));
+    assert_eq!(seek(&fx).as_deref(), Some("{op:'seek',t:60}"));
+    assert_eq!((st.lyrics.sel, st.lyrics.manual), (None, false));
+    // during an ad: nothing
+    st.now.ad = true;
+    assert_eq!(seek(&click(&mut st, 0)), None);
+    st.now.ad = false;
+    // plain lyrics: no click rows, Enter does nothing
+    st.lyrics.vid.clear();
+    st.load_lyrics();
+    st.update(Msg::Loaded(Req::Lyrics { vid, x: Value::Null, fallback: true }, Ok(json!({ "synced": false, "lines": [{ "t": "plain one" }, { "t": "plain two" }] }))));
+    let _ = sized(&mut st, 80, 16);
+    assert!(st.hits.borrow().lyrics.is_empty());
+    st.update(key(KeyCode::Down));
+    assert_eq!(st.lyrics.sel, None);
+    assert_eq!(seek(&st.update(key(KeyCode::Enter))), None);
+}
+
+#[test]
+fn lyrics_seek_respects_listen_along() {
+    let mut st = playing_state();
+    st.update(key(KeyCode::Char('5')));
+    let vid = st.lyrics.vid.clone();
+    st.update(Msg::Loaded(Req::Lyrics { vid, x: Value::Null, fallback: true }, Ok(json!({ "synced": true, "lines": [{ "t": "a", "ms": 0 }, { "t": "b", "ms": 30000 }] }))));
+    st.remote = true;
+    let session = |dj: bool| Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "together": {
+        "role": "guest", "code": "AB23XY", "connected": true, "me": "2", "members": [{ "id": "1", "host": true }, { "id": "2", "dj": dj }] } } }));
+    let seek = |fx: &[Effect]| fx.iter().find_map(|e| match e { Effect::Remote(v) if v["cmd"] == "seek" => Some(v["args"]["t"].clone()), _ => None });
+    // a plain guest: the host owns the position
+    st.update(session(false));
+    st.lyrics.sel = Some(1);
+    assert_eq!(seek(&st.lyric_seek(1)), None);
+    assert!(st.toast.is_some());
+    // a DJ neither (the service refuses a guest's seek; DJs have no seek op in the room protocol)
+    st.update(session(true));
+    assert!(st.together.dj());
+    assert_eq!(seek(&st.lyric_seek(1)), None);
+    // back to solo: it seeks (through the service in client mode)
+    st.update(Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "together": { "role": "none" } } })));
+    assert_eq!(seek(&st.lyric_seek(1)), Some(json!(30.0)));
+}
+
+#[test]
 fn snap_ad_and_overlays() {
     let mut st = playing_state();
     // the ad chip is the notice mode (skipping is the default)
@@ -3296,4 +3367,334 @@ fn ai_scan_is_an_advanced_opt_in_that_gates_skip_ai() {
     crate::model::set_ai_scan(true);
     assert!(!crate::model::is_ai(&json!({ "videoId": "bbbbbbbbbb1" })), "ids cleared");
     crate::model::set_ai_scan(false);
+}
+
+#[test]
+fn save_queue_overlay() {
+    let mut st = state();
+    st.remote = true;
+    st.logged = true;
+    let items = json!([song("q0000000001", "First", "Band A", "3:00"), song("q0000000002", "Second", "Band B", "3:10"), song("q0000000003", "Later", "Band C", "2:00")]);
+    st.update(Msg::Remote(json!({ "ev": "queue", "data": { "idx": 1, "items": items } })));
+    st.update(Msg::Remote(json!({ "ev": "now", "data": { "want": "q0000000002", "rating": "none" } })));
+    let sent = |fx: &[Effect], cmd: &str| fx.iter().find_map(|e| match e { Effect::Remote(v) if v["cmd"] == cmd => Some(v["args"].clone()), _ => None });
+    // `S` on the queue panel asks the service for the songs and the playlists
+    st.update(key(KeyCode::Char('4')));
+    assert_eq!(st.focus, Focus::Queue);
+    let fx = st.update(key(KeyCode::Char('S')));
+    assert!(sent(&fx, "save_queue_options").is_some(), "{fx:?}");
+    assert!(matches!(&st.overlay, Overlay::Save(s) if s.loading));
+    let songs = json!([{ "videoId": "q0000000001", "title": "First", "artist": "Band A" }, { "videoId": "q0000000002", "title": "Second", "artist": "Band B" }]);
+    st.update(Msg::Remote(json!({ "ev": "save_queue_options", "data": { "signed_in": true, "songs": songs,
+        "playlists": [{ "id": "PL1", "title": "Road trip", "count_text": "4 itens" }, { "id": "PL2", "title": "Focus", "count_text": "" }] } })));
+    snapshot("save_queue", &render(&st, 100, 30));
+    // Enter saves into the selected playlist, skipping repeated songs by default
+    let fx = st.update(key(KeyCode::Enter));
+    assert_eq!(sent(&fx, "save_queue").unwrap(), json!({ "playlist_id": "PL1", "title": "Road trip", "add_duplicates": false }));
+    st.update(Msg::Remote(json!({ "ev": "save_queue", "data": { "status": "saved", "title": "Road trip", "added": 1, "skipped": 1 } })));
+    assert!(matches!(st.overlay, Overlay::None));
+    assert!(st.toast.as_ref().unwrap().0.contains("Road trip") && st.toast.as_ref().unwrap().0.contains('1'));
+    // `:save`, then the secondary "include repeated" option
+    st.update(key(KeyCode::Char(':')));
+    typed(&mut st, "save");
+    st.update(key(KeyCode::Enter));
+    assert!(matches!(&st.overlay, Overlay::Save(_)));
+    st.update(Msg::Remote(json!({ "ev": "save_queue_options", "data": { "signed_in": true, "songs": songs, "playlists": [{ "id": "PL1", "title": "Road trip" }] } })));
+    st.update(key(KeyCode::Char('d')));
+    let fx = st.update(key(KeyCode::Enter));
+    assert_eq!(sent(&fx, "save_queue").unwrap()["add_duplicates"], true);
+    st.update(Msg::Remote(json!({ "ev": "error", "data": { "text": "boom", "cmd": "save_queue" } })));
+    assert!(matches!(&st.overlay, Overlay::Save(s) if !s.busy && s.error.contains("boom")));
+    // "Nova playlist": title + privacy (Particular by default, Tab changes it)
+    st.update(key(KeyCode::Char('n')));
+    typed(&mut st, "Mix");
+    snapshot("save_queue_new", &render(&st, 100, 30));
+    st.update(key(KeyCode::Tab));
+    let fx = st.update(key(KeyCode::Enter));
+    assert_eq!(sent(&fx, "save_queue").unwrap(), json!({ "new": { "title": "Mix", "privacy": "UNLISTED" } }));
+    st.update(Msg::Remote(json!({ "ev": "save_queue", "data": { "status": "created", "title": "Mix" } })));
+    assert!(st.toast.as_ref().unwrap().0.contains("Mix"));
+    // everything already there
+    assert!(crate::app::save::save_toast(&json!({ "status": "all_present", "title": "X" })).contains('X'));
+    // signed out: the overlay explains, Enter opens the sign-in
+    st.update(key(KeyCode::Char(':')));
+    typed(&mut st, "save");
+    st.update(key(KeyCode::Enter));
+    st.update(Msg::Remote(json!({ "ev": "save_queue_options", "data": { "signed_in": false, "songs": songs, "playlists": [] } })));
+    snapshot("save_queue_signed_out", &render(&st, 100, 30));
+    st.update(key(KeyCode::Esc));
+    assert!(matches!(st.overlay, Overlay::None));
+}
+
+/// A state with a queue, signed in and talking to the service, with the save modal loaded.
+fn save_state(lists: Value) -> State {
+    let mut st = state();
+    st.remote = true;
+    st.logged = true;
+    let items: Vec<Value> = (1..=12).map(|i| song(&format!("q{i:010}"), &format!("Song {i}"), &format!("Band {i}"), "3:00")).collect();
+    st.update(Msg::Remote(json!({ "ev": "queue", "data": { "idx": 5, "items": items } })));
+    st.update(Msg::Remote(json!({ "ev": "now", "data": { "want": "q0000000006", "rating": "none" } })));
+    st.update(key(KeyCode::Char(':')));
+    typed(&mut st, "save");
+    st.update(key(KeyCode::Enter));
+    let songs: Vec<Value> = [("DARKCORE", "SAPFIR MADE IT"), ("NO FEAR", "DVRST"), ("Canção do Mar", "Dulce Pontes"), ("夜に駆ける", "YOASOBI"), ("Song 5", "Band 5"), ("Song 6", "Band 6")]
+        .iter()
+        .enumerate()
+        .map(|(i, (t, a))| json!({ "videoId": format!("s{i:010}"), "title": t, "artist": a }))
+        .collect();
+    st.update(Msg::Remote(json!({ "ev": "save_queue_options", "data": { "signed_in": true, "songs": songs, "playlists": lists } })));
+    st
+}
+
+fn save_lists() -> Value {
+    json!([
+        { "id": "PL0", "title": "animes", "count_text": "42 itens" },
+        { "id": "PL1", "title": "Música Japonesa", "count_text": "64 itens" },
+        { "id": "PL2", "title": "Rock", "count_text": "7 itens" },
+        { "id": "PL3", "title": "japan alt", "count_text": "" }
+    ])
+}
+
+fn sent_args(fx: &[Effect], cmd: &str) -> Option<Value> {
+    fx.iter().find_map(|e| match e { Effect::Remote(v) if v["cmd"] == cmd => Some(v["args"].clone()), _ => None })
+}
+
+#[test]
+fn save_modal_layouts() {
+    ytune_core::i18n::load(&crate::ui::CATALOGS);
+    for lang in ["pt", "en", "ja"] {
+        ytune_core::i18n::set_thread(Some(lang));
+        let mut st = save_state(save_lists());
+        let wide = render(&st, 100, 26);
+        let narrow = render(&st, 60, 30);
+        // searching, the songs column focused
+        typed(&mut st, "/jap");
+        let search = render(&st, 100, 26);
+        ytune_core::i18n::set_thread(None);
+        snapshot(&format!("save_modal_wide_{lang}"), &wide);
+        snapshot(&format!("save_modal_narrow_{lang}"), &narrow);
+        if lang == "pt" {
+            snapshot("save_modal_search_pt", &search);
+        }
+        assert!(!st.hits.borrow().save.is_empty());
+    }
+}
+
+#[test]
+fn save_modal_search_maps_back_to_the_playlist() {
+    let l = save_lists();
+    let ids = crate::app::save::filter_lists(l.as_array().unwrap(), "JAPON");
+    assert_eq!(ids, vec![1]);
+    assert_eq!(crate::app::save::filter_lists(l.as_array().unwrap(), "jap"), vec![1, 3]);
+    assert_eq!(crate::app::save::filter_lists(l.as_array().unwrap(), "musica"), vec![1]);
+    assert_eq!(crate::app::save::filter_lists(l.as_array().unwrap(), "  "), vec![0, 1, 2, 3]);
+    // `/` then the query; ↓ moves inside the filtered rows; Enter saves the mapped playlist
+    let mut st = save_state(save_lists());
+    typed(&mut st, "/JAP");
+    st.update(key(KeyCode::Down));
+    let fx = st.update(key(KeyCode::Enter));
+    assert_eq!(sent_args(&fx, "save_queue").unwrap(), json!({ "playlist_id": "PL3", "title": "japan alt", "add_duplicates": false }));
+    // a letter on the playlists column starts the search; Esc clears it, Esc again closes
+    let mut st = save_state(save_lists());
+    typed(&mut st, "r");
+    assert!(matches!(&st.overlay, Overlay::Save(s) if s.typing && s.query.text == "r" && s.shown() == vec![2]));
+    st.update(key(KeyCode::Esc));
+    assert!(matches!(&st.overlay, Overlay::Save(s) if !s.typing && s.query.text.is_empty() && s.shown().len() == 4));
+    st.update(key(KeyCode::Esc));
+    assert!(matches!(st.overlay, Overlay::None));
+    // nothing matches: Enter does nothing
+    let mut st = save_state(save_lists());
+    typed(&mut st, "/zzz");
+    assert!(st.update(key(KeyCode::Enter)).is_empty());
+}
+
+#[test]
+fn save_modal_keys() {
+    let mut st = save_state(save_lists());
+    // j/k on the playlists, Tab to the songs (letters there do not search), Tab back
+    st.update(key(KeyCode::Char('j')));
+    st.update(key(KeyCode::Char('j')));
+    st.update(key(KeyCode::Char('k')));
+    st.update(key(KeyCode::Tab));
+    st.update(key(KeyCode::Down));
+    st.update(key(KeyCode::Char('x')));
+    assert!(matches!(&st.overlay, Overlay::Save(s) if s.sel == 1 && s.song_sel == 1 && s.col == crate::app::save::Col::Songs && !s.typing));
+    st.update(key(KeyCode::Tab));
+    // d: the repeated-songs option; Enter saves with it
+    st.update(key(KeyCode::Char('d')));
+    let fx = st.update(key(KeyCode::Enter));
+    assert_eq!(sent_args(&fx, "save_queue").unwrap(), json!({ "playlist_id": "PL1", "title": "Música Japonesa", "add_duplicates": true }));
+    // n: the form in place of the playlists; Esc back; again, Tab twice = Pública, Enter creates
+    let mut st = save_state(save_lists());
+    st.update(key(KeyCode::Char('n')));
+    st.update(key(KeyCode::Esc));
+    assert!(matches!(&st.overlay, Overlay::Save(s) if s.form.is_none()));
+    st.update(key(KeyCode::Char('n')));
+    typed(&mut st, "Nova lista");
+    snapshot("save_modal_form_pt", &render(&st, 100, 26));
+    st.update(key(KeyCode::Tab));
+    st.update(key(KeyCode::Tab));
+    let fx = st.update(key(KeyCode::Enter));
+    assert_eq!(sent_args(&fx, "save_queue").unwrap(), json!({ "new": { "title": "Nova lista", "privacy": "PUBLIC" } }));
+    // no playlists yet: Enter opens the form
+    let mut st = save_state(json!([]));
+    st.update(key(KeyCode::Enter));
+    assert!(matches!(&st.overlay, Overlay::Save(s) if s.form.is_some()));
+}
+
+#[test]
+fn save_modal_mouse() {
+    let click = |x, y| Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
+    let wheel = |x, y| Msg::Mouse(MouseEvent { kind: MouseEventKind::ScrollDown, column: x, row: y, modifiers: KeyModifiers::NONE });
+    // the "Salvar [S]" button in the Now Playing queue header opens the modal
+    let mut st = save_state(save_lists());
+    st.overlay = Overlay::None;
+    st.view = View::Now;
+    st.now_tab = Focus::Queue;
+    let screen = render(&st, 140, 40);
+    let br = st.hits.borrow().buttons.iter().find(|(_, a)| *a == crate::input::keymap::Action::SaveQueue).map(|(r, _)| *r).expect("Salvar button");
+    let header = screen.lines().nth(br.y as usize).unwrap();
+    assert!(header.contains("Salvar") && header.contains("/12"), "{header}");
+    snapshot("save_header_button", &screen);
+    let fx = st.update(click(br.x + 1, br.y));
+    assert!(sent_args(&fx, "save_queue_options").is_some(), "{fx:?}");
+    assert!(matches!(st.overlay, Overlay::Save(_)));
+    // modal: click selects a playlist, double click saves it
+    let mut st = save_state(save_lists());
+    let _ = render(&st, 100, 26);
+    let hit = |st: &State, h: crate::app::save::SaveHit| st.hits.borrow().save.iter().find(|(_, x)| *x == h).map(|(r, _)| *r).unwrap();
+    use crate::app::save::SaveHit;
+    let lr = hit(&st, SaveHit::Lists);
+    st.update(click(lr.x + 3, lr.y + 2));
+    assert!(matches!(&st.overlay, Overlay::Save(s) if s.sel == 2));
+    // the option in the bar
+    let o = hit(&st, SaveHit::Opt(0));
+    st.update(click(o.x, o.y));
+    assert!(matches!(&st.overlay, Overlay::Save(s) if s.add_duplicates));
+    st.update(click(lr.x + 3, lr.y + 2));
+    let fx = st.update(click(lr.x + 3, lr.y + 2));
+    assert_eq!(sent_args(&fx, "save_queue").unwrap(), json!({ "playlist_id": "PL2", "title": "Rock", "add_duplicates": true }));
+    // wheel over the songs scrolls them, not the playlists; clicks on Search, + Nova, Esc
+    let mut st = save_state(save_lists());
+    let _ = render(&st, 100, 16);
+    let sr = hit(&st, SaveHit::Songs);
+    st.wheel_used = false;
+    st.update(wheel(sr.x + 2, sr.y));
+    assert!(matches!(&st.overlay, Overlay::Save(s) if s.song_off.get() > 0 && s.list_off.get() == 0), "{:?}", st.overlay);
+    let q = hit(&st, SaveHit::Search);
+    st.update(click(q.x + 2, q.y));
+    assert!(matches!(&st.overlay, Overlay::Save(s) if s.typing));
+    let n = hit(&st, SaveHit::New);
+    st.update(click(n.x + 1, n.y));
+    assert!(matches!(&st.overlay, Overlay::Save(s) if s.form.is_some()));
+    let _ = render(&st, 100, 16);
+    let c = hit(&st, SaveHit::Close);
+    st.update(click(c.x, c.y));
+    assert!(matches!(&st.overlay, Overlay::Save(s) if s.form.is_none()));
+    // the Salvar button in the bar, then a click outside closes
+    let _ = render(&st, 100, 16);
+    let b = hit(&st, SaveHit::Save);
+    let fx = st.update(click(b.x + 1, b.y));
+    assert_eq!(sent_args(&fx, "save_queue").unwrap()["playlist_id"], "PL0");
+    let mut st = save_state(save_lists());
+    let _ = render(&st, 100, 26);
+    st.update(click(0, 0));
+    assert!(matches!(st.overlay, Overlay::None));
+}
+
+/// Library > Playlists with names to search (one accented, one with capitals).
+fn library_with_playlists(cont: Option<&str>) -> State {
+    let mut st = state();
+    st.logged = true;
+    st.screen = Screen::Library;
+    st.focus = Focus::Main;
+    let names = ["Rock Nacional", "Forró do Sítio", "Treino", "Café da manhã", "FORRÓ antigo", "Jazz"];
+    let items: Vec<Value> = names.iter().enumerate().map(|(i, n)| json!({ "kind": "playlist", "title": n, "subtitle": "10 músicas", "browseId": format!("VL{i}") })).collect();
+    st.update(Msg::Loaded(Req::Library { tab: 0 }, Ok(json!({ "shelves": [{ "title": "Playlists", "items": items, "continuation": cont }] }))));
+    st
+}
+
+fn lib_titles(st: &State) -> Vec<String> {
+    st.library.list.rows.iter().filter_map(|r| match r {
+        crate::model::Row::Item { shelf, idx } => st.library.list.shelves[*shelf]["items"][*idx]["title"].as_str().map(String::from),
+        _ => None,
+    }).collect()
+}
+
+fn ctrl(c: char) -> Msg {
+    Msg::Key(KeyEvent { code: KeyCode::Char(c), modifiers: KeyModifiers::CONTROL, kind: KeyEventKind::Press, state: KeyEventState::NONE })
+}
+
+#[test]
+fn library_playlist_filter_shelves_keep_whole_items() {
+    let sh = vec![json!({ "title": "Playlists", "continuation": "T", "items": [{ "title": "Café", "browseId": "VL1" }, { "title": "Jazz", "browseId": "VL2" }] })];
+    let out = crate::app::save::filter_shelves(&sh, "  CAFE ");
+    assert_eq!(out[0]["items"], json!([{ "title": "Café", "browseId": "VL1" }]), "the item maps back by itself");
+    assert_eq!(out[0]["continuation"], "T");
+    assert_eq!(crate::app::save::filter_shelves(&sh, "")[0]["items"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn library_playlist_search_keys() {
+    let mut st = library_with_playlists(None);
+    assert_eq!(lib_titles(&st).len(), 6);
+    // `/` stays the global search
+    st.update(key(KeyCode::Char('/')));
+    assert_eq!(st.screen, Screen::Search);
+    st.update(key(KeyCode::Esc));
+    st.update(key(KeyCode::Char('3')));
+    assert_eq!(st.screen, Screen::Library);
+    st.focus = Focus::Main;
+    st.update(ctrl('f'));
+    assert!(st.library.filtering);
+    typed(&mut st, "forro");
+    assert_eq!(lib_titles(&st), ["Forró do Sítio", "FORRÓ antigo"], "case and accents ignored");
+    let out = sized(&mut st, 120, 30);
+    assert!(out.contains("1/2"), "counter of the filtered grid: {out}");
+    snapshot("library_search", &out);
+    // ↓ back to the grid: the selection moves over the matches only
+    st.update(key(KeyCode::Down));
+    assert!(!st.library.filtering);
+    st.update(key(KeyCode::Right));
+    assert_eq!(st.library.list.selected().unwrap()["title"], "FORRÓ antigo");
+    // Esc on the grid clears the search
+    st.update(key(KeyCode::Esc));
+    assert_eq!(st.library.filter.text, "");
+    assert_eq!(lib_titles(&st).len(), 6);
+    // no match: the message
+    st.update(ctrl('f'));
+    typed(&mut st, "zzz");
+    assert!(lib_titles(&st).is_empty());
+    assert!(sized(&mut st, 120, 30).contains("Nenhuma playlist com esse nome"));
+    // Esc while typing clears and closes
+    st.update(key(KeyCode::Esc));
+    assert!(!st.library.filtering && st.library.filter.text.is_empty());
+    // Enter opens the first match
+    st.update(ctrl('f'));
+    typed(&mut st, "cafe");
+    st.update(key(KeyCode::Enter));
+    assert_eq!(st.pages.last().map(|p| p.x["browseId"].clone()), Some(json!("VL3")));
+}
+
+#[test]
+fn library_playlist_search_mouse_and_pages() {
+    let mut st = library_with_playlists(Some("TOK"));
+    let _ = render(&st, 120, 30);
+    let r = st.hits.borrow().lib_filter.expect("the field is clickable");
+    st.update(Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: r.x + 2, row: r.y, modifiers: KeyModifiers::NONE }));
+    assert!(st.library.filtering);
+    st.update(Msg::Paste("jaz".into()));
+    assert_eq!(lib_titles(&st), ["Jazz"]);
+    // a later page: kept whole in `all`, the list shows its matches
+    let more = json!({ "items": [{ "kind": "playlist", "title": "Jazz Fusion", "browseId": "VL9" }, { "kind": "playlist", "title": "Pop", "browseId": "VL10" }] });
+    st.update(Msg::Loaded(Req::ListMore { target: MoreTarget::Library(0), endpoint: "browse", token: "TOK".into() }, Ok(more)));
+    assert_eq!(lib_titles(&st), ["Jazz", "Jazz Fusion"]);
+    assert_eq!(st.library.all[0]["items"].as_array().unwrap().len(), 8);
+    assert!(st.library.list.more.is_none(), "the last page");
+    // another tab is not filtered and has no field
+    st.library.tab = 1;
+    st.lib_refilter();
+    let _ = render(&st, 120, 30);
+    assert!(st.hits.borrow().lib_filter.is_none());
+    assert_eq!(lib_titles(&st).len(), 8);
 }

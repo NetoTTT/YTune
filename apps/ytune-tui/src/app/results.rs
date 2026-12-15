@@ -130,6 +130,28 @@ impl State {
                 }
             }
             Req::ListMore { target, .. } => {
+                // the library keeps every page unfiltered in `all` and shows it through the search
+                if let (MoreTarget::Library(tab), Ok(v)) = (&target, &r) {
+                    if *tab == self.library.tab {
+                        let items = v["items"].as_array().cloned().unwrap_or_default();
+                        if let Some(sh) = self.library.all.last_mut() {
+                            if let Some(a) = sh["items"].as_array_mut() {
+                                let key = |x: &Value| x["videoId"].as_str().or(x["browseId"].as_str()).unwrap_or("").to_string();
+                                let have: std::collections::HashSet<String> = a.iter().map(key).collect();
+                                a.extend(items.into_iter().filter(|x| !key(x).is_empty() && !have.contains(&key(x))));
+                            }
+                            sh["continuation"] = v["continuation"].clone();
+                        }
+                        let (sel, off) = (self.library.list.sel, self.library.list.offset.get());
+                        self.lib_refilter();
+                        let l = &mut self.library.list;
+                        if sel < l.rows.len() && matches!(l.rows[sel], crate::model::Row::Item { .. }) {
+                            l.sel = sel;
+                            l.offset.set(off);
+                        }
+                        return fx;
+                    }
+                }
                 let list = match &target {
                     MoreTarget::Search(seq) if *seq == self.search.seq => Some(&mut self.search.list),
                     MoreTarget::Library(tab) if *tab == self.library.tab => Some(&mut self.library.list),
@@ -156,8 +178,13 @@ impl State {
                 }
                 match r {
                     Ok(pg) => {
-                        self.library.list.set(library_shelves(&pg));
-                        self.library.list.msg = if self.library.list.is_empty() { tr("Nada salvo aqui ainda.") } else { String::new() };
+                        self.library.all = library_shelves(&pg);
+                        if self.library.all.is_empty() {
+                            self.library.list.set(vec![]);
+                            self.library.list.msg = tr("Nada salvo aqui ainda.");
+                        } else {
+                            self.lib_refilter();
+                        }
                     }
                     Err(_) => {
                         self.library.list.loading = false;
@@ -312,6 +339,14 @@ impl State {
             }
         }
         fx
+    }
+
+    /// Library: shows `library.all` through the Playlists tab's search (other tabs unfiltered).
+    pub fn lib_refilter(&mut self) {
+        let lib = &mut self.library;
+        let q = if lib.tab == 0 { lib.filter.text.as_str() } else { "" };
+        lib.list.set(crate::app::save::filter_shelves(&lib.all, q));
+        lib.list.msg = if lib.list.is_empty() && !q.trim().is_empty() { tr("Nenhuma playlist com esse nome") } else { String::new() };
     }
 
     pub fn load_library(&mut self) -> Vec<Effect> {

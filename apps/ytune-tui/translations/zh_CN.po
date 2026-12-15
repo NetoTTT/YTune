@@ -1122,3 +1122,96 @@ msgstr "检测 AI 制作的歌曲（Alpha）"
 
 msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
 msgstr "为歌曲标记 AI 徽章并允许跳过。每首歌都会查询 YouTube（约 350 KB），可能出错。"
+
+msgid "Salvar a fila precisa do serviço do YTune"
+msgstr "保存队列需要 YTune 服务"
+
+msgid "Dê um nome à playlist"
+msgstr "请为播放列表命名"
+
+msgid "playlist"
+msgstr "播放列表"
+
+msgid "Playlist criada: {}"
+msgstr "已创建播放列表：{}"
+
+msgid "Todas as músicas já estão em {}"
+msgstr "所有歌曲都已在 {} 中"
+
+msgid "Salvo em {} ({} repetidas ignoradas)"
+msgstr "已保存到 {}（跳过 {} 首重复）"
+
+msgid "Salvo em {}"
+msgstr "已保存到 {}"
+
+msgid "Entre na sua conta do YouTube Music para salvar a fila."
+msgstr "登录 YouTube Music 以保存队列。"
+
+msgid "Nada tocou ainda nesta fila."
+msgstr "此队列中还没有播放过歌曲。"
+
+msgid "Não deu para salvar: {}"
+msgstr "无法保存：{}"
+
+msgid "Particular"
+msgstr "私享"
+
+msgid "Não listada"
+msgstr "不公开"
+
+msgid "Pública"
+msgstr "公开"
+
+msgid "Salvar fila"
+msgstr "保存队列"
+
+msgid "Nova playlist"
+msgstr "新建播放列表"
+
+msgid "Nome"
+msgstr "名称"
+
+msgid "Privacidade"
+msgstr "隐私"
+
+msgid "criar"
+msgstr "创建"
+
+msgid "privacidade"
+msgstr "隐私"
+
+msgid "Carregando playlists…"
+msgstr "正在加载播放列表…"
+
+msgid "entrar"
+msgstr "登录"
+
+msgid "salvar"
+msgstr "保存"
+
+msgid "nova"
+msgstr "新建"
+
+msgid "incluir repetidas"
+msgstr "包含重复"
+
+msgid "Músicas que serão salvas ({})"
+msgstr "将保存的歌曲（{}）"
+
+msgid "… e mais {}"
+msgstr "…… 还有 {} 首"
+
+msgid "Salvando…"
+msgstr "正在保存…"
+
+msgid "salvar a fila numa playlist (S no painel da fila)"
+msgstr "将队列保存到播放列表（在队列面板按 S）"
+
+msgid "salvar a fila (até a música tocando) numa playlist"
+msgstr "将队列（到当前歌曲为止）保存到播放列表"
+
+msgid "Nova"
+msgstr "新建"
+
+msgid "Ícones do YTune atualizados: reinicie o terminal para ver os novos"
+msgstr "YTune 图标已更新：重启终端即可看到新图标"

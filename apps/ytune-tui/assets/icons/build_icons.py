@@ -552,6 +552,133 @@ def thin(src, d=BRUSH_THIN):
     return rec
 
 
+# ---------- synthesized brush symbols ----------
+# The brush font only has letters, digits and a few marks; titles also carry - – — ' " : / + # % ...
+# These are drawn here in brush units (UPM 1000, x-height ~420, caps ~680) as tapered round-ended strokes
+# with the brush slant, or rebuilt from the font's own "." and "," so dots and commas weigh exactly the same.
+SLANT = 0.27                    # x per y of the brush italic
+SW = 104                        # stroke weight of the letters
+
+
+def trail(pts, w0, w1=None, n=10):
+    """A stroke along the polyline `pts`, width w0 tapering to w1, with round ends: one closed polygon."""
+    w1 = w0 if w1 is None else w1
+    total = sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1)) or 1
+    acc, ws = 0, []
+    for i, p in enumerate(pts):
+        if i:
+            acc += math.dist(pts[i - 1], p)
+        ws.append((w0 + (w1 - w0) * acc / total) / 2)
+
+    def nrm(a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        L = math.hypot(dx, dy) or 1
+        return (-dy / L, dx / L)
+    left, right = [], []
+    for i, p in enumerate(pts):
+        if i == 0:
+            m = nrm(p, pts[1])
+            k = 1
+        elif i == len(pts) - 1:
+            m = nrm(pts[i - 1], p)
+            k = 1
+        else:
+            n1, n2 = nrm(pts[i - 1], p), nrm(p, pts[i + 1])
+            mx, my = n1[0] + n2[0], n1[1] + n2[1]
+            ml = math.hypot(mx, my) or 1
+            m = (mx / ml, my / ml)
+            k = 1 / max(0.5, m[0] * n2[0] + m[1] * n2[1])
+        left.append((p[0] + m[0] * ws[i] * k, p[1] + m[1] * ws[i] * k))
+        right.append((p[0] - m[0] * ws[i] * k, p[1] - m[1] * ws[i] * k))
+
+    def cap(c, r, a0):
+        return [(c[0] + r * math.cos(a0 - math.pi * j / n), c[1] + r * math.sin(a0 - math.pi * j / n)) for j in range(1, n)]
+    e = nrm(pts[-2], pts[-1])
+    s = nrm(pts[0], pts[1])
+    poly = left + cap(pts[-1], ws[-1], math.atan2(e[1], e[0])) + right[::-1] + cap(pts[0], ws[0], math.atan2(-s[1], -s[0]))
+    return poly
+
+
+def ring(cx, cy, rx, ry, w, n=28):
+    outer = [(cx + rx * math.cos(2 * math.pi * j / n) + SLANT * ry * math.sin(2 * math.pi * j / n), cy + ry * math.sin(2 * math.pi * j / n)) for j in range(n)]
+    inner = [(cx + (rx - w) * math.cos(2 * math.pi * j / n) + SLANT * (ry - w) * math.sin(2 * math.pi * j / n), cy + (ry - w) * math.sin(2 * math.pi * j / n)) for j in range(n)]
+    return [outer, ('hole', inner)]
+
+
+def sl(x, y):
+    """A point on the slanted grid: x measured at the baseline."""
+    return (x + SLANT * y, y)
+
+
+def poly_rec(polys):
+    from fontTools.pens.recordingPen import RecordingPen
+    rec = RecordingPen()
+    for pl in polys:
+        hole = isinstance(pl, tuple) and pl[0] == 'hole'
+        pts = pl[1] if hole else pl
+        a = sum(pts[i - 1][0] * pts[i][1] - pts[i][0] * pts[i - 1][1] for i in range(len(pts))) / 2
+        if (a > 0) != hole:          # outlines clockwise like the brush font, holes the other way
+            pts = pts[::-1]
+        rec.moveTo(pts[0])
+        for q in pts[1:]:
+            rec.lineTo(q)
+        rec.closePath()
+    return rec
+
+
+def brush_symbols(gs, cm):
+    """{char: (recording, advance)} for symbols the brush font lacks."""
+    from fontTools.pens.recordingPen import RecordingPen
+    from fontTools.pens.transformPen import TransformPen
+
+    def part(c, dx=0, dy=0, rot=False, into=None):
+        rec = into if into is not None else RecordingPen()
+        # rot: half turn about the glyph's centre (an opening quote from the comma)
+        m = (-1, 0, 0, -1, 140 + dx, 118 + dy) if rot else (1, 0, 0, 1, dx, dy)
+        gs[cm[ord(c)]].draw(TransformPen(rec, m))
+        return rec
+
+    def mix(*recs):
+        out = RecordingPen()
+        for r in recs:
+            out.value += r.value
+        return out
+    D = lambda pl: poly_rec(pl)
+    mid = 235                                   # middle of the x-height
+    out = {}
+    out['-'] = (D([trail([sl(20, mid - 12), sl(255, mid + 12)], SW, SW * 0.8)]), 330)
+    out['\u2013'] = (D([trail([sl(20, mid - 12), sl(380, mid + 12)], SW, SW * 0.8)]), 450)
+    out['\u2014'] = (D([trail([sl(20, mid - 14), sl(640, mid + 14)], SW, SW * 0.75)]), 710)
+    out['_'] = (D([trail([(10, -40), (390, -30)], SW * 0.9, SW * 0.75)]), 420)
+    tick = lambda x: trail([sl(x, 660), sl(x - 10, 500)], SW, SW * 0.45)
+    out["'"] = (D([tick(70)]), 200)
+    out['"'] = (D([tick(70), tick(185)]), 315)
+    qy = 520                                     # quotes: the comma lifted to cap height
+    out['\u2019'] = (part(',', 25 + SLANT * qy, qy), 200)
+    out['\u2018'] = (part(',', 25 + SLANT * qy, qy, rot=True), 200)
+    out['\u201D'] = (mix(part(',', 25 + SLANT * qy, qy), part(',', 140 + SLANT * qy, qy)), 315)
+    out['\u201C'] = (mix(part(',', 25 + SLANT * qy, qy, rot=True), part(',', 140 + SLANT * qy, qy, rot=True)), 315)
+    up = 270
+    out[':'] = (mix(part('.', 10), part('.', 10 + SLANT * up, up)), 180)
+    out[';'] = (mix(part(',', 10), part('.', 14 + SLANT * up, up)), 190)
+    out['/'] = (D([trail([(10, -10), (330, 680)], SW * 0.95, SW * 0.8)]), 360)
+    out['+'] = (D([trail([sl(20, mid - 6), sl(330, mid + 8)], SW, SW * 0.85),
+                   trail([sl(180, mid + 165), sl(170, mid - 165)], SW, SW * 0.85)]), 370)
+    out['='] = (D([trail([sl(25, mid + 70), sl(280, mid + 82)], SW, SW * 0.8),
+                   trail([sl(25, mid - 75), sl(280, mid - 63)], SW, SW * 0.8)]), 330)
+    out['#'] = (D([trail([sl(150, 600), sl(110, 40)], SW * 0.9, SW * 0.75), trail([sl(330, 600), sl(290, 40)], SW * 0.9, SW * 0.75),
+                   trail([sl(20, 420), sl(440, 435)], SW * 0.9, SW * 0.75), trail([sl(10, 215), sl(420, 230)], SW * 0.9, SW * 0.75)]), 470)
+    out['~'] = (D([trail([sl(20 + 280 * t / 16, mid + 55 * math.sin(math.pi * 2 * t / 16 + 0.6)) for t in range(17)], SW, SW * 0.8)]), 330)
+    out['%'] = (D([*ring(*sl(115, 520), 80, 105, SW * 0.72), *ring(*sl(370, 150), 80, 105, SW * 0.72),
+                   trail([(60, 0), (560, 680)], SW * 0.9, SW * 0.75)]), 560)
+    chev = lambda x: trail([sl(x + 120, mid + 150), sl(x, mid), sl(x + 120, mid - 150)], SW * 0.85, SW * 0.7)
+    chevr = lambda x: trail([sl(x, mid + 150), sl(x + 120, mid), sl(x, mid - 150)], SW * 0.85, SW * 0.7)
+    out['\u00AB'] = (D([chev(40), chev(170)]), 380)
+    out['\u00BB'] = (D([chevr(40), chevr(170)]), 380)
+    return out
+
+
+
 def add_brush(order, glyphs, cmap):
     """Copies the desktop app's brush letters, one per cell, centred, so titles can use them."""
     from fontTools.ttLib import TTFont
@@ -559,7 +686,7 @@ def add_brush(order, glyphs, cmap):
     from fontTools.pens.transformPen import TransformPen
     f = TTFont(BRUSH)
     gs, cm, hm = f.getGlyphSet(), f.getBestCmap(), f['hmtx']
-    chars = []
+    items = []
     for cp in sorted(cm):
         if cp <= 0x20:
             continue
@@ -569,6 +696,13 @@ def add_brush(order, glyphs, cmap):
         if ch in ACCENTED:
             src = compose(gs, cm, ch) or src
             adv = hm[cm[ord(ACCENTED[ch])]][0]
+        items.append((cp, src, adv))
+    have = {cp for cp, _, _ in items}
+    for ch, (src, adv) in brush_symbols(gs, cm).items():
+        if ord(ch) not in have:
+            items.append((ord(ch), src, adv))
+    chars = []
+    for cp, src, adv in items:
         src = thin(src)
 
         def emit(name, code, scale, cells, dy):
@@ -589,7 +723,7 @@ def add_brush(order, glyphs, cmap):
         big = BRUSH_SCALE * 1.6
         emit(f'bigtop{cp:04X}', BIG_TOP + cp, big, 2, BIG_BASELINE - (ASC - DESC))
         emit(f'bigbot{cp:04X}', BIG_BOTTOM + cp, big, 2, BIG_BASELINE)
-        chars.append(ch)
+        chars.append(chr(cp))
     return chars
 
 
@@ -704,7 +838,33 @@ def preview(ttf):
     return p
 
 
+def preview_titles(ttf, out):
+    from PIL import Image, ImageDraw, ImageFont
+    lines = ['All-time essentials Brazil', "Rock 'n' Roll: 80s/90s", 'Lo-fi \u2014 beats', '\u201cA\u201d \u2018b\u2019 #1 + 50% = a_b ~ \u00abx\u00bb; c\u2013d "e"']
+    cw, ch = 24, 50                             # emulate a terminal cell: 1200/2048 wide
+    f = ImageFont.truetype(ttf, int(ch * 2048 / (ASC - DESC)))
+    img = Image.new('RGB', (cw * 2 * 50, ch * 13), (24, 24, 28))
+    d = ImageDraw.Draw(img)
+    asc = f.getmetrics()[0]
+    y = 10
+    for t in lines:
+        for i, c in enumerate(t):
+            if c != ' ':
+                d.text((10 + i * cw, y + ch - asc + int(ASC / (ASC - DESC) * ch) - ch), chr(BRUSH_BASE + ord(c)), font=f, fill=(235, 235, 235))
+        y += ch + 6
+    for t in lines[:3]:
+        for row, base in ((0, BIG_TOP), (1, BIG_BOTTOM)):
+            for i, c in enumerate(t):
+                if c != ' ':
+                    d.text((10 + i * 2 * cw, y + row * ch + ch - asc + int(ASC / (ASC - DESC) * ch) - ch), chr(base + ord(c)), font=f, fill=(235, 235, 235))
+        y += 2 * ch + 10
+    img.save(out)
+    return out
+
+
 if __name__ == '__main__':
     t = build()
     print('font:', t)
     print('preview:', preview(t))
+    if os.path.isdir('E:/tmp-cargo'):
+        print('titles:', preview_titles(t, 'E:/tmp-cargo/brush-preview.png'))

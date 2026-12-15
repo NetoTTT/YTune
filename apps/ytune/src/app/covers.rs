@@ -31,6 +31,11 @@ impl App {
         }
         if px == self.px(ROW) {
             fill(&self.queue_model);
+            // the "Salvar" modal's songs and playlists
+            if self.ui.get_save_open() {
+                save::fill_cover(&self.ui.get_save_songs(), url, &img);
+                save::fill_cover(&self.ui.get_save_playlists(), url, &img);
+            }
             // the room page's rows (the host's window, the room queue, suggestions)
             let t = self.together.borrow();
             let shown = t.role != 0 && [&t.up_next, &t.queue, &t.suggestions].iter().any(|l| l.iter().any(|e| e.thumb == url));

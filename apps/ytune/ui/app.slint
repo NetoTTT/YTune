@@ -2,7 +2,7 @@
 // Visual style follows the site: a night sky with "paper" cards on it, thick ink edges, hard offset
 // shadows, flat accents and the YTune Brush font for titles.
 import { ScrollView } from "std-widgets.slint";
-import { Item, Shelf, LyricLine, ThemeOpt, Theme } from "theme.slint";
+import { Item, Shelf, LyricLine, ThemeOpt, Theme, SaveRow } from "theme.slint";
 import { Icon, Paper, IconBtn, YIcon, YMark, Toggle, Seg, SizePick, SettingRow, Btn, Avatar, Section, Chip, Bar, Cover, AiBadge } from "base.slint";
 import { HkRow, ShortcutRow, SecRail } from "settings.slint";
 import { QueueList, ShelfPage, PageHeader, TogetherUi } from "lists.slint";
@@ -44,6 +44,7 @@ export component AppWindow inherits Window {
     in property <[Shelf]> lib-shelves;
     in property <int> lib-tab;              // 0 playlists, 1 liked, 2 albums, 3 artists, 4 history
     in property <string> lib-msg;
+    in-out property <string> lib-query;     // Biblioteca > Playlists search (Rust filters lib-shelves)
     // ----- album / playlist / artist page -----
     in property <[Shelf]> detail-shelves;
     in property <bool> can-back;
@@ -135,6 +136,7 @@ export component AppWindow inherits Window {
     callback more(int, int);                // "Mostrar mais": page, shelf
     callback back();
     callback set-lib-tab(int);
+    callback lib-filter(string);
     callback detail-play(int);              // 0 play, 1 shuffle, 2 mix
     callback open-artist();
     callback set-np-tab(int);
@@ -151,6 +153,7 @@ export component AppWindow inherits Window {
     callback next();
     callback prev();
     callback seek(float);
+    callback lyric-click(int);   // a synced lyrics line (index) was clicked: seek there
     callback set-volume(float);
     in-out property <int> card-size: 1;     // 0 small, 1 medium, 2 large covers (Home, Search, Library)
     callback set-card-size(int);
@@ -210,7 +213,28 @@ export component AppWindow inherits Window {
     callback together-dismiss(string);
     callback together-copy();
     callback together-set-dj(string, bool); // host: member id, on
-    callback together-pick(int);            // 0 play now, 1 add to the (room) queue, 2 cancel, 3 play next
+    callback together-pick(int);
+    // "Salvar" on the "A seguir" panel: the played part of the queue into a playlist
+    in property <bool> save-open;
+    in property <bool> save-loading;
+    in property <bool> save-signed-in;
+    in property <bool> save-busy;
+    in property <[SaveRow]> save-playlists;
+    in property <[SaveRow]> save-songs;
+    in property <int> save-count;
+    in property <string> save-error;
+    in-out property <int> save-sel;
+    in-out property <bool> save-new-open;
+    in-out property <bool> save-add-dupes;    // secondary "Adicionar mesmo assim" (off: repeated songs are skipped)
+    in-out property <string> save-title;
+    in-out property <string> save-query;   // the playlist search (Rust filters save-playlists)
+    callback save-filter(string);
+    in-out property <int> save-privacy;       // 0 Particular (default), 1 Não listada, 2 Pública
+    callback save-queue();
+    callback save-pick(int, bool);            // playlist row, add repeated songs too
+    callback save-create(string, int);        // title, privacy
+    callback save-close();
+    callback save-login();            // 0 play now, 1 add to the (room) queue, 2 cancel, 3 play next
     pure callback together-norm(string) -> string;
     callback set-idle(int);
     callback set-lang(int);
@@ -367,6 +391,37 @@ export component AppWindow inherits Window {
                             spacing: 8px; alignment: start;
                             for f[i] in ["Playlists", @tr("Músicas curtidas"), @tr("Álbuns"), @tr("Artistas"), @tr("Histórico")]: Chip {
                                 label: f; active: root.lib-tab == i; clicked => { root.set-lib-tab(i); }
+                            }
+                        }
+                        // search the playlists by name
+                        if root.logged && root.lib-tab == 0: HorizontalLayout {
+                            alignment: start;
+                            Rectangle {
+                                width: 320px; height: 36px; border-radius: 18px;
+                                background: lq.has-focus ? Theme.panel2 : Theme.panel;
+                                border-width: 1.5px; border-color: lq.has-focus ? Theme.a1 : Theme.text.with-alpha(0.3);
+                                TouchArea { mouse-cursor: text; clicked => { lq.focus(); } }
+                                HorizontalLayout {
+                                    padding-left: 14px; padding-right: 14px; spacing: 8px;
+                                    Icon { text: "\u{E721}"; color: Theme.muted; font-size: 13px; width: 16px; }
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        lq := TextInput {
+                                            width: parent.width; height: parent.height; vertical-alignment: center;
+                                            text <=> root.lib-query; color: Theme.text; font-size: 13px; single-line: true;
+                                            edited => { root.lib-filter(self.text); }
+                                            key-pressed(e) => {
+                                                if (e.text == Key.Escape && self.text != "") {
+                                                    self.text = "";
+                                                    root.lib-filter("");
+                                                    return accept;
+                                                }
+                                                reject
+                                            }
+                                        }
+                                        if root.lib-query == "": Text { width: parent.width; height: parent.height; text: @tr("Buscar playlist"); color: Theme.muted; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                                    }
+                                }
                             }
                         }
                     }
@@ -821,6 +876,7 @@ export component AppWindow inherits Window {
                                 Chip { label: @tr("A seguir"); active: root.np-tab == 0; y: 3px; clicked => { root.set-np-tab(0); } }
                                 Chip { label: @tr("Letra"); active: root.np-tab == 1; y: 3px; clicked => { root.set-np-tab(1); } }
                                 Rectangle { horizontal-stretch: 1; }
+                                if root.np-tab == 0: Chip { label: @tr("Salvar"); y: 3px; clicked => { root.save-queue(); } }
                                 IconBtn { icon: "\u{E70D}"; size: 36px; clicked => { root.expanded = false; } }
                             }
                             Paper {
@@ -874,12 +930,22 @@ export component AppWindow inherits Window {
                                     content-y <=> root.lyrics-y;
                                     VerticalLayout {
                                         padding: 22px; padding-bottom: 260px; spacing: 0; alignment: start;
-                                        for l in root.lyrics: Text {
+                                        for l[i] in root.lyrics: Rectangle {
                                             // Fixed heights so the synced auto-scroll can compute line offsets.
                                             height: l.text == "" ? 18px : 52px;
-                                            text: l.text; wrap: word-wrap; vertical-alignment: center; overflow: elide;
-                                            font-size: 18px; font-weight: l.st == 1 ? 800 : 600;
-                                            color: l.st == 1 ? Theme.a1 : (l.st == 0 ? Theme.inkmute.with-alpha(0.55) : (l.st == 3 ? Theme.ink : Theme.inkmute));
+                                            border-radius: 8px;
+                                            background: l.ms >= 0 && l.text != "" && lyr-ta.has-hover ? Theme.ink.with-alpha(0.06) : transparent;
+                                            Text {
+                                                x: 0; width: parent.width; height: parent.height;
+                                                text: l.text; wrap: word-wrap; vertical-alignment: center; overflow: elide;
+                                                font-size: 18px; font-weight: l.st == 1 ? 800 : 600;
+                                                color: l.st == 1 ? Theme.a1 : (l.st == 0 ? Theme.inkmute.with-alpha(0.55) : (l.st == 3 ? Theme.ink : Theme.inkmute));
+                                            }
+                                            lyr-ta := TouchArea {
+                                                enabled: l.ms >= 0 && l.text != "";
+                                                mouse-cursor: self.enabled ? pointer : default;
+                                                clicked => { root.lyric-click(i); }
+                                            }
                                         }
                                         if root.lyrics-source != "": Text { text: root.lyrics-source; color: Theme.inkmute; font-size: 11px; height: 30px; vertical-alignment: bottom; }
                                     }
@@ -1026,6 +1092,179 @@ export component AppWindow inherits Window {
                 if root.together-pick-next: Btn { label: @tr("Tocar em seguida"); clicked => { root.together-pick(3); } }
                 Btn { label: root.together-pick-next ? @tr("Adicionar à fila") : @tr("Adicionar à fila da sala"); primary: true; clicked => { root.together-pick(1); } }
                 Btn { label: @tr("Cancelar"); clicked => { root.together-pick(2); } }
+            }
+        }
+    }
+    // "Salvar": the songs that will be saved (left), the playlists or the "Nova playlist" form (right),
+    // and a bottom bar with the options ("Opções") and the buttons
+    if root.save-open: Rectangle {
+        background: #00000066;
+        TouchArea { clicked => { root.save-close(); } }
+        FocusScope {
+            init => { self.focus(); }
+            key-pressed(e) => {
+                if (e.text == Key.Escape) {
+                    if (root.save-new-open) { root.save-new-open = false; } else { root.save-close(); }
+                    return accept;
+                }
+                reject
+            }
+        }
+        Paper {
+            width: min(root.width - 40px, 820px); height: max(min(root.height - 60px, 640px), min(root.height - 20px, 380px));
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            TouchArea { }  // clicks on the card stay here
+            VerticalLayout {
+                padding: 20px; spacing: 12px;
+                Text { text: @tr("Salvar fila"); color: Theme.ink; font-size: 17px; font-weight: 800; overflow: elide; }
+                // two columns: the songs (left) and where they go (right)
+                HorizontalLayout {
+                    spacing: 14px; vertical-stretch: 1;
+                    // ---- left: the songs that will be saved
+                    Rectangle {
+                        horizontal-stretch: 1; min-width: 160px;
+                        border-radius: 12px; background: Theme.paper2.transparentize(0.4);
+                        VerticalLayout {
+                            padding: 10px; spacing: 6px;
+                            Text {
+                                text: @tr("Músicas que serão salvas") + " (" + root.save-count + ")";
+                                color: Theme.inkmute; font-size: 12px; font-weight: 800; overflow: elide; height: 28px; vertical-alignment: center;
+                            }
+                            ScrollView {
+                                vertical-stretch: 1;
+                                VerticalLayout {
+                                    spacing: 2px; alignment: start;
+                                    if root.save-songs.length == 0 && !root.save-loading: Text { text: @tr("Nada tocou ainda nesta fila."); color: Theme.inkmute; font-size: 13px; wrap: word-wrap; }
+                                    for s[i] in root.save-songs: HorizontalLayout {
+                                        height: 52px; padding-right: 8px; spacing: 10px;
+                                        Text { text: i + 1; color: Theme.inkmute; font-size: 11px; width: 20px; horizontal-alignment: right; vertical-alignment: center; }
+                                        Cover { width: 42px; height: 42px; y: 5px; img: s.img; radius: 7px; }
+                                        VerticalLayout {
+                                            alignment: center; spacing: 2px; horizontal-stretch: 1;
+                                            Text { text: s.title; color: Theme.ink; font-size: 13px; font-weight: 700; overflow: elide; }
+                                            if s.sub != "": Text { text: s.sub; color: Theme.inkmute; font-size: 12px; overflow: elide; }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // ---- right: the playlists, or the "Nova playlist" form
+                    Rectangle {
+                        horizontal-stretch: 1; min-width: 160px;
+                        border-radius: 12px; background: Theme.paper2.transparentize(0.4);
+                        VerticalLayout {
+                            padding: 10px; spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 8px; height: 34px;
+                                Text {
+                                    text: root.save-new-open ? @tr("Nova playlist") : @tr("Playlists");
+                                    color: Theme.inkmute; font-size: 12px; font-weight: 800; overflow: elide; vertical-alignment: center; horizontal-stretch: 1;
+                                }
+                                if root.save-signed-in && !root.save-loading && !root.save-new-open: Btn {
+                                    label: "+ " + @tr("Nova playlist");
+                                    clicked => { root.save-new-open = true; root.save-title = ""; root.save-privacy = 0; }
+                                }
+                            }
+                            if root.save-loading: Text { text: @tr("Carregando playlists…"); color: Theme.inkmute; font-size: 13px; }
+                            if !root.save-loading && !root.save-signed-in: VerticalLayout {
+                                spacing: 10px; alignment: start; vertical-stretch: 1;
+                                Text { text: @tr("Entre na sua conta do YouTube Music para salvar a fila."); color: Theme.ink; font-size: 14px; wrap: word-wrap; }
+                                HorizontalLayout { alignment: start; Btn { label: @tr("Entrar"); primary: true; clicked => { root.save-login(); } } }
+                            }
+                            // search the playlists by name
+                            if !root.save-loading && root.save-signed-in && !root.save-new-open: Rectangle {
+                                height: 34px; border-radius: 10px; border-width: 2px; border-color: Theme.edge; background: Theme.paper;
+                                HorizontalLayout {
+                                    padding-left: 10px; padding-right: 10px; spacing: 8px;
+                                    Icon { text: "\u{E721}"; color: Theme.inkmute; font-size: 13px; width: 16px; }
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        TextInput {
+                                            width: parent.width; height: parent.height; vertical-alignment: center;
+                                            text <=> root.save-query; color: Theme.ink; font-size: 13px; single-line: true;
+                                            edited => { root.save-sel = 0; root.save-filter(self.text); }
+                                        }
+                                        if root.save-query == "": Text { width: parent.width; height: parent.height; text: @tr("Buscar playlist"); color: Theme.inkmute; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                                    }
+                                }
+                            }
+                            if !root.save-loading && root.save-signed-in && !root.save-new-open: ScrollView {
+                                vertical-stretch: 1;
+                                VerticalLayout {
+                                    spacing: 4px; alignment: start;
+                                    if root.save-playlists.length == 0: Text { text: root.save-query != "" ? @tr("Nenhuma playlist com esse nome") : @tr("Nenhuma playlist ainda: crie uma nova."); color: Theme.inkmute; font-size: 13px; wrap: word-wrap; }
+                                    for p[i] in root.save-playlists: Rectangle {
+                                        height: 56px; border-radius: 10px;
+                                        background: root.save-sel == i ? Theme.a1 : (pta.has-hover ? Theme.edge.transparentize(0.85) : transparent);
+                                        pta := TouchArea { mouse-cursor: pointer; clicked => { root.save-sel = i; } double-clicked => { root.save-sel = i; root.save-pick(i, root.save-add-dupes); } }
+                                        HorizontalLayout {
+                                            padding: 6px; padding-left: 8px; padding-right: 12px; spacing: 10px;
+                                            Cover { width: 44px; height: 44px; img: p.img; radius: 7px; }
+                                            VerticalLayout {
+                                                alignment: center; spacing: 2px; horizontal-stretch: 1;
+                                                Text { text: p.title; color: root.save-sel == i ? Theme.onacc : Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
+                                                if p.sub != "": Text { text: p.sub; color: root.save-sel == i ? Theme.onacc : Theme.inkmute; font-size: 12px; overflow: elide; }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if !root.save-loading && root.save-signed-in && root.save-new-open: VerticalLayout {
+                                spacing: 10px; alignment: start; vertical-stretch: 1;
+                                Rectangle {
+                                    height: 38px; border-radius: 10px; border-width: 2px; border-color: Theme.edge; background: Theme.paper;
+                                    TextInput {
+                                        x: 12px; width: parent.width - 24px; vertical-alignment: center;
+                                        text <=> root.save-title; color: Theme.ink; font-size: 14px; single-line: true;
+                                        init => { self.focus(); }
+                                        accepted => { root.save-create(root.save-title, root.save-privacy); }
+                                    }
+                                    if root.save-title == "": Text { x: 12px; width: parent.width - 24px; text: @tr("Nome da playlist"); color: Theme.inkmute; font-size: 14px; vertical-alignment: center; overflow: elide; }
+                                }
+                                Seg { item: 110px; options: [@tr("Particular"), @tr("Não listada"), @tr("Pública")]; selected: root.save-privacy; picked(i) => { root.save-privacy = i; } }
+                            }
+                        }
+                    }
+                }
+                if root.save-error != "": Text { text: root.save-error; color: Theme.a1; font-size: 13px; font-weight: 700; wrap: word-wrap; }
+                // bottom bar: "Opções" (a row of option chips; more can join it) and the buttons
+                HorizontalLayout {
+                    spacing: 12px;
+                    HorizontalLayout {
+                        spacing: 8px; horizontal-stretch: 1; alignment: start;
+                        if root.save-signed-in && !root.save-loading && !root.save-new-open: Text {
+                            text: @tr("Opções"); color: Theme.inkmute; font-size: 11px; font-weight: 800; vertical-alignment: center;
+                        }
+                        // secondary, never preselected: also add the songs the playlist already has
+                        if root.save-signed-in && !root.save-loading && !root.save-new-open: Rectangle {
+                            height: 34px; min-width: 60px; horizontal-stretch: 1; max-width: dl.preferred-width + 70px;
+                            border-radius: 17px; border-width: 2px;
+                            border-color: root.save-add-dupes ? Theme.a1 : Theme.edge.transparentize(0.5);
+                            background: root.save-add-dupes ? Theme.a1.with-alpha(0.14) : (dta.has-hover ? Theme.paper2 : transparent);
+                            dta := TouchArea { mouse-cursor: pointer; clicked => { root.save-add-dupes = !root.save-add-dupes; } }
+                            HorizontalLayout {
+                                padding-left: 6px; padding-right: 12px; spacing: 8px;
+                                Toggle { y: 4px; on: root.save-add-dupes; toggled(v) => { root.save-add-dupes = v; } }
+                                dl := Text { text: @tr("Adicionar mesmo assim as repetidas"); color: root.save-add-dupes ? Theme.ink : Theme.inkmute; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Btn { label: root.save-new-open ? @tr("Voltar") : @tr("Cancelar"); clicked => { if (root.save-new-open) { root.save-new-open = false; } else { root.save-close(); } } }
+                        if root.save-signed-in && root.save-new-open: Btn {
+                            label: root.save-busy ? @tr("Salvando…") : @tr("Criar e salvar"); primary: true;
+                            enabled: !root.save-busy && root.save-count > 0;
+                            clicked => { root.save-create(root.save-title, root.save-privacy); }
+                        }
+                        if root.save-signed-in && !root.save-new-open: Btn {
+                            label: root.save-busy ? @tr("Salvando…") : @tr("Salvar"); primary: true;
+                            enabled: !root.save-busy && !root.save-loading && root.save-count > 0 && root.save-playlists.length > 0;
+                            clicked => { root.save-pick(root.save-sel, root.save-add-dupes); }
+                        }
+                    }
+                }
             }
         }
     }

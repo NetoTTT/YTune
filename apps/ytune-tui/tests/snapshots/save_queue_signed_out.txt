@@ -1,0 +1,30 @@
+  Tocando  ▐← Início▌ [b]  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │ ▐Fila▌  Letra  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ▐Salvar▌ [S] 2/3
+                                                  │    ♪  First             Band A             3:00
+                                                  │ ‖  ♪  Second            Band B             3:10
+                                                  │    ♪  Later             Band C             2:00
+                                                  │
+                                                  │
+                                                  │
+                                                  │
+  ╭ Salvar fila ─────────────────────────────────┬───────────────────────────────────────────────╮
+  │ Músicas que serão salvas (2)                 │ Playlists                                     │
+  │  1 First                                     │ Entre na sua conta do YouTube Music para      │
+  │    Band A                                    │ salvar a fila.                                │
+  │  2 Second                                    │                                               │
+  │    Band B                                    │                                               │
+  │                                              │                                               │
+  │                                              │                                               │
+  │                                              │                                               │
+  │                                              │                                               │
+  ├──────────────────────────────────────────────┴───────────────────────────────────────────────┤
+  │                                                               [Esc] fechar  ▐entrar▌ [Enter] │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+                                                  │
+                                                  │
+   Second                                         │
+   Band B                                         │
+   Album X                                        │
+                                                  │
+   ⇤  ▶  ⇥   ♡  ↻  ⤮                              │
+   0:00 ●────────────── -:--  ◀  ━━━━━━●──  80%   │
+ Playlist criada: Mix

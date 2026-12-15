@@ -14,15 +14,34 @@ pub struct Link {
     tx: Sender<Value>,
 }
 
+/// Commands answered after network work (see `Link::start`).
+pub const SLOW: [&str; 2] = ["save_queue_options", "save_queue"];
+
 impl Link {
     pub fn start(ep: String, app: Sink) -> Link {
         let (tx, rx) = mpsc::channel::<Value>();
+        let app = std::sync::Arc::new(std::sync::Mutex::new(app));
         std::thread::Builder::new()
             .name("ytune-link".into())
             .spawn(move || {
                 let mut conn: Option<ipc::Client> = None;
                 for v in rx {
                     let cmd = v["cmd"].as_str().unwrap_or("").to_string();
+                    // answered only once YouTube answers: on their own connection, so the commands
+                    // after them do not wait; the answer comes back as an event named after the command
+                    if SLOW.contains(&cmd.as_str()) {
+                        let (ep, app) = (ep.clone(), app.clone());
+                        std::thread::spawn(move || {
+                            let r = ipc::Client::connect(&ep).and_then(|mut c| c.call_raw(&cmd, v["args"].clone()));
+                            let send = app.lock().unwrap();
+                            let _ = (*send)(match r {
+                                Ok(Ok(d)) => json!({ "ev": cmd, "data": d }),
+                                Ok(Err(e)) => json!({ "ev": "error", "data": { "text": e, "cmd": cmd, "args": v["args"] } }),
+                                Err(_) => json!({ "ev": "error", "data": { "text": ytune_core::i18n::tr("O serviço do YTune não respondeu"), "cmd": cmd } }),
+                            });
+                        });
+                        continue;
+                    }
                     let mut r = None;
                     // one reconnect: the service may have been restarted
                     for _ in 0..2 {
@@ -46,7 +65,7 @@ impl Link {
                         // the event stream reports the service going away (and coming back)
                         None => json!({ "ev": "error", "data": { "text": ytune_core::i18n::tr("O serviço do YTune não respondeu") } }),
                     };
-                    if !app(ev) {
+                    if !(*app.lock().unwrap())(ev) {
                         return;
                     }
                 }

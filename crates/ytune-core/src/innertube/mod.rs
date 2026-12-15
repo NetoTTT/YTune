@@ -1,6 +1,7 @@
 // Blocking InnerTube client (music.youtube.com/youtubei/v1, WEB_REMIX). Requests carry the cookie
 // jar + SAPISIDHASH when signed in.
 pub mod parse;
+pub mod playlist;
 
 use serde_json::{json, Value};
 use sha1::{Digest, Sha1};

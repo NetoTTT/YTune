@@ -1,0 +1,5 @@
+{"responseContext":{},"status":"STATUS_FAILED","actions":[{"confirmDialogEndpoint":{"content":{"confirmDialogRenderer":{
+ "title":{"runs":[{"text":"Cópias"}]},
+ "dialogMessages":[{"runs":[{"text":"Uma ou mais músicas já estão na sua playlist"}]}],
+ "confirmButton":{"buttonRenderer":{"text":{"runs":[{"text":"Adicionar mesmo assim"}]},"serviceEndpoint":{"playlistEditEndpoint":{"playlistId":"PLtest01xxxx","actions":[{"addedVideoId":"dQw4w9WgXcQ","action":"ACTION_ADD_VIDEO","dedupeOption":"DEDUPE_OPTION_SKIP"}]}}}},
+ "cancelButton":{"buttonRenderer":{"text":{"runs":[{"text":"Ignorar conteúdo duplicado"}]}}}}}}}]}

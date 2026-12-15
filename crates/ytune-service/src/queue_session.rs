@@ -24,6 +24,7 @@ use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 use ytune_core::discord::{self, Presence};
 use ytune_core::i18n::{tr, trf};
+use ytune_core::innertube::playlist::{self, PlaylistApi, Privacy};
 use ytune_core::innertube::Api;
 use ytune_core::item::{art_thumb, song_sub, track_of};
 use ytune_core::queue::{prep, shuffle, video_id, Queue};
@@ -60,6 +61,50 @@ pub enum Fetch {
     Liked { cont: Option<String>, page: u32 },
     /// whether YouTube labels a track "made with AI" (badge; skipped with `skip_ai`)
     Ai { vid: String },
+    /// `save_queue_options`: the account's playlists; `req` the waiting reply, `songs` what is saved
+    SaveOptions { req: u64, songs: Vec<Value> },
+    /// `save_queue`: into a playlist or a new one
+    Save { req: u64, ids: Vec<String>, target: SaveTarget, add_duplicates: bool },
+}
+
+/// Where `save_queue` puts the tracks.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SaveTarget {
+    Existing { id: String, title: String },
+    New { title: String, privacy: Privacy },
+}
+
+/// The save flow on any playlist API (the real one, or a mock in tests). Answers
+/// `{status: saved | all_present | created, playlist_id, title, added, skipped}`.
+pub fn run_save(api: &impl PlaylistApi, ids: &[String], target: &SaveTarget, add_duplicates: bool) -> Result<Value, String> {
+    match target {
+        SaveTarget::New { title, privacy } => {
+            let id = api.create_playlist(title, *privacy, ids)?;
+            Ok(json!({ "status": "created", "playlist_id": id, "title": title, "added": ids.len(), "skipped": 0 }))
+        }
+        SaveTarget::Existing { id, title } if add_duplicates => {
+            api.add_to_playlist(id, ids, true)?;
+            Ok(json!({ "status": "saved", "playlist_id": id, "title": title, "added": ids.len(), "skipped": 0 }))
+        }
+        SaveTarget::Existing { id, title } => {
+            let r = playlist::add_new_only(api, id, ids)?;
+            let status = if r.added == 0 { "all_present" } else { "saved" };
+            Ok(json!({ "status": status, "playlist_id": id, "title": title, "added": r.added, "skipped": r.skipped }))
+        }
+    }
+}
+
+/// The songs `save_queue` saves: the queue up to and including the playing track, in order, each
+/// video once (what YouTube Music's "Salvar" on its queue panel sends).
+pub fn played_part(items: &[Value], idx: Option<usize>) -> Vec<Value> {
+    let Some(i) = idx else { return vec![] };
+    let mut seen = HashSet::new();
+    items
+        .iter()
+        .take(i + 1)
+        .filter(|x| !video_id(x).is_empty() && seen.insert(video_id(x).to_string()))
+        .map(|x| json!({ "videoId": x["videoId"], "title": x["title"], "artist": song_sub(x), "thumb": x["thumb"] }))
+        .collect()
 }
 
 /// Cover size fetched to pick the badge colour.
@@ -77,6 +122,11 @@ fn run_fetch(api: &Api, f: &Fetch) -> Result<Value, String> {
         Fetch::Liked { cont, .. } => api.next(None, Some("LM"), cont.as_deref()),
         Fetch::Ai { vid } => api.ai_made(vid).map(|b| json!(b)),
         Fetch::Badge { .. } => Err("needs the agent".into()),
+        Fetch::SaveOptions { songs, .. } => {
+            let ids: Vec<String> = songs.iter().map(|x| video_id(x).to_string()).collect();
+            api.add_to_playlist_options(&ids).map(|o| json!(o))
+        }
+        Fetch::Save { ids, target, add_duplicates, .. } => run_save(api, ids, target, *add_duplicates),
     }
 }
 
@@ -356,6 +406,9 @@ pub struct QueueSession {
     account_photo: String,
     /// likes / unlikes made during this run (front end or service), newest state per vid
     rated: HashMap<String, bool>,
+    /// requests answered when their fetch is back (`save_queue_options`, `save_queue`)
+    replies: HashMap<u64, crate::server::Reply>,
+    reply_seq: u64,
     /// the first pages of the account's "Liked music", when last read, and a read is running
     liked_music: HashSet<String>,
     liked_next: HashSet<String>,
@@ -587,6 +640,8 @@ impl QueueSession {
             account: String::new(),
             account_photo: String::new(),
             rated: HashMap::new(),
+            replies: HashMap::new(),
+            reply_seq: 0,
             liked_music: HashSet::new(),
             liked_next: HashSet::new(),
             liked_at: None,
@@ -830,6 +885,44 @@ impl QueueSession {
         }
     }
 
+    /// `save_queue_options` / `save_queue`: Ok(None) = not one of them; Ok(Some(Ok(v))) = answered
+    /// at once; Ok(Some(Err(fetch))) = answered when `fetch` is back (its `req` is set by the caller).
+    /// A guest of a room saves its mirrored list's played part, as anyone else.
+    fn save_request(&mut self, cmd: &str, a: &Value) -> Result<Option<Result<Value, Fetch>>, String> {
+        if cmd != "save_queue_options" && cmd != "save_queue" {
+            return Ok(None);
+        }
+        let songs = played_part(&self.q.items, self.q.idx);
+        let signed_in = self.logged == Some(true);
+        if cmd == "save_queue_options" {
+            if !signed_in || songs.is_empty() {
+                return Ok(Some(Ok(json!({ "signed_in": signed_in, "songs": songs, "playlists": [] }))));
+            }
+            return Ok(Some(Err(Fetch::SaveOptions { req: 0, songs })));
+        }
+        if !signed_in {
+            return Err("signed_out".into());
+        }
+        if songs.is_empty() {
+            return Err("nothing to save".into());
+        }
+        let ids: Vec<String> = songs.iter().map(|x| video_id(x).to_string()).collect();
+        let target = if let Some(n) = a.get("new").filter(|n| n.is_object()) {
+            let title = n["title"].as_str().unwrap_or("").trim().to_string();
+            if title.is_empty() {
+                return Err("empty title".into());
+            }
+            SaveTarget::New { title, privacy: Privacy::parse(n["privacy"].as_str().unwrap_or("PRIVATE")) }
+        } else {
+            let id = a["playlist_id"].as_str().unwrap_or("").to_string();
+            if id.is_empty() || id == "LM" || id == "WL" {
+                return Err("playlist_id or new required".into());
+            }
+            SaveTarget::Existing { id, title: a["title"].as_str().unwrap_or("").to_string() }
+        };
+        Ok(Some(Err(Fetch::Save { req: 0, ids, target, add_duplicates: a["add_duplicates"] == true })))
+    }
+
     /// like / dislike / removelike of the playing track (signed in only); dislike also skips it.
     fn rate(&mut self, action: &str) -> Result<(), String> {
         if self.want.is_empty() {
@@ -902,7 +995,20 @@ impl QueueSession {
     }
 
     fn on_fetched(&mut self, f: Fetch, r: Result<Value, String>) {
+        if let Fetch::SaveOptions { req, songs } = &f {
+            if let Some(reply) = self.replies.remove(req) {
+                reply(r.map(|pl| json!({ "signed_in": true, "songs": songs, "playlists": pl })));
+            }
+            return;
+        }
+        if let Fetch::Save { req, .. } = &f {
+            if let Some(reply) = self.replies.remove(req) {
+                reply(r);
+            }
+            return;
+        }
         match f {
+            Fetch::SaveOptions { .. } | Fetch::Save { .. } => {}
             Fetch::Radio { gen, song } => {
                 if gen != self.req_gen {
                     return;
@@ -1130,7 +1236,9 @@ impl QueueSession {
     /// `get_cookies`: the session cookies and client context, for a front end's own InnerTube
     /// browsing (kept in memory only, never logged). The first ask starts the player to read them.
     fn cookies_answer(&mut self) -> Value {
-        if self.logged.is_none() && !self.hibernated {
+        // also when hibernated (a paused queue restored at start): the player comes up on
+        // about:blank, reads the cookies on `tui-ready` and loads nothing until a play
+        if self.logged.is_none() {
             if self.player.is_none() {
                 let _ = self.ensure_player();
             } else if self.ready {
@@ -1680,7 +1788,14 @@ impl QueueSession {
         let fresh = self.started.is_some_and(|t| t.elapsed() < Duration::from_secs(3));
         let on_want = p["id"].as_str() == Some(self.want.as_str());
         match ev.as_str() {
-            "tui-ready" => self.ready = true,
+            "tui-ready" => {
+                self.ready = true;
+                // the web view is up (about:blank before any track): the session cookies can be
+                // read now, a front end may be browsing anonymously until they come
+                if self.logged.is_none() {
+                    let _ = self.send(PCmd::Cookies);
+                }
+            }
             "tui-login" => match p["state"].as_str() {
                 Some("open") => self.login_open = true,
                 Some("closed") => {
@@ -2791,6 +2906,32 @@ impl Session for QueueSession {
         }
     }
 
+    fn handle_deferred(&mut self, cmd: &str, a: &Value, reply: crate::server::Reply) -> Option<crate::server::Reply> {
+        match self.save_request(cmd, a) {
+            Err(e) => {
+                reply(Err(e));
+                None
+            }
+            Ok(None) => Some(reply),
+            Ok(Some(Ok(v))) => {
+                reply(Ok(v));
+                None
+            }
+            Ok(Some(Err(f))) => {
+                self.reply_seq += 1;
+                let req = self.reply_seq;
+                let f = match f {
+                    Fetch::SaveOptions { songs, .. } => Fetch::SaveOptions { req, songs },
+                    Fetch::Save { ids, target, add_duplicates, .. } => Fetch::Save { req, ids, target, add_duplicates },
+                    o => o,
+                };
+                self.replies.insert(req, reply);
+                self.fetch(f);
+                None
+            }
+        }
+    }
+
     fn message(&mut self, m: QMsg) {
         match m {
             QMsg::Player(v) => self.on_player(v),
@@ -3111,6 +3252,21 @@ mod tests {
     }
 
     #[test]
+    fn get_cookies_on_a_fresh_hibernated_service_reads_them_without_playing() {
+        // `ytune off`, then a front end alone: the saved queue comes back paused (hibernated),
+        // nothing plays, and its first get_cookies must still get the session read
+        let (mut s, rx) = session();
+        s.restore(&json!({ "items": [song("a0000000000")], "idx": 0, "t": 12.0, "playing": false }));
+        assert!(s.hibernated && s.player.is_none());
+        let a = s.handle("get_cookies", &json!({})).0.unwrap();
+        assert!(a["cookies"].is_object());
+        assert!(s.player.is_some(), "the first ask starts the player");
+        assert!(pump(&mut s, &rx, &|s| s.logged.is_some()), "cookies read on tui-ready, no other client");
+        assert!(!s.playing, "and nothing plays");
+        assert!(s.hibernated, "the track waits for the first play");
+    }
+
+    #[test]
     fn login_and_logout_on_the_service_player() {
         let (mut s, rx) = session();
         s.handle("play_tracks", &json!({ "tracks": [song("a0000000000")] })).0.unwrap();
@@ -3262,6 +3418,157 @@ mod tests {
         assert_eq!(s.parts().now["want"], "b0000000000", "skipped");
         assert!(s.banned.contains("a0000000000"));
         assert!(s.handle("rate", &json!({ "action": "nope" })).0.is_err());
+    }
+
+    /// A playlist API in memory: playlists by id, every call recorded.
+    #[derive(Default)]
+    struct MockLists {
+        lists: std::cell::RefCell<HashMap<String, Vec<String>>>,
+        calls: std::cell::RefCell<Vec<String>>,
+        /// how many ids `playlist_video_ids` reads (a long playlist read only in part)
+        read_cap: usize,
+    }
+
+    impl PlaylistApi for MockLists {
+        fn add_to_playlist_options(&self, _v: &[String]) -> Result<Vec<playlist::PlaylistOption>, String> {
+            self.calls.borrow_mut().push("options".into());
+            Ok(self.lists.borrow().keys().map(|k| playlist::PlaylistOption { id: k.clone(), title: k.clone(), ..Default::default() }).collect())
+        }
+        fn add_to_playlist(&self, p: &str, v: &[String], skip: bool) -> Result<playlist::AddResult, String> {
+            self.calls.borrow_mut().push(format!("add {p} {} {skip}", v.join(",")));
+            let mut l = self.lists.borrow_mut();
+            let pl = l.get_mut(p).ok_or("no such playlist")?;
+            if !skip && v.iter().any(|x| pl.contains(x)) {
+                return Ok(playlist::AddResult::Duplicates);
+            }
+            pl.extend(v.iter().cloned());
+            Ok(playlist::AddResult::Added)
+        }
+        fn create_playlist(&self, t: &str, pr: Privacy, v: &[String]) -> Result<String, String> {
+            self.calls.borrow_mut().push(format!("create {t} {}", pr.as_str()));
+            self.lists.borrow_mut().insert("PLnew".into(), v.to_vec());
+            Ok("PLnew".into())
+        }
+        fn playlist_video_ids(&self, p: &str, _pages: usize) -> Result<Vec<String>, String> {
+            let l = self.lists.borrow();
+            let v = l.get(p).cloned().unwrap_or_default();
+            Ok(if self.read_cap > 0 { v.into_iter().take(self.read_cap).collect() } else { v })
+        }
+    }
+
+    fn ids(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn existing(id: &str) -> SaveTarget {
+        SaveTarget::Existing { id: id.into(), title: "Mix".into() }
+    }
+
+    #[test]
+    fn save_skips_songs_already_in_the_playlist() {
+        let m = MockLists::default();
+        m.lists.borrow_mut().insert("PL1".into(), ids(&["a"]));
+        let r = run_save(&m, &ids(&["a", "b", "c"]), &existing("PL1"), false).unwrap();
+        assert_eq!((r["status"].as_str(), r["added"].as_u64(), r["skipped"].as_u64()), (Some("saved"), Some(2), Some(1)));
+        assert_eq!(m.lists.borrow()["PL1"], ids(&["a", "b", "c"]));
+        assert_eq!(*m.calls.borrow(), ["add PL1 b,c false"], "only the new ones, checked");
+        // all there: nothing is sent
+        let r = run_save(&m, &ids(&["a", "c"]), &existing("PL1"), false).unwrap();
+        assert_eq!(r["status"], "all_present");
+        assert_eq!(r["skipped"], 2);
+        assert_eq!(m.calls.borrow().len(), 1);
+    }
+
+    #[test]
+    fn save_retries_when_youtube_still_finds_duplicates() {
+        // a long playlist read only in part: YouTube answers the duplicates dialog, the filtered
+        // list is sent again with DEDUPE_OPTION_SKIP
+        let m = MockLists { read_cap: 1, ..Default::default() };
+        m.lists.borrow_mut().insert("PL1".into(), ids(&["x", "b"]));
+        let r = run_save(&m, &ids(&["a", "b"]), &existing("PL1"), false).unwrap();
+        assert_eq!(r["status"], "saved");
+        assert_eq!(*m.calls.borrow(), ["add PL1 a,b false", "add PL1 a,b true"]);
+    }
+
+    #[test]
+    fn save_anyway_and_new_playlist() {
+        let m = MockLists::default();
+        m.lists.borrow_mut().insert("PL1".into(), ids(&["a"]));
+        let r = run_save(&m, &ids(&["a", "b"]), &existing("PL1"), true).unwrap();
+        assert_eq!(r["added"], 2);
+        assert_eq!(*m.calls.borrow(), ["add PL1 a,b true"]);
+        let r = run_save(&m, &ids(&["a"]), &SaveTarget::New { title: "Road".into(), privacy: Privacy::default() }, false).unwrap();
+        assert_eq!((r["status"].as_str(), r["playlist_id"].as_str(), r["title"].as_str()), (Some("created"), Some("PLnew"), Some("Road")));
+        assert_eq!(m.calls.borrow()[1], "create Road PRIVATE");
+        assert!(m.add_to_playlist_options(&[]).unwrap().len() == 2);
+    }
+
+    #[test]
+    fn played_part_is_up_to_the_current_track_once_each() {
+        let items = vec![song("a0000000000"), song("b0000000000"), song("a0000000000"), song("c0000000000"), song("d0000000000")];
+        let p = played_part(&items, Some(3));
+        let v: Vec<&str> = p.iter().map(video_id).collect();
+        assert_eq!(v, ["a0000000000", "b0000000000", "c0000000000"]);
+        assert_eq!(p[0]["artist"], "Artist");
+        assert!(played_part(&items, None).is_empty());
+    }
+
+    /// Runs a deferred command; the answer, if it came at once.
+    fn deferred(s: &mut QueueSession, cmd: &str, a: Value) -> (Option<Result<Value, String>>, std::sync::mpsc::Receiver<Result<Value, String>>) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let back = s.handle_deferred(cmd, &a, Box::new(move |r| {
+            let _ = tx.send(r);
+        }));
+        assert!(back.is_none(), "{cmd} is answered by the session");
+        (rx.try_recv().ok(), rx)
+    }
+
+    /// The next save fetch the session started (player messages skipped).
+    fn save_fetch(rx: &std::sync::mpsc::Receiver<QMsg>) -> (Fetch, Result<Value, String>) {
+        loop {
+            if let QMsg::Fetched(f @ (Fetch::SaveOptions { .. } | Fetch::Save { .. }), r) = rx.recv_timeout(Duration::from_secs(5)).expect("a save fetch") {
+                return (f, r);
+            }
+        }
+    }
+
+    #[test]
+    fn save_commands_answer_when_the_fetch_is_back() {
+        let (mut s, rx) = session();
+        // other commands go to `handle`
+        assert!(s.handle_deferred("next", &json!({}), Box::new(|_| {})).is_some());
+        s.handle("play_tracks", &json!({ "tracks": [song("a0000000000"), song("b0000000000"), song("c0000000000")], "i": 1 })).0.unwrap();
+        // signed out: no request, the dialog explains
+        let (r, _) = deferred(&mut s, "save_queue_options", json!({}));
+        let r = r.unwrap().unwrap();
+        assert_eq!(r["signed_in"], false);
+        assert_eq!(r["songs"].as_array().unwrap().len(), 2);
+        assert_eq!(deferred(&mut s, "save_queue", json!({ "playlist_id": "PL1" })).0.unwrap().unwrap_err(), "signed_out");
+        s.logged = Some(true);
+        let (r, reply) = deferred(&mut s, "save_queue_options", json!({}));
+        assert!(r.is_none(), "waits for the playlists");
+        // offline session: the fetch fails at once, the reply carries it
+        let (f, res) = save_fetch(&rx);
+        assert!(matches!(f, Fetch::SaveOptions { .. }));
+        assert!(res.is_err());
+        // what a working API answers instead
+        s.on_fetched(f, Ok(json!([{ "id": "PL1", "title": "Mix", "count_text": "", "thumb": null }])));
+        let ans = reply.try_recv().unwrap().unwrap();
+        assert_eq!(ans["playlists"][0]["id"], "PL1");
+        assert_eq!(ans["songs"][1]["videoId"], "b0000000000");
+        // save: target and duplicates mode reach the fetch
+        let (r, reply) = deferred(&mut s, "save_queue", json!({ "new": { "title": " Road ", "privacy": "unlisted" } }));
+        assert!(r.is_none());
+        let (f, _) = save_fetch(&rx);
+        let Fetch::Save { ids, target, add_duplicates, .. } = &f else { panic!() };
+        assert_eq!(ids, &["a0000000000", "b0000000000"]);
+        assert_eq!(target, &SaveTarget::New { title: "Road".into(), privacy: Privacy::Unlisted });
+        assert!(!add_duplicates);
+        s.on_fetched(f, Ok(json!({ "status": "created" })));
+        assert_eq!(reply.try_recv().unwrap().unwrap()["status"], "created");
+        for bad in [json!({}), json!({ "playlist_id": "LM" }), json!({ "new": { "title": "  " } })] {
+            assert!(deferred(&mut s, "save_queue", bad).0.unwrap().is_err());
+        }
     }
 
     #[test]
@@ -3428,6 +3735,9 @@ mod tests {
         let (mut h, hr, mut g, gr) = host_and_guest(&relay, &["a0000000000", "b0000000000", "c0000000000"], "g0000000000");
         // the host's queue item says it is liked (InnerTube's rating); its photo is shared too
         h.q.items[1]["rating"] = json!("like");
+        // both signed in (the fake player's own cookies say signed out)
+        h.logged = Some(true);
+        g.logged = Some(true);
         h.account_photo = "https://lh3.googleusercontent.com/a/host=s88".into();
         g.account_photo = "https://evil.example/x.png".into();
         // a liked song outside the room's lists is never shared

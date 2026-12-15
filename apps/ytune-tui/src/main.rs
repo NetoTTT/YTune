@@ -164,6 +164,23 @@ fn main() {
 /// terminals) or Unicode (basic ones, silently).
 fn icon_font_setup(st: &mut State) {
     use fontsetup::FontState;
+    // an update brought a new icon font: install it quietly over the old one (per user, no admin) and
+    // keep the user's earlier visual check; open terminals only see it after a restart
+    if icons_install::outdated() {
+        let old_key = fontsetup::check_key(&fontsetup::probe());
+        let r = icons_install::update_quiet();
+        ytune_core::log::log("icons", json!({ "auto_update": r.is_ok() }));
+        if r.is_ok() {
+            let new_key = fontsetup::check_key(&fontsetup::probe());
+            if let Some((answer, k)) = st.cfg.icons_check.clone().split_once(':') {
+                if k == old_key {
+                    st.cfg.icons_check = format!("{answer}:{new_key}");
+                    let _ = config::save(&st.cfg);
+                }
+            }
+            st.toast(ytune_core::i18n::tr("Ícones do YTune atualizados: reinicie o terminal para ver os novos"));
+        }
+    }
     let p = fontsetup::probe();
     let key = fontsetup::check_key(&p);
     let (state, why) = fontsetup::resolve(&p, &st.cfg.icons_check, &key);

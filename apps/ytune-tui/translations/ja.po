@@ -1122,3 +1122,96 @@ msgstr "AI で作られた曲を検出（アルファ版）"
 
 msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
 msgstr "曲に AI バッジを付け、スキップできるようにします。曲ごとに YouTube に問い合わせ（約 350 KB）、誤判定することがあります。"
+
+msgid "Salvar a fila precisa do serviço do YTune"
+msgstr "キューの保存には YTune サービスが必要です"
+
+msgid "Dê um nome à playlist"
+msgstr "プレイリストに名前を付けてください"
+
+msgid "playlist"
+msgstr "プレイリスト"
+
+msgid "Playlist criada: {}"
+msgstr "プレイリストを作成しました：{}"
+
+msgid "Todas as músicas já estão em {}"
+msgstr "すべての曲はすでに {} にあります"
+
+msgid "Salvo em {} ({} repetidas ignoradas)"
+msgstr "{} に保存しました（重複 {} 曲をスキップ）"
+
+msgid "Salvo em {}"
+msgstr "{} に保存しました"
+
+msgid "Entre na sua conta do YouTube Music para salvar a fila."
+msgstr "キューを保存するには YouTube Music にログインしてください。"
+
+msgid "Nada tocou ainda nesta fila."
+msgstr "このキューではまだ何も再生されていません。"
+
+msgid "Não deu para salvar: {}"
+msgstr "保存できませんでした：{}"
+
+msgid "Particular"
+msgstr "非公開"
+
+msgid "Não listada"
+msgstr "限定公開"
+
+msgid "Pública"
+msgstr "公開"
+
+msgid "Salvar fila"
+msgstr "キューを保存"
+
+msgid "Nova playlist"
+msgstr "新しいプレイリスト"
+
+msgid "Nome"
+msgstr "名前"
+
+msgid "Privacidade"
+msgstr "公開設定"
+
+msgid "criar"
+msgstr "作成"
+
+msgid "privacidade"
+msgstr "公開設定"
+
+msgid "Carregando playlists…"
+msgstr "プレイリストを読み込み中…"
+
+msgid "entrar"
+msgstr "ログイン"
+
+msgid "salvar"
+msgstr "保存"
+
+msgid "nova"
+msgstr "新規"
+
+msgid "incluir repetidas"
+msgstr "重複を含める"
+
+msgid "Músicas que serão salvas ({})"
+msgstr "保存される曲（{}）"
+
+msgid "… e mais {}"
+msgstr "…ほか {} 曲"
+
+msgid "Salvando…"
+msgstr "保存中…"
+
+msgid "salvar a fila numa playlist (S no painel da fila)"
+msgstr "キューをプレイリストに保存（キューパネルで S）"
+
+msgid "salvar a fila (até a música tocando) numa playlist"
+msgstr "キュー（再生中の曲まで）をプレイリストに保存"
+
+msgid "Nova"
+msgstr "新規"
+
+msgid "Ícones do YTune atualizados: reinicie o terminal para ver os novos"
+msgstr "YTune のアイコンを更新しました。ターミナルを再起動すると反映されます"

@@ -1,0 +1,10 @@
+{"responseContext":{},"contents":[{"addToPlaylistRenderer":{"playlists":[
+ {"playlistAddToOptionRenderer":{"playlistId":"LM","title":{"runs":[{"text":"Músicas que gostei"}]},"shortBylineText":{"runs":[{"text":"Playlist automática"}]},"addToPlaylistServiceEndpoint":{"likeEndpoint":{"status":"LIKE","target":{"videoId":"dQw4w9WgXcQ"}}}}},
+ {"playlistAddToOptionRenderer":{"playlistId":"PLtest01xxxx","title":{"runs":[{"text":"Test 01"}]},"shortBylineText":{"runs":[{"text":"4 itens"}]},
+  "thumbnailRenderer":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://i.ytimg.com/a.jpg","width":60,"height":60},{"url":"https://i.ytimg.com/b.jpg","width":120,"height":120}]}}},
+  "addToPlaylistServiceEndpoint":{"playlistEditEndpoint":{"playlistId":"PLtest01xxxx","actions":[{"addedVideoId":"dQw4w9WgXcQ","action":"ACTION_ADD_VIDEO","dedupeOption":"DEDUPE_OPTION_CHECK"}]}},
+  "removeFromPlaylistServiceEndpoint":{"playlistEditEndpoint":{"playlistId":"PLtest01xxxx","actions":[{"action":"ACTION_REMOVE_VIDEO_BY_VIDEO_ID","removedVideoId":"dQw4w9WgXcQ"}]}}}},
+ {"playlistAddToOptionRenderer":{"playlistId":"WL","title":{"runs":[{"text":"Assistir mais tarde"}]},"addToPlaylistServiceEndpoint":{"playlistEditEndpoint":{"playlistId":"WL","actions":[]}}}},
+ {"playlistAddToOptionRenderer":{"playlistId":"PLtest02xxxx","title":{"runs":[{"text":"Big"}]},"shortBylineText":{"simpleText":"1.078 músicas"},
+  "addToPlaylistServiceEndpoint":{"playlistEditEndpoint":{"playlistId":"PLtest02xxxx","actions":[{"addedVideoId":"dQw4w9WgXcQ","action":"ACTION_ADD_VIDEO","dedupeOption":"DEDUPE_OPTION_CHECK"}]}}}}
+]}}]}

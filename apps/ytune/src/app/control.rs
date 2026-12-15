@@ -35,12 +35,19 @@ impl App {
     }
 
     pub fn seek(&self, f: f32) {
+        let d = self.st.borrow().dur;
+        self.seek_to((d * f as f64).floor());
+    }
+
+    /// Seeks to `secs` (clamped to the track). Same rules as the seek bar: nothing during an ad,
+    /// and a "Ouvir junto" guest can't move the host's position. Returns whether it seeked.
+    pub fn seek_to(&self, secs: f64) -> bool {
         if self.host_owns() {
-            return;
+            return false;
         }
         let d = self.st.borrow().dur;
         if d > 0.0 && !self.st.borrow().ad {
-            let t = (d * f as f64).floor();
+            let t = (secs.clamp(0.0, d) * 1000.0).round() / 1000.0;
             log("seek", json!({ "to": t }));
             if !(service::queue_remote() && self.svc("seek", json!({ "t": t }))) {
                 self.cmd(&format!("{{op:'seek',t:{t}}}"));
@@ -52,9 +59,11 @@ impl App {
                 st.t_at = Some(Instant::now());
                 st.seek_hold = Some((t, Instant::now()));
             }
-            self.ui.set_progress(f);
+            self.ui.set_progress((t / d) as f32);
             self.ui.set_t_text(fmt_t(t).into());
+            return true;
         }
+        false
     }
 
     /// The Now Playing cover changed size on screen: fetch/resize the picture for exactly that size

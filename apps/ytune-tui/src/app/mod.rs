@@ -6,6 +6,7 @@ pub mod playback;
 pub mod queue;
 pub mod remote;
 pub mod results;
+pub mod save;
 pub mod scrobble;
 pub mod setup;
 pub mod together;
@@ -189,6 +190,8 @@ pub enum Overlay {
     ConfirmLogout,
     /// listen together, host in "requests" mode: play this now or add it to the room queue
     Pick(together::Pick),
+    /// "Salvar": the played part of the queue into a playlist
+    Save(save::SaveDlg),
 }
 
 /// Album / playlist / artist page on the back stack.
@@ -225,6 +228,11 @@ pub struct LibState {
     pub tab: usize,
     pub list: ListView,
     pub loaded_for: Option<usize>,
+    /// Playlists tab: the search field's text, whether it is being typed in, and the
+    /// unfiltered shelves (`list` shows them filtered by `filter`)
+    pub filter: crate::input::TextInput,
+    pub filtering: bool,
+    pub all: Vec<serde_json::Value>,
 }
 
 #[derive(Debug, Default)]
@@ -237,6 +245,8 @@ pub struct Lyrics {
     pub msg: String,
     pub scroll: Cell<usize>,
     pub manual: bool,
+    /// synced: the line ↑/↓ picked (Enter seeks to it)
+    pub sel: Option<usize>,
 }
 
 /// What the hidden player reports about the current track.
@@ -353,11 +363,15 @@ pub struct Hits {
     pub tabs: Vec<(Rect, Focus)>,
     pub filters: Vec<(Rect, usize)>,
     pub lib_tabs: Vec<(Rect, usize)>,
+    /// Library > Playlists: the search field
+    pub lib_filter: Option<Rect>,
     pub suggestions: Vec<(Rect, usize)>,
     pub search_input: Option<Rect>,
     pub progress: Option<Rect>,
     pub volume: Option<Rect>,
     pub buttons: Vec<(Rect, Action)>,
+    /// synced lyrics rows on screen: (row rect, line index); a click seeks to that line
+    pub lyrics: Vec<(Rect, usize)>,
     /// card covers on screen this frame (fetched after the frame, see State::card_cover_fx)
     pub card_covers: Vec<String>,
     /// album / playlist page header buttons: (rect, action row in the page list)
@@ -366,6 +380,8 @@ pub struct Hits {
     pub settings: Vec<(Rect, usize, Option<usize>)>,
     /// "Ouvir junto": its buttons, rule lines and member rows
     pub together: Vec<(Rect, together::TogetherHit)>,
+    /// "Salvar fila" modal: its columns, search, buttons and options
+    pub save: Vec<(Rect, save::SaveHit)>,
 }
 
 pub struct State {

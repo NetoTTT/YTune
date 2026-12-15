@@ -1122,3 +1122,96 @@ msgstr "KI-generierte Songs erkennen (Alpha)"
 
 msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
 msgstr "Markiert Songs mit dem KI-Abzeichen und ermöglicht es, sie zu überspringen. Fragt YouTube bei jedem Song ab (≈350 KB) und kann sich irren."
+
+msgid "Salvar a fila precisa do serviço do YTune"
+msgstr "Zum Speichern der Warteschlange wird der YTune-Dienst benötigt"
+
+msgid "Dê um nome à playlist"
+msgstr "Gib der Playlist einen Namen"
+
+msgid "playlist"
+msgstr "Playlist"
+
+msgid "Playlist criada: {}"
+msgstr "Playlist erstellt: {}"
+
+msgid "Todas as músicas já estão em {}"
+msgstr "Alle Songs sind schon in {}"
+
+msgid "Salvo em {} ({} repetidas ignoradas)"
+msgstr "In {} gespeichert ({} doppelte übersprungen)"
+
+msgid "Salvo em {}"
+msgstr "In {} gespeichert"
+
+msgid "Entre na sua conta do YouTube Music para salvar a fila."
+msgstr "Melde dich bei YouTube Music an, um die Warteschlange zu speichern."
+
+msgid "Nada tocou ainda nesta fila."
+msgstr "In dieser Warteschlange wurde noch nichts gespielt."
+
+msgid "Não deu para salvar: {}"
+msgstr "Speichern fehlgeschlagen: {}"
+
+msgid "Particular"
+msgstr "Privat"
+
+msgid "Não listada"
+msgstr "Nicht gelistet"
+
+msgid "Pública"
+msgstr "Öffentlich"
+
+msgid "Salvar fila"
+msgstr "Warteschlange speichern"
+
+msgid "Nova playlist"
+msgstr "Neue Playlist"
+
+msgid "Nome"
+msgstr "Name"
+
+msgid "Privacidade"
+msgstr "Sichtbarkeit"
+
+msgid "criar"
+msgstr "erstellen"
+
+msgid "privacidade"
+msgstr "Sichtbarkeit"
+
+msgid "Carregando playlists…"
+msgstr "Playlists werden geladen…"
+
+msgid "entrar"
+msgstr "anmelden"
+
+msgid "salvar"
+msgstr "speichern"
+
+msgid "nova"
+msgstr "neu"
+
+msgid "incluir repetidas"
+msgstr "doppelte einschließen"
+
+msgid "Músicas que serão salvas ({})"
+msgstr "Songs, die gespeichert werden ({})"
+
+msgid "… e mais {}"
+msgstr "… und {} weitere"
+
+msgid "Salvando…"
+msgstr "Wird gespeichert…"
+
+msgid "salvar a fila numa playlist (S no painel da fila)"
+msgstr "Warteschlange in einer Playlist speichern (S im Warteschlangen-Bereich)"
+
+msgid "salvar a fila (até a música tocando) numa playlist"
+msgstr "Warteschlange (bis zum laufenden Song) in einer Playlist speichern"
+
+msgid "Nova"
+msgstr "Neu"
+
+msgid "Ícones do YTune atualizados: reinicie o terminal para ver os novos"
+msgstr "YTune-Symbole aktualisiert: Terminal neu starten, um die neuen zu sehen"

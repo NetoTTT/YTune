@@ -113,6 +113,21 @@ impl App {
                         }
                     }
                     log("more-list-ok", json!({ "page": which, "n": items.len(), "cont": m["continuation"].is_string() }));
+                    // the library keeps every page whole; the page gets the search's matches
+                    if which == LIBRARY {
+                        let mut st = app.st.borrow_mut();
+                        if let Some(sh) = st.lib_all.get_mut(si) {
+                            if let Some(a) = sh["items"].as_array_mut() {
+                                a.extend(items.iter().cloned());
+                            }
+                            sh["continuation"] = m["continuation"].clone();
+                        }
+                        let (tab, q) = (st.lib_tab, st.lib_query.clone());
+                        drop(st);
+                        if tab == 0 {
+                            items = super::save::filter_lists(&items, &q).into_iter().map(|i| items[i].clone()).collect();
+                        }
+                    }
                     let (size, shelf) = {
                         let mut data = page.data.borrow_mut();
                         let Some(sh) = data.get_mut(si) else { return };

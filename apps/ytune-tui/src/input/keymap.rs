@@ -169,6 +169,8 @@ pub enum Action {
     SkipAd,
     /// listen together: send the selected song to the room
     SendToRoom,
+    /// "Salvar": the played part of the queue into a playlist
+    SaveQueue,
     ToggleSidebar,
     Redraw,
     Quit,
@@ -229,6 +231,7 @@ impl Action {
             "move_up" => Action::MoveUp,
             "skip_ad" => Action::SkipAd,
             "send_to_room" => Action::SendToRoom,
+            "save_queue" => Action::SaveQueue,
             "toggle_sidebar" => Action::ToggleSidebar,
             "redraw" => Action::Redraw,
             "quit" => Action::Quit,
@@ -283,6 +286,7 @@ impl Action {
             Action::MoveUp => tr("mover item da fila para cima"),
             Action::SkipAd => tr("apertar o Pular do YouTube (quando houver)"),
             Action::SendToRoom => tr("ouvir junto: enviar a seleção para a sala"),
+            Action::SaveQueue => tr("salvar a fila numa playlist (S no painel da fila)"),
             Action::ToggleSidebar => tr("mostrar / esconder o painel de navegação"),
             Action::Redraw => tr("redesenhar"),
             Action::Quit => tr("sair"),

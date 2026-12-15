@@ -1122,3 +1122,96 @@ msgstr "Detectar canciones hechas con IA (alfa)"
 
 msgid "Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar."
 msgstr "Marca las canciones con la insignia IA y permite saltarlas. Consulta YouTube en cada canción (≈350 KB) y puede equivocarse."
+
+msgid "Salvar a fila precisa do serviço do YTune"
+msgstr "Guardar la cola requiere el servicio de YTune"
+
+msgid "Dê um nome à playlist"
+msgstr "Ponle un nombre a la playlist"
+
+msgid "playlist"
+msgstr "playlist"
+
+msgid "Playlist criada: {}"
+msgstr "Playlist creada: {}"
+
+msgid "Todas as músicas já estão em {}"
+msgstr "Todas las canciones ya están en {}"
+
+msgid "Salvo em {} ({} repetidas ignoradas)"
+msgstr "Guardado en {} ({} repetidas omitidas)"
+
+msgid "Salvo em {}"
+msgstr "Guardado en {}"
+
+msgid "Entre na sua conta do YouTube Music para salvar a fila."
+msgstr "Inicia sesión en YouTube Music para guardar la cola."
+
+msgid "Nada tocou ainda nesta fila."
+msgstr "Aún no ha sonado nada en esta cola."
+
+msgid "Não deu para salvar: {}"
+msgstr "No se pudo guardar: {}"
+
+msgid "Particular"
+msgstr "Privada"
+
+msgid "Não listada"
+msgstr "No listada"
+
+msgid "Pública"
+msgstr "Pública"
+
+msgid "Salvar fila"
+msgstr "Guardar cola"
+
+msgid "Nova playlist"
+msgstr "Nueva playlist"
+
+msgid "Nome"
+msgstr "Nombre"
+
+msgid "Privacidade"
+msgstr "Privacidad"
+
+msgid "criar"
+msgstr "crear"
+
+msgid "privacidade"
+msgstr "privacidad"
+
+msgid "Carregando playlists…"
+msgstr "Cargando playlists…"
+
+msgid "entrar"
+msgstr "iniciar sesión"
+
+msgid "salvar"
+msgstr "guardar"
+
+msgid "nova"
+msgstr "nueva"
+
+msgid "incluir repetidas"
+msgstr "incluir repetidas"
+
+msgid "Músicas que serão salvas ({})"
+msgstr "Canciones que se guardarán ({})"
+
+msgid "… e mais {}"
+msgstr "… y {} más"
+
+msgid "Salvando…"
+msgstr "Guardando…"
+
+msgid "salvar a fila numa playlist (S no painel da fila)"
+msgstr "guardar la cola en una playlist (S en el panel de la cola)"
+
+msgid "salvar a fila (até a música tocando) numa playlist"
+msgstr "guardar la cola (hasta la canción actual) en una playlist"
+
+msgid "Nova"
+msgstr "Nueva"
+
+msgid "Ícones do YTune atualizados: reinicie o terminal para ver os novos"
+msgstr "Iconos de YTune actualizados: reinicia la terminal para ver los nuevos"

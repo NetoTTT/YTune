@@ -1,5 +1,17 @@
 # Changelog
 
+## YTune Lite 0.2.6 / YTune TUI 0.2.6
+
+### New
+- Save the queue to a playlist ("Salvar"): the songs already played go into one of your playlists or a new one (private by default). Songs already in the playlist are skipped. YTune Lite: a button on the "A seguir" panel; TUI: a button on the queue header, `S` or `:save`. Both show your playlists (with search) and the songs that will be saved.
+- Search your playlists in Library > Playlists (YTune Lite: the field under the tabs; TUI: Ctrl+F).
+- Click a line of synced lyrics to jump the song there (TUI: also ↑/↓ and Enter).
+- TUI: brush-style symbols (- : ' " / and others) in titles, and the icon font now updates itself after an update (restart the terminal to see it).
+- docs/ytmusic-api.md documents how YTune talks to YouTube Music.
+
+### Fixed
+- TUI started alone on a fresh background service: signed in, but Home, playlists and history stayed anonymous until the desktop app opened.
+
 ## YTune Lite 0.2.5 / YTune TUI 0.2.5
 
 ### New

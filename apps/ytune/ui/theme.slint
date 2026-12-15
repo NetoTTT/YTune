@@ -14,7 +14,10 @@ export struct Item { title: string, subtitle: string, duration: string, thumb: s
 export struct Shelf { title: string, rows: bool, grid: bool, more: bool, items: [Item] }
 
 // st: 0 sung, 1 current, 2 coming, 3 plain (unsynced) lyrics.
-export struct LyricLine { text: string, st: int }
+// "Salvar" modal rows: a playlist (title, item count) or a song (title, artist)
+export struct SaveRow { title: string, sub: string, thumb: string, img: image }  // the "Salvar" modal's rows
+
+export struct LyricLine { text: string, st: int, ms: int }  // ms: line start (synced), -1 plain
 
 export struct ThemeOpt { name: string, a1: color, a2: color, a3: color, cover: bool }
 

@@ -1,0 +1,30 @@
+  YTune  ┄┄┄┄┄┄┄ │  Home  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/4
+ ╭ Save queue ────────────────────────────────────────────╮
+ │ Playlists                                  ▐+ New▌ [n] │
+ │ ⌕ Search playlists…                                    │
+ │ › animes                                      42 itens │
+ │   Música Japonesa                             64 itens │
+ │   Rock                                         7 itens │
+ │   japan alt                                            │
+ │                                                        │
+ │                                                        │
+ │                                                        │
+ │                                                        │
+ │                                                        │
+ │                                                        │
+ │                                                        │
+ ├────────────────────────────────────────────────────────┤
+ │ Songs that will be saved (6)                           │
+ │  1 DARKCORE                                            │
+ │    SAPFIR MADE IT                                      │
+ │  2 NO FEAR                                             │
+ │    DVRST                                               │
+ │  3 Canção do Mar                                       │
+ │    Dulce Pontes                                        │
+ │  4 夜 に 駆 け る                                           │
+ │    YOASOBI                                             │
+ ├────────────────────────────────────────────────────────┤
+ │ Options:  [d] ○ Add duplicates anyway                  │
+ │                            [Esc] close  ▐Save▌ [Enter] │
+ ╰────────────────────────────────────────────────────────╯
+ [Enter] ▶  [o] ⤢  [/] ⌕  [Tab] ⇄  [?]

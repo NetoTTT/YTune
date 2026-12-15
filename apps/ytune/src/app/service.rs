@@ -278,7 +278,7 @@ impl App {
             std::thread::spawn(|| {
                 // only a running service: the fallback never starts one again by itself
                 let ep = ipc::endpoint();
-                let ok = ipc::alive(&ep).is_some_and(|h| client::check_hello(&h, &[proto::CAP_PLAYER, proto::CAP_TOGETHER_V5]).is_ok());
+                let ok = ipc::alive(&ep).is_some_and(|h| client::check_hello(&h, &[proto::CAP_PLAYER, proto::CAP_TOGETHER_V5, proto::CAP_SAVE_QUEUE]).is_ok());
                 if ok {
                     let st = ipc::Client::connect(&ep).and_then(|mut c| c.call("status", json!({}))).unwrap_or(Value::Null);
                     let at_once = hand_back_at_once(st["session"]["restored"] == true, st["time"]["playing"] == true);
@@ -544,6 +544,9 @@ impl App {
                 }
             }
             "scrobble" => self.scrobble_remote(d),
+            // "Salvar" on the queue panel: the service's answers (and refusals)
+            "save_queue_options" | "save_queue" => self.save_event(v["ev"].as_str().unwrap_or(""), d),
+            "error" if d["cmd"].as_str().is_some_and(|c| c.starts_with("save_queue")) => self.save_event("error", d),
             _ => {}
         }
     }

@@ -90,8 +90,10 @@ pub(super) fn run_script(app: Rc<App>, steps: Rc<Vec<String>>, i: usize) {
             } else {
                 json!({ "kind": "song", "title": format!("Faixa Inventada {i}"), "artist": "Banda Fictícia", "album": "Álbum Imaginário", "videoId": format!("mockvid{i:04}"), "duration": "3:21" })
             }).collect();
+            let shelves = vec![json!({ "title": if grid { "" } else { "Hoje" }, "type": if grid { "grid" } else { "rows" }, "items": items })];
+            app.st.borrow_mut().lib_all = shelves.clone();
             app.ui.set_lib_msg("".into());
-            app.fill(LIBRARY, vec![json!({ "title": if grid { "" } else { "Hoje" }, "type": if grid { "grid" } else { "rows" }, "items": items })]);
+            app.fill(LIBRARY, shelves);
         }
         "libreal" => {
             app.st.borrow_mut().logged = false;
