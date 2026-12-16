@@ -1,6 +1,6 @@
 // Builds the static site into site/dist: copies the files and writes the versions of both editions into index.html:
 // YTune from apps/ytune/Cargo.toml (equal to its newest lite-v* tag) and YTune TUI from apps/ytune-tui/Cargo.toml
-// (its newest tui-v* tag). At runtime the page still checks the GitHub release list for anything newer.
+// (its newest tui-v* tag). news.json and news/ (the apps' "Novidades" window) are copied as they are. At runtime the page still checks the GitHub release list for anything newer.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,7 @@ const tui = cargoVersion("../apps/ytune-tui/Cargo.toml");
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
-for (const p of ["art", "media", "badges", "YTuneBrush.woff2", "relay.json"]) cpSync(join(here, p), join(out, p), { recursive: true });
+for (const p of ["art", "media", "badges", "YTuneBrush.woff2", "relay.json", "news.json", "news"]) cpSync(join(here, p), join(out, p), { recursive: true });
 const html = readFileSync(join(here, "index.html"), "utf-8")
   .replaceAll("__YTUNE_VERSION__", ytune)
   .replaceAll("__TUI_VERSION__", tui)
