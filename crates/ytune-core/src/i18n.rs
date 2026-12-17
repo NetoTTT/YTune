@@ -125,6 +125,11 @@ pub fn set_thread(code: Option<&str>) {
     THREAD.with(|t| t.set(i));
 }
 
+/// The language `tr` uses on this thread (the thread's own in tests, else the global one).
+pub fn lang() -> &'static str {
+    LANGS[THREAD.with(|t| t.get()).unwrap_or_else(|| CUR.load(Ordering::Relaxed))]
+}
+
 pub fn tr(pt: &str) -> String {
     let i = THREAD.with(|t| t.get()).unwrap_or_else(|| CUR.load(Ordering::Relaxed));
     if i == 0 {

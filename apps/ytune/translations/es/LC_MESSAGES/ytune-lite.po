@@ -1094,3 +1094,30 @@ msgstr "Buscar playlist"
 
 msgid "Nenhuma playlist com esse nome"
 msgstr "Ninguna playlist con ese nombre"
+
+msgid "Novidades"
+msgstr "Novedades"
+
+msgid "O que mudou e o que chegou em cada versão"
+msgstr "Qué cambió y qué llegó en cada versión"
+
+msgid "Ver novidades"
+msgstr "Ver novedades"
+
+msgid "O que há de novo na {}"
+msgstr "Novedades de la {}"
+
+msgid "Não foi possível carregar as novidades"
+msgstr "No se pudieron cargar las novedades"
+
+msgid "Carregando imagem…"
+msgstr "Cargando imagen…"
+
+msgid "Versões anteriores"
+msgstr "Versiones anteriores"
+
+msgid "Mais recente"
+msgstr "Más reciente"
+
+msgid "Fechar"
+msgstr "Cerrar"

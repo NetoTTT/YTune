@@ -1215,3 +1215,24 @@ msgstr "新規"
 
 msgid "Ícones do YTune atualizados: reinicie o terminal para ver os novos"
 msgstr "YTune のアイコンを更新しました。ターミナルを再起動すると反映されます"
+
+msgid "Esc fecha"
+msgstr "Esc で閉じる"
+
+msgid "[imagem]"
+msgstr "[画像]"
+
+msgid "[imagem: {}]"
+msgstr "[画像: {}]"
+
+msgid "{} de {}"
+msgstr "{} / {}"
+
+msgid "←/→ versões anteriores / mais recentes"
+msgstr "←/→ 以前 / 新しいバージョン"
+
+msgid "↑/↓ rolam"
+msgstr "↑/↓ スクロール"
+
+msgid "o que há de novo nesta versão"
+msgstr "このバージョンの新機能"

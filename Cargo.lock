@@ -3101,6 +3101,8 @@ checksum = "85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104"
 dependencies = [
  "bytemuck",
  "byteorder-lite",
+ "color_quant",
+ "gif",
  "image-webp",
  "moxcms",
  "num-traits",
@@ -8613,7 +8615,7 @@ dependencies = [
 
 [[package]]
 name = "ytune-lite"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "base64 0.22.1",
  "discord-rich-presence",
@@ -8685,7 +8687,7 @@ dependencies = [
 
 [[package]]
 name = "ytune-tui"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "dirs 6.0.0",
  "image",

@@ -1,5 +1,10 @@
 # Changelog
 
+## YTune Lite 0.2.7 / YTune TUI 0.2.7
+
+### New
+- "Novidades" (what's new): after an update, a window shows what changed, as a timeline of every version with text, pictures and animated GIFs. It opens once after each update; later from Configurações › Sobre ("Ver novidades", or a click on the version) in YTune Lite, and from Configurações › Novidades or `:news` in the TUI. The TUI draws the pictures through the terminal's graphics (Sixel / Kitty), or in colour blocks where there are none. The content comes from the project site, so it can be updated without a release.
+
 ## YTune Lite 0.2.6 / YTune TUI 0.2.6
 
 ### New

@@ -3698,3 +3698,63 @@ fn library_playlist_search_mouse_and_pages() {
     assert!(st.hits.borrow().lib_filter.is_none());
     assert_eq!(lib_titles(&st).len(), 8);
 }
+
+const NEWS_DOC: &str = r#"{"entries":[
+    {"version":"0.2.6","date":"2026-12-15","app":"both","title":{"pt":"Salve a fila numa playlist","en":"Save the queue to a playlist"},"blocks":[
+        {"type":"text","text":{"pt":"As músicas que já tocaram agora podem ir para uma das suas playlists ou para uma nova.","en":"The songs already played can now go into one of your playlists or a new one."}},
+        {"type":"image","url":"https://netottt.github.io/YTune/news/0.2.6-save.png","alt":{"pt":"o botão Salvar na fila","en":"the Save button on the queue"}},
+        {"type":"item","text":{"pt":"S ou :save no cabeçalho da fila","en":"S or :save on the queue header"}},
+        {"type":"item","text":{"pt":"Busque suas playlists com Ctrl+F","en":"Search your playlists with Ctrl+F"}}]},
+    {"version":"0.2.5","date":"2026-12-13","app":"tui","title":{"pt":"Ouvir junto","en":"Listen together"},"blocks":[]}
+]}"#;
+
+#[test]
+fn news_overlay_layouts() {
+    ytune_core::i18n::load(&crate::ui::CATALOGS);
+    for lang in ["pt", "en"] {
+        ytune_core::i18n::set_thread(Some(lang));
+        let mut st = state();
+        st.news_doc = Some(NEWS_DOC.into());
+        st.update(key(KeyCode::Char(':')));
+        typed(&mut st, "news");
+        st.update(key(KeyCode::Enter));
+        assert!(matches!(&st.overlay, Overlay::News(v) if v.entries.len() == 2));
+        let first = render(&st, 100, 30);
+        // scrolled down to the older entry
+        for _ in 0..12 {
+            st.update(key(KeyCode::Down));
+        }
+        let older = render(&st, 100, 30);
+        ytune_core::i18n::set_thread(None);
+        snapshot(&format!("news_overlay_{lang}"), &first);
+        if lang == "pt" {
+            assert!(first.contains("[imagem: o botão Salvar na fila]") && first.contains("● 0.2.6"));
+            assert!(older.contains("○ 0.2.5") && older.contains("Ouvir junto"), "the older entry is in the same scroll");
+            snapshot("news_overlay_older_pt", &older);
+        }
+        st.update(key(KeyCode::Esc));
+        assert!(matches!(st.overlay, Overlay::None));
+    }
+    // a downloaded GIF: half blocks in place of "[imagem: …]", and the screen keeps redrawing for it
+    ytune_core::i18n::set_thread(Some("pt"));
+    let mut st = state();
+    st.news_doc = Some(NEWS_DOC.into());
+    st.open_news();
+    assert!(!st.news_animating());
+    let frame = |c: u8| (vec![c, 0, 0, 255].repeat(8 * 4), 100);
+    let gif = ytune_core::news::Picture { width: 8, height: 4, frames: vec![frame(200), frame(20)] };
+    st.update(Msg::NewsImage("https://netottt.github.io/YTune/news/0.2.6-save.png".into(), Some(crate::app::news::NewsPic::new(gif))));
+    let drawn = render(&st, 100, 30);
+    ytune_core::i18n::set_thread(None);
+    assert!(drawn.contains("▀▀▀▀▀▀▀▀") && !drawn.contains("[imagem:"), "{drawn}");
+    assert!(st.news_animating() && st.tick_rate().is_some());
+    // nothing to show: the message and the releases link
+    ytune_core::i18n::set_thread(Some("pt"));
+    let mut st = state();
+    st.news_doc = Some("not json".into());
+    st.open_news();
+    let failed = render(&st, 100, 30);
+    ytune_core::i18n::set_thread(None);
+    assert!(failed.contains("Não foi possível carregar as novidades") && failed.contains("github.com/NetoTTT/YTune/releases"));
+    snapshot("news_overlay_failed_pt", &failed);
+}

@@ -6,6 +6,7 @@ pub mod playback;
 pub mod queue;
 pub mod remote;
 pub mod results;
+pub mod news;
 pub mod save;
 pub mod scrobble;
 pub mod setup;
@@ -103,6 +104,10 @@ pub enum Msg {
     Badge(String, Result<usize, String>),
     /// a command from the system media controls (media keys, OS media panel, MPRIS)
     Media(ytune_media::MediaCmd),
+    /// "O que há de novo": the news document (the download, else the cache; None: neither)
+    News(Option<String>),
+    /// a news picture downloaded (None: failed)
+    NewsImage(String, Option<news::NewsPic>),
 }
 
 /// Which list a ListMore page goes to (stale answers are dropped).
@@ -151,6 +156,10 @@ pub enum Effect {
     BadgeColor(String),
     /// Configurações > Atualizações: check the update feed
     CheckUpdate,
+    /// "O que há de novo": download the news (falls back to the cache), answered with Msg::News
+    FetchNews,
+    /// download a news picture (answered with Msg::NewsImage)
+    NewsImage(String),
     /// Discord worker on/off and its time bar ("full" | "elapsed" | "none")
     DiscordConfig(bool, String),
     SaveConfig,
@@ -192,6 +201,8 @@ pub enum Overlay {
     Pick(together::Pick),
     /// "Salvar": the played part of the queue into a playlist
     Save(save::SaveDlg),
+    /// "O que há de novo": release announcements
+    News(news::NewsView),
 }
 
 /// Album / playlist / artist page on the back stack.
@@ -439,6 +450,12 @@ pub struct State {
     pub toast: Option<(String, Instant)>,
     /// a newer TUI release (the footer and Configurações offer to install it)
     pub update_ready: Option<String>,
+    /// "O que há de novo": the news document known (download or cache)
+    pub news_doc: Option<String>,
+    /// open the news overlay once it arrives (the first run after an update)
+    pub news_pending: bool,
+    /// the news pictures by URL (None: downloading or failed)
+    pub news_pics: HashMap<String, Option<news::NewsPic>>,
     pub theme: ThemeState,
     pub covers: HashMap<String, CoverSlot>,
     /// card thumbnails being fetched (at most MAX_THUMB_FETCHES at a time)
@@ -544,6 +561,9 @@ impl State {
             overlay: Overlay::None,
             toast: None,
             update_ready: None,
+            news_doc: None,
+            news_pending: false,
+            news_pics: HashMap::new(),
             theme: ThemeState::new(palette, cfg.background == "terminal"),
             covers: HashMap::new(),
             thumbs_pending: Default::default(),
@@ -687,6 +707,9 @@ impl State {
 
     /// How soon the loop should wake up without input; None = sleep until something happens.
     pub fn tick_rate(&self) -> Option<Duration> {
+        if self.news_animating() {
+            return Some(Duration::from_millis(40));
+        }
         if self.theme.animating() {
             return Some(Duration::from_millis(33));
         }
@@ -838,6 +861,11 @@ impl State {
             Msg::Loaded(req, r) => self.on_loaded(req, r),
             Msg::Cover(url, r) => self.on_cover(url, r),
             Msg::Badge(url, r) => self.on_badge(url, r),
+            Msg::News(doc) => self.on_news(doc),
+            Msg::NewsImage(url, pic) => {
+                self.news_pics.insert(url, pic);
+                vec![]
+            }
             Msg::Update(r) => {
                 if std::mem::take(&mut self.update_quiet) && !matches!(r, Ok(Some(_))) {
                     return vec![];

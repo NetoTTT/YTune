@@ -15,6 +15,9 @@ export struct Shelf { title: string, rows: bool, grid: bool, more: bool, items: 
 
 // st: 0 sung, 1 current, 2 coming, 3 plain (unsynced) lyrics.
 // "Salvar" modal rows: a playlist (title, item count) or a song (title, artist)
+// one block of the "O que há de novo" window: kind 0 paragraph, 1 bullet item, 2 picture (img, text = its description)
+// kind 0 paragraph, 1 bullet, 2 picture, 3 an entry's title (ver, date); first/last: the timeline's ends, end: an entry's last row
+export struct NewsBlock { kind: int, text: string, url: string, img: image, ver: string, date: string, first: bool, last: bool, end: bool }
 export struct SaveRow { title: string, sub: string, thumb: string, img: image }  // the "Salvar" modal's rows
 
 export struct LyricLine { text: string, st: int, ms: int }  // ms: line start (synced), -1 plain

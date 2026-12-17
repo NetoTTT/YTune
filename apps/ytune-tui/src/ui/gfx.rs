@@ -481,6 +481,73 @@ impl Gfx {
         self.draw_clipped(f, Cut::of(area), f.area(), url, place, pic, true)
     }
 
+    /// The encoding key and visible rect of `full` inside `clip` (None: nothing visible).
+    fn key_vis(&self, fr: Rect, full: Cut, clip: Rect, url: &str, pic: &Picture, fill: bool) -> Option<(EncKey, Rect)> {
+        // never on the last two rows: an image that reaches the bottom makes the terminal scroll
+        let limit = fr.bottom().saturating_sub(2) as i32;
+        let top = full.y.max(clip.y as i32).max(fr.y as i32);
+        let bottom = (full.y + full.h as i32).min(clip.bottom() as i32).min(limit);
+        let left = full.x.max(clip.x).max(fr.x);
+        let right = (full.x + full.w).min(clip.right()).min(fr.right());
+        if top >= bottom || left >= right || pic.side == 0 {
+            return None;
+        }
+        let vis = Rect { x: left, y: top as u16, width: right - left, height: (bottom - top) as u16 };
+        let key = EncKey { url: url.to_string(), box_w: full.w, box_h: full.h, dx: vis.x - full.x, dy: (top - full.y) as u16, w: vis.width, h: vis.height, fill, px: pic.side };
+        Some((key, vis))
+    }
+
+    /// Is this image's encoding ready (it would be sent this frame, not left blank)?
+    pub fn ready(&self, f: &Frame, full: Cut, clip: Rect, url: &str, pic: &Picture, fill: bool) -> bool {
+        !self.direct() || self.key_vis(f.area(), full, clip, url, pic, fill).is_some_and(|(k, _)| self.cache.borrow().contains(&k))
+    }
+
+    /// Encodes this image ahead (nothing placed): an animation's next frames, so none shows blank.
+    pub fn prepare(&self, f: &Frame, full: Cut, clip: Rect, url: &str, pic: &Arc<Picture>, fill: bool) {
+        if let Some((key, vis)) = self.key_vis(f.area(), full, clip, url, pic, fill) {
+            self.want.borrow_mut().insert(key.clone());
+            if self.direct() && !self.cache.borrow().contains(&key) {
+                self.ensure(Job { key, pic: pic.clone(), vis }, url);
+            }
+        }
+    }
+
+    /// Sends the job to the encoders (or encodes it now in synchronous mode). True: encoded now.
+    fn ensure(&self, job: Job, place: &str) -> bool {
+        let key = job.key.clone();
+        match &self.pool {
+            Some(pool) => {
+                if !self.queued.borrow().contains(&key) {
+                    match pool.jobs.try_send(job) {
+                        Ok(()) => {
+                            self.queued.borrow_mut().insert(key);
+                        }
+                        // queue full: asked again by a later frame
+                        Err(_) => self.more.set(true),
+                    }
+                }
+                false
+            }
+            None => {
+                if self.budget.get() == 0 {
+                    self.more.set(true);
+                    return false;
+                }
+                self.budget.set(self.budget.get() - 1);
+                match encode_job(&self.picker, &job) {
+                    Some(d) => {
+                        self.cache.borrow_mut().insert(key, d);
+                        true
+                    }
+                    None => {
+                        gfx_debug(&format!("encode-failed {place} {:?}", job.vis));
+                        false
+                    }
+                }
+            }
+        }
+    }
+
     /// The image for the whole box `full` (which may stick out of `clip` above or below), but only
     /// its rows inside `clip` (and above the terminal's last two rows) are encoded and placed: a
     /// card half scrolled out shows its visible half.
@@ -491,53 +558,13 @@ impl Gfx {
         if self.hold.get() && place.starts_with("card:") {
             return;
         }
-        let fr = f.area();
-        // never on the last two rows: an image that reaches the bottom makes the terminal scroll
-        let limit = fr.bottom().saturating_sub(2) as i32;
-        let top = full.y.max(clip.y as i32).max(fr.y as i32);
-        let bottom = (full.y + full.h as i32).min(clip.bottom() as i32).min(limit);
-        let left = full.x.max(clip.x).max(fr.x);
-        let right = (full.x + full.w).min(clip.right()).min(fr.right());
-        if top >= bottom || left >= right || pic.side == 0 {
-            return;
-        }
-        let vis = Rect { x: left, y: top as u16, width: right - left, height: (bottom - top) as u16 };
-        let key = EncKey { url: url.to_string(), box_w: full.w, box_h: full.h, dx: vis.x - full.x, dy: (top - full.y) as u16, w: vis.width, h: vis.height, fill, px: pic.side };
+        let Some((key, vis)) = self.key_vis(f.area(), full, clip, url, pic, fill) else { return };
         self.want.borrow_mut().insert(key.clone());
-        let job = Job { key: key.clone(), pic: pic.clone(), vis };
         if !self.direct() {
             return;
         }
-        if !self.cache.borrow().contains(&key) {
-            match &self.pool {
-                Some(pool) => {
-                    if self.queued.borrow().contains(&key) {
-                        return;
-                    }
-                    match pool.jobs.try_send(job) {
-                        Ok(()) => {
-                            self.queued.borrow_mut().insert(key);
-                        }
-                        // queue full: asked again by a later frame
-                        Err(_) => self.more.set(true),
-                    }
-                    return;
-                }
-                None => {
-                    if self.budget.get() == 0 {
-                        self.more.set(true);
-                        return;
-                    }
-                    self.budget.set(self.budget.get() - 1);
-                    match encode_job(&self.picker, &job) {
-                        Some(d) => self.cache.borrow_mut().insert(key.clone(), d),
-                        None => {
-                            gfx_debug(&format!("encode-failed {place} {vis:?}"));
-                            return;
-                        }
-                    }
-                }
-            }
+        if !self.cache.borrow().contains(&key) && !self.ensure(Job { key: key.clone(), pic: pic.clone(), vis }, place) {
+            return;
         }
         // first frame of a new / moved placement (or after a reset): blanks that ratatui writes
         let fresh = self.force.get() || self.shown.borrow().get(place).map(|s| s.rect != vis).unwrap_or(true);

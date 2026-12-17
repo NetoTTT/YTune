@@ -426,6 +426,8 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
     // a quiet update check at startup: only a newer version shows (a toast and in Configurações)
     st.update_quiet = true;
     fx.push(app::Effect::CheckUpdate);
+    // "O que há de novo": once after an update (never on a fresh install)
+    fx.extend(st.news_start());
     runner.run(fx, &st.cfg);
     let result = (|| -> Result<(), String> {
         let mut pending_msg: Option<Msg> = None;

@@ -9,6 +9,7 @@ pub mod innertube;
 pub mod item;
 pub mod log;
 pub mod lrclib;
+pub mod news;
 pub mod paths;
 pub mod player;
 pub mod queue;

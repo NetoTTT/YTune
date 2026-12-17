@@ -1094,3 +1094,30 @@ msgstr "プレイリストを検索"
 
 msgid "Nenhuma playlist com esse nome"
 msgstr "その名前のプレイリストはありません"
+
+msgid "Novidades"
+msgstr "新着情報"
+
+msgid "O que mudou e o que chegou em cada versão"
+msgstr "各バージョンの変更点と新機能"
+
+msgid "Ver novidades"
+msgstr "新着情報を見る"
+
+msgid "O que há de novo na {}"
+msgstr "{} の新機能"
+
+msgid "Não foi possível carregar as novidades"
+msgstr "新着情報を読み込めませんでした"
+
+msgid "Carregando imagem…"
+msgstr "画像を読み込み中…"
+
+msgid "Versões anteriores"
+msgstr "以前のバージョン"
+
+msgid "Mais recente"
+msgstr "新しい方"
+
+msgid "Fechar"
+msgstr "閉じる"

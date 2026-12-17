@@ -193,6 +193,7 @@ pub fn draw(f: &mut Frame, st: &State) {
         Overlay::ConfirmLogout => confirm(f, area, &ytune_core::i18n::tr("Sair do YouTube Music? Isso também sai do app de desktop. (y/n)"), &th),
         Overlay::Pick(p) => pick(f, area, p, &th),
         Overlay::Save(s) => save_view::draw(f, area, st, s, &th),
+        Overlay::News(v) => news_view(f, area, v, st, &th),
     }
     fill_wide_continuations(f.buffer_mut());
     plain_brush(f.buffer_mut());
@@ -475,6 +476,198 @@ fn pick(f: &mut Frame, area: Rect, p: &crate::app::together::Pick, th: &Theme) {
         lines.push(Line::from(Span::styled(o, Style::default().fg(th.accent))));
     }
     f.render_widget(Paragraph::new(lines), inner);
+}
+
+/// "Novidades": every entry in one timeline, newest first. Each version gets a dot on the rail with
+/// its version and date, then its title, paragraphs, bullets and pictures. Pictures are half blocks
+/// (the terminal's graphics protocol is not drawn under an overlay), GIFs step their frames, and
+/// "[imagem: alt]" stands in while one downloads. The keys sit at the bottom.
+fn news_view(f: &mut Frame, area: Rect, v: &crate::app::news::NewsView, st: &State, th: &Theme) {
+    use ytune_core::i18n::tr;
+    let r = centered(area, 72, area.height.saturating_sub(4).max(8));
+    let inner = boxed(f, r, &tr("Novidades"), th);
+    if v.entries.is_empty() {
+        let lines = vec![
+            Line::from(Span::styled(tr("Não foi possível carregar as novidades"), Style::default().fg(th.fg).add_modifier(Modifier::BOLD))),
+            Line::from(""),
+            Line::from(Span::styled(ytune_core::news::RELEASES_URL, Style::default().fg(th.accent))),
+            Line::from(""),
+            Line::from(Span::styled(tr("Esc fecha"), Style::default().fg(th.dim))),
+        ];
+        f.render_widget(Paragraph::new(lines), inner);
+        return;
+    }
+    if inner.width < 8 || inner.height < 3 {
+        return;
+    }
+    // a cell's shape in pixels: the font with a graphics protocol, two half-block pixels without
+    let cell = match &st.gfx {
+        Some(g) => Some(g.font_size()).filter(|f| f.0 > 0 && f.1 > 0).unwrap_or(crate::model::DEFAULT_CELL),
+        None => (1, 2),
+    };
+    let (lines, pics) = news_lines(&v.entries, inner.width.saturating_sub(2) as usize, &st.news_pics, cell, th);
+    let body = Rect { x: inner.x + 1, width: inner.width.saturating_sub(2), height: inner.height - 2, ..inner };
+    let max = lines.len().saturating_sub(body.height as usize);
+    v.max_scroll.set(max);
+    let top = v.scroll.min(max);
+    f.render_widget(Paragraph::new(lines.into_iter().skip(top).take(body.height as usize).collect::<Vec<_>>()), body);
+    // the pictures over the blank lines kept for them, the visible rows only
+    let t_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    for (line, cols, rows, np) in pics {
+        let pic = &np.pic;
+        let delays: Vec<u32> = pic.frames.iter().map(|f| f.1).collect();
+        if let Some(g) = &st.gfx {
+            // each frame is a new image to send: no faster than every 150 ms
+            let want = ytune_core::news::frame_at(&delays, t_ms / 150 * 150);
+            let full = gfx::Cut { x: body.x + 2, y: body.y as i32 + line as i32 - top as i32, w: cols, h: rows };
+            let base = pic_url(&st.news_pics, &np);
+            let n = np.squares.len();
+            let url = |i: usize| format!("news:{base}#{i}");
+            // every frame is encoded ahead; until the wanted one is ready, the last ready frame
+            // before it stays on screen (a frame not ready would leave the cells blank: a flash)
+            for i in 0..n {
+                g.prepare(f, full, body, &url(i), &np.squares[i], true);
+            }
+            let shown = (0..n).map(|k| (want + n - k) % n).find(|&i| g.ready(f, full, body, &url(i), &np.squares[i], true)).unwrap_or(want);
+            g.draw_clipped(f, full, body, &url(shown), "news-pic", &np.squares[shown], true);
+            continue;
+        }
+        let frame = &pic.frames[ytune_core::news::frame_at(&delays, t_ms)].0;
+        for r in 0..rows {
+            let l = line + r as usize;
+            if l < top || l >= top + body.height as usize {
+                continue;
+            }
+            let y = body.y + (l - top) as u16;
+            news_pic_row(f.buffer_mut(), body.x + 2, y, cols, rows, r, &pic, frame, st.theme.truecolor);
+        }
+    }
+    let mut hint = vec![];
+    if max > 0 {
+        hint.push(tr("↑/↓ rolam"));
+    }
+    hint.push(tr("Esc fecha"));
+    let foot = Rect { y: inner.y + inner.height - 1, height: 1, ..body };
+    f.render_widget(Paragraph::new(Line::from(Span::styled(fit(&hint.join("  ·  "), foot.width as usize), Style::default().fg(th.dim)))), foot);
+}
+
+/// One row of a half-block picture `cols` x `rows` cells: cell row `r`, two pixel rows each.
+#[allow(clippy::too_many_arguments)]
+fn news_pic_row(buf: &mut ratatui::buffer::Buffer, x: u16, y: u16, cols: u16, rows: u16, r: u16, pic: &ytune_core::news::Picture, rgba: &[u8], truecolor: bool) {
+    let (pw, ph) = (pic.width as usize, pic.height as usize);
+    let (w, h) = (cols as usize, rows as usize * 2);
+    let px = |cx: usize, cy: usize| -> ratatui::style::Color {
+        let (x0, x1) = (cx * pw / w, ((cx + 1) * pw / w).max(cx * pw / w + 1).min(pw));
+        let (y0, y1) = (cy * ph / h, ((cy + 1) * ph / h).max(cy * ph / h + 1).min(ph));
+        let (mut s, mut n) = ([0u32; 3], 0u32);
+        for yy in y0..y1 {
+            for xx in x0..x1 {
+                let i = (yy * pw + xx) * 4;
+                if let Some(p) = rgba.get(i..i + 3) {
+                    s[0] += p[0] as u32;
+                    s[1] += p[1] as u32;
+                    s[2] += p[2] as u32;
+                    n += 1;
+                }
+            }
+        }
+        let n = n.max(1);
+        let c = [(s[0] / n) as u8, (s[1] / n) as u8, (s[2] / n) as u8];
+        if truecolor {
+            ratatui::style::Color::Rgb(c[0], c[1], c[2])
+        } else {
+            let q = |v: u8| ((v as u16 * 5 + 127) / 255) as u8;
+            ratatui::style::Color::Indexed(16 + 36 * q(c[0]) + 6 * q(c[1]) + q(c[2]))
+        }
+    };
+    for cx in 0..cols {
+        if let Some(cell) = buf.cell_mut((x + cx, y)) {
+            cell.set_char('▀').set_fg(px(cx as usize, r as usize * 2)).set_bg(px(cx as usize, r as usize * 2 + 1));
+        }
+    }
+}
+
+/// A picture placed in the timeline: (first line, cols, rows, picture).
+type NewsPlaced = (usize, u16, u16, crate::app::news::NewsPic);
+
+/// The URL a downloaded picture came from (its key in `pics`).
+fn pic_url(pics: &std::collections::HashMap<String, Option<crate::app::news::NewsPic>>, np: &crate::app::news::NewsPic) -> String {
+    pics.iter().find(|(_, p)| p.as_ref().is_some_and(|p| std::sync::Arc::ptr_eq(&p.pic, &np.pic))).map(|(u, _)| u.clone()).unwrap_or_default()
+}
+
+/// The timeline's lines, `w` columns wide: "● 0.2.6  2026-12-15" on the rail, then the entry
+/// indented behind "│ " (the rail runs down to the last entry). Downloaded pictures get blank lines,
+/// drawn over afterwards (the second value).
+fn news_lines(
+    entries: &[ytune_core::news::Entry],
+    w: usize,
+    pics: &std::collections::HashMap<String, Option<crate::app::news::NewsPic>>,
+    cell: (u16, u16),
+    th: &Theme,
+) -> (Vec<Line<'static>>, Vec<NewsPlaced>) {
+    use ytune_core::i18n::{tr, trf};
+    use ytune_core::news::Block as B;
+    let fg = Style::default().fg(th.fg);
+    let rail = Style::default().fg(th.dim);
+    let w = w.saturating_sub(2);
+    let mut lines: Vec<Line> = vec![];
+    let mut placed: Vec<NewsPlaced> = vec![];
+    for (n, e) in entries.iter().enumerate() {
+        let last = n + 1 == entries.len();
+        let bar = move || Span::styled(if last { "  " } else { "│ " }, rail);
+        let dot = Style::default().fg(th.accent).add_modifier(Modifier::BOLD);
+        let mut head = vec![Span::styled(if n == 0 { "● " } else { "○ " }, dot), Span::styled(e.version.clone(), dot)];
+        if !e.date.is_empty() {
+            head.push(Span::styled(format!("  {}", e.date), rail));
+        }
+        lines.push(Line::from(head));
+        for l in views::wrap(&e.title, w) {
+            lines.push(Line::from(vec![bar(), Span::styled(l, fg.add_modifier(Modifier::BOLD))]));
+        }
+        let mut prev_item = false;
+        for b in &e.blocks {
+            // bullets sit together; anything else gets a blank line before it
+            let item = matches!(b, B::Item(_));
+            if !(item && prev_item) {
+                lines.push(Line::from(bar()));
+            }
+            prev_item = item;
+            match b {
+                B::Text(t) => lines.extend(views::wrap(t, w).into_iter().map(|l| Line::from(vec![bar(), Span::styled(l, fg)]))),
+                B::Item(t) => {
+                    for (i, l) in views::wrap(t, w.saturating_sub(2)).into_iter().enumerate() {
+                        let mark = if i == 0 { Span::styled("• ", Style::default().fg(th.accent)) } else { Span::raw("  ") };
+                        lines.push(Line::from(vec![bar(), mark, Span::styled(l, fg)]));
+                    }
+                }
+                B::Image { url, .. } if pics.get(url).is_some_and(|p| p.as_ref().is_some_and(|p| p.pic.width > 0 && !p.pic.frames.is_empty())) => {
+                    let np = pics[url].clone().unwrap();
+                    let p = &np.pic;
+                    let (fw, fh) = (cell.0.max(1) as u32, cell.1.max(1) as u32);
+                    // as wide as the text (never wider than the picture's own pixels), at most 16 rows
+                    let mut cols = (w as u32).min(p.width / fw).max(1);
+                    let mut rows = (cols * fw * p.height).div_ceil(p.width * fh).max(1);
+                    if rows > 16 {
+                        rows = 16;
+                        cols = (rows * fh * p.width / (p.height.max(1) * fw)).clamp(1, w as u32);
+                    }
+                    placed.push((lines.len(), cols as u16, rows as u16, np.clone()));
+                    for _ in 0..rows {
+                        lines.push(Line::from(bar()));
+                    }
+                }
+                B::Image { alt, .. } => {
+                    let t = if alt.is_empty() { tr("[imagem]") } else { trf("[imagem: {}]", &[alt]) };
+                    lines.extend(views::wrap(&t, w).into_iter().map(|l| Line::from(vec![bar(), Span::styled(l, rail)])));
+                }
+            }
+        }
+        if !last {
+            lines.push(Line::from(bar()));
+            lines.push(Line::from(bar()));
+        }
+    }
+    (lines, placed)
 }
 
 fn confirm(f: &mut Frame, area: Rect, msg: &str, th: &Theme) {

@@ -1215,3 +1215,24 @@ msgstr "New"
 
 msgid "Ícones do YTune atualizados: reinicie o terminal para ver os novos"
 msgstr "YTune icons updated: restart the terminal to see the new ones"
+
+msgid "Esc fecha"
+msgstr "Esc closes"
+
+msgid "[imagem]"
+msgstr "[image]"
+
+msgid "[imagem: {}]"
+msgstr "[image: {}]"
+
+msgid "{} de {}"
+msgstr "{} of {}"
+
+msgid "←/→ versões anteriores / mais recentes"
+msgstr "←/→ earlier / newer versions"
+
+msgid "↑/↓ rolam"
+msgstr "↑/↓ scroll"
+
+msgid "o que há de novo nesta versão"
+msgstr "what's new in this version"

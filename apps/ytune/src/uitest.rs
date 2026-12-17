@@ -49,7 +49,8 @@ fn ai_badge_on_rows_and_now_playing() {
     let app = AppWindow::new().unwrap();
     app.window().set_size(LogicalSize::new(1280., 800.));
     let row = |i: usize, ai: bool| Item { title: format!("Song {i}").into(), subtitle: "Artist".into(), duration: "3:00".into(), kind: "song".into(), ai, ..Default::default() };
-    let count = |app: &AppWindow| ElementHandle::find_by_accessible_label(app, "Feita com IA").count();
+    // the label is translated (CI machines run in English)
+    let count = |app: &AppWindow| ["Feita com IA", "Made with AI"].iter().map(|l| ElementHandle::find_by_accessible_label(app, l).count()).sum::<usize>();
     app.set_queue(ModelRc::new(VecModel::from(vec![row(0, false), row(1, false)])));
     app.set_expanded(true);
     app.set_has_track(true);

@@ -231,6 +231,7 @@ impl State {
                 };
             }
             Overlay::Save(_) => return self.save_key(k),
+            Overlay::News(_) => return self.news_key(k),
             Overlay::None => {}
         }
         if self.screen == Screen::Search && self.search.editing && self.pages.is_empty() && self.focus == Focus::Main {
@@ -835,6 +836,7 @@ impl State {
             }
             Command::Skip => self.skip_ad(),
             Command::Save => self.open_save(),
+            Command::News => self.open_news(),
             Command::Covers(m) => {
                 self.cfg.covers = m;
                 vec![self.save_cfg()]
@@ -884,6 +886,10 @@ impl State {
                 }
                 if matches!(self.overlay, Overlay::Save(_)) {
                     self.save_wheel(&hits.save, x, y, d);
+                    return vec![];
+                }
+                if matches!(self.overlay, Overlay::News(_)) {
+                    self.news_wheel(d);
                     return vec![];
                 }
                 match hits.panels.iter().find(|(r, _)| inside(r, x, y)).map(|(_, f)| *f) {

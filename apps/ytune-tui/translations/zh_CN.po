@@ -1215,3 +1215,24 @@ msgstr "新建"
 
 msgid "Ícones do YTune atualizados: reinicie o terminal para ver os novos"
 msgstr "YTune 图标已更新：重启终端即可看到新图标"
+
+msgid "Esc fecha"
+msgstr "Esc 关闭"
+
+msgid "[imagem]"
+msgstr "[图片]"
+
+msgid "[imagem: {}]"
+msgstr "[图片：{}]"
+
+msgid "{} de {}"
+msgstr "第 {} 个，共 {} 个"
+
+msgid "←/→ versões anteriores / mais recentes"
+msgstr "←/→ 更早 / 较新的版本"
+
+msgid "↑/↓ rolam"
+msgstr "↑/↓ 滚动"
+
+msgid "o que há de novo nesta versão"
+msgstr "此版本的新功能"

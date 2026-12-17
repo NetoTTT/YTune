@@ -1094,3 +1094,30 @@ msgstr "搜索歌单"
 
 msgid "Nenhuma playlist com esse nome"
 msgstr "没有这个名字的歌单"
+
+msgid "Novidades"
+msgstr "新功能"
+
+msgid "O que mudou e o que chegou em cada versão"
+msgstr "每个版本的变化和新增内容"
+
+msgid "Ver novidades"
+msgstr "查看新功能"
+
+msgid "O que há de novo na {}"
+msgstr "{} 新功能"
+
+msgid "Não foi possível carregar as novidades"
+msgstr "无法加载新功能"
+
+msgid "Carregando imagem…"
+msgstr "正在加载图片…"
+
+msgid "Versões anteriores"
+msgstr "更早的版本"
+
+msgid "Mais recente"
+msgstr "较新"
+
+msgid "Fechar"
+msgstr "关闭"

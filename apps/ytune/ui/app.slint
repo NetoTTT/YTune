@@ -2,7 +2,7 @@
 // Visual style follows the site: a night sky with "paper" cards on it, thick ink edges, hard offset
 // shadows, flat accents and the YTune Brush font for titles.
 import { ScrollView } from "std-widgets.slint";
-import { Item, Shelf, LyricLine, ThemeOpt, Theme, SaveRow } from "theme.slint";
+import { Item, Shelf, LyricLine, ThemeOpt, Theme, SaveRow, NewsBlock } from "theme.slint";
 import { Icon, Paper, IconBtn, YIcon, YMark, Toggle, Seg, SizePick, SettingRow, Btn, Avatar, Section, Chip, Bar, Cover, AiBadge } from "base.slint";
 import { HkRow, ShortcutRow, SecRail } from "settings.slint";
 import { QueueList, ShelfPage, PageHeader, TogetherUi } from "lists.slint";
@@ -11,7 +11,7 @@ export { TogetherEntry, TogetherMember, TogetherUi }
 export { DragMath } from "base.slint";
 
 // Exported for the Rust side.
-export { Item, Shelf, LyricLine, ThemeOpt, Theme, Liker, LikeStack } from "theme.slint";
+export { Item, Shelf, LyricLine, ThemeOpt, Theme, Liker, LikeStack, NewsBlock } from "theme.slint";
 export { PlayerHost, LoginHost } from "hosts.slint";
 export { HkRow } from "settings.slint";
 export { SkipToast } from "toast.slint";
@@ -234,7 +234,14 @@ export component AppWindow inherits Window {
     callback save-pick(int, bool);            // playlist row, add repeated songs too
     callback save-create(string, int);        // title, privacy
     callback save-close();
-    callback save-login();            // 0 play now, 1 add to the (room) queue, 2 cancel, 3 play next
+    callback save-login();
+    // "Novidades": release announcements (site/news.json), every entry in one scrolling timeline
+    in property <bool> news-open;
+    in property <bool> news-failed;         // nothing to show (offline, no cache)
+    in property <[NewsBlock]> news-blocks;  // all entries, newest first; kind 3 starts an entry
+    callback news-show();
+    callback news-close();
+    callback news-releases();            // 0 play now, 1 add to the (room) queue, 2 cancel, 3 play next
     pure callback together-norm(string) -> string;
     callback set-idle(int);
     callback set-lang(int);
@@ -782,7 +789,8 @@ export component AppWindow inherits Window {
                                         VerticalLayout {
                                             alignment: center; spacing: 2px;
                                             Text { text: "YTune"; color: Theme.text; font-size: 30px; font-family: Theme.brush; }
-                                            Text { text: @tr("Versão {}", root.app-version); color: Theme.muted; font-size: 12px; }
+                                            Text { text: @tr("Versão {}", root.app-version); color: vta.has-hover ? Theme.text : Theme.muted; font-size: 12px;
+                                                vta := TouchArea { mouse-cursor: pointer; clicked => { root.news-show(); } } }
                                         }
                                     }
                                     SettingRow { label: @tr("Atualizações"); soon: false;
@@ -790,6 +798,10 @@ export component AppWindow inherits Window {
                                         if root.upd-state == 3: Btn { label: Platform.os == OperatingSystemType.windows ? @tr("Instalar e reiniciar") : @tr("Abrir página de download"); primary: true; clicked => { root.update-install(); } }
                                         if root.upd-state != 3: Btn { label: root.upd-state == 1 ? @tr("Procurando…") : (root.upd-state == 4 ? @tr("Instalando…") : @tr("Procurar atualizações"));
                                             enabled: root.upd-state != 1 && root.upd-state != 4; clicked => { root.update-check(); } }
+                                    }
+                                    SettingRow { label: @tr("Novidades"); soon: false;
+                                        hint: @tr("O que mudou e o que chegou em cada versão");
+                                        Btn { label: @tr("Ver novidades"); clicked => { root.news-show(); } }
                                     }
                                 }
                                 s-adv := Section {
@@ -1264,6 +1276,84 @@ export component AppWindow inherits Window {
                             clicked => { root.save-pick(root.save-sel, root.save-add-dupes); }
                         }
                     }
+                }
+            }
+        }
+    }
+    // "Novidades": every version in one scrolling timeline (version and date on the left, a dot on
+    // the line for each version, its title, paragraphs, bullets and pictures on the right)
+    if root.news-open: Rectangle {
+        background: #00000066;
+        TouchArea { clicked => { root.news-close(); } }
+        FocusScope {
+            init => { self.focus(); }
+            key-pressed(e) => {
+                if (e.text == Key.Escape) { root.news-close(); return accept; }
+                reject
+            }
+        }
+        Paper {
+            width: min(root.width - 40px, 640px); height: max(min(root.height - 60px, 620px), min(root.height - 20px, 320px));
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            TouchArea { }  // clicks on the card stay here
+            VerticalLayout {
+                padding: 20px; spacing: 12px;
+                Text { text: @tr("Novidades"); color: Theme.ink; font-size: 22px; font-family: Theme.brush; overflow: elide; }
+                if root.news-failed: VerticalLayout {
+                    spacing: 10px; alignment: start; vertical-stretch: 1;
+                    Text { text: @tr("Não foi possível carregar as novidades"); color: Theme.ink; font-size: 14px; font-weight: 700; wrap: word-wrap; }
+                    Text { text: "github.com/NetoTTT/YTune/releases"; color: rta.has-hover ? Theme.a1 : Theme.inkmute; font-size: 13px;
+                        rta := TouchArea { mouse-cursor: pointer; clicked => { root.news-releases(); } } }
+                }
+                if !root.news-failed: ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        alignment: start; padding-right: 12px;
+                        for b in root.news-blocks: HorizontalLayout {
+                            // the version and its date, beside the entry's first row
+                            VerticalLayout {
+                                width: 78px; alignment: start; padding-top: 1px;
+                                if b.kind == 3: Text { text: b.ver; color: b.first ? Theme.a1 : Theme.ink; font-size: 15px; font-weight: 800; horizontal-alignment: right; }
+                                if b.kind == 3 && b.date != "": Text { text: b.date; color: Theme.inkmute; font-size: 11px; horizontal-alignment: right; }
+                            }
+                            // the line, with a dot per version (filled for the newest)
+                            Rectangle {
+                                width: 30px;
+                                Rectangle {
+                                    x: (parent.width - self.width) / 2; width: 2px; background: Theme.inkmute.transparentize(0.55);
+                                    y: b.first ? 10px : 0; height: b.last ? min(parent.height, 10px) - self.y : parent.height - self.y;
+                                }
+                                if b.kind == 3: Rectangle {
+                                    x: (parent.width - self.width) / 2; y: 4px; width: 13px; height: 13px; border-radius: 6.5px;
+                                    background: b.first ? Theme.a1 : Theme.paper; border-width: 2.5px; border-color: Theme.a1;
+                                }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                padding-bottom: b.end ? 28px : (b.kind == 3 ? 6px : 8px);
+                                if b.kind == 3: Text { text: b.text; color: Theme.ink; font-size: 17px; font-weight: 800; wrap: word-wrap; }
+                                if b.kind == 0: Text { text: b.text; color: Theme.ink; font-size: 13px; wrap: word-wrap; }
+                                if b.kind == 1: HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: "•"; color: Theme.a1; font-size: 13px; font-weight: 800; width: 10px; vertical-alignment: top; }
+                                    Text { text: b.text; color: Theme.ink; font-size: 13px; wrap: word-wrap; horizontal-stretch: 1; }
+                                }
+                                if b.kind == 2 && b.img.width > 0: Image {
+                                    source: b.img; image-fit: contain; horizontal-alignment: left;
+                                    height: min(self.width, b.img.width * 1px) * b.img.height / max(1, b.img.width);
+                                    accessible-description: b.text;
+                                }
+                                if b.kind == 2 && b.img.width == 0: Rectangle {
+                                    height: 40px; border-radius: 10px; background: Theme.paper2.transparentize(0.4);
+                                    Text { x: 12px; width: parent.width - 24px; text: b.text != "" ? b.text : @tr("Carregando imagem…"); color: Theme.inkmute; font-size: 12px; overflow: elide; }
+                                }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    Rectangle { horizontal-stretch: 1; }
+                    Btn { label: @tr("Fechar"); primary: true; clicked => { root.news-close(); } }
                 }
             }
         }

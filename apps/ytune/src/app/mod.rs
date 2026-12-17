@@ -43,6 +43,7 @@ mod script;
 pub mod service;
 pub mod together;
 mod save;
+mod news;
 use crate::os::{autostart_on, compact_heap_soon, data_dir, set_autostart, set_clipboard};
 
 use script::run_script;
@@ -801,6 +802,7 @@ pub fn run() {
     cb!(on_update_install, |a| a.update_install());
     app.wire_together();
     app.wire_save();
+    app.wire_news();
     app.ui.set_app_version(crate::updater::VERSION.into());
 
     // Close button -> tray (the app keeps playing). Quit lives in the tray menu.
@@ -918,6 +920,8 @@ pub fn run() {
     app.discord_config();
     app.scrobble_config();
     app.link_service();
+    // "O que há de novo": once after an update
+    app.news_start(&settings);
     // updates: checked quietly 20 s after start, then every 6 hours
     Timer::single_shot(Duration::from_secs(20), || with_app(|a| a.update_auto()));
     {

@@ -62,6 +62,10 @@ pub struct Config {
     pub cmd_asked: bool,
     /// Windows: "replace the installed copy with this one?" answered no, for this version
     pub replace_declined: String,
+    /// "O que há de novo": the last version whose news was offered (empty: fresh install)
+    pub news_seen: String,
+    /// not saved: tui.toml already existed when this run started (the app was used before)
+    pub existed: bool,
     pub keys: BTreeMap<String, String>,
 }
 
@@ -96,6 +100,8 @@ impl Default for Config {
             icons_check: String::new(),
             cmd_asked: false,
             replace_declined: String::new(),
+            news_seen: String::new(),
+            existed: false,
             keys: BTreeMap::new(),
         }
     }
@@ -175,8 +181,8 @@ pub fn load() -> (Config, Option<String>) {
     let p = path();
     match std::fs::read_to_string(&p) {
         Ok(s) => match parse(&s) {
-            Ok(c) => (c, None),
-            Err(e) => (Config::default(), Some(format!("tui.toml: {}", e.lines().next().unwrap_or("")))),
+            Ok(c) => (Config { existed: true, ..c }, None),
+            Err(e) => (Config { existed: true, ..Config::default() }, Some(format!("tui.toml: {}", e.lines().next().unwrap_or("")))),
         },
         Err(_) => {
             if let Some(d) = p.parent() {
@@ -213,6 +219,7 @@ pub fn merge(old: &str, c: &Config) -> Result<String, String> {
         ("icons_check", format!("{:?}", c.icons_check)),
         ("cmd_asked", c.cmd_asked.to_string()),
         ("replace_declined", format!("{:?}", c.replace_declined)),
+        ("news_seen", format!("{:?}", c.news_seen)),
         // everything Configurações changes
         ("background", format!("{:?}", c.background)),
         ("icons", format!("{:?}", c.icons)),

@@ -1,12 +1,23 @@
 {
   "entries": [
     {
+      "version": "0.2.7",
+      "date": "2026-12-16",
+      "app": "both",
+      "title": { "pt": "Novidades", "en": "What's new" },
+      "blocks": [
+        { "type": "image", "url": "https://netottt.github.io/YTune/news/ytune-sing.gif", "alt": { "pt": "Logo do YTune cantando", "en": "The YTune logo singing" } },
+        { "type": "text", "text": { "pt": "Esta janela é nova: depois de cada atualização ela mostra o que mudou, com textos, imagens e GIFs, numa linha do tempo de todas as versões.", "en": "This window is new: after each update it shows what changed, with text, pictures and GIFs, in a timeline of every version." } },
+        { "type": "item", "text": { "pt": "Abre uma vez depois de cada atualização. Para ver de novo: Configurações › Sobre › \"Ver novidades\" (YTune Lite) ou :news (TUI).", "en": "It opens once after each update. To see it again: Settings › About › \"See what's new\" (YTune Lite) or :news (TUI)." } },
+        { "type": "item", "text": { "pt": "TUI: as imagens usam os gráficos do terminal (Sixel/Kitty) quando ele tem; senão, blocos coloridos.", "en": "TUI: pictures use the terminal's graphics (Sixel/Kitty) when it has them, else colour blocks." } }
+      ]
+    },
+    {
       "version": "0.2.6",
       "date": "2026-12-15",
       "app": "both",
       "title": { "pt": "Salve a fila numa playlist", "en": "Save the queue to a playlist" },
       "blocks": [
-        { "type": "image", "url": "https://netottt.github.io/YTune/news/ytune-sing.gif", "alt": { "pt": "Logo do YTune cantando", "en": "The YTune logo singing" } },
         { "type": "text", "text": { "pt": "As músicas que já tocaram agora podem ir para uma das suas playlists ou para uma nova (particular por padrão).", "en": "The songs already played can now go into one of your playlists or a new one (private by default)." } },
         { "type": "item", "text": { "pt": "Salvar a fila: botão no painel \"A seguir\" (YTune Lite) ou no cabeçalho da fila, S ou :save (TUI). Músicas que já estão na playlist são puladas.", "en": "Save the queue: a button on the \"Up next\" panel (YTune Lite) or on the queue header, S or :save (TUI). Songs already in the playlist are skipped." } },
         { "type": "item", "text": { "pt": "Busque suas playlists em Biblioteca › Playlists (TUI: Ctrl+F).", "en": "Search your playlists in Library › Playlists (TUI: Ctrl+F)." } },

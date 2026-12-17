@@ -115,7 +115,22 @@ impl Runner {
                 Effect::Fetch(req) if self.offline => {
                     let _ = self.tx.send(Msg::Loaded(req, Err("offline".into())));
                 }
-                Effect::Cover(_) | Effect::CoverHi(_) | Effect::Thumb(_) | Effect::CheckUpdate | Effect::Setup(_) if self.headless => {}
+                Effect::Cover(_) | Effect::CoverHi(_) | Effect::Thumb(_) | Effect::CheckUpdate | Effect::FetchNews | Effect::NewsImage(_) | Effect::Setup(_) if self.headless => {}
+                Effect::NewsImage(url) => {
+                    let tx = self.tx.clone();
+                    std::thread::spawn(move || {
+                        let pic = ytune_core::news::fetch_image(&url, crate::app::news::PIC_PX).map(crate::app::news::NewsPic::new);
+                        let _ = tx.send(Msg::NewsImage(url, pic));
+                    });
+                }
+                Effect::FetchNews => {
+                    let tx = self.tx.clone();
+                    std::thread::spawn(move || {
+                        // offline (or under the fake player): the last good copy
+                        let doc = ytune_core::news::fetch().or_else(ytune_core::news::cached);
+                        let _ = tx.send(Msg::News(doc));
+                    });
+                }
                 Effect::Remote(v) => {
                     if let Some(l) = &self.remote {
                         l.send(v);

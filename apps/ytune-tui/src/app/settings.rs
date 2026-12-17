@@ -93,6 +93,7 @@ fn all_rows(st: &State) -> Vec<Row> {
             Some(v) => ytune_core::i18n::trf("Instalar {}", &[v]),
             None => tr("Verificar"),
         }), true, st.settings.update_note.clone()),
+        row("news", "Atualizações", "Novidades", Kind::Button(tr("Ver novidades")), true, tr("O que mudou e o que chegou em cada versão")),
         row(
             "account",
             "Conta",
@@ -261,6 +262,7 @@ impl State {
                     self.settings.update_note = tr("Verificando…");
                     vec![Effect::CheckUpdate]
                 }
+                "news" => self.open_news(),
                 "listenbrainz" => self.listenbrainz_button(),
                 "account" => self.run_command(if self.logged { Command::Logout } else { Command::Login }),
                 _ => vec![],
