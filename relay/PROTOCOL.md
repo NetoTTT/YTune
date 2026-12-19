@@ -8,7 +8,8 @@ so history and Recap count for each person and ads behave as for any listener.
 
 - `POST /room` → `{code}`: a fresh 6-character code (`A-Z` and `2-9`, no `0/O/1/I`).
 - `GET /room/<code>` with a WebSocket upgrade, query `role=host|guest` and `name=<display name>`
-  (32 characters max).
+  (32 characters max); v6: optional `app=lite|tui|android` (which YTune the member runs; other
+  values are dropped).
   - A host joins an empty room (that creates it) or a room whose host left. A second host while
     one is connected gets 409.
   - A guest joins only a room that has a host. Otherwise: 404.
@@ -22,9 +23,9 @@ Relay → client:
 
 | t | fields | when |
 |---|---|---|
-| `hello` | `v` (relay protocol version: 5; 4 / 3 on older relays, absent on v1/v2 relays), `id, host, heartbeat` (seconds), `now` (relay ms) | on connect. Clients send v3-only messages (`upcoming`, over 2 KB) only when `v >= 3`, v4-only ones (`upcoming` with `cur`, `ctl` `jump`) only when `v >= 4`, and `likes` only when `v >= 5` |
+| `hello` | `v` (relay protocol version: 6; 5 / 4 / 3 on older relays, absent on v1/v2 relays), `id, host, heartbeat` (seconds), `now` (relay ms) | on connect. Clients send v3-only messages (`upcoming`, over 2 KB) only when `v >= 3`, v4-only ones (`upcoming` with `cur`, `ctl` `jump`) only when `v >= 4`, and `likes` only when `v >= 5` |
 | `state` | `vid, pos, playing, rt` (relay ms when received), `title?, artist?, thumb?, dur?` | to guests: on join (last state) and on every host change |
-| `members` | `list: [{id, name, host}]`; v3 adds `dj: true` for a DJ; v5 adds `likes: [vid]` (when not empty) and `photo` (when the member sent a valid one) | on every join and leave, when the DJ role changes (v3) and when a member's likes / photo change (v5) |
+| `members` | `list: [{id, name, host}]`; v3 adds `dj: true` for a DJ; v5 adds `likes: [vid]` (when not empty) and `photo` (when the member sent a valid one); v6 adds `app` (when the member sent a known one) | on every join and leave, when the DJ role changes (v3) and when a member's likes / photo change (v5) |
 | `suggest` | `from, vid, title?`; v2 adds `id, by, artist?, thumb?, dur?` and `auto: true` when `auto_play` is on | to the host only, for each suggestion in `host` mode |
 | `room` | `mode` (`host`\|`requests`), `accept_sends`, `auto_play` | to guests on join; to everyone on change (v2) |
 | `queue` | `list: [entry]` (the shared room queue, in play order) | to guests on join; to everyone on change (v2) |
@@ -103,6 +104,13 @@ Defaults: `mode: "host"`, `accept_sends: true`, `auto_play: false` (exactly v1 b
   storage write); when a host's attachment would no longer fit, its `upcoming` list moves to the
   stored lists (as when it is too big by itself), and as a last resort the likes are cut.
 - Older clients ignore `likes` / `photo` in `members`; older relays never get the message.
+
+## Which app (v6)
+
+- One account can be in a room from several apps at once (the desktop app and the phone, or Lite
+  and the TUI). Each client says which one it is with the `app` query parameter on connect; the
+  relay keeps it in the member's socket attachment and adds it to `members`. Older relays ignore
+  the parameter; older clients ignore the field. Clients do not show it yet.
 
 ## Following the host (client side)
 

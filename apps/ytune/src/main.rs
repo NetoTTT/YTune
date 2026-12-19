@@ -23,6 +23,8 @@ pub use ytune_platform::{chrome, fx, hotkeys, tray};
 
 fn main() {
     i18n::init();
+    // which YTune joins listen-together rooms (the service runs in this binary too)
+    ytune_service::together::set_app("lite");
     // --log=path, or YTUNE_LITE_LOG=path (a developer's own machine: nothing is logged otherwise)
     log::init(&log::arg("log", &std::env::var("YTUNE_LITE_LOG").unwrap_or_default()));
     // the background service (started detached in client mode): no window, no Slint

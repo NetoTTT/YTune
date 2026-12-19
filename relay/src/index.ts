@@ -176,6 +176,9 @@ function cleanName(n: string | null): string {
   return s || "Guest";
 }
 
+/** v6: the YTune apps a member may say it runs (anything else is dropped) */
+const APPS = ["lite", "tui", "android"];
+
 /** Per-socket data, kept across hibernation (serializeAttachment, 2 KB max). */
 interface Tag {
   id: string;
@@ -199,6 +202,8 @@ interface Tag {
   /** v5: the room songs this member liked, and its profile photo */
   likes?: string[];
   photo?: string;
+  /** v6: which YTune the member runs (`lite`, `tui`, `android`), from the `app` query parameter */
+  app?: string;
 }
 
 /** A tag that still fits the attachment: as a last resort its likes are cut (v5). */
@@ -261,9 +266,11 @@ export class Room extends DurableObject<Env> {
     const [client, server] = Object.values(new WebSocketPair());
     const tag: Tag = { id: crypto.randomUUID().slice(0, 8), name: cleanName(url.searchParams.get("name")), host: isHost, since: Date.now() };
     if (isHost && goodKey) tag.key = goodKey;
+    const app = url.searchParams.get("app");
+    if (app && APPS.includes(app)) tag.app = app;
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(tag);
-    server.send(JSON.stringify({ t: "hello", v: 5, id: tag.id, host: isHost, heartbeat: HEARTBEAT_S, now: Date.now() }));
+    server.send(JSON.stringify({ t: "hello", v: 6, id: tag.id, host: isHost, heartbeat: HEARTBEAT_S, now: Date.now() }));
     const ht = host && this.tag(host);
     if (ht && ht.state) server.send(JSON.stringify({ t: "state", ...ht.state }));
     if (isHost && resumed) {
@@ -369,6 +376,7 @@ export class Room extends DurableObject<Env> {
         const o: any = { id: t.id, name: t.name, host: t.host };
         if (t.dj) o.dj = true;
         if (t.photo) o.photo = t.photo;
+        if (t.app) o.app = t.app;
         if (t.likes && t.likes.length) o.likes = t.likes;
         return o;
       });

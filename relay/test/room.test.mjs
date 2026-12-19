@@ -44,7 +44,7 @@ ok(!(await opens(code, "guest")), "guest on a room that does not exist is refuse
 const host = await connect(code, "host", "Neto");
 await wait(200);
 ok(last(host.msgs, "hello")?.host === true, "host hello");
-ok(last(host.msgs, "hello")?.v === 5, "hello v5");
+ok(last(host.msgs, "hello")?.v === 6, "hello v6");
 
 const st = { t: "state", vid: "dQw4w9WgXcQ", pos: 42.5, playing: true, title: "Song", artist: "Artist", evil: "<script>" };
 host.ws.send(JSON.stringify(st));
@@ -299,6 +299,25 @@ guest.ws.close();
   h3.ws.close();
   h2.ws.close();
   g2.ws.close();
+}
+
+// v6: members say which YTune they run (one account may be on several apps at once)
+{
+  const { code: c4 } = await (await fetch(BASE + "/room", { method: "POST" })).json();
+  const open = (role, name, app) => new Promise((res) => {
+    const ws = new WebSocket(`${WS}/room/${c4}?role=${role}&name=${name}&app=${app}`);
+    const msgs = [];
+    ws.addEventListener("message", (e) => msgs.push(JSON.parse(e.data)));
+    ws.addEventListener("open", () => res({ ws, msgs }));
+  });
+  const h = await open("host", "Neto", "lite");
+  const a = await open("guest", "Neto", "android");
+  const x = await open("guest", "Eve", "hacker");
+  await wait(300);
+  const list = last(h.msgs, "members")?.list ?? [];
+  ok(list.find((m) => m.host)?.app === "lite" && list.find((m) => !m.host && m.name === "Neto")?.app === "android", "members carry the app");
+  ok(list.find((m) => m.name === "Eve") && !("app" in list.find((m) => m.name === "Eve")), "an unknown app is dropped");
+  for (const c of [h, a, x]) c.ws.close();
 }
 
 // v5: members share which of the room's songs they liked, and their photo

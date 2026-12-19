@@ -129,6 +129,7 @@ impl Room {
         if !valid_code(&code) {
             return Err(RoomError::BadCode);
         }
+        ytune_together::set_app("android");
         let shared = Arc::new(Shared::default());
         let s = shared.clone();
         let emit = Arc::new(move |e: TEv| {

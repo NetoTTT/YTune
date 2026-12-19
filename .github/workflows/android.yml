@@ -45,3 +45,22 @@ jobs:
         with:
           name: ytune-together-apk
           path: apps/android/app/build/outputs/apk/debug/*.apk
+
+  relay:
+    # the relay's tests against a local wrangler dev (no deploy)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npx tsc --noEmit -p .
+      - name: Tests
+        run: |
+          npx wrangler dev --port 8787 > dev.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8787/health && break; sleep 1; done
+          npm test
