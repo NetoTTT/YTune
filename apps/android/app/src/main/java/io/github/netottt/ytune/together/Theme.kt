@@ -54,5 +54,12 @@ object Glyph {
     const val NOTE = ""
     const val PERSON = ""
     const val HEART = "\uEB52"
+    const val DESKTOP = ""
+    const val TERMINAL = ""
+    const val PHONE = ""
+
+    /** The icon of the YTune a room member runs (relay v6 `app`), "" when unknown. */
+    fun app(a: String) = when (a) { "lite" -> DESKTOP; "tui" -> TERMINAL; "android" -> PHONE; else -> "" }
+
     const val CHECK = ""
 }

@@ -313,6 +313,8 @@ private fun Members(t: Together) {
                 Spacer(Modifier.width(6.dp))
                 val tag = when { m.host -> " · anfitrião"; m.dj -> " · DJ"; else -> "" }
                 T(m.name + (if (m.me) " (você)" else "") + tag, 13.sp, fg, FontWeight.Medium, lines = 1)
+                val icon = Glyph.app(m.app)
+                if (icon.isNotEmpty()) { Spacer(Modifier.width(6.dp)); T(icon, 14.sp, fg, font = Icons) }
             }
         }
     }
