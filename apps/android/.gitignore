@@ -1,0 +1,6 @@
+.gradle/
+build/
+local.properties
+# built by CI: the Rust library and its generated Kotlin bindings
+app/src/main/jniLibs/
+app/src/main/java/uniffi/
