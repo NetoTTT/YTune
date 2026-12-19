@@ -36,7 +36,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -143,6 +145,20 @@ private fun Paper(pad: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) 
 private fun T(s: String, size: TextUnit, color: Color, weight: FontWeight = FontWeight.Normal, lines: Int = Int.MAX_VALUE, font: androidx.compose.ui.text.font.FontFamily? = null) =
     Text(s, color = color, fontSize = size, fontWeight = weight, maxLines = lines, overflow = TextOverflow.Ellipsis, fontFamily = font)
 
+/**
+ * A button label (or an icon of the icon font) centred on its box: the line box is trimmed to the glyph's em (no font
+ * padding, line height = size), so a circle around it really is around it.
+ */
+@Composable
+private fun Centred(g: String, size: TextUnit, color: Color, font: androidx.compose.ui.text.font.FontFamily?, weight: FontWeight = FontWeight.Normal) = Text(
+    g, color = color, fontFamily = font, fontSize = size, fontWeight = weight, maxLines = 1,
+    style = TextStyle(
+        lineHeight = size,
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+    ),
+)
+
 @Composable private fun Label(s: String) = T(s, 18.sp, P.current.ink, FontWeight.Bold)
 @Composable private fun Body(s: String) = T(s, 14.sp, P.current.inkmute)
 @Composable private fun Heading(s: String) = T(s, 26.sp, P.current.text, font = Brush)
@@ -162,7 +178,8 @@ private fun Pill(label: String, ghost: Boolean = false, icon: Boolean = false, s
         .clickable(onClick = onClick)
     m = if (size > 0.dp) m.size(size) else m.padding(horizontal = 18.dp, vertical = 10.dp)
     Box(m, contentAlignment = Alignment.Center) {
-        T(label, if (icon) 22.sp else 15.sp, if (ghost) p.text else p.onacc, FontWeight.SemiBold, font = if (icon) Icons else null)
+        if (icon) Centred(label, 22.sp, if (ghost) p.text else p.onacc, Icons)
+        else Centred(label, 15.sp, if (ghost) p.text else p.onacc, null, FontWeight.SemiBold)
     }
 }
 
