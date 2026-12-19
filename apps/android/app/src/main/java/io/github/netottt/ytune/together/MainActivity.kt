@@ -178,8 +178,8 @@ private fun Pill(label: String, ghost: Boolean = false, icon: Boolean = false, s
         .clickable(onClick = onClick)
     m = if (size > 0.dp) m.size(size) else m.padding(horizontal = 18.dp, vertical = 10.dp)
     Box(m, contentAlignment = Alignment.Center) {
-        // ⏮ / ⏭ sit about 2 dp left of their box's centre in the icon font (measured on the phone)
-        val nudge = if (icon && (label == Glyph.PREV || label == Glyph.NEXT)) 2.dp else 0.dp
+        // ⏮ / ⏭ / ▶ sit about 2 dp left of their box's centre in the icon font (measured on the phone)
+        val nudge = if (icon && (label == Glyph.PREV || label == Glyph.NEXT || label == Glyph.PLAY)) 2.dp else 0.dp
         if (icon) Box(Modifier.offset(x = nudge)) { Centred(label, 22.sp, if (ghost) p.text else p.onacc, Icons) }
         else Centred(label, 15.sp, if (ghost) p.text else p.onacc, null, FontWeight.SemiBold)
     }
