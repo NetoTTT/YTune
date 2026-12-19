@@ -36,6 +36,11 @@ jobs:
             --library target/debug/libytune_mobile.so \
             --language kotlin --out-dir apps/android/app/src/main/java --no-format
           ls -R apps/android/app/src/main/java/uniffi
+      - name: Fonts (the desktop app's own)
+        run: |
+          mkdir -p apps/android/app/src/main/res/font
+          cp apps/ytune/assets/YTuneBrush.otf apps/android/app/src/main/res/font/ytune_brush.otf
+          cp apps/ytune/assets/fonts/ytune-icons.ttf apps/android/app/src/main/res/font/ytune_icons.ttf
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'

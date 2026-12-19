@@ -235,9 +235,13 @@ dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "UUUUUUUUUU2", evil: 1 })
 dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "UUUUUUUUUU3", id: "ab12cd34" }));
 dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "short" }));
 dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "UUUUUUUUUU3", id: "<bad id>" }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "seek", pos: 95.5 }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "seek", pos: -3 }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "seek", pos: "10" }));
 await wait(300);
 const ctl = host.msgs.filter((m) => m.t === "ctl");
-ok(ctl.map((m) => m.op).join() === "next,add,queue_op,jump,jump", "DJ ctl forwarded to the host (unknown ops and bad jumps dropped)");
+ok(ctl.map((m) => m.op).join() === "next,add,queue_op,jump,jump,seek", "DJ ctl forwarded to the host (unknown ops, bad jumps and bad seeks dropped)");
+ok(ctl.find((m) => m.op === "seek")?.pos === 95.5, "v6: a DJ seek carries its position");
 ok(ctl[3]?.vid === "UUUUUUUUUU2" && !("id" in ctl[3]) && !("evil" in ctl[3]), "ctl jump carries the vid");
 ok(ctl[4]?.id === "ab12cd34" && ctl[4]?.by === djId, "ctl jump carries the entry id");
 ok(ctl[0]?.by === djId && ctl[0]?.from === "Caio", "ctl carries the sender");

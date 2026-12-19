@@ -48,8 +48,9 @@ pub fn video_id(input: String) -> Option<String> {
     ok(&id).then_some(id)
 }
 
-// ---- rooms (listener) ----
+// ---- rooms (listener / DJ) ----
 
+use serde_json::{json, Value};
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use ytune_core::together::{follow, now_ms, valid_code, Follow, HostState, Mine};
@@ -93,6 +94,48 @@ pub struct HostTrack {
     pub playing: bool,
 }
 
+/// A song of the host's queue window or of the room queue.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Track {
+    pub vid: String,
+    pub title: String,
+    pub artist: String,
+    pub thumb: String,
+    pub dur: f64,
+    /// who added it (display name), "" when the host did
+    pub from: String,
+    /// room queue entry id ("" for the host's own queue)
+    pub id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Member {
+    pub id: String,
+    pub name: String,
+    pub host: bool,
+    pub dj: bool,
+    /// `lite`, `tui`, `android` (v6 relays), "" when unknown
+    pub app: String,
+    pub me: bool,
+}
+
+/// Everything the room screen shows besides the host's track.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct RoomView {
+    pub connected: bool,
+    /// the host made us DJ (controls go to the host)
+    pub dj: bool,
+    /// `host` (the host's own queue) or `requests` (the shared room queue)
+    pub mode: String,
+    pub members: Vec<Member>,
+    /// the host's queue window
+    pub upcoming: Vec<Track>,
+    /// index of the playing track in `upcoming`, -1 when unknown
+    pub cur: i32,
+    /// the shared room queue (`requests` mode)
+    pub queue: Vec<Track>,
+}
+
 /// A room joined as a listener. Dropping it (or `leave`) leaves the room.
 #[derive(uniffi::Object)]
 pub struct Room {
@@ -104,11 +147,51 @@ pub struct Room {
 struct Shared {
     offset: AtomicI64,
     host: Mutex<Option<HostState>>,
+    st: Mutex<St>,
+}
+
+#[derive(Default)]
+struct St {
+    connected: bool,
+    me: String,
+    members: Vec<Value>,
+    upcoming: Vec<Value>,
+    cur: Option<i64>,
+    queue: Vec<Value>,
+    mode: String,
+}
+
+impl St {
+    fn on_msg(&mut self, m: &Value) {
+        match m["t"].as_str().unwrap_or("") {
+            "members" => self.members = m["list"].as_array().cloned().unwrap_or_default(),
+            "upcoming" => {
+                self.upcoming = m["list"].as_array().cloned().unwrap_or_default();
+                self.cur = m["cur"].as_i64();
+            }
+            "queue" => self.queue = m["list"].as_array().cloned().unwrap_or_default(),
+            "room" => {
+                if let Some(md) = m["mode"].as_str() {
+                    self.mode = md.to_string();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn dj(&self) -> bool {
+        self.members.iter().any(|x| x["id"] == self.me.as_str() && x["dj"] == true)
+    }
+}
+
+fn track(v: &Value) -> Option<Track> {
+    let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
+    let vid = s("vid");
+    (!vid.is_empty()).then(|| Track { vid, title: s("title"), artist: s("artist"), thumb: s("thumb"), dur: v["dur"].as_f64().unwrap_or(0.0), from: s("from"), id: s("id") })
 }
 
 /// One link event as the Kotlin side reads it.
-fn event_json(e: &TEv) -> serde_json::Value {
-    use serde_json::json;
+fn event_json(e: &TEv) -> Value {
     match e {
         TEv::Created(c) => json!({"e": "created", "code": c}),
         TEv::Up(h) => json!({"e": "up", "hello": h}),
@@ -116,6 +199,18 @@ fn event_json(e: &TEv) -> serde_json::Value {
         TEv::Offset(o) => json!({"e": "offset", "ms": o}),
         TEv::Down { error, retry_in } => json!({"e": "down", "error": error, "retry_in": retry_in}),
         TEv::Ended(why) => json!({"e": "ended", "why": why}),
+    }
+}
+
+impl Room {
+    fn send(&self, m: Value) -> bool {
+        match self.link.lock().unwrap().as_ref() {
+            Some(l) if self.shared.st.lock().unwrap().dj() => {
+                l.send(&m);
+                true
+            }
+            _ => false,
+        }
     }
 }
 
@@ -135,8 +230,18 @@ impl Room {
         let emit = Arc::new(move |e: TEv| {
             match &e {
                 TEv::Offset(o) => s.offset.store(*o, Ordering::Relaxed),
+                TEv::Up(h) => {
+                    let mut st = s.st.lock().unwrap();
+                    st.connected = true;
+                    st.me = h["id"].as_str().unwrap_or("").to_string();
+                }
+                TEv::Down { .. } => s.st.lock().unwrap().connected = false,
                 TEv::Msg(m) if m["t"] == "state" => *s.host.lock().unwrap() = HostState::from_msg(m),
-                TEv::Ended(_) => *s.host.lock().unwrap() = None,
+                TEv::Msg(m) => s.st.lock().unwrap().on_msg(m),
+                TEv::Ended(_) => {
+                    *s.host.lock().unwrap() = None;
+                    s.st.lock().unwrap().connected = false;
+                }
                 _ => {}
             }
             listener.on_event(event_json(&e).to_string());
@@ -157,6 +262,46 @@ impl Room {
         Some(HostTrack { vid: h.vid, title: h.title, artist: h.artist, thumb: h.thumb, dur: h.dur, pos, playing: h.playing })
     }
 
+    pub fn view(&self) -> RoomView {
+        let st = self.shared.st.lock().unwrap();
+        let members = st
+            .members
+            .iter()
+            .map(|m| {
+                let s = |k: &str| m[k].as_str().unwrap_or("").to_string();
+                Member { id: s("id"), name: s("name"), host: m["host"] == true, dj: m["dj"] == true, app: s("app"), me: m["id"] == st.me.as_str() }
+            })
+            .collect();
+        RoomView {
+            connected: st.connected,
+            dj: st.dj(),
+            mode: if st.mode.is_empty() { "host".into() } else { st.mode.clone() },
+            members,
+            upcoming: st.upcoming.iter().filter_map(track).collect(),
+            cur: st.cur.map(|c| c as i32).unwrap_or(-1),
+            queue: st.queue.iter().filter_map(track).collect(),
+        }
+    }
+
+    /// DJ: `next`, `prev`, `play`, `pause` on the host's player. False when not DJ.
+    pub fn control(&self, op: String) -> bool {
+        match ytune_core::together::ctl_msg(&op, &json!({})) {
+            Ok(m) if ["next", "prev", "play", "pause"].contains(&op.as_str()) => self.send(m),
+            _ => false,
+        }
+    }
+
+    /// DJ: move the host's track to `pos` seconds (v6 relays).
+    pub fn seek(&self, pos: f64) -> bool {
+        ytune_core::together::ctl_msg("seek", &json!({ "t": pos.max(0.0) })).map(|m| self.send(m)).unwrap_or(false)
+    }
+
+    /// DJ: play a listed song now (`id`: its room queue entry, "" for the host's queue).
+    pub fn jump(&self, vid: String, id: String) -> bool {
+        let a = if id.is_empty() { json!({ "vid": vid }) } else { json!({ "vid": vid, "id": id }) };
+        ytune_core::together::ctl_msg("jump", &a).map(|m| self.send(m)).unwrap_or(false)
+    }
+
     /// The step to follow the host, from what the phone's player is doing: `want` the video it was
     /// last told to play ("" when unknown), `pos` seconds, `playing`, `ad` an ad is on.
     pub fn step(&self, want: String, pos: f64, playing: bool, ad: bool) -> Step {
@@ -170,6 +315,43 @@ impl Room {
             Follow::Pause => Step::Pause,
         }
     }
+}
+
+// ---- covers and colours (the desktop app's own code) ----
+
+/// A square cover as Android bitmap pixels, with the palette the desktop app builds from it.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct Cover {
+    pub side: u32,
+    /// ARGB, row by row (`Bitmap.createBitmap(argb, side, side, ARGB_8888)`)
+    pub argb: Vec<i32>,
+    /// the "follow the cover" palette, see `palette_argb`
+    pub palette: Vec<i32>,
+}
+
+fn palette_argb(acc: [u32; 3]) -> Vec<i32> {
+    ytune_core::color::palette(acc)
+        .iter()
+        .map(|c| (0xff00_0000u32 | (c[0].round() as u32) << 16 | (c[1].round() as u32) << 8 | c[2].round() as u32) as i32)
+        .collect()
+}
+
+/// The Lite's default palette (Noite), ARGB: a1, a2, a3, bg, panel, panel2, paper, paper2, ink,
+/// inkmute, text, muted, onacc, edge.
+#[uniffi::export]
+pub fn default_palette() -> Vec<i32> {
+    palette_argb(ytune_core::color::PRESETS[0].1)
+}
+
+/// Downloads a cover (YouTube's 16:9 frames cropped square, like the desktop) at `px` pixels.
+/// Blocking: call off the main thread.
+#[uniffi::export]
+pub fn fetch_cover(url: String, px: u32) -> Option<Cover> {
+    static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
+    let agent = AGENT.get_or_init(|| ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(15))).build().into());
+    let p = ytune_core::covers::fetch(agent, &ytune_core::covers::sized_url(&url, px), px).ok()?;
+    let argb = p.rgba.chunks_exact(4).map(|c| (u32::from(c[3]) << 24 | u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2])) as i32).collect();
+    Some(Cover { side: p.side, argb, palette: palette_argb(ytune_core::color::from_cover(&p.rgba)) })
 }
 
 #[cfg(test)]
@@ -200,6 +382,8 @@ mod tests {
         assert!(matches!(room.step(String::new(), 0.0, false, false), Step::Load { ref vid, .. } if vid == "dQw4w9WgXcQ"));
         assert_eq!(room.step("dQw4w9WgXcQ".into(), 0.0, false, false), Step::Seek { pos: 30.0 });
         assert_eq!(room.step("dQw4w9WgXcQ".into(), 30.5, false, false), Step::Stay);
+        assert!(!room.control("next".into()), "not DJ: nothing sent");
+        assert_eq!(default_palette().len(), 14);
         room.leave();
     }
 }

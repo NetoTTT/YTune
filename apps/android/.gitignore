@@ -4,3 +4,5 @@ local.properties
 # built by CI: the Rust library and its generated Kotlin bindings
 app/src/main/jniLibs/
 app/src/main/java/uniffi/
+# copied by CI from the desktop app (apps/ytune/assets)
+app/src/main/res/font/

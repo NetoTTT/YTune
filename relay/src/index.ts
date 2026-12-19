@@ -47,7 +47,7 @@ const MAX_UPCOMING = 31;
 /** Attachment budget: the upcoming list goes to storage when the host's tag would exceed it. */
 const ATTACH_MAX = 1900;
 /** Control ops a DJ may ask the host for (v3). */
-const CTL_OPS = ["next", "prev", "play", "pause", "add", "queue_op", "jump"];
+const CTL_OPS = ["next", "prev", "play", "pause", "add", "queue_op", "jump", "seek"];
 /** A room queue entry id (ours are 8 chars of a UUID). */
 const validId = (v: any): v is string => typeof v === "string" && /^[A-Za-z0-9-]{1,16}$/.test(v);
 const NAME_MAX = 32;
@@ -514,6 +514,11 @@ export class Room extends DurableObject<Env> {
           if (typeof m.id === "string") out.id = m.id.slice(0, 16);
           const to = num(m.to);
           if (to !== null) out.to = to;
+        } else if (m.op === "seek") {
+          // v6: go to `pos` seconds of the host's track
+          const pos = num(m.pos);
+          if (pos === null || pos < 0) return;
+          out.pos = Math.min(pos, 86400);
         } else if (m.op === "jump") {
           // v4: play that track of the host's queue (or that room queue entry) now
           if (!validVid(m.vid)) return;

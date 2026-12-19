@@ -2520,6 +2520,8 @@ impl QueueSession {
             "next" => ctl_msg("next", a),
             "prev" | "back" => ctl_msg("prev", a),
             "play" | "pause" => ctl_msg(cmd, a),
+            // v6 relay (an older one drops it)
+            "seek" => ctl_msg("seek", a),
             "toggle" => ctl_msg(if host_playing { "pause" } else { "play" }, a),
             // a row of the host's queue window (the guest's queue mirrors it)
             "play_index" => {
@@ -2570,6 +2572,11 @@ impl QueueSession {
             }
             "queue_op" => self.run_cmd("together_queue_op", &json!({ "op": v["qop"], "id": v["id"], "to": v["to"] })).map(|_| ()),
             "jump" => self.host_jump(v),
+            // v6: a DJ moves the host's track
+            "seek" => match v["pos"].as_f64().filter(|p| p.is_finite() && *p >= 0.0) {
+                Some(p) => self.run_cmd("seek", &json!({ "t": p })).map(|_| ()),
+                None => return,
+            },
             _ => return,
         };
         log_ev(json!({ "together_ctl": v["op"], "ok": r.is_ok() }));

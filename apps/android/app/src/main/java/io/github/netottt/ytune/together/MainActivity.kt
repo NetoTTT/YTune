@@ -1,232 +1,270 @@
 package io.github.netottt.ytune.together
 
-import android.app.Activity
-import android.graphics.Color
-import android.graphics.Typeface
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlin.concurrent.thread
-import org.json.JSONObject
-import uniffi.ytune_mobile.Room
-import uniffi.ytune_mobile.RoomListener
-import uniffi.ytune_mobile.Step
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Text
+import uniffi.ytune_mobile.Track
 
-/**
- * Proof of concept: the Rust bridge answers, YouTube Music plays a song we hand it, and we can read
- * and drive its player (what Listen together needs on a phone, as listener or DJ).
- */
-class MainActivity : Activity() {
-    private val ui = Handler(Looper.getMainLooper())
-    private lateinit var access: TextView
-    private lateinit var now: TextView
-    private lateinit var relay: TextView
-    private lateinit var roomStatus: TextView
-    private lateinit var roomTrack: TextView
-    private var relayAddr: String? = null
-
-    // the room joined as a listener, and what we last told YouTube Music to play
-    private var room: Room? = null
-    private var want = ""
-    // after loading a song, give YouTube Music this long (elapsed ms) before judging its position
-    private var holdUntil = 0L
-
-    private val paper = Color.parseColor("#F3EAD4")
-    private val ink = Color.parseColor("#1B2621")
-    private val muted = Color.parseColor("#B9B39F")
-    private val amber = Color.parseColor("#E8B86B")
+/** YTune Together: join a room as a listener (or DJ) and follow it on the official YouTube Music app. */
+class MainActivity : ComponentActivity() {
+    private lateinit var t: Together
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 96, 48, 48)
-            setBackgroundColor(Color.parseColor("#23312A"))
-        }
-        fun text(s: String, size: Float = 15f, color: Int = paper, bold: Boolean = false) = TextView(this).apply {
-            text = s; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 12, 0, 12)
-        }
-        fun button(label: String, onClick: () -> Unit) = Button(this).apply {
-            text = label; setOnClickListener { onClick() }; isAllCaps = false
-        }
-        fun row(vararg b: Button) = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            b.forEach { addView(it, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }
-        }
-
-        col.addView(text("YTune Together", 28f, amber, true))
-        val bridge = runCatching { "Rust ${uniffi.ytune_mobile.coreVersion()}" }.getOrElse { "Rust: falhou ($it)" }
-        col.addView(text("Teste · $bridge", 13f, muted))
-        relay = text("Relay: …", 13f, muted)
-        col.addView(relay)
-
-        col.addView(text("1. Acesso ao player", 18f, paper, true))
-        access = text("")
-        col.addView(access)
-        col.addView(button("Abrir configuração de acesso às notificações") { Ytm.openAccessSettings(this) })
-
-        col.addView(text("2. Tocar no YouTube Music", 18f, paper, true))
-        val link = EditText(this).apply {
-            hint = "Link ou ID do vídeo"; setText("dQw4w9WgXcQ"); setTextColor(paper); setHintTextColor(muted)
-        }
-        col.addView(link)
-        col.addView(button("Tocar") {
-            val id = uniffi.ytune_mobile.videoId(link.text.toString())
-            if (id == null) now.text = "Link inválido" else Ytm.play(this, id)
-        })
-
-        col.addView(text("3. Player do YouTube Music", 18f, paper, true))
-        now = text("—")
-        col.addView(now)
-        col.addView(row(
-            button("−10 s") { seekBy(-10_000) },
-            button("Play/Pause") { Ytm.controller(this)?.let { c -> if (Ytm.now(c)?.playing == true) c.transportControls.pause() else c.transportControls.play() } },
-            button("+10 s") { seekBy(10_000) },
-        ))
-        col.addView(row(button("Ir para 1:00") { Ytm.controller(this)?.transportControls?.seekTo(60_000) }))
-
-        col.addView(text("4. Sala (ouvinte)", 18f, paper, true))
-        val code = EditText(this).apply {
-            hint = "Código da sala (6 letras)"; setTextColor(paper); setHintTextColor(muted)
-            filters = arrayOf(android.text.InputFilter.AllCaps(), android.text.InputFilter.LengthFilter(6))
-        }
-        col.addView(code)
-        val name = EditText(this).apply {
-            hint = "Seu nome na sala"; setText(android.os.Build.MODEL); setTextColor(paper); setHintTextColor(muted)
-        }
-        col.addView(name)
-        col.addView(row(
-            button("Entrar") { join(code.text.toString(), name.text.toString()) },
-            button("Sair") { leave("Saiu da sala") },
-        ))
-        roomStatus = text("Fora de sala", 14f, muted)
-        col.addView(roomStatus)
-        roomTrack = text("")
-        col.addView(roomTrack)
-
-        setContentView(ScrollView(this).apply { addView(col, MATCH_PARENT, WRAP_CONTENT) })
-        loadRelay()
+        t = Together(this)
+        t.start()
+        setContent { Screen(t) }
     }
 
-    private fun seekBy(ms: Long) {
-        val c = Ytm.controller(this) ?: return
-        val n = Ytm.now(c) ?: return
-        c.transportControls.seekTo((n.posMs + ms).coerceIn(0, maxOf(0, n.durMs)))
-    }
+    override fun onDestroy() { t.stop(); super.onDestroy() }
+}
 
-    private fun loadRelay() = thread {
-        val addr = runCatching {
-            val conn = URL(uniffi.ytune_mobile.relayIndexUrl()).openConnection() as HttpURLConnection
-            conn.connectTimeout = 8000; conn.readTimeout = 8000
-            uniffi.ytune_mobile.relayFromIndex(conn.inputStream.bufferedReader().readText())
-        }.getOrElse { "erro: ${it.message}" }
-        ui.post { relay.text = "Relay: $addr"; if (addr.startsWith("https://")) relayAddr = addr }
-    }
+private val P = staticCompositionLocalOf { Pal.default }
 
-    private fun join(code: String, name: String) {
-        val addr = relayAddr ?: run { roomStatus.text = "Ainda sem o endereço do relay"; return }
-        if (!Ytm.hasAccess(this)) { roomStatus.text = "Ative o acesso ao player primeiro (passo 1)"; return }
-        leave(null)
-        val listener = object : RoomListener {
-            override fun onEvent(json: String) {
-                val e = JSONObject(json)
-                ui.post { onRoomEvent(e) }
-            }
-        }
-        room = runCatching { Room.join(addr, code, name, listener) }.getOrElse {
-            roomStatus.text = "Código inválido"; return
-        }
-        want = ""
-        roomStatus.text = "Conectando à sala ${code.uppercase()}…"
-        ui.removeCallbacks(follower)
-        ui.post(follower)
-    }
+private val card = RoundedCornerShape(16.dp)
 
-    private fun leave(why: String?) {
-        room?.leave(); room?.destroy(); room = null
-        ui.removeCallbacks(follower)
-        if (why != null) { roomStatus.text = why; roomTrack.text = "" }
-    }
-
-    private fun onRoomEvent(e: JSONObject) {
-        when (e.getString("e")) {
-            "up" -> roomStatus.text = "Na sala ✓"
-            "down" -> roomStatus.text = "Conexão caiu, tentando de novo em ${e.optInt("retry_in")} s"
-            "ended" -> leave(when (e.optString("why")) {
-                "no such room" -> "Sala não existe (o anfitrião precisa estar nela)"
-                "room is full" -> "Sala cheia"
-                else -> "A sala acabou (${e.optString("why")})"
-            })
-            "msg" -> {
-                val m = e.getJSONObject("msg")
-                if (m.optString("t") == "members") {
-                    val list = m.getJSONArray("list")
-                    val names = (0 until list.length()).map { list.getJSONObject(it) }
-                        .joinToString(", ") { it.optString("name") + if (it.optBoolean("host")) " (anfitrião)" else "" }
-                    roomStatus.text = "Na sala ✓ · $names"
+@Composable
+private fun Screen(t: Together) {
+    val p = animated(t.pal)
+    CompositionLocalProvider(P provides p) {
+        LazyColumn(
+            Modifier.fillMaxSize().background(p.bg).systemBarsPadding(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item { Header(t) }
+            if (!t.installed) item { Notice("O YouTube Music não está instalado neste celular.") }
+            else if (!t.access) item {
+                Paper {
+                    Label("Acesso ao player")
+                    Body("Para tocar junto, o YTune Together precisa ver e controlar o player do YouTube Music. Ative \"YTune Together\" na lista que vai abrir.")
+                    Spacer(Modifier.height(12.dp))
+                    Pill("Abrir configuração", onClick = t::openAccess)
                 }
             }
-        }
-    }
-
-    /** Once a second while in a room: one step to follow the host (keeps running in the background). */
-    private val follower = object : Runnable {
-        override fun run() {
-            val r = room ?: return
-            val h = r.host()
-            roomTrack.text = if (h == null) "O anfitrião ainda não tocou nada"
-                else "${h.title}\n${h.artist}\n${fmt((h.pos * 1000).toLong())} · ${if (h.playing) "tocando" else "pausado"}"
-            val c = Ytm.controller(this@MainActivity)
-            val n = c?.let { Ytm.now(it) }
-            if (android.os.SystemClock.elapsedRealtime() >= holdUntil) {
-                when (val s = r.step(want, (n?.posMs ?: 0L) / 1000.0, n?.playing == true, false)) {
-                    is Step.Load -> {
-                        Ytm.play(this@MainActivity, s.vid)
-                        want = s.vid
-                        holdUntil = android.os.SystemClock.elapsedRealtime() + 4000
+            if (!t.inRoom) item { Join(t) }
+            else {
+                item { Now(t) }
+                val v = t.view
+                if (v != null && v.members.isNotEmpty()) item { Members(t) }
+                if (v != null) {
+                    val list = if (v.mode == "requests") v.queue else v.upcoming
+                    if (list.isNotEmpty()) {
+                        item { Heading(if (v.mode == "requests") "Fila da sala" else "Fila do anfitrião") }
+                        itemsIndexed(list, key = { i, x -> "$i${x.vid}" }) { i, x ->
+                            TrackRow(t, x, playing = v.mode != "requests" && i == v.cur, dj = v.dj)
+                        }
                     }
-                    is Step.Seek -> c?.transportControls?.seekTo((s.pos * 1000).toLong())
-                    is Step.Play -> c?.transportControls?.play()
-                    is Step.Pause -> c?.transportControls?.pause()
-                    else -> {}
                 }
+                item { Spacer(Modifier.height(8.dp)); Pill("Sair da sala", ghost = true) { t.leave("Você saiu da sala") } }
             }
-            ui.postDelayed(this, 1000)
         }
     }
+}
 
-    override fun onDestroy() { leave(null); super.onDestroy() }
+// ---- pieces in the Lite's style: paper cards with a thick ink edge on the night background ----
 
-    private val tick = object : Runnable {
-        override fun run() {
-            access.text = when {
-                !Ytm.installed(this@MainActivity) -> "YouTube Music não está instalado"
-                Ytm.hasAccess(this@MainActivity) -> "Acesso concedido ✓"
-                else -> "Sem acesso: toque no botão abaixo e ative \"YTune Together\""
+@Composable
+private fun Paper(pad: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
+    val p = P.current
+    Column(
+        Modifier.fillMaxWidth().clip(card).background(p.paper).border(BorderStroke(2.5.dp, p.edge), card).padding(pad),
+        content = content,
+    )
+}
+
+@Composable
+private fun T(s: String, size: TextUnit, color: Color, weight: FontWeight = FontWeight.Normal, lines: Int = Int.MAX_VALUE, font: androidx.compose.ui.text.font.FontFamily? = null) =
+    Text(s, color = color, fontSize = size, fontWeight = weight, maxLines = lines, overflow = TextOverflow.Ellipsis, fontFamily = font)
+
+@Composable private fun Label(s: String) = T(s, 18.sp, P.current.ink, FontWeight.Bold)
+@Composable private fun Body(s: String) = T(s, 14.sp, P.current.inkmute)
+@Composable private fun Heading(s: String) = T(s, 26.sp, P.current.text, font = Brush)
+
+@Composable
+private fun Notice(s: String) {
+    val p = P.current
+    Box(Modifier.fillMaxWidth().clip(card).background(p.panel2).padding(14.dp)) { T(s, 14.sp, p.text) }
+}
+
+@Composable
+private fun Pill(label: String, ghost: Boolean = false, icon: Boolean = false, size: Dp = 0.dp, onClick: () -> Unit) {
+    val p = P.current
+    val shape = if (size > 0.dp) CircleShape else RoundedCornerShape(50)
+    var m = Modifier.clip(shape).background(if (ghost) Color.Transparent else p.a1)
+        .border(BorderStroke(2.5.dp, if (ghost) p.muted else p.edge), shape)
+        .clickable(onClick = onClick)
+    m = if (size > 0.dp) m.size(size) else m.padding(horizontal = 18.dp, vertical = 10.dp)
+    Box(m, contentAlignment = Alignment.Center) {
+        T(label, if (icon) 22.sp else 15.sp, if (ghost) p.text else p.onacc, FontWeight.SemiBold, font = if (icon) Icons else null)
+    }
+}
+
+@Composable
+private fun Header(t: Together) {
+    val p = P.current
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        T("YTune", 40.sp, p.a2, font = Brush)
+        Spacer(Modifier.width(8.dp))
+        T("Together", 20.sp, p.muted, FontWeight.Medium)
+    }
+    if (t.status.isNotEmpty()) { Spacer(Modifier.height(6.dp)); T(t.status, 14.sp, p.a2) }
+}
+
+@Composable
+private fun Field(value: String, hint: String, caps: Boolean, onChange: (String) -> Unit) {
+    val p = P.current
+    val shape = RoundedCornerShape(12.dp)
+    Box(Modifier.fillMaxWidth().clip(shape).background(p.paper2).border(BorderStroke(2.dp, p.edge), shape).padding(12.dp)) {
+        if (value.isEmpty()) T(hint, 16.sp, p.inkmute)
+        BasicTextField(
+            value, onChange, singleLine = true,
+            textStyle = TextStyle(color = p.ink, fontSize = 16.sp, fontWeight = if (caps) FontWeight.Bold else FontWeight.Normal, letterSpacing = if (caps) 3.sp else 0.sp),
+            cursorBrush = SolidColor(p.a1),
+            keyboardOptions = KeyboardOptions(capitalization = if (caps) KeyboardCapitalization.Characters else KeyboardCapitalization.Words),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun Join(t: Together) {
+    Paper {
+        Label("Entrar numa sala")
+        Body("Peça o código para quem criou a sala no YTune do computador.")
+        Spacer(Modifier.height(12.dp))
+        Field(t.code, "Código (6 letras)", caps = true) { t.code = it.uppercase().filter(Char::isLetterOrDigit).take(6) }
+        Spacer(Modifier.height(8.dp))
+        Field(t.name, "Seu nome na sala", caps = false) { t.name = it.take(32) }
+        Spacer(Modifier.height(14.dp))
+        Pill("Entrar", onClick = t::join)
+    }
+}
+
+@Composable
+private fun Cover(t: Together, url: String, px: Int, size: Dp, round: Dp) {
+    val p = P.current
+    val img = t.cover(url, px)
+    val shape = RoundedCornerShape(round)
+    Box(Modifier.size(size).clip(shape).background(p.panel2).border(BorderStroke(2.dp, p.edge), shape), contentAlignment = Alignment.Center) {
+        if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else T(Glyph.NOTE, (size.value / 3).sp, p.muted, font = Icons)
+    }
+}
+
+private fun fmt(s: Double): String { val n = s.toLong().coerceAtLeast(0); return "%d:%02d".format(n / 60, n % 60) }
+
+@Composable
+private fun Now(t: Together) {
+    val p = P.current
+    val h = t.host
+    val v = t.view
+    Paper(pad = 18.dp) {
+        if (h == null) {
+            Label(if (v?.connected == true) "Na sala" else "Conectando…")
+            Body("O anfitrião ainda não está tocando nada.")
+            return@Paper
+        }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Cover(t, h.thumb, 600, 260.dp, 18.dp) }
+        Spacer(Modifier.height(16.dp))
+        T(h.title, 21.sp, p.ink, FontWeight.Bold, lines = 2)
+        T(h.artist, 15.sp, p.inkmute, lines = 1)
+        Spacer(Modifier.height(12.dp))
+        val frac = if (h.dur > 0) (h.pos / h.dur).toFloat().coerceIn(0f, 1f) else 0f
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(p.paper2).border(BorderStroke(1.5.dp, p.edge), RoundedCornerShape(50))) {
+            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(p.a1))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            T(fmt(h.pos), 12.sp, p.inkmute); Spacer(Modifier.weight(1f)); T(if (h.dur > 0) fmt(h.dur) else "", 12.sp, p.inkmute)
+        }
+        Spacer(Modifier.height(10.dp))
+        if (v?.dj == true) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Pill(Glyph.PREV, icon = true, size = 48.dp) { t.control("prev") }
+                Pill("−10", size = 48.dp) { t.seekBy(-10.0) }
+                Pill(if (h.playing) Glyph.PAUSE else Glyph.PLAY, icon = true, size = 64.dp) { t.control(if (h.playing) "pause" else "play") }
+                Pill("+10", size = 48.dp) { t.seekBy(10.0) }
+                Pill(Glyph.NEXT, icon = true, size = 48.dp) { t.control("next") }
             }
-            val c = Ytm.controller(this@MainActivity)
-            val n = c?.let { Ytm.now(it) }
-            now.text = when {
-                c == null -> "YouTube Music não está tocando (ou sem acesso)"
-                n == null -> "Player encontrado, sem música"
-                else -> "${n.title}\n${n.artist}\n${fmt(n.posMs)} / ${fmt(n.durMs)} · ${if (n.playing) "tocando" else "pausado"}"
-            }
-            ui.postDelayed(this, 500)
+            Spacer(Modifier.height(8.dp))
+            T("Você é DJ: os controles mandam no player do anfitrião", 12.sp, p.inkmute)
+        } else {
+            val hostName = v?.members?.firstOrNull { it.host }?.name ?: "o anfitrião"
+            T("${if (h.playing) "Tocando" else "Pausado"} · ouvindo junto com $hostName", 13.sp, p.inkmute)
         }
     }
+}
 
-    private fun fmt(ms: Long): String { val s = ms / 1000; return "%d:%02d".format(s / 60, s % 60) }
+@Composable
+private fun Members(t: Together) {
+    val p = P.current
+    val v = t.view ?: return
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(v.members, key = { it.id }) { m ->
+            val bg = when { m.host -> p.a1; m.dj -> p.a3; else -> p.panel2 }
+            val fg = if (m.host || m.dj) p.onacc else p.text
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(bg).border(BorderStroke(2.dp, p.edge), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                T(Glyph.PERSON, 13.sp, fg, font = Icons)
+                Spacer(Modifier.width(6.dp))
+                val tag = when { m.host -> " · anfitrião"; m.dj -> " · DJ"; else -> "" }
+                T(m.name + (if (m.me) " (você)" else "") + tag, 13.sp, fg, FontWeight.Medium, lines = 1)
+            }
+        }
+    }
+}
 
-    override fun onResume() { super.onResume(); ui.post(tick) }
-    override fun onPause() { super.onPause(); ui.removeCallbacks(tick) }
+@Composable
+private fun TrackRow(t: Together, x: Track, playing: Boolean, dj: Boolean) {
+    val p = P.current
+    val shape = RoundedCornerShape(14.dp)
+    var m = Modifier.fillMaxWidth().clip(shape).background(if (playing) p.paper else p.panel)
+    if (playing) m = m.border(BorderStroke(2.5.dp, p.edge), shape)
+    if (dj && !playing) m = m.clickable { t.jump(x.vid, x.id) }
+    Row(m.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Cover(t, x.thumb, 120, 52.dp, 10.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            T(x.title, 15.sp, if (playing) p.ink else p.text, FontWeight.SemiBold, lines = 1)
+            val sub = listOf(x.artist, if (x.from.isNotEmpty()) "por ${x.from}" else "").filter { it.isNotEmpty() }.joinToString(" · ")
+            T(sub, 13.sp, if (playing) p.inkmute else p.muted, lines = 1)
+        }
+        if (playing) T(Glyph.PLAY, 16.sp, p.a1, font = Icons)
+        else if (x.dur > 0) T(fmt(x.dur), 12.sp, p.muted)
+    }
 }

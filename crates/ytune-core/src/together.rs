@@ -562,6 +562,11 @@ pub fn ctl_msg(op: &str, a: &serde_json::Value) -> Result<serde_json::Value, Str
             Ok(m)
         }
         "jump" => jump_msg(a, "ctl"),
+        // v6: go to `t` seconds of the host's track
+        "seek" => {
+            let t = a["t"].as_f64().filter(|t| t.is_finite() && *t >= 0.0).ok_or("missing 't'")?;
+            Ok(serde_json::json!({ "t": "ctl", "op": "seek", "pos": t.min(86_400.0) }))
+        }
         o => Err(format!("unknown control op '{o}'")),
     }
 }
