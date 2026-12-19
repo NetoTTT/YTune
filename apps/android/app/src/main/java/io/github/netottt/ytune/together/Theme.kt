@@ -53,5 +53,6 @@ object Glyph {
     const val NEXT = ""
     const val NOTE = ""
     const val PERSON = ""
+    const val HEART = "\uEB52"
     const val CHECK = ""
 }

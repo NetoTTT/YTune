@@ -117,6 +117,10 @@ pub struct Member {
     /// `lite`, `tui`, `android` (v6 relays), "" when unknown
     pub app: String,
     pub me: bool,
+    /// the account's profile photo (v5, when the member's app shares it), "" when none
+    pub photo: String,
+    /// the room's songs this member's account liked (v5)
+    pub likes: Vec<String>,
 }
 
 /// Everything the room screen shows besides the host's track.
@@ -269,7 +273,16 @@ impl Room {
             .iter()
             .map(|m| {
                 let s = |k: &str| m[k].as_str().unwrap_or("").to_string();
-                Member { id: s("id"), name: s("name"), host: m["host"] == true, dj: m["dj"] == true, app: s("app"), me: m["id"] == st.me.as_str() }
+                Member {
+                    id: s("id"),
+                    name: s("name"),
+                    host: m["host"] == true,
+                    dj: m["dj"] == true,
+                    app: s("app"),
+                    me: m["id"] == st.me.as_str(),
+                    photo: s("photo"),
+                    likes: m["likes"].as_array().map(|l| l.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default(),
+                }
             })
             .collect();
         RoomView {

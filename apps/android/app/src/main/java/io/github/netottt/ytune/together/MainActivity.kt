@@ -3,6 +3,15 @@ package io.github.netottt.ytune.together
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -59,41 +68,65 @@ private val card = RoundedCornerShape(16.dp)
 @Composable
 private fun Screen(t: Together) {
     val p = animated(t.pal)
+    val list = rememberLazyListState()
+    val density = LocalDensity.current
+    // the player card's cover scrolled away: pin its controls (without the cover) to the top
+    val pinned by remember {
+        derivedStateOf {
+            val now = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "now" }
+            if (now != null) now.offset < -with(density) { COVER_BLOCK.toPx() } else list.firstVisibleItemIndex > 0
+        }
+    }
     CompositionLocalProvider(P provides p) {
-        LazyColumn(
-            Modifier.fillMaxSize().background(p.bg).systemBarsPadding(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item { Header(t) }
-            if (!t.installed) item { Notice("O YouTube Music não está instalado neste celular.") }
-            else if (!t.access) item {
-                Paper {
-                    Label("Acesso ao player")
-                    Body("Para tocar junto, o YTune Together precisa ver e controlar o player do YouTube Music. Ative \"YTune Together\" na lista que vai abrir.")
-                    Spacer(Modifier.height(12.dp))
-                    Pill("Abrir configuração", onClick = t::openAccess)
-                }
-            }
-            if (!t.inRoom) item { Join(t) }
-            else {
-                item { Now(t) }
-                val v = t.view
-                if (v != null && v.members.isNotEmpty()) item { Members(t) }
-                if (v != null) {
-                    val list = if (v.mode == "requests") v.queue else v.upcoming
-                    if (list.isNotEmpty()) {
-                        item { Heading(if (v.mode == "requests") "Fila da sala" else "Fila do anfitrião") }
-                        itemsIndexed(list, key = { i, x -> "$i${x.vid}" }) { i, x ->
-                            TrackRow(t, x, playing = v.mode != "requests" && i == v.cur, dj = v.dj)
-                        }
+        Box(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                state = list,
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                item { Header(t) }
+                if (!t.installed) item { Notice("O YouTube Music não está instalado neste celular.") }
+                else if (!t.access) item {
+                    Paper {
+                        Label("Acesso ao player")
+                        Body("Para tocar junto, o YTune Together precisa ver e controlar o player do YouTube Music. Ative \"YTune Together\" na lista que vai abrir.")
+                        Spacer(Modifier.height(12.dp))
+                        Pill("Abrir configuração", onClick = t::openAccess)
                     }
                 }
-                item { Spacer(Modifier.height(8.dp)); Pill("Sair da sala", ghost = true) { t.leave("Você saiu da sala") } }
+                if (!t.inRoom) item { Join(t) }
+                else {
+                    item(key = "now") { Now(t) }
+                    val v = t.view
+                    if (v != null && v.members.isNotEmpty()) item { Members(t) }
+                    if (v != null) {
+                        val rows = if (v.mode == "requests") v.queue else v.upcoming
+                        if (rows.isNotEmpty()) {
+                            item { Heading(if (v.mode == "requests") "Fila da sala" else "Fila do anfitrião") }
+                            itemsIndexed(rows, key = { i, x -> "$i${x.vid}" }) { i, x ->
+                                TrackRow(t, x, playing = v.mode != "requests" && i == v.cur, dj = v.dj)
+                            }
+                        }
+                    }
+                    item { Spacer(Modifier.height(8.dp)); Pill("Sair da sala", ghost = true) { t.leave("Você saiu da sala") } }
+                }
+            }
+            val h = t.host
+            AnimatedVisibility(
+                visible = pinned && t.inRoom && h != null,
+                enter = slideInVertically { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut(),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                if (h != null) Paper(pad = 12.dp) { Player(t, h, compact = true) }
             }
         }
     }
 }
+
+/** Height of the player card above its title (padding + cover + gap): past it, the mini player shows. */
+private val COVER_BLOCK = 18.dp + 260.dp + 16.dp
 
 // ---- pieces in the Lite's style: paper cards with a thick ink edge on the night background ----
 
@@ -198,33 +231,69 @@ private fun Now(t: Together) {
             Body("O anfitrião ainda não está tocando nada.")
             return@Paper
         }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Cover(t, h.thumb, 600, 260.dp, 18.dp) }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Cover(t, h.thumb, 600, 260.dp, 18.dp)
+            if (v?.dj == true) Box(Modifier.align(Alignment.TopEnd)) { DjBadge() }
+        }
         Spacer(Modifier.height(16.dp))
-        T(h.title, 21.sp, p.ink, FontWeight.Bold, lines = 2)
-        T(h.artist, 15.sp, p.inkmute, lines = 1)
-        Spacer(Modifier.height(12.dp))
-        val frac = if (h.dur > 0) (h.pos / h.dur).toFloat().coerceIn(0f, 1f) else 0f
-        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(p.paper2).border(BorderStroke(1.5.dp, p.edge), RoundedCornerShape(50))) {
-            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(p.a1))
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            T(fmt(h.pos), 12.sp, p.inkmute); Spacer(Modifier.weight(1f)); T(if (h.dur > 0) fmt(h.dur) else "", 12.sp, p.inkmute)
-        }
-        Spacer(Modifier.height(10.dp))
-        if (v?.dj == true) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                Pill(Glyph.PREV, icon = true, size = 48.dp) { t.control("prev") }
-                Pill("−10", size = 48.dp) { t.seekBy(-10.0) }
-                Pill(if (h.playing) Glyph.PAUSE else Glyph.PLAY, icon = true, size = 64.dp) { t.control(if (h.playing) "pause" else "play") }
-                Pill("+10", size = 48.dp) { t.seekBy(10.0) }
-                Pill(Glyph.NEXT, icon = true, size = 48.dp) { t.control("next") }
-            }
-            Spacer(Modifier.height(8.dp))
-            T("Você é DJ: os controles mandam no player do anfitrião", 12.sp, p.inkmute)
-        } else {
+        Player(t, h, compact = false)
+        if (v?.dj != true) {
+            Spacer(Modifier.height(6.dp))
             val hostName = v?.members?.firstOrNull { it.host }?.name ?: "o anfitrião"
             T("${if (h.playing) "Tocando" else "Pausado"} · ouvindo junto com $hostName", 13.sp, p.inkmute)
         }
+    }
+}
+
+@Composable
+private fun DjBadge() {
+    val p = P.current
+    Box(Modifier.clip(RoundedCornerShape(50)).background(p.a2).border(BorderStroke(2.dp, p.edge), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp)) {
+        T("DJ", 13.sp, p.ink, FontWeight.Black)
+    }
+}
+
+/** Title, progress and (DJ) controls: the player card's body, and the pinned mini player. */
+@Composable
+private fun Player(t: Together, h: uniffi.ytune_mobile.HostTrack, compact: Boolean) {
+    val p = P.current
+    val dj = t.view?.dj == true
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            T(h.title, if (compact) 16.sp else 21.sp, p.ink, FontWeight.Bold, lines = if (compact) 1 else 2)
+            T(h.artist, if (compact) 13.sp else 15.sp, p.inkmute, lines = 1)
+        }
+        if (compact && dj) { Spacer(Modifier.width(8.dp)); DjBadge() }
+    }
+    Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+    val frac = if (h.dur > 0) (h.pos / h.dur).toFloat().coerceIn(0f, 1f) else 0f
+    Box(Modifier.fillMaxWidth().height(if (compact) 6.dp else 8.dp).clip(RoundedCornerShape(50)).background(p.paper2).border(BorderStroke(1.5.dp, p.edge), RoundedCornerShape(50))) {
+        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(p.a1))
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        T(fmt(h.pos), 12.sp, p.inkmute); Spacer(Modifier.weight(1f)); T(if (h.dur > 0) fmt(h.dur) else "", 12.sp, p.inkmute)
+    }
+    if (dj) {
+        Spacer(Modifier.height(if (compact) 4.dp else 10.dp))
+        val small = if (compact) 40.dp else 48.dp
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            Pill(Glyph.PREV, icon = true, size = small) { t.control("prev") }
+            Pill("−10", size = small) { t.seekBy(-10.0) }
+            Pill(if (h.playing) Glyph.PAUSE else Glyph.PLAY, icon = true, size = if (compact) 48.dp else 64.dp) { t.control(if (h.playing) "pause" else "play") }
+            Pill("+10", size = small) { t.seekBy(10.0) }
+            Pill(Glyph.NEXT, icon = true, size = small) { t.control("next") }
+        }
+    }
+}
+
+/** A member's face: the account photo when its app shares it, else the name's initial. */
+@Composable
+private fun Face(t: Together, photo: String, name: String, size: Dp, bg: Color, fg: Color) {
+    val p = P.current
+    val img = if (photo.isNotEmpty()) t.cover(photo, 96) else null
+    Box(Modifier.size(size).clip(CircleShape).background(bg).border(BorderStroke(1.5.dp, p.edge), CircleShape), contentAlignment = Alignment.Center) {
+        if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else T(name.trim().take(1).uppercase(), (size.value * 0.45f).sp, fg, FontWeight.Bold)
     }
 }
 
@@ -237,10 +306,10 @@ private fun Members(t: Together) {
             val bg = when { m.host -> p.a1; m.dj -> p.a3; else -> p.panel2 }
             val fg = if (m.host || m.dj) p.onacc else p.text
             Row(
-                Modifier.clip(RoundedCornerShape(50)).background(bg).border(BorderStroke(2.dp, p.edge), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp),
+                Modifier.clip(RoundedCornerShape(50)).background(bg).border(BorderStroke(2.dp, p.edge), RoundedCornerShape(50)).padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                T(Glyph.PERSON, 13.sp, fg, font = Icons)
+                Face(t, m.photo, m.name, 24.dp, p.paper2, p.ink)
                 Spacer(Modifier.width(6.dp))
                 val tag = when { m.host -> " · anfitrião"; m.dj -> " · DJ"; else -> "" }
                 T(m.name + (if (m.me) " (você)" else "") + tag, 13.sp, fg, FontWeight.Medium, lines = 1)
@@ -263,6 +332,18 @@ private fun TrackRow(t: Together, x: Track, playing: Boolean, dj: Boolean) {
             T(x.title, 15.sp, if (playing) p.ink else p.text, FontWeight.SemiBold, lines = 1)
             val sub = listOf(x.artist, if (x.from.isNotEmpty()) "por ${x.from}" else "").filter { it.isNotEmpty() }.joinToString(" · ")
             T(sub, 13.sp, if (playing) p.inkmute else p.muted, lines = 1)
+        }
+        val likers = t.view?.members?.filter { x.vid in it.likes }.orEmpty()
+        if (likers.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                T(Glyph.HEART, 13.sp, p.a1, font = Icons)
+                Spacer(Modifier.width(4.dp))
+                likers.take(3).forEachIndexed { k, m ->
+                    Box(Modifier.offset(x = (-6 * k).dp)) { Face(t, m.photo, m.name, 22.dp, p.panel2, p.text) }
+                }
+                if (likers.size > 3) T("+${likers.size - 3}", 11.sp, p.muted)
+            }
+            Spacer(Modifier.width(8.dp))
         }
         if (playing) T(Glyph.PLAY, 16.sp, p.a1, font = Icons)
         else if (x.dur > 0) T(fmt(x.dur), 12.sp, p.muted)
