@@ -32,19 +32,26 @@ object Ytm {
     fun installed(ctx: Context): Boolean =
         runCatching { ctx.packageManager.getPackageInfo(PACKAGE, 0) }.isSuccess
 
-    /** Plays a song in YouTube Music (replaces what it was playing). */
+    /**
+     * Plays a song in YouTube Music (replaces what it was playing). With its player already up we
+     * ask the player itself (it lists play-from-URI and play-from-media-id), so the app stays in
+     * the background; otherwise it has to be opened with a link.
+     */
     fun play(ctx: Context, videoId: String) {
-        val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/watch?v=$videoId"))
-            .setPackage(PACKAGE)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ctx.startActivity(i)
-        // YouTube Music comes to the front to load the song; once it has, move our task back on top
-        // (a plain startActivity only reaches our task's top, it does not raise the task)
-        val act = ctx as? android.app.Activity ?: return
-        val task = act.taskId
+        val uri = Uri.parse("https://music.youtube.com/watch?v=$videoId")
+        val c = controller(ctx)
+        if (c == null) {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        val before = c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+        c.transportControls.playFromUri(uri, null)
+        // if the player ignored the URI, try the video id as a media id
         Handler(Looper.getMainLooper()).postDelayed({
-            ctx.getSystemService(android.app.ActivityManager::class.java)?.moveTaskToFront(task, 0)
-        }, 1500)
+            if (c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) == before) {
+                c.transportControls.playFromMediaId(videoId, null)
+            }
+        }, 3000)
     }
 
     /** YouTube Music's player, when it has one and we have notification access. */
