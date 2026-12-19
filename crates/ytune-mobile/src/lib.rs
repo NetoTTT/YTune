@@ -3,7 +3,6 @@
 // logic lives here so it follows the same rules as the desktop apps. Exposed through UniFFI
 // (Kotlin package `uniffi.ytune_mobile`).
 //
-// Proof of concept: the bridge works end to end (version, relay address).
 uniffi::setup_scaffolding!();
 
 /// This library's version (shown in the app, proves the bridge works).
@@ -49,6 +48,129 @@ pub fn video_id(input: String) -> Option<String> {
     ok(&id).then_some(id)
 }
 
+// ---- rooms (listener) ----
+
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex};
+use ytune_core::together::{follow, now_ms, valid_code, Follow, HostState, Mine};
+use ytune_together::{Link, Role, TEv};
+
+/// Where the room's events go (Kotlin). `json`: one event, `{"e": ...}` (see `event_json`).
+#[uniffi::export(callback_interface)]
+pub trait RoomListener: Send + Sync {
+    fn on_event(&self, json: String);
+}
+
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum RoomError {
+    #[error("bad room code")]
+    BadCode,
+}
+
+/// What the phone's player should do now to follow the host.
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+pub enum Step {
+    Stay,
+    /// play this video, then go to `pos` seconds
+    Load { vid: String, pos: f64 },
+    Seek { pos: f64 },
+    Play,
+    Pause,
+    /// the host is not playing anything yet
+    Wait,
+}
+
+/// The host's track as the room shows it.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct HostTrack {
+    pub vid: String,
+    pub title: String,
+    pub artist: String,
+    pub thumb: String,
+    pub dur: f64,
+    /// where the host is now (seconds)
+    pub pos: f64,
+    pub playing: bool,
+}
+
+/// A room joined as a listener. Dropping it (or `leave`) leaves the room.
+#[derive(uniffi::Object)]
+pub struct Room {
+    link: Mutex<Option<Link>>,
+    shared: Arc<Shared>,
+}
+
+#[derive(Default)]
+struct Shared {
+    offset: AtomicI64,
+    host: Mutex<Option<HostState>>,
+}
+
+/// One link event as the Kotlin side reads it.
+fn event_json(e: &TEv) -> serde_json::Value {
+    use serde_json::json;
+    match e {
+        TEv::Created(c) => json!({"e": "created", "code": c}),
+        TEv::Up(h) => json!({"e": "up", "hello": h}),
+        TEv::Msg(m) => json!({"e": "msg", "msg": m}),
+        TEv::Offset(o) => json!({"e": "offset", "ms": o}),
+        TEv::Down { error, retry_in } => json!({"e": "down", "error": error, "retry_in": retry_in}),
+        TEv::Ended(why) => json!({"e": "ended", "why": why}),
+    }
+}
+
+#[uniffi::export]
+impl Room {
+    /// Joins room `code` on `relay` as a listener named `name`. Events go to `listener` (on a
+    /// worker thread).
+    #[uniffi::constructor]
+    pub fn join(relay: String, code: String, name: String, listener: Box<dyn RoomListener>) -> Result<Arc<Room>, RoomError> {
+        let code = code.trim().to_uppercase();
+        if !valid_code(&code) {
+            return Err(RoomError::BadCode);
+        }
+        let shared = Arc::new(Shared::default());
+        let s = shared.clone();
+        let emit = Arc::new(move |e: TEv| {
+            match &e {
+                TEv::Offset(o) => s.offset.store(*o, Ordering::Relaxed),
+                TEv::Msg(m) if m["t"] == "state" => *s.host.lock().unwrap() = HostState::from_msg(m),
+                TEv::Ended(_) => *s.host.lock().unwrap() = None,
+                _ => {}
+            }
+            listener.on_event(event_json(&e).to_string());
+        });
+        let name: String = name.trim().chars().take(32).collect();
+        let link = Link::start(&relay, Role::Guest, Some(code), if name.is_empty() { "Android" } else { &name }, emit);
+        Ok(Arc::new(Room { link: Mutex::new(Some(link)), shared }))
+    }
+
+    pub fn leave(&self) {
+        self.link.lock().unwrap().take();
+    }
+
+    /// The host's track now, when it is playing something.
+    pub fn host(&self) -> Option<HostTrack> {
+        let h = self.shared.host.lock().unwrap().clone()?;
+        let pos = h.estimate(now_ms() + self.shared.offset.load(Ordering::Relaxed));
+        Some(HostTrack { vid: h.vid, title: h.title, artist: h.artist, thumb: h.thumb, dur: h.dur, pos, playing: h.playing })
+    }
+
+    /// The step to follow the host, from what the phone's player is doing: `want` the video it was
+    /// last told to play ("" when unknown), `pos` seconds, `playing`, `ad` an ad is on.
+    pub fn step(&self, want: String, pos: f64, playing: bool, ad: bool) -> Step {
+        let Some(h) = self.shared.host.lock().unwrap().clone() else { return Step::Wait };
+        let est = h.estimate(now_ms() + self.shared.offset.load(Ordering::Relaxed));
+        match follow(&Mine { want, t: pos, playing, ad }, &h, est) {
+            Follow::Stay => Step::Stay,
+            Follow::Load(vid, pos) => Step::Load { vid, pos },
+            Follow::Seek(pos) => Step::Seek { pos },
+            Follow::Play => Step::Play,
+            Follow::Pause => Step::Pause,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -61,5 +183,22 @@ mod tests {
         assert_eq!(video_id("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RD".into()).as_deref(), Some("dQw4w9WgXcQ"));
         assert_eq!(video_id("https://youtu.be/dQw4w9WgXcQ?si=x".into()).as_deref(), Some("dQw4w9WgXcQ"));
         assert_eq!(video_id("hello".into()), None);
+    }
+
+    #[test]
+    fn a_listener_follows_the_host() {
+        struct Quiet;
+        impl RoomListener for Quiet {
+            fn on_event(&self, _: String) {}
+        }
+        assert!(matches!(Room::join("http://127.0.0.1:9".into(), "nope".into(), "x".into(), Box::new(Quiet)), Err(RoomError::BadCode)));
+        let room = Room::join("http://127.0.0.1:9".into(), "abcdef".into(), "x".into(), Box::new(Quiet)).unwrap();
+        assert_eq!(room.step(String::new(), 0.0, false, false), Step::Wait);
+        let m = serde_json::json!({"t": "state", "vid": "dQw4w9WgXcQ", "pos": 30.0, "playing": false, "rt": 0});
+        *room.shared.host.lock().unwrap() = HostState::from_msg(&m);
+        assert!(matches!(room.step(String::new(), 0.0, false, false), Step::Load { ref vid, .. } if vid == "dQw4w9WgXcQ"));
+        assert_eq!(room.step("dQw4w9WgXcQ".into(), 0.0, false, false), Step::Seek { pos: 30.0 });
+        assert_eq!(room.step("dQw4w9WgXcQ".into(), 30.5, false, false), Step::Stay);
+        room.leave();
     }
 }

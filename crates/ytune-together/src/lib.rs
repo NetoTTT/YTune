@@ -1,4 +1,4 @@
-// "Listen together" link: the service's client of the relay (relay/PROTOCOL.md). One worker thread
+// "Listen together" link: the apps' client of the relay (the desktop service and the phone) (relay/PROTOCOL.md). One worker thread
 // per room holds a WebSocket (TLS through rustls for https relays, plain for local test relays),
 // sends the heartbeat, measures the clock offset once and reconnects with backoff when the network
 // drops. It only moves messages: what the host sends and how a guest follows are decided by the
@@ -450,8 +450,8 @@ mod tests {
 
 /// An in-process relay for tests: the relay's rules (relay/PROTOCOL.md) over plain WebSockets on
 /// localhost, with hooks to drop connections and to read what the clients sent.
-#[cfg(test)]
-pub(crate) mod mock {
+#[cfg(any(test, feature = "mock"))]
+pub mod mock {
     use serde_json::{json, Value};
     use std::collections::HashMap;
     use std::io::{Read, Write};

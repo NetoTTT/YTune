@@ -20,6 +20,8 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
+      - name: Rust tests (mobile core, relay client)
+        run: cargo test -p ytune-mobile -p ytune-together
       - name: Rust library (arm64, arm32, x86_64)
         run: |
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"

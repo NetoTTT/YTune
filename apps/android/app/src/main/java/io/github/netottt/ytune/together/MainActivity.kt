@@ -16,6 +16,10 @@ import android.widget.TextView
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
+import org.json.JSONObject
+import uniffi.ytune_mobile.Room
+import uniffi.ytune_mobile.RoomListener
+import uniffi.ytune_mobile.Step
 
 /**
  * Proof of concept: the Rust bridge answers, YouTube Music plays a song we hand it, and we can read
@@ -26,6 +30,15 @@ class MainActivity : Activity() {
     private lateinit var access: TextView
     private lateinit var now: TextView
     private lateinit var relay: TextView
+    private lateinit var roomStatus: TextView
+    private lateinit var roomTrack: TextView
+    private var relayAddr: String? = null
+
+    // the room joined as a listener, and what we last told YouTube Music to play
+    private var room: Room? = null
+    private var want = ""
+    // after loading a song, give YouTube Music this long (elapsed ms) before judging its position
+    private var holdUntil = 0L
 
     private val paper = Color.parseColor("#F3EAD4")
     private val ink = Color.parseColor("#1B2621")
@@ -82,6 +95,25 @@ class MainActivity : Activity() {
         ))
         col.addView(row(button("Ir para 1:00") { Ytm.controller(this)?.transportControls?.seekTo(60_000) }))
 
+        col.addView(text("4. Sala (ouvinte)", 18f, paper, true))
+        val code = EditText(this).apply {
+            hint = "Código da sala (6 letras)"; setTextColor(paper); setHintTextColor(muted)
+            filters = arrayOf(android.text.InputFilter.AllCaps(), android.text.InputFilter.LengthFilter(6))
+        }
+        col.addView(code)
+        val name = EditText(this).apply {
+            hint = "Seu nome na sala"; setText(android.os.Build.MODEL); setTextColor(paper); setHintTextColor(muted)
+        }
+        col.addView(name)
+        col.addView(row(
+            button("Entrar") { join(code.text.toString(), name.text.toString()) },
+            button("Sair") { leave("Saiu da sala") },
+        ))
+        roomStatus = text("Fora de sala", 14f, muted)
+        col.addView(roomStatus)
+        roomTrack = text("")
+        col.addView(roomTrack)
+
         setContentView(ScrollView(this).apply { addView(col, MATCH_PARENT, WRAP_CONTENT) })
         loadRelay()
     }
@@ -98,8 +130,82 @@ class MainActivity : Activity() {
             conn.connectTimeout = 8000; conn.readTimeout = 8000
             uniffi.ytune_mobile.relayFromIndex(conn.inputStream.bufferedReader().readText())
         }.getOrElse { "erro: ${it.message}" }
-        ui.post { relay.text = "Relay: $addr" }
+        ui.post { relay.text = "Relay: $addr"; if (addr.startsWith("https://")) relayAddr = addr }
     }
+
+    private fun join(code: String, name: String) {
+        val addr = relayAddr ?: run { roomStatus.text = "Ainda sem o endereço do relay"; return }
+        if (!Ytm.hasAccess(this)) { roomStatus.text = "Ative o acesso ao player primeiro (passo 1)"; return }
+        leave(null)
+        val listener = object : RoomListener {
+            override fun onEvent(json: String) {
+                val e = JSONObject(json)
+                ui.post { onRoomEvent(e) }
+            }
+        }
+        room = runCatching { Room.join(addr, code, name, listener) }.getOrElse {
+            roomStatus.text = "Código inválido"; return
+        }
+        want = ""
+        roomStatus.text = "Conectando à sala ${code.uppercase()}…"
+        ui.removeCallbacks(follower)
+        ui.post(follower)
+    }
+
+    private fun leave(why: String?) {
+        room?.leave(); room?.destroy(); room = null
+        ui.removeCallbacks(follower)
+        if (why != null) { roomStatus.text = why; roomTrack.text = "" }
+    }
+
+    private fun onRoomEvent(e: JSONObject) {
+        when (e.getString("e")) {
+            "up" -> roomStatus.text = "Na sala ✓"
+            "down" -> roomStatus.text = "Conexão caiu, tentando de novo em ${e.optInt("retry_in")} s"
+            "ended" -> leave(when (e.optString("why")) {
+                "no such room" -> "Sala não existe (o anfitrião precisa estar nela)"
+                "room is full" -> "Sala cheia"
+                else -> "A sala acabou (${e.optString("why")})"
+            })
+            "msg" -> {
+                val m = e.getJSONObject("msg")
+                if (m.optString("t") == "members") {
+                    val list = m.getJSONArray("list")
+                    val names = (0 until list.length()).map { list.getJSONObject(it) }
+                        .joinToString(", ") { it.optString("name") + if (it.optBoolean("host")) " (anfitrião)" else "" }
+                    roomStatus.text = "Na sala ✓ · $names"
+                }
+            }
+        }
+    }
+
+    /** Once a second while in a room: one step to follow the host (keeps running in the background). */
+    private val follower = object : Runnable {
+        override fun run() {
+            val r = room ?: return
+            val h = r.host()
+            roomTrack.text = if (h == null) "O anfitrião ainda não tocou nada"
+                else "${h.title}\n${h.artist}\n${fmt((h.pos * 1000).toLong())} · ${if (h.playing) "tocando" else "pausado"}"
+            val c = Ytm.controller(this@MainActivity)
+            val n = c?.let { Ytm.now(it) }
+            if (android.os.SystemClock.elapsedRealtime() >= holdUntil) {
+                when (val s = r.step(want, (n?.posMs ?: 0L) / 1000.0, n?.playing == true, false)) {
+                    is Step.Load -> {
+                        Ytm.play(this@MainActivity, s.vid)
+                        want = s.vid
+                        holdUntil = android.os.SystemClock.elapsedRealtime() + 4000
+                    }
+                    is Step.Seek -> c?.transportControls?.seekTo((s.pos * 1000).toLong())
+                    is Step.Play -> c?.transportControls?.play()
+                    is Step.Pause -> c?.transportControls?.pause()
+                    else -> {}
+                }
+            }
+            ui.postDelayed(this, 1000)
+        }
+    }
+
+    override fun onDestroy() { leave(null); super.onDestroy() }
 
     private val tick = object : Runnable {
         override fun run() {
