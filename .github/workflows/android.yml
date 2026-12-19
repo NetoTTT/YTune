@@ -69,3 +69,23 @@ jobs:
           npx wrangler dev --port 8787 > dev.log 2>&1 &
           for i in $(seq 60); do curl -sf http://127.0.0.1:8787/health && break; sleep 1; done
           npm test
+
+  icons:
+    # rebuilds ytune-icons.ttf from Microsoft's Fluent UI System Icons (make_icons.py)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the icon font
+        working-directory: apps/ytune/assets/fonts
+        run: |
+          pip install fonttools
+          base=https://raw.githubusercontent.com/microsoft/fluentui-system-icons/main/fonts
+          curl -sfL $base/FluentSystemIcons-Regular.ttf -o reg.ttf
+          curl -sfL $base/FluentSystemIcons-Regular.json -o reg.json
+          curl -sfL $base/FluentSystemIcons-Filled.ttf -o fill.ttf
+          curl -sfL $base/FluentSystemIcons-Filled.json -o fill.json
+          python make_icons.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ytune-icons
+          path: apps/ytune/assets/fonts/ytune-icons.ttf
