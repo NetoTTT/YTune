@@ -38,11 +38,13 @@ object Ytm {
             .setPackage(PACKAGE)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ctx.startActivity(i)
-        // YouTube Music comes to the front to load the song; once it has, bring our screen back.
-        // Allowed from the background because the system keeps our notification listener bound.
-        val back = Intent(ctx, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-        Handler(Looper.getMainLooper()).postDelayed({ ctx.startActivity(back) }, 1500)
+        // YouTube Music comes to the front to load the song; once it has, move our task back on top
+        // (a plain startActivity only reaches our task's top, it does not raise the task)
+        val act = ctx as? android.app.Activity ?: return
+        val task = act.taskId
+        Handler(Looper.getMainLooper()).postDelayed({
+            ctx.getSystemService(android.app.ActivityManager::class.java)?.moveTaskToFront(task, 0)
+        }, 1500)
     }
 
     /** YouTube Music's player, when it has one and we have notification access. */
