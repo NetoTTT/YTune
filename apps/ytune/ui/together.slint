@@ -14,7 +14,8 @@ import { Icon, Paper, IconBtn, Btn, Toggle, Seg, Section, DragHandle, DragMath, 
 // "Adicionada por …" / "Sugerida por …" (empty: none, the host's own list).
 export struct TogetherEntry { id: string, vid: string, title: string, sub: string, img: image, has-thumb: bool, dur: string, from: string, by: Liker, by-label: string, state: int, num: int, likes: LikeStack }
 // A member: `can-toggle` = the host sees a DJ switch on this row.
-export struct TogetherMember { id: string, name: string, host: bool, dj: bool, can-toggle: bool }
+// icon: the YTune the member runs (desktop / terminal / phone), the person icon when unknown
+export struct TogetherMember { id: string, name: string, host: bool, dj: bool, can-toggle: bool, icon: string }
 
 // One entry on the paper list; the host gets its buttons on hover.
 component EntryRow inherits Rectangle {
@@ -249,7 +250,7 @@ export component TogetherPage inherits ScrollView {
                             padding: 14px; spacing: 6px;
                             for m in root.members: HorizontalLayout {
                                 spacing: 8px; height: 26px;
-                                Icon { text: "\u{E77B}"; color: Theme.inkmute; font-size: 12px; width: 16px; }
+                                Icon { text: m.icon; color: Theme.inkmute; font-size: 13px; width: 16px; }
                                 Text { text: m.name; color: Theme.ink; font-size: 13px; font-weight: 600; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
                                 // DJ badge; the host's switch grants / revokes it
                                 if m.dj && !m.can-toggle: Rectangle {

@@ -89,3 +89,17 @@ jobs:
         with:
           name: ytune-icons
           path: apps/ytune/assets/fonts/ytune-icons.ttf
+
+  desktop:
+    # the desktop apps share the room code (ytune-core, ytune-together, the service): their tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        shell: bash
+        run: |
+          cargo test -p ytune-core -p ytune-together -p ytune-service -p ytune -p ytune-tui 2>&1 | tee test.log
+          grep -E "^test result|FAILED|panicked" test.log
+          ! grep -qE "FAILED|error\[" test.log

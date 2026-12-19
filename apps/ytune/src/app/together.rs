@@ -48,6 +48,8 @@ pub struct MemberRow {
     pub dj: bool,
     /// this member
     pub me: bool,
+    /// the icon of the YTune it runs (person when unknown)
+    pub icon: String,
 }
 
 /// What the page shows, from the service's `together` part.
@@ -100,7 +102,7 @@ impl TogetherView {
         let members: Vec<MemberRow> = r
             .members
             .iter()
-            .map(|(id, name, host)| MemberRow { id: id.clone(), name: member_label(name, *host), host: *host, dj: r.is_dj(id), me: !r.me.is_empty() && *id == r.me })
+            .map(|(id, name, host)| MemberRow { id: id.clone(), name: member_label(name, *host), host: *host, dj: r.is_dj(id), me: !r.me.is_empty() && *id == r.me, icon: ytune_core::together::app_glyph(r.app_of(id)).to_string() })
             .collect();
         let status = status_line(role, &r.code, r.connected, &r.last_error, &r.status, members.len(), r.requests());
         let rows = |l: &[Entry], sug: bool| -> Vec<EntryRow> { l.iter().map(|e| with_by(EntryRow { likers: r.likers(&e.vid), ..entry_row(e, &r.me) }, e, &r, sug)).collect() };
@@ -316,7 +318,7 @@ fn member_model(v: &TogetherView) -> ModelRc<TogetherMember> {
     let l: Vec<TogetherMember> = v
         .members
         .iter()
-        .map(|m| TogetherMember { id: m.id.as_str().into(), name: m.name.as_str().into(), host: m.host, dj: m.dj, can_toggle: v.shows_dj_toggle(m) })
+        .map(|m| TogetherMember { id: m.id.as_str().into(), name: m.name.as_str().into(), host: m.host, dj: m.dj, can_toggle: v.shows_dj_toggle(m), icon: m.icon.as_str().into() })
         .collect();
     ModelRc::new(VecModel::from(l))
 }
