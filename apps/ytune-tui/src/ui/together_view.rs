@@ -188,12 +188,22 @@ fn room(out: &mut Out, st: &State, th: &Theme, w: u16) {
         let l = lead(out, &labels[1], i == 0);
         let dj = t.is_dj(id);
         let badge = if dj { " [DJ]" } else { "" };
-        let name = fit(&crate::app::together::Together::member_label(n, *h), vw.saturating_sub(badge.width()));
+        // which YTune the member runs (a terminal has no icon font: a short tag)
+        let app = match t.app_of(id) {
+            "lite" => " · PC",
+            "tui" => " · TUI",
+            "android" => " · Android",
+            _ => "",
+        };
+        let name = fit(&crate::app::together::Together::member_label(n, *h), vw.saturating_sub(badge.width() + app.width()));
         let style = if picked == Some(i) { Style::default().fg(th.on(th.accent)).bg(th.accent) } else { Style::default().fg(th.fg) };
         if host && guests.contains(&i) {
             out.hit_next(ind, (name.width() + badge.width()) as u16, TogetherHit::Member(i));
         }
         let mut row = vec![l, Span::styled(name, style)];
+        if !app.is_empty() {
+            row.push(Span::styled(app, Style::default().fg(th.dim)));
+        }
         if dj {
             row.push(Span::styled(badge, Style::default().fg(th.accent).add_modifier(Modifier::BOLD)));
         }

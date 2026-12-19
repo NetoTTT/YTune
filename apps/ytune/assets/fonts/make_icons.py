@@ -10,7 +10,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.boundsPen import BoundsPen
 # Optical nudges (font units) for glyphs whose box centre is not their visual centre.
-NUDGE = {0xE768: (15, 0)}
+NUDGE = {0xE768: (60, 0), 0xE892: (50, 0), 0xE893: (50, 0)}
 M = {
  0xE768:"play",0xE769:"pause",0xE892:"previous",0xE893:"next",0xE767:"speaker_2",0xE74F:"speaker_mute",
  0xE721:"search",0xE71B:"link",0xE70D:"chevron_down",0xE70E:"chevron_up",0xEB52:"heart*",0xEB51:"heart",
@@ -18,6 +18,8 @@ M = {
  0xE922:"maximize",0xE921:"subtract",0xE8F1:"library",0xE8EE:"arrow_repeat_all",0xE8ED:"arrow_repeat_1",
  0xE8D6:"music_note_2",0xE8BB:"dismiss",0xE8B1:"arrow_shuffle",0xE8A7:"open",0xE80F:"home",0xE77B:"person",
  0xE700:"line_horizontal_3",0xE718:"pin",0xE840:"pin*",0xE751:"arrow_enter_left",0xE73E:"checkmark",0xE72B:"arrow_left",0xE713:"settings",
+ # which YTune a room member runs: Lite (desktop), TUI (terminal), Android (phone)
+ 0xE977:"desktop",0xE756:"window_console",0xE8EA:"phone",
 }
 src = {k:(TTFont(k+'.ttf'), json.load(open(k+'.json'))) for k in ('reg','fill')}
 upm = src['reg'][0]['head'].unitsPerEm

@@ -1,4 +1,4 @@
-// "Listen together" link: the service's client of the relay (relay/PROTOCOL.md). One worker thread
+// "Listen together" link: the apps' client of the relay (the desktop service and the phone) (relay/PROTOCOL.md). One worker thread
 // per room holds a WebSocket (TLS through rustls for https relays, plain for local test relays),
 // sends the heartbeat, measures the clock offset once and reconnects with backoff when the network
 // drops. It only moves messages: what the host sends and how a guest follows are decided by the
@@ -12,6 +12,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tungstenite::{Message, WebSocket};
 use ytune_core::together::{clock_offset, now_ms};
+
+/// Which YTune this process is (`lite`, `tui`, `android`): sent to the relay as `app` (v6), so a
+/// room can tell apart one account on several apps. Set once at start; unset sends nothing.
+static APP: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+pub fn set_app(app: &'static str) {
+    let _ = APP.set(app);
+}
 
 /// The heartbeat, byte for byte what the relay auto-answers.
 pub const PING: &str = r#"{"t":"ping"}"#;
@@ -164,6 +172,10 @@ impl Worker {
             }
         };
         let mut url = format!("{}/room/{}?role={}&name={}", ws_base(&self.relay), code, self.role.as_str(), url_encode(&self.name));
+        if let Some(app) = APP.get() {
+            url.push_str("&app=");
+            url.push_str(app);
+        }
         if self.role == Role::Host {
             url.push_str("&key=");
             url.push_str(&self.key);
@@ -450,8 +462,8 @@ mod tests {
 
 /// An in-process relay for tests: the relay's rules (relay/PROTOCOL.md) over plain WebSockets on
 /// localhost, with hooks to drop connections and to read what the clients sent.
-#[cfg(test)]
-pub(crate) mod mock {
+#[cfg(any(test, feature = "mock"))]
+pub mod mock {
     use serde_json::{json, Value};
     use std::collections::HashMap;
     use std::io::{Read, Write};

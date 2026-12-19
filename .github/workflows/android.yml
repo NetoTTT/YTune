@@ -1,0 +1,119 @@
+# YTune Together for Android (test builds): the Rust library (cargo-ndk), its Kotlin bindings
+# (UniFFI), then the APK (Gradle). Uploads the debug APK as a workflow artifact; never releases.
+name: Android (test build)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['test-android*']
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: Rust tests (mobile core, relay client)
+        run: cargo test -p ytune-mobile -p ytune-together
+      - name: Rust library (arm64, arm32, x86_64)
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          cargo install cargo-ndk --locked
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o apps/android/app/src/main/jniLibs build --release -p ytune-mobile --lib
+      - name: Kotlin bindings
+        run: |
+          # from a host build: the release libraries are stripped, and UniFFI reads its metadata
+          # from the library's symbols
+          cargo build -p ytune-mobile --lib
+          cargo run -p ytune-mobile --bin uniffi-bindgen -- generate \
+            --library target/debug/libytune_mobile.so \
+            --language kotlin --out-dir apps/android/app/src/main/java --no-format
+          ls -R apps/android/app/src/main/java/uniffi
+      - name: Fonts (the desktop app's own)
+        run: |
+          mkdir -p apps/android/app/src/main/res/font
+          cp apps/ytune/assets/YTuneBrush.otf apps/android/app/src/main/res/font/ytune_brush.otf
+          cp apps/ytune/assets/fonts/ytune-icons.ttf apps/android/app/src/main/res/font/ytune_icons.ttf
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: APK (signed with the app's fixed key)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE }}
+          YTUNE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          YTUNE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ytune.jks"
+            export YTUNE_KEYSTORE="$RUNNER_TEMP/ytune.jks"
+          fi
+          gradle -p apps/android assembleDebug assembleRelease --no-daemon
+          rm -f "$RUNNER_TEMP/ytune.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ytune-together-apk
+          path: apps/android/app/build/outputs/apk/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ytune-together-release
+          path: apps/android/app/build/outputs/apk/release/*.apk
+
+  relay:
+    # the relay's tests against a local wrangler dev (no deploy)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npx tsc --noEmit -p .
+      - name: Tests
+        run: |
+          npx wrangler dev --port 8787 > dev.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8787/health && break; sleep 1; done
+          npm test
+
+  icons:
+    # rebuilds ytune-icons.ttf from Microsoft's Fluent UI System Icons (make_icons.py)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the icon font
+        working-directory: apps/ytune/assets/fonts
+        run: |
+          pip install fonttools
+          base=https://raw.githubusercontent.com/microsoft/fluentui-system-icons/main/fonts
+          curl -sfL $base/FluentSystemIcons-Regular.ttf -o reg.ttf
+          curl -sfL $base/FluentSystemIcons-Regular.json -o reg.json
+          curl -sfL $base/FluentSystemIcons-Filled.ttf -o fill.ttf
+          curl -sfL $base/FluentSystemIcons-Filled.json -o fill.json
+          python make_icons.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ytune-icons
+          path: apps/ytune/assets/fonts/ytune-icons.ttf
+
+  desktop:
+    # the desktop apps share the room code (ytune-core, ytune-together, the service): their tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        shell: bash
+        run: |
+          cargo test -p ytune-core -p ytune-together -p ytune-service -p ytune-lite -p ytune-tui 2>&1 | tee test.log
+          grep -E "^test result|FAILED|panicked" test.log
+          ! grep -qE "FAILED|error\[" test.log

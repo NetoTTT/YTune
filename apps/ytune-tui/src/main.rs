@@ -40,6 +40,8 @@ fn init_i18n(lang: &str) {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    // which YTune joins listen-together rooms (the service runs in this binary too)
+    ytune_service::together::set_app("tui");
     // before anything can replace the file (an update from inside the TUI reopens this path)
     let exe = std::env::current_exe().unwrap_or_default();
     if args.iter().any(|a| a == "--version" || a == "-V") {

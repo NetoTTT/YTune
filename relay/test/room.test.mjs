@@ -44,7 +44,7 @@ ok(!(await opens(code, "guest")), "guest on a room that does not exist is refuse
 const host = await connect(code, "host", "Neto");
 await wait(200);
 ok(last(host.msgs, "hello")?.host === true, "host hello");
-ok(last(host.msgs, "hello")?.v === 5, "hello v5");
+ok(last(host.msgs, "hello")?.v === 6, "hello v6");
 
 const st = { t: "state", vid: "dQw4w9WgXcQ", pos: 42.5, playing: true, title: "Song", artist: "Artist", evil: "<script>" };
 host.ws.send(JSON.stringify(st));
@@ -235,9 +235,13 @@ dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "UUUUUUUUUU2", evil: 1 })
 dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "UUUUUUUUUU3", id: "ab12cd34" }));
 dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "short" }));
 dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "UUUUUUUUUU3", id: "<bad id>" }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "seek", pos: 95.5 }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "seek", pos: -3 }));
+dj.ws.send(JSON.stringify({ t: "ctl", op: "seek", pos: "10" }));
 await wait(300);
 const ctl = host.msgs.filter((m) => m.t === "ctl");
-ok(ctl.map((m) => m.op).join() === "next,add,queue_op,jump,jump", "DJ ctl forwarded to the host (unknown ops and bad jumps dropped)");
+ok(ctl.map((m) => m.op).join() === "next,add,queue_op,jump,jump,seek", "DJ ctl forwarded to the host (unknown ops, bad jumps and bad seeks dropped)");
+ok(ctl.find((m) => m.op === "seek")?.pos === 95.5, "v6: a DJ seek carries its position");
 ok(ctl[3]?.vid === "UUUUUUUUUU2" && !("id" in ctl[3]) && !("evil" in ctl[3]), "ctl jump carries the vid");
 ok(ctl[4]?.id === "ab12cd34" && ctl[4]?.by === djId, "ctl jump carries the entry id");
 ok(ctl[0]?.by === djId && ctl[0]?.from === "Caio", "ctl carries the sender");
@@ -258,7 +262,7 @@ dj.ws.send(JSON.stringify({ t: "ctl", op: "pause" }));
 await wait(200);
 dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "UUUUUUUUUU2" }));
 await wait(200);
-ok(host.msgs.filter((m) => m.t === "ctl").length === 5, "revoked DJ ctl (jump too) not forwarded");
+ok(host.msgs.filter((m) => m.t === "ctl").length === 6, "revoked DJ ctl (jump too) not forwarded");
 // granted again, then leaves: gone with the connection
 host.ws.send(JSON.stringify({ t: "role", id: djId, dj: true }));
 await wait(200);
@@ -299,6 +303,25 @@ guest.ws.close();
   h3.ws.close();
   h2.ws.close();
   g2.ws.close();
+}
+
+// v6: members say which YTune they run (one account may be on several apps at once)
+{
+  const { code: c4 } = await (await fetch(BASE + "/room", { method: "POST" })).json();
+  const open = (role, name, app) => new Promise((res) => {
+    const ws = new WebSocket(`${WS}/room/${c4}?role=${role}&name=${name}&app=${app}`);
+    const msgs = [];
+    ws.addEventListener("message", (e) => msgs.push(JSON.parse(e.data)));
+    ws.addEventListener("open", () => res({ ws, msgs }));
+  });
+  const h = await open("host", "Neto", "lite");
+  const a = await open("guest", "Neto", "android");
+  const x = await open("guest", "Eve", "hacker");
+  await wait(300);
+  const list = last(h.msgs, "members")?.list ?? [];
+  ok(list.find((m) => m.host)?.app === "lite" && list.find((m) => !m.host && m.name === "Neto")?.app === "android", "members carry the app");
+  ok(list.find((m) => m.name === "Eve") && !("app" in list.find((m) => m.name === "Eve")), "an unknown app is dropped");
+  for (const c of [h, a, x]) c.ws.close();
 }
 
 // v5: members share which of the room's songs they liked, and their photo

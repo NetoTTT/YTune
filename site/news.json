@@ -1,6 +1,30 @@
 {
   "entries": [
     {
+      "version": "0.2.9",
+      "date": "2026-12-19",
+      "app": "lite",
+      "title": { "pt": "Ouvir junto no celular", "en": "Listen together on the phone" },
+      "blocks": [
+        { "type": "item", "text": { "pt": "Chegou o YTune Together para Android: entre numa sala pelo celular e acompanhe o anfitrião pelo app do YouTube Music, com a fila, as capas e as cores da capa. Baixe em netottt.github.io/YTune.", "en": "YTune Together for Android is here: join a room from your phone and follow the host through the YouTube Music app, with the queue, covers and cover colours. Get it at netottt.github.io/YTune." } },
+        { "type": "item", "text": { "pt": "Na sala, a lista de membros mostra qual YTune cada um usa (computador, terminal ou celular).", "en": "In a room, the members list shows which YTune each one uses (computer, terminal or phone)." } },
+        { "type": "item", "text": { "pt": "O anfitrião obedece aos pulos de ±10 s de um DJ.", "en": "The host follows a DJ's ±10 s jumps." } },
+        { "type": "item", "text": { "pt": "Os ícones de tocar, anterior e próxima ficaram no centro dos círculos.", "en": "The play, previous and next icons are centred in their circles." } }
+      ]
+    },
+    {
+      "version": "0.2.8",
+      "date": "2026-12-19",
+      "app": "tui",
+      "title": { "pt": "Ouvir junto no celular", "en": "Listen together on the phone" },
+      "blocks": [
+        { "type": "item", "text": { "pt": "Chegou o YTune Together para Android: entre numa sala pelo celular e acompanhe o anfitrião pelo app do YouTube Music, com a fila, as capas e as cores da capa. Baixe em netottt.github.io/YTune.", "en": "YTune Together for Android is here: join a room from your phone and follow the host through the YouTube Music app, with the queue, covers and cover colours. Get it at netottt.github.io/YTune." } },
+        { "type": "item", "text": { "pt": "Na sala, a lista de membros mostra qual YTune cada um usa (computador, terminal ou celular).", "en": "In a room, the members list shows which YTune each one uses (computer, terminal or phone)." } },
+        { "type": "item", "text": { "pt": "O anfitrião obedece aos pulos de ±10 s de um DJ.", "en": "The host follows a DJ's ±10 s jumps." } },
+        { "type": "item", "text": { "pt": "Os ícones de tocar, anterior e próxima ficaram no centro dos círculos.", "en": "The play, previous and next icons are centred in their circles." } }
+      ]
+    },
+    {
       "version": "0.2.8",
       "date": "2026-12-19",
       "app": "lite",

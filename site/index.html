@@ -632,7 +632,7 @@
     <div class="cta">
       <a class="btn solid big dl-main" href="https://github.com/NetoTTT/YTune/releases"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span class="dl-lbl">Download for Windows</span></a>
       <div class="pick">
-        <div class="os ed" role="tablist" aria-label="Choose the app"><button data-ed="app">YTune</button><button data-ed="tui">YTune TUI</button></div>
+        <div class="os ed" role="tablist" aria-label="Choose the app"><button data-ed="app">YTune</button><button data-ed="tui">YTune TUI</button><button data-ed="mobile">Android</button></div>
         <div class="os sys" role="tablist" aria-label="Choose your system"><button data-os="win">Windows</button><button data-os="mac" disabled title="macOS: coming later">macOS</button><button data-os="linux">Linux</button></div>
       </div>
       <div class="note"><span class="ver">YTune</span><span class="dl-alt"></span> · free · open source</div>
@@ -749,7 +749,7 @@
     </div>
     <h2 class="brush">Press play.</h2>
     <p class="dl-sub">Free, open source, and light enough to leave running all day. Pick your edition.</p>
-    <div class="os ed" role="tablist" aria-label="Choose the app"><button data-ed="app">YTune</button><button data-ed="tui">YTune TUI</button></div>
+    <div class="os ed" role="tablist" aria-label="Choose the app"><button data-ed="app">YTune</button><button data-ed="tui">YTune TUI</button><button data-ed="mobile">Android</button></div>
     <p class="ed-note"></p>
     <a class="btn solid big dl-btn dl-main" href="https://github.com/NetoTTT/YTune/releases">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span class="dl-lbl">Download for Windows</span></a>
@@ -784,8 +784,9 @@
     <details><summary>Does it collect any data?</summary><p>No. There is no YTune account, server or analytics. You sign in to YouTube Music directly with Google, exactly as in a browser. See the <a href="https://github.com/NetoTTT/YTune#privacy-policy">privacy policy</a>.</p></details>
     <details><summary>Does it block ads?</summary><p>No. The official player runs underneath, so ads behave like on the website: YTune only presses Skip when YouTube itself offers it. If you have YouTube Music Premium, there are no ads, just like in your browser.</p></details>
     <details><summary>Why does my antivirus or SmartScreen warn me?</summary><p>New releases from small open-source projects have little download reputation yet, so Windows SmartScreen or some antivirus engines may show a warning. The source is public and you can build it yourself. Only download from the official GitHub releases page.</p></details>
-    <details><summary>Which platforms are supported?</summary><p>Windows 10 / 11 and 64-bit Linux, for both editions. On Linux, YTune comes as a .deb (Ubuntu, Debian, Mint); YTune TUI as a .deb or a .tar.gz. More formats are coming. macOS is coming later.</p></details>
+    <details><summary>Which platforms are supported?</summary><p>Windows 10 / 11 and 64-bit Linux, for both editions. On Linux, YTune comes as a .deb (Ubuntu, Debian, Mint); YTune TUI as a .deb or a .tar.gz. More formats are coming. macOS is coming later. On phones, YTune Together (Android 8+) joins rooms opened from a computer.</p></details>
     <details><summary>YTune or YTune TUI?</summary><p>YTune is a regular desktop window with a tray icon, mini player and media keys. YTune TUI is the same idea for the terminal: covers drawn right in the terminal (Sixel / Kitty), keyboard-first with vim keys, and quick commands like <code>ytune next</code> you can bind to anything. Both use the same official player and the same account.</p></details>
+    <details><summary>How do I install YTune Together on Android?</summary><p>It is for listening together: someone opens a room in YTune or YTune TUI on a computer and you join it with the room code. Install the YouTube Music app and sign in, download the .apk on the phone and open it (Android asks you to allow installs from your browser once). In YTune Together, allow its access to the player: that is how it plays the room's songs on your own YouTube Music app. When the host makes you DJ, your phone controls the room.</p></details>
     <details><summary>How do I set up YTune TUI?</summary><p>On Windows, unzip it and run <code>ytune-tui.exe --install</code> once: that puts <code>ytune</code> and <code>yt</code> on your PATH. Run <code>ytune-tui.exe --install-icons</code> too for its icon font. On Linux, the .deb installs <code>ytune</code> and <code>yt</code> for you. Then just type <code>ytune</code>.</p></details>
   </div></div>
 </section>
@@ -1220,7 +1221,8 @@ addEventListener('scroll', markIndex, { passive: true }); markIndex();
 })();
 </script>
 <script>
-// download buttons: two editions (YTune, YTune TUI) x OS (Windows, Linux; macOS later).
+// download buttons: the desktop editions (YTune, YTune TUI) x OS (Windows, Linux; macOS later), and YTune
+// Together for Android (one APK; the OS picker hides).
 // Versions are written in at build time (site/build.mjs, from apps/ytune/Cargo.toml and apps/ytune-tui/Cargo.toml)
 // and then refreshed from the GitHub release list (newest lite-v* / tui-v*), so a new release shows up before a
 // rebuild. Once the list is known, only assets that really exist are linked; anything else goes to the releases page.
@@ -1236,11 +1238,14 @@ addEventListener('scroll', markIndex, { passive: true }); markIndex();
       win: [{ lbl: 'Download for Windows', req: 'Windows 10 / 11 · 64-bit .zip · run ytune-tui.exe --install once', file: v => `ytune-tui_${v}_windows_x64.zip` }],
       linux: [{ lbl: 'Download .deb', req: 'Ubuntu / Debian / Mint · 64-bit', file: v => `ytune-tui_${v}_amd64.deb` },
               { lbl: '.tar.gz', req: 'any distro', file: v => `ytune-tui_${v}_linux_x86_64.tar.gz` }] },
+    mobile: { tag: 'android-v', ver: '__ANDROID_VERSION__', name: 'YTune Together',
+      note: 'Listen together from your phone: join a room from a YTune on a computer and follow it on the YouTube Music app, as a listener or a DJ.',
+      android: [{ lbl: 'Download for Android', req: 'Android 8+ · .apk · needs the YouTube Music app', file: v => `ytune-together_${v}.apk` }] },
   };
   for (const k in ED) { const e = ED[k]; if (e.ver.startsWith('__')) e.ver = null; e.assets = null; }  // opened without the build step
   const ua = navigator.userAgent;
   let cur = /Linux|X11/i.test(ua) && !/Android/i.test(ua) ? 'linux' : 'win';
-  let ed = 'app';
+  let ed = /Android/i.test(ua) ? 'mobile' : 'app';
   // link to a file only when it is known to exist (or the release list could not be read at all)
   const link = (e, f) => {
     if (!e.ver) return RELEASES;
@@ -1249,7 +1254,9 @@ addEventListener('scroll', markIndex, { passive: true }); markIndex();
     return `${RELEASES}/download/${e.tag}${e.ver}/${file}`;
   };
   function render() {
-    const e = ED[ed], files = e[cur], main = files[0], alt = files[1];
+    const e = ED[ed], files = e.android || e[cur], main = files[0], alt = files[1];
+    // one APK: no system to pick, no package managers
+    document.querySelectorAll('.os.sys, .pm').forEach(x => x.style.display = e.android ? 'none' : '');
     document.querySelectorAll('.dl-lbl').forEach(x => x.textContent = main.lbl);
     document.querySelectorAll('.dl-main').forEach(a => a.href = link(e, main));
     document.querySelectorAll('.dl-req').forEach(x => {

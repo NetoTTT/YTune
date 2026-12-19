@@ -1,5 +1,14 @@
 # Changelog
 
+## YTune Lite 0.2.9 / YTune TUI 0.2.8 / YTune Together for Android 0.1.0
+
+### New
+- YTune Together for Android (first release): join a listening room from the phone and follow the host through the YouTube Music app, with the host's queue and covers, colours from the cover, likes and members. DJs control the room (previous, ±10 s, play/pause, next, tap a song in the queue).
+- Listen together: the members list shows which YTune each one uses (YTune Lite: computer icon; TUI: "· PC", "· TUI", "· Android"). The host also obeys a DJ's jump of ±10 s.
+
+### Fixed
+- The play, previous and next icons sat slightly off the centre of their circles.
+
 ## YTune Lite 0.2.8
 
 ### Fixed

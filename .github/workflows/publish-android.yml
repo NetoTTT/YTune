@@ -1,0 +1,72 @@
+name: Publish YTune Together (Android)
+
+# YTune Together for Android releases: push a tag like `android-v0.1.0` (same as versionName in
+# apps/android/app/build.gradle.kts). Builds the signed release APK and publishes it as
+# `ytune-together_<version>.apk` in a release never marked "Latest" (the site's download picker reads it).
+on:
+  push:
+    tags:
+      - 'android-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: Version matches the tag
+        run: |
+          V="${GITHUB_REF_NAME#android-v}"
+          grep -q "versionName = \"$V\"" apps/android/app/build.gradle.kts || { echo "versionName is not $V"; exit 1; }
+      - name: Rust tests
+        run: cargo test --locked -p ytune-mobile -p ytune-together
+      - name: Rust library (arm64, arm32, x86_64)
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          cargo install cargo-ndk --locked
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o apps/android/app/src/main/jniLibs build --release --locked -p ytune-mobile --lib
+      - name: Kotlin bindings
+        run: |
+          cargo build --locked -p ytune-mobile --lib
+          cargo run --locked -p ytune-mobile --bin uniffi-bindgen -- generate \
+            --library target/debug/libytune_mobile.so \
+            --language kotlin --out-dir apps/android/app/src/main/java --no-format
+      - name: Fonts (the desktop app's own)
+        run: |
+          mkdir -p apps/android/app/src/main/res/font
+          cp apps/ytune/assets/YTuneBrush.otf apps/android/app/src/main/res/font/ytune_brush.otf
+          cp apps/ytune/assets/fonts/ytune-icons.ttf apps/android/app/src/main/res/font/ytune_icons.ttf
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Release APK (signed with the app's fixed key)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE }}
+          YTUNE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          YTUNE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          [ -n "$KEYSTORE_B64" ] || { echo "no signing key secret"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ytune.jks"
+          export YTUNE_KEYSTORE="$RUNNER_TEMP/ytune.jks"
+          gradle -p apps/android assembleRelease --no-daemon
+          rm -f "$RUNNER_TEMP/ytune.jks"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          V="${GITHUB_REF_NAME#android-v}"
+          mkdir out
+          cp apps/android/app/build/outputs/apk/release/*.apk "out/ytune-together_${V}.apk"
+          gh release create "$GITHUB_REF_NAME" out/* --latest=false --title "YTune Together for Android ${V}" \
+            --notes "YTune Together for Android ${V}: listen together from your phone, following the host through the YouTube Music app. Install the APK (allow installs from this source)."

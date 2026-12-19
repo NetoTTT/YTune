@@ -199,6 +199,17 @@ impl RoomSettings {
     }
 }
 
+/// The icon of the YTune a member runs, in the icon font (Segoe Fluent codepoints: desktop,
+/// terminal window, phone); the person icon when unknown.
+pub fn app_glyph(app: &str) -> char {
+    match app {
+        "lite" => '\u{E977}',
+        "tui" => '\u{E756}',
+        "android" => '\u{E8EA}',
+        _ => '\u{E77B}',
+    }
+}
+
 /// The relay protocol version that carries members' likes and photos (`likes` message, v5).
 pub const RELAY_V_LIKES: u64 = 5;
 /// Most video ids a member's `likes` message carries (and the relay keeps).
@@ -562,6 +573,11 @@ pub fn ctl_msg(op: &str, a: &serde_json::Value) -> Result<serde_json::Value, Str
             Ok(m)
         }
         "jump" => jump_msg(a, "ctl"),
+        // v6: go to `t` seconds of the host's track
+        "seek" => {
+            let t = a["t"].as_f64().filter(|t| t.is_finite() && *t >= 0.0).ok_or("missing 't'")?;
+            Ok(serde_json::json!({ "t": "ctl", "op": "seek", "pos": t.min(86_400.0) }))
+        }
         o => Err(format!("unknown control op '{o}'")),
     }
 }
@@ -651,6 +667,8 @@ pub struct RoomView {
     /// members' photos (v5; empty: none) and the room vids each one liked
     pub photos: Vec<(String, String)>,
     pub likes: Vec<(String, Vec<String>)>,
+    /// which YTune each member runs (v6: `lite`, `tui`, `android`; empty: unknown)
+    pub apps: Vec<(String, String)>,
 }
 
 /// Where a row of a guest's "up next" stands (v4).
@@ -698,6 +716,7 @@ impl RoomView {
             host_cur: if in_room { d["host_cur"].as_u64().map(|c| c as usize).filter(|&c| c < list("host_upcoming").len()) } else { None },
             host_at: if in_room { d["host_at"].as_u64().unwrap_or(0) as usize } else { 0 },
             photos: list("members").iter().map(|m| (s(&m["id"]), m["photo"].as_str().filter(|p| valid_photo(p)).unwrap_or("").to_string())).collect(),
+            apps: list("members").iter().map(|m| (s(&m["id"]), s(&m["app"]))).collect(),
             likes: if in_room {
                 list("members")
                     .iter()
@@ -748,6 +767,11 @@ impl RoomView {
     }
 
     /// Whether a member id is DJ now (v3).
+    /// Which YTune member `id` runs (`lite`, `tui`, `android`), "" when unknown.
+    pub fn app_of(&self, id: &str) -> &str {
+        self.apps.iter().find(|(m, _)| m == id).map(|(_, a)| a.as_str()).unwrap_or("")
+    }
+
     pub fn is_dj(&self, id: &str) -> bool {
         self.djs.iter().any(|d| d == id)
     }

@@ -47,7 +47,7 @@ const MAX_UPCOMING = 31;
 /** Attachment budget: the upcoming list goes to storage when the host's tag would exceed it. */
 const ATTACH_MAX = 1900;
 /** Control ops a DJ may ask the host for (v3). */
-const CTL_OPS = ["next", "prev", "play", "pause", "add", "queue_op", "jump"];
+const CTL_OPS = ["next", "prev", "play", "pause", "add", "queue_op", "jump", "seek"];
 /** A room queue entry id (ours are 8 chars of a UUID). */
 const validId = (v: any): v is string => typeof v === "string" && /^[A-Za-z0-9-]{1,16}$/.test(v);
 const NAME_MAX = 32;
@@ -176,6 +176,9 @@ function cleanName(n: string | null): string {
   return s || "Guest";
 }
 
+/** v6: the YTune apps a member may say it runs (anything else is dropped) */
+const APPS = ["lite", "tui", "android"];
+
 /** Per-socket data, kept across hibernation (serializeAttachment, 2 KB max). */
 interface Tag {
   id: string;
@@ -199,6 +202,8 @@ interface Tag {
   /** v5: the room songs this member liked, and its profile photo */
   likes?: string[];
   photo?: string;
+  /** v6: which YTune the member runs (`lite`, `tui`, `android`), from the `app` query parameter */
+  app?: string;
 }
 
 /** A tag that still fits the attachment: as a last resort its likes are cut (v5). */
@@ -261,9 +266,11 @@ export class Room extends DurableObject<Env> {
     const [client, server] = Object.values(new WebSocketPair());
     const tag: Tag = { id: crypto.randomUUID().slice(0, 8), name: cleanName(url.searchParams.get("name")), host: isHost, since: Date.now() };
     if (isHost && goodKey) tag.key = goodKey;
+    const app = url.searchParams.get("app");
+    if (app && APPS.includes(app)) tag.app = app;
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(tag);
-    server.send(JSON.stringify({ t: "hello", v: 5, id: tag.id, host: isHost, heartbeat: HEARTBEAT_S, now: Date.now() }));
+    server.send(JSON.stringify({ t: "hello", v: 6, id: tag.id, host: isHost, heartbeat: HEARTBEAT_S, now: Date.now() }));
     const ht = host && this.tag(host);
     if (ht && ht.state) server.send(JSON.stringify({ t: "state", ...ht.state }));
     if (isHost && resumed) {
@@ -369,6 +376,7 @@ export class Room extends DurableObject<Env> {
         const o: any = { id: t.id, name: t.name, host: t.host };
         if (t.dj) o.dj = true;
         if (t.photo) o.photo = t.photo;
+        if (t.app) o.app = t.app;
         if (t.likes && t.likes.length) o.likes = t.likes;
         return o;
       });
@@ -506,6 +514,11 @@ export class Room extends DurableObject<Env> {
           if (typeof m.id === "string") out.id = m.id.slice(0, 16);
           const to = num(m.to);
           if (to !== null) out.to = to;
+        } else if (m.op === "seek") {
+          // v6: go to `pos` seconds of the host's track
+          const pos = num(m.pos);
+          if (pos === null || pos < 0) return;
+          out.pos = Math.min(pos, 86400);
         } else if (m.op === "jump") {
           // v4: play that track of the host's queue (or that room queue entry) now
           if (!validVid(m.vid)) return;
