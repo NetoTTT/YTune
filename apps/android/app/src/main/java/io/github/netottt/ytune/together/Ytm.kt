@@ -41,9 +41,37 @@ object Ytm {
         val uri = Uri.parse("https://music.youtube.com/watch?v=$videoId")
         val c = controller(ctx)
         if (c == null) {
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            playCold(ctx, uri, videoId)
             return
         }
+        send(c, uri, videoId)
+    }
+
+    /**
+     * YouTube Music's player is not up: wake it through its media browser service (what car
+     * screens use), which starts the player without its screen. If it turns us away, open the app.
+     */
+    private fun playCold(ctx: Context, uri: Uri, videoId: String) {
+        val open = { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        var browser: android.media.browse.MediaBrowser? = null
+        browser = android.media.browse.MediaBrowser(
+            ctx,
+            ComponentName(PACKAGE, "$PACKAGE.mediabrowser.MusicBrowserService"),
+            object : android.media.browse.MediaBrowser.ConnectionCallback() {
+                override fun onConnected() {
+                    val b = browser ?: return
+                    send(MediaController(ctx, b.sessionToken), uri, videoId)
+                    // keep the connection a moment so the player has started before we let go
+                    Handler(Looper.getMainLooper()).postDelayed({ b.disconnect() }, 8000)
+                }
+                override fun onConnectionFailed() = open()
+            },
+            null,
+        )
+        runCatching { browser!!.connect() }.onFailure { open() }
+    }
+
+    private fun send(c: MediaController, uri: Uri, videoId: String) {
         val before = c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
         c.transportControls.playFromUri(uri, null)
         // if the player ignored the URI, try the video id as a media id
