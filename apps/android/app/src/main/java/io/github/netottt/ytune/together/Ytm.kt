@@ -64,11 +64,37 @@ object Ytm {
                     // keep the connection a moment so the player has started before we let go
                     Handler(Looper.getMainLooper()).postDelayed({ b.disconnect() }, 8000)
                 }
-                override fun onConnectionFailed() = open()
+                // it turns us away (only cars and Google apps get in), but asking already started
+                // its process; its player may come up on its own, or with a media button press
+                override fun onConnectionFailed() = wake(ctx, uri, videoId, open)
             },
             null,
         )
         runCatching { browser!!.connect() }.onFailure { open() }
+    }
+
+    /** Waits for YouTube Music's player (pressing play once, like headphones do); opens the app if it never shows. */
+    private fun wake(ctx: Context, uri: Uri, videoId: String, open: () -> Unit) {
+        val h = Handler(Looper.getMainLooper())
+        var pressed = false
+        fun check(tries: Int) {
+            val c = controller(ctx)
+            when {
+                c != null -> send(c, uri, videoId)
+                tries == 0 -> open()
+                else -> {
+                    if (!pressed && tries <= 8) {
+                        pressed = true
+                        val press = Intent(Intent.ACTION_MEDIA_BUTTON)
+                            .setComponent(ComponentName(PACKAGE, "$PACKAGE.mediabrowser.MusicBrowserService"))
+                            .putExtra(Intent.EXTRA_KEY_EVENT, android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY))
+                        runCatching { ctx.startForegroundService(press) }
+                    }
+                    h.postDelayed({ check(tries - 1) }, 500)
+                }
+            }
+        }
+        check(12)
     }
 
     private fun send(c: MediaController, uri: Uri, videoId: String) {
