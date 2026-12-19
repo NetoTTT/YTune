@@ -44,6 +44,7 @@ pub mod service;
 pub mod together;
 mod save;
 mod news;
+mod instance;
 use crate::os::{autostart_on, compact_heap_soon, data_dir, set_autostart, set_clipboard};
 
 use script::run_script;
@@ -568,6 +569,17 @@ fn theme_names() -> Vec<String> {
 }
 
 pub fn run() {
+    // one copy per user: a second one shows the first one's window and quits
+    if std::env::var_os("YTUNE_MULTI").is_none() {
+        let ep = instance::endpoint();
+        let show = || {
+            let _ = slint::invoke_from_event_loop(|| with_app(|a| a.tray_cmd(TrayCmd::Show)));
+        };
+        if !instance::claim(&ep, show) {
+            log("instance", json!({ "running": true, "shown": instance::hand_over(&ep) }));
+            return;
+        }
+    }
     let ui = AppWindow::new().unwrap();
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).build().into();
     let covers = Covers::new(agent.clone(), 220, 4, |url, px, b| {

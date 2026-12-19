@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog · YTune</title>
+<link rel="icon" type="image/svg+xml" href="art/logo-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  /* the apps' "Novidades" window as a page: every version on one timeline, from news.json */
+  @font-face { font-family: "YTune Brush"; src: url("YTuneBrush.woff2?v=3") format("woff2"); font-display: swap; }
+  :root { --bg: #23312a; --bg2: #1b2621; --paper: #f3ead4; --ink: #1b2621; --muted: #b9b39f;
+    --amber: #e8b86b; --clay: #c9674a; --sage: #7f9c86; }
+  * { box-sizing: border-box; }
+  html { scrollbar-color: #7f9c86 #1b2621; scrollbar-width: thin; }
+  body { margin: 0; background: var(--bg2); color: var(--paper); font-family: Nunito, system-ui, sans-serif; line-height: 1.6; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .08;
+    background-image: radial-gradient(#000 1px, transparent 1px); background-size: 3px 3px; }
+  a { color: var(--amber); }
+  .brush { font-family: "YTune Brush", cursive; font-weight: normal; }
+  nav { display: flex; align-items: center; justify-content: space-between; max-width: 980px; margin: 0 auto; padding: 22px 24px; }
+  nav .logo { display: inline-flex; align-items: center; gap: 10px; font-size: 34px; color: var(--paper); text-decoration: none; }
+  nav .logo img { width: 40px; }
+  nav .right { display: flex; gap: 18px; align-items: center; font-weight: 600; }
+  nav .right a { color: var(--muted); text-decoration: none; }
+  nav .right a:hover { color: var(--paper); }
+  main { max-width: 980px; margin: 0 auto; padding: 10px 24px 80px; }
+  h1 { font-size: clamp(48px, 8vw, 84px); line-height: 1; margin: 20px 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 18px; font-size: 18px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 40px; }
+  .filters button { font: 700 14px Nunito, sans-serif; color: var(--paper); background: transparent; border: 2px solid #f3ead433;
+    border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  .filters button.on { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+  .timeline { position: relative; }
+  .entry { display: grid; grid-template-columns: 130px 40px 1fr; }
+  .when { text-align: right; padding-top: 18px; }
+  .when b { display: block; font-size: 22px; font-weight: 800; color: var(--paper); }
+  .when span { font: 500 13px "JetBrains Mono", monospace; color: var(--muted); }
+  .entry:first-child .when b { color: var(--amber); }
+  .rail { position: relative; }
+  .rail::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; translate: -50% 0; background: #f3ead433; }
+  .entry:first-child .rail::before { top: 28px; }
+  .entry:last-child .rail::before { bottom: auto; height: 28px; }
+  .rail i { position: absolute; left: 50%; top: 22px; width: 15px; height: 15px; translate: -50% 0; border-radius: 50%;
+    background: var(--bg2); border: 3px solid var(--amber); }
+  .entry:first-child .rail i { background: var(--amber); box-shadow: 0 0 0 5px #e8b86b33; }
+  .card { background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 18px; padding: 20px 24px;
+    margin: 0 0 34px; box-shadow: 8px 10px 0 rgba(0,0,0,.3); }
+  .card h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.25; }
+  .tags { display: flex; gap: 6px; margin: 0 0 12px; }
+  .tags span { font: 700 11px Nunito, sans-serif; text-transform: uppercase; letter-spacing: .05em; padding: 2px 8px; border-radius: 6px;
+    background: #1b26211a; color: #5a3424; }
+  .card p { margin: 10px 0; }
+  .card ul { margin: 8px 0; padding-left: 0; list-style: none; }
+  .card li { position: relative; padding-left: 20px; margin: 4px 0; }
+  .card li::before { content: "•"; position: absolute; left: 4px; color: var(--clay); font-weight: 800; }
+  .card img { display: block; max-width: 100%; height: auto; border-radius: 10px; margin: 12px 0; }
+  .card code { font: 500 .9em "JetBrains Mono", monospace; background: #1b262114; padding: 1px 5px; border-radius: 5px; }
+  .msg { color: var(--muted); }
+  footer { max-width: 980px; margin: 0 auto; padding: 20px 24px 50px; color: var(--sage); font-size: 14px; }
+  @media (max-width: 680px) {
+    .entry { grid-template-columns: 26px 1fr; }
+    .when { grid-column: 2; grid-row: 1; text-align: left; padding: 14px 0 8px; }
+    .when b, .when span { display: inline; margin-right: 10px; }
+    .rail { grid-column: 1; grid-row: 1 / span 2; }
+    .card { grid-column: 2; }
+    .entry:first-child .rail::before { top: 22px; }
+    .rail i { top: 18px; }
+  }
+</style>
+</head>
+<body>
+<nav>
+  <a class="logo brush" href="./"><img src="art/logo-mark.svg" alt="">YTune</a>
+  <div class="right"><a href="./">Home</a><a href="https://github.com/NetoTTT/YTune/releases">Releases</a><a href="https://github.com/NetoTTT/YTune">GitHub</a></div>
+</nav>
+<main>
+  <h1 class="brush">Changelog</h1>
+  <p class="lead">What changed in each version of YTune Lite and YTune TUI. The same notes the apps show after an update.</p>
+  <div class="filters" id="filters">
+    <button data-app="all" class="on">All</button><button data-app="lite">YTune Lite</button><button data-app="tui">YTune TUI</button>
+  </div>
+  <div class="timeline" id="timeline"><p class="msg">Loading…</p></div>
+</main>
+<footer>Independent project · not affiliated with YouTube or Google</footer>
+<script>
+(() => {
+  const box = document.getElementById('timeline');
+  // the page is in English; an entry without English falls back to Portuguese
+  const t = v => typeof v === 'string' ? v : (v && (v.en || v.pt || Object.values(v)[0])) || '';
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const APPS = { both: ['YTune Lite', 'YTune TUI'], lite: ['YTune Lite'], tui: ['YTune TUI'] };
+  let entries = [], only = 'all';
+
+  function render() {
+    box.textContent = '';
+    const list = entries.filter(e => only === 'all' || (e.app || 'both') === 'both' || e.app === only);
+    if (!list.length) { box.append(el('p', 'msg', 'Nothing here yet.')); return; }
+    for (const e of list) {
+      const row = el('section', 'entry');
+      const when = el('div', 'when');
+      when.append(el('b', null, e.version || ''));
+      if (e.date) when.append(el('span', null, e.date));
+      const rail = el('div', 'rail'); rail.append(el('i'));
+      const card = el('article', 'card');
+      card.append(el('h2', null, t(e.title)));
+      const tags = el('div', 'tags');
+      for (const a of APPS[e.app || 'both'] || APPS.both) tags.append(el('span', null, a));
+      card.append(tags);
+      let ul = null;
+      for (const b of e.blocks || []) {
+        if (b.type === 'item') {
+          if (!ul) { ul = el('ul'); card.append(ul); }
+          ul.append(el('li', null, t(b.text)));
+          continue;
+        }
+        ul = null;
+        if (b.type === 'text') card.append(el('p', null, t(b.text)));
+        else if (b.type === 'image' && /^https:\/\//.test(b.url || '')) {
+          const img = el('img'); img.src = b.url; img.alt = t(b.alt); img.loading = 'lazy'; card.append(img);
+        }
+      }
+      row.append(when, rail, card);
+      box.append(row);
+    }
+  }
+
+  document.getElementById('filters').addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    only = b.dataset.app;
+    for (const x of document.querySelectorAll('#filters button')) x.classList.toggle('on', x === b);
+    render();
+  });
+
+  fetch('news.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { entries = d.entries || []; render(); })
+    .catch(() => { box.textContent = ''; box.append(el('p', 'msg', 'Could not load the changelog. See the releases on GitHub.')); });
+})();
+</script>
+</body>
+</html>

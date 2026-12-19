@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "0.2.8",
+      "date": "2026-12-19",
+      "app": "lite",
+      "title": { "pt": "Um YTune só", "en": "Just one YTune" },
+      "blocks": [
+        { "type": "text", "text": { "pt": "Abrir o YTune Lite quando ele já estava aberto (pelo menu Iniciar, com a janela na bandeja) criava uma segunda cópia, com outro ícone na bandeja. Agora a cópia que já roda só mostra a janela.", "en": "Opening YTune Lite while it was already running (from the Start menu, with the window in the tray) started a second copy, with another tray icon. Now the running copy just shows its window." } },
+        { "type": "item", "text": { "pt": "Novo no site: a página de mudanças com todas as versões (netottt.github.io/YTune/changelog.html).", "en": "New on the site: the changelog page with every version (netottt.github.io/YTune/changelog.html)." } }
+      ]
+    },
+    {
       "version": "0.2.7",
       "date": "2026-12-16",
       "app": "both",

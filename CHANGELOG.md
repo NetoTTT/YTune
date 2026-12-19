@@ -1,5 +1,11 @@
 # Changelog
 
+## YTune Lite 0.2.8
+
+### Fixed
+- Opening YTune Lite while it already ran (e.g. from the Start menu with the window in the tray) started a second copy, with a second tray icon. Now the running copy shows its window instead.
+- The project site has a changelog page (netottt.github.io/YTune/changelog.html), made from the same notes as the apps' "Novidades".
+
 ## YTune Lite 0.2.7 / YTune TUI 0.2.7
 
 ### New
