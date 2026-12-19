@@ -237,11 +237,6 @@ private fun Now(t: Together) {
         }
         Spacer(Modifier.height(16.dp))
         Player(t, h, compact = false)
-        if (v?.dj != true) {
-            Spacer(Modifier.height(6.dp))
-            val hostName = v?.members?.firstOrNull { it.host }?.name ?: "o anfitrião"
-            T("${if (h.playing) "Tocando" else "Pausado"} · ouvindo junto com $hostName", 13.sp, p.inkmute)
-        }
     }
 }
 
