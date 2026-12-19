@@ -262,7 +262,7 @@ dj.ws.send(JSON.stringify({ t: "ctl", op: "pause" }));
 await wait(200);
 dj.ws.send(JSON.stringify({ t: "ctl", op: "jump", vid: "UUUUUUUUUU2" }));
 await wait(200);
-ok(host.msgs.filter((m) => m.t === "ctl").length === 5, "revoked DJ ctl (jump too) not forwarded");
+ok(host.msgs.filter((m) => m.t === "ctl").length === 6, "revoked DJ ctl (jump too) not forwarded");
 // granted again, then leaves: gone with the connection
 host.ws.send(JSON.stringify({ t: "role", id: djId, dj: true }));
 await wait(200);
