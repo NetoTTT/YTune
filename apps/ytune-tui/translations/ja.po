@@ -1375,3 +1375,15 @@ msgstr "プレーヤーの状態"
 
 msgid "extensões desligadas"
 msgstr "拡張機能オフ"
+
+msgid "Carregando faixas…"
+msgstr "曲を読み込み中…"
+
+msgid "Não foi possível carregar as faixas — volte (Esc) e abra de novo."
+msgstr "曲を読み込めませんでした — 戻って (Esc) もう一度開いてください。"
+
+msgid "Esta página não tem faixas."
+msgstr "このページには曲がありません。"
+
+msgid "Nada para tocar"
+msgstr "再生するものがありません"

@@ -223,6 +223,10 @@ pub struct PageView {
     pub tracks: Option<usize>,
     /// a header button to press once the page has loaded (the search's top result: Rádio / Aleatório)
     pub auto: Option<String>,
+    /// the track list's first page came back empty: when to ask once more (None: not waiting)
+    pub retry_at: Option<Instant>,
+    /// that second try was already made
+    pub retried: bool,
 }
 
 #[derive(Debug, Default)]
@@ -740,6 +744,9 @@ impl State {
         if !self.thumbs_pending.is_empty() {
             return Some(Duration::from_secs(1));
         }
+        if self.pages.iter().any(|p| p.retry_at.is_some()) {
+            return Some(Duration::from_millis(250));
+        }
         if self.search.sugg_due.is_some() {
             return Some(Duration::from_millis(50));
         }
@@ -928,6 +935,16 @@ impl State {
                 if !q.is_empty() {
                     self.search.sugg_seq += 1;
                     fx.push(Effect::Fetch(Req::Suggest { seq: self.search.sugg_seq, q }));
+                }
+            }
+        }
+        // an empty first page of a playlist: the second try (see on_loaded, ListMore)
+        for p in self.pages.iter_mut() {
+            if p.retry_at.is_some_and(|t| Instant::now() >= t) {
+                p.retry_at = None;
+                match p.list.more.clone() {
+                    Some(token) => fx.push(Effect::Fetch(Req::ListMore { target: MoreTarget::Page(p.seq), endpoint: "browse", token })),
+                    None => p.list.more_loading = false,
                 }
             }
         }

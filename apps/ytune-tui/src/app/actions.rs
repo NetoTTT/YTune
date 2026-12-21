@@ -661,7 +661,7 @@ impl State {
         let mut list = ListView::default();
         list.set(vec![sec.clone()]);
         let title = sec["title"].clone();
-        self.pages.push(PageView { seq, x: json!({ "kind": "section", "title": title }), header: json!({ "title": title }), list, tracks: Some(0), auto: None });
+        self.pages.push(PageView { seq, x: json!({ "kind": "section", "title": title }), header: json!({ "title": title }), list, tracks: Some(0), auto: None, retry_at: None, retried: false });
         vec![]
     }
 
@@ -737,6 +737,7 @@ impl State {
         let Some(p) = self.pages.last() else { return vec![] };
         let h = p.header.clone();
         let artist = p.x["kind"] == "artist";
+        let vl = p.x["browseId"].as_str().and_then(|b| b.strip_prefix("VL")).filter(|b| !b.is_empty()).map(String::from);
         let list = |id: &Value| json!({ "playlistId": id, "title": h["title"], "thumb": h["thumb"] });
         if act == "radio" {
             return if h["radioId"].is_string() { self.play_list(list(&h["radioId"])) } else { vec![] };
@@ -752,7 +753,12 @@ impl State {
             self.play_tracks(songs, 0, act == "shuffle")
         } else if h["playlistId"].is_string() {
             self.play_list(list(&h["playlistId"]))
+        } else if let Some(pl) = vl {
+            // auto playlists ("Gostei", mixes) may come without a play button: their browse id
+            // is the playlist id behind a "VL"
+            self.play_list(list(&json!(pl)))
         } else {
+            self.toast(ytune_core::i18n::tr("Nada para tocar"));
             vec![]
         }
     }

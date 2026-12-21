@@ -1375,3 +1375,15 @@ msgstr "Stato del player"
 
 msgid "extensões desligadas"
 msgstr "estensioni disattivate"
+
+msgid "Carregando faixas…"
+msgstr "Caricamento brani…"
+
+msgid "Não foi possível carregar as faixas — volte (Esc) e abra de novo."
+msgstr "Impossibile caricare i brani — torna indietro (Esc) e riapri."
+
+msgid "Esta página não tem faixas."
+msgstr "Questa pagina non ha brani."
+
+msgid "Nada para tocar"
+msgstr "Niente da riprodurre"
