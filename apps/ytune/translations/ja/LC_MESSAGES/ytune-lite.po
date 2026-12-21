@@ -1241,3 +1241,6 @@ msgstr "カタログに新しいものはありません"
 
 msgid "Catálogo não carregado"
 msgstr "カタログが読み込まれていません"
+
+msgid "As mudanças valem quando o player iniciar"
+msgstr "変更はプレーヤーの起動時に適用されます"

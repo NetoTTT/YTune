@@ -1241,3 +1241,6 @@ msgstr "目录中没有新内容"
 
 msgid "Catálogo não carregado"
 msgstr "目录未加载"
+
+msgid "As mudanças valem quando o player iniciar"
+msgstr "更改将在播放器启动时生效"

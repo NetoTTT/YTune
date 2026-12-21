@@ -1241,3 +1241,6 @@ msgstr "Nada nuevo en el catálogo"
 
 msgid "Catálogo não carregado"
 msgstr "Catálogo no cargado"
+
+msgid "As mudanças valem quando o player iniciar"
+msgstr "Los cambios se aplican cuando el reproductor inicie"

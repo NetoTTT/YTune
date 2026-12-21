@@ -149,11 +149,19 @@ impl App {
     /// whether this session changed anything.
     fn ext_update_restart(&self) {
         let reg = Registry::load();
-        let need = match EFFECTIVE.with(|e| e.borrow().clone()) {
-            Some(eff) => ext::needs_restart(eff.as_deref(), self.ext_on(), &reg),
-            None => AT_START.with(|s| s.borrow().as_ref().map(|s0| *s0 != signature(self.ext_on())).unwrap_or(false)),
+        let changed = AT_START.with(|s| s.borrow().as_ref().map(|s0| *s0 != signature(self.ext_on())).unwrap_or(false));
+        let eff = EFFECTIVE.with(|e| e.borrow().clone());
+        // Some(Some(_)): a player is running with known options; Some(None): the service has no
+        // player now (not started yet / hibernated); None: unknown (no service / old service).
+        let running = matches!(eff, Some(Some(_)));
+        let need = match &eff {
+            Some(e) => ext::needs_restart(e.as_deref(), self.ext_on(), &reg),
+            None => changed,
         };
+        // changed while no player runs: nothing to restart, but say when it applies
+        let pending = !need && changed && !running;
         self.ui.set_ext_restart(supported() && need);
+        self.ui.set_ext_pending(supported() && pending);
     }
 
     /// Asks the player for its effective state: the service over ipc (`ext_state`), or this

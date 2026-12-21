@@ -286,6 +286,7 @@ export component AppWindow inherits Window {
     in property <bool> ext-supported;
     in property <bool> ext-on;
     in property <bool> ext-restart;
+    in property <bool> ext-pending;
     in property <[ExtRow]> ext-rows;
     in property <[ExtCat]> ext-catalog;
     in property <string> ext-catalog-text;
@@ -733,7 +734,7 @@ export component AppWindow inherits Window {
                                 }
                                 s-ext := ExtSection {
                                     supported: Platform.os == OperatingSystemType.windows && root.ext-supported;
-                                    on: root.ext-on; restart: root.ext-restart;
+                                    on: root.ext-on; restart: root.ext-restart; pending: root.ext-pending;
                                     rows: root.ext-rows; catalog: root.ext-catalog;
                                     catalog-text: root.ext-catalog-text; msg: root.ext-msg; manual-pick: root.ext-manual-pick;
                                     manual-confirm(v) => { root.ext-manual-confirm(v); }
