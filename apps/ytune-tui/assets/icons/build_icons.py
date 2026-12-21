@@ -26,6 +26,11 @@ BRUSH_SCALE = 2.55              # caps fill the cell; accents on capitals spill 
 KEY_BASE = 0xF2700              # keycaps: single printable ASCII keys at KEY_BASE + char (2 cells: glyph + blank)
 KEY_NAMED = 0xF2780             # named keys (Enter, PgDn, arrows...) from here, in KEYS order
 MONO = r'C:/Windows/Fonts/CascadiaMono.ttf'   # keycap legends: Cascadia Mono outlines (SIL OFL 1.1)
+CAP_VAR_BASE = 0xF2800          # pill cap experiment: variant v (1..) left at CAP_VAR_BASE + 2v, right at + 2v + 1
+                                # (variant 0 is the original cap_left/cap_right at BASE + 13/14); see CAP_VARIANTS
+KEY_SPLIT_L = 0xF2900           # 1-cell keycap halves (YTUNE_KEYCAPS=split): left half of ASCII key c at KEY_SPLIT_L + c,
+KEY_SPLIT_R = 0xF2980           # right half at KEY_SPLIT_R + c
+KEY_NAMED_SPLIT = 0xF2A00       # named key i (KEYS order), cell j (0..2) at KEY_NAMED_SPLIT + 3i + j
 BASE_BMP = 0xE400               # same glyphs in a free BMP PUA gap (U+E400-E5F9), for terminals that only fall back there
 
 # ---------- geometry (grid units, y down like SVG) ----------
@@ -210,15 +215,17 @@ H = ASC - DESC
 MID = (ASC + DESC) / 2
 
 
-def cap(side):
+def cap(side, y0=DESC, y1=ASC, rx=CELL * 0.92, overlap=40, inset=0):
     # half of a pill: flat edge on the text side (overlapping it a little so no seam shows), round
-    # end facing outwards, filling the whole cell height
-    rx, ry, n = CELL * 0.92, H / 2, 32
+    # end facing outwards, by default filling the whole cell height (DESC..ASC). The experiment
+    # variants (CAP_VARIANTS) change the height band, the round end's reach, the overlap and an
+    # inset that pulls the round end towards the body.
+    ry, mid, n = (y1 - y0) / 2, (y0 + y1) / 2, 32
     if side == 'right':
-        cx, sweep, flat = -1, range(-n // 2, n // 2 + 1), -40
+        cx, sweep, flat = -1 - inset, range(-n // 2, n // 2 + 1), -overlap
     else:
-        cx, sweep, flat = CELL + 1, range(n // 2, 3 * n // 2 + 1), CELL + 40
-    pts = [(cx + rx * math.cos(math.pi * k / n), MID + ry * math.sin(math.pi * k / n)) for k in sweep]
+        cx, sweep, flat = CELL + 1 + inset, range(n // 2, 3 * n // 2 + 1), CELL + overlap
+    pts = [(cx + rx * math.cos(math.pi * k / n), mid + ry * math.sin(math.pi * k / n)) for k in sweep]
     pts += [(flat, pts[-1][1]), (flat, pts[0][1])]
     return [Raw(poly(pts))]
 
@@ -309,11 +316,12 @@ KEY_Y0, KEY_Y1 = DESC + 230, ASC - 170
 KEY_R = 330
 
 
-def key_glyph(legend, cells, mono_gs, mono_cm):
+def key_glyph(legend, cells, mono_gs, mono_cm, pen=None):
     from fontTools.pens.transformPen import TransformPen
     from fontTools.pens.reverseContourPen import ReverseContourPen
     from fontTools.pens.boundsPen import BoundsPen
-    pen = TTGlyphPen(None)
+    own = pen is None
+    pen = pen or TTGlyphPen(None)
     x0, x1 = KEY_PAD, CELL * cells - KEY_PAD
     draw([Raw(rounded([(x0, KEY_Y0), (x1, KEY_Y0), (x1, KEY_Y1), (x0, KEY_Y1)], KEY_R))], pen)
     cx, cy = (x0 + x1) / 2, (KEY_Y0 + KEY_Y1) / 2
@@ -324,7 +332,7 @@ def key_glyph(legend, cells, mono_gs, mono_cm):
         rot = {'up': (1, 0, 0, 1), 'down': (1, 0, 0, -1), 'left': (0, -1, 1, 0), 'right': (0, 1, -1, 0)}[legend[1:]]
         pts = [(cx + rot[0] * x + rot[1] * y, cy + rot[2] * x + rot[3] * y) for x, y in pts]
         draw([RawHole(poly(pts))], pen)
-        return pen.glyph()
+        return pen.glyph() if own else None
     # legend: Cascadia Mono letters, as big as the key allows, centred on their bounds
     adv = 1200 * len(legend)
     k = min(0.74, (x1 - x0 - 2 * 150) / adv)
@@ -346,7 +354,42 @@ def key_glyph(legend, cells, mono_gs, mono_cm):
         mono_gs[mono_cm[ord(ch)]].draw(rec)
         rec.replay(TransformPen(rev, (k, 0, 0, k, dx + xs * k, dy)))
         xs += 1200
-    return pen.glyph()
+    return pen.glyph() if own else None
+
+
+SPLIT_OVERLAP = 20              # each half reaches this far past its cell edge so the halves meet without a seam
+
+
+def key_halves(legend, cells, mono_gs, mono_cm):
+    # the same keycap cut into one glyph per cell (skia-pathops), each shifted into its own cell, so
+    # terminals that clip a glyph to one cell (foot) still show the whole key
+    import pathops
+    from fontTools.pens.transformPen import TransformPen
+    whole = pathops.Path()
+    key_glyph(legend, cells, mono_gs, mono_cm, whole.getPen())
+    whole.simplify(fix_winding=True)
+    out = []
+    for c in range(cells):
+        box = pathops.Path()
+        bp = box.getPen()
+        x0, x1 = c * CELL - SPLIT_OVERLAP, (c + 1) * CELL + SPLIT_OVERLAP
+        bp.moveTo((x0, DESC - 100)); bp.lineTo((x1, DESC - 100)); bp.lineTo((x1, ASC + 100)); bp.lineTo((x0, ASC + 100)); bp.closePath()
+        part = pathops.op(whole, box, pathops.PathOp.INTERSECTION, clockwise=True)
+        pen = TTGlyphPen(None)
+        part.draw(TransformPen(pen, (1, 0, 0, 1, -c * CELL, 0)))
+        out.append(pen.glyph())
+    return out
+
+
+# Pill cap experiment (YTUNE_CAPS=v / tui.toml caps_variant): (id, description, cap() kwargs)
+CAP_VARIANTS = [
+    (0, 'original: DESC..ASC, round end 0.92 cell, 40 overlap', {}),
+    (1, 'exact cell box: DESC..ASC, round end reaches the outer cell edge, no overlap', dict(rx=CELL, overlap=0)),
+    (2, '90% of the cell height centred on the midline', dict(y0=MID - H * 0.45, y1=MID + H * 0.45)),
+    (3, 'keycap height (KEY_Y0..KEY_Y1)', None),
+    (4, 'semicircle, 0.8 of the cell height centred (typical typo ascender/descender band)', dict(y0=MID - H * 0.4, y1=MID + H * 0.4, rx=min(CELL, H * 0.4))),
+    (5, 'original band and outer reach, flatter round end (centre 60 out), 100 overlap into the body (hides seams)', dict(overlap=100, inset=-60, rx=CELL * 0.92 - 60)),
+]
 
 
 # ---------- font ----------
@@ -751,6 +794,27 @@ def build():
         order.append(name)
         glyphs[name] = key_glyph(legend, cells, mgs, mcm)
         cmap[KEY_NAMED + i] = name
+    # pill cap variants (variant 0 keeps the original BASE codepoints)
+    for v, _, kw in CAP_VARIANTS[1:]:
+        kw = kw if kw is not None else dict(y0=KEY_Y0, y1=KEY_Y1)
+        for j, side in enumerate(('left', 'right')):
+            name = f'cap{v}_{side}'
+            order.append(name)
+            glyphs[name] = draw(cap(side, **kw))
+            cmap[CAP_VAR_BASE + 2 * v + j] = name
+    # keycaps cut into 1-cell halves
+    for cp in range(0x21, 0x7F):
+        for j, g in enumerate(key_halves(chr(cp), 2, mgs, mcm)):
+            name = f'key{cp:02X}_{j}'
+            order.append(name)
+            glyphs[name] = g
+            cmap[(KEY_SPLIT_L, KEY_SPLIT_R)[j] + cp] = name
+    for i, (kname, legend, cells) in enumerate(KEYS):
+        for j, g in enumerate(key_halves(legend, cells, mgs, mcm)):
+            name = f'key_{kname.lower()}_{j}'
+            order.append(name)
+            glyphs[name] = g
+            cmap[KEY_NAMED_SPLIT + 3 * i + j] = name
     fb = FontBuilder(UPM, isTTF=True)
     fb.setupGlyphOrder(order)
     fb.setupCharacterMap(cmap)
@@ -792,6 +856,18 @@ def build():
     for i, (kname, _, cells) in enumerate(KEYS):
         rs.append(f'    ("{kname}", "\\u{{{KEY_NAMED + i:X}}}", {cells}),')
     rs.append('];')
+    rs.append('')
+    rs.append('/// Pill cap experiment: (left, right) per variant id (YTUNE_CAPS / tui.toml caps_variant).')
+    rs.append('pub const CAP_VARIANTS: &[(&str, &str)] = &[')
+    for v, desc, _ in CAP_VARIANTS:
+        l, r = (BASE + 13, BASE + 14) if v == 0 else (CAP_VAR_BASE + 2 * v, CAP_VAR_BASE + 2 * v + 1)
+        rs.append(f'    ("\\u{{{l:X}}}", "\\u{{{r:X}}}"), // {v}: {desc}')
+    rs.append('];')
+    rs.append('/// 1-cell keycap halves (YTUNE_KEYCAPS=split): ASCII key c at KEY_SPLIT_L + c / KEY_SPLIT_R + c;')
+    rs.append('/// named key i (KEY_NAMED order), cell j at KEY_NAMED_SPLIT + 3i + j.')
+    rs.append(f'pub const KEY_SPLIT_L: u32 = 0x{KEY_SPLIT_L:X};')
+    rs.append(f'pub const KEY_SPLIT_R: u32 = 0x{KEY_SPLIT_R:X};')
+    rs.append(f'pub const KEY_NAMED_SPLIT: u32 = 0x{KEY_NAMED_SPLIT:X};')
     with open(os.path.join(HERE, '..', '..', 'src', 'ui', 'icons_gen.rs'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('\n'.join(rs) + '\n')
     return out
@@ -800,7 +876,7 @@ def build():
 def preview(ttf):
     from PIL import Image, ImageDraw, ImageFont
     mono = r'C:\Windows\Fonts\CascadiaMono.ttf'
-    img = Image.new('RGB', (1500, 1000), (24, 24, 28))
+    img = Image.new('RGB', (1500, 1250), (24, 24, 28))
     d = ImageDraw.Draw(img)
     y = 12
     for sz in (16, 22, 34):
@@ -833,6 +909,23 @@ def preview(ttf):
             d.text((x, y), chr(KEY_NAMED + i), font=kf, fill=(225, 225, 225))
             x += int(sz * 0.6 * (cells + 1))
         y += int(sz * 1.6)
+    # pill cap variants: each as [cap][body x3][cap] at three sizes, then split keycaps
+    for sz in (16, 22, 34):
+        f, lab2 = ImageFont.truetype(ttf, sz), ImageFont.truetype(mono, 12)
+        cw, x = int(sz * CELL / (ASC - DESC)), 12
+        for v, _, _ in CAP_VARIANTS:
+            l, r = (BASE + 13, BASE + 14) if v == 0 else (CAP_VAR_BASE + 2 * v, CAP_VAR_BASE + 2 * v + 1)
+            d.text((x, y), f'V{v}', font=lab2, fill=(130, 130, 130))
+            x += 24
+            d.rectangle([x + cw, y, x + 4 * cw - 1, y + sz - 1], fill=(232, 120, 98))
+            d.text((x, y), chr(l), font=f, fill=(232, 120, 98))
+            d.text((x + 4 * cw, y), chr(r), font=f, fill=(232, 120, 98))
+            x += 6 * cw + 10
+        for k in [KEY_SPLIT_L + ord('j'), KEY_SPLIT_R + ord('j'), None, KEY_NAMED_SPLIT, KEY_NAMED_SPLIT + 1, KEY_NAMED_SPLIT + 2]:
+            if k:
+                d.text((x, y), chr(k), font=f, fill=(225, 225, 225))
+            x += cw
+        y += int(sz * 1.5)
     p = os.path.join(HERE, 'preview.png')
     img.save(p)
     return p

@@ -57,6 +57,7 @@ fn main() {
     }
     let (cfg, cfg_err) = config::load();
     init_i18n(&cfg.language);
+    ui::glyphs::init_experiments(cfg.caps_variant);
     if args.iter().skip(1).find(|a| !a.starts_with("--")).is_some_and(|a| a == "update") {
         std::process::exit(self_update::main(&args));
     }
