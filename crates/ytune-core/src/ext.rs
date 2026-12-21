@@ -109,6 +109,10 @@ pub struct CatalogExt {
     pub platforms: Vec<String>,
     #[serde(default)]
     pub min_ytune: String,
+    /// Per-platform minimum, e.g. {"linux": "0.3.1"}: wins over `min_ytune` for that OS (optional,
+    /// schema 1 stays valid; older apps ignore it and keep reading `min_ytune`).
+    #[serde(default)]
+    pub min_ytune_by_platform: std::collections::BTreeMap<String, String>,
     pub package: Package,
     #[serde(default)]
     pub permissions: Vec<String>,
@@ -160,7 +164,10 @@ impl Catalog {
             .iter()
             .filter(|e| !e.pending_validation && valid_id(&e.id))
             .filter(|e| e.platforms.iter().any(|p| p == os))
-            .filter(|e| e.min_ytune.is_empty() || version_cmp(app_version, &e.min_ytune) != Ordering::Less)
+            .filter(|e| {
+                let min = e.min_ytune_by_platform.get(os).unwrap_or(&e.min_ytune);
+                min.is_empty() || version_cmp(app_version, min) != Ordering::Less
+            })
             .collect()
     }
 }
@@ -842,6 +849,22 @@ mod tests {
         assert_eq!(c.visible("linux", "0.2.9").len(), 1);
         assert!(parse_catalog(r#"{"schema":2,"extensions":[]}"#).is_err());
         assert!(parse_catalog("not json").is_err());
+    }
+
+    #[test]
+    fn min_version_per_platform() {
+        // uBOL: Windows since 0.2.0, Linux (declarative tier) only from 0.3.1
+        let j = json!({ "schema": 1, "extensions": [
+            { "id": "ubol", "name": "U", "version": "1", "platforms": ["windows", "linux"], "min_ytune": "0.2.0",
+              "min_ytune_by_platform": { "linux": "0.3.1" }, "tiers": { "windows": "native", "linux": "declarative" },
+              "package": { "url": "https://e/u.zip", "sha256": "00" } }
+        ] });
+        let c = parse_catalog(&j.to_string()).unwrap();
+        assert_eq!(c.visible("windows", "0.3.0").len(), 1);
+        assert_eq!(c.visible("linux", "0.3.0").len(), 0);
+        assert_eq!(c.visible("linux", "0.3.1").len(), 1);
+        assert_eq!(c.visible("windows", "0.1.9").len(), 0);
+        assert_eq!(c.extensions[0].tiers.get("linux").map(String::as_str), Some("declarative"));
     }
 
     #[test]
