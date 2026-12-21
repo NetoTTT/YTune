@@ -119,17 +119,17 @@ static CAPS_VARIANT: AtomicU8 = AtomicU8::new(0);
 static KEYCAPS_SPLIT: AtomicBool = AtomicBool::new(false);
 
 /// Picks the cap variant (env YTUNE_CAPS=0..N wins over tui.toml `caps_variant`) and the keycap
-/// mode (split: 2-3 cell keycaps as one 1-cell glyph per cell; see `keycaps_split`). Called once at start.
+/// mode (split: 2-3 cell keycaps as one 1-cell glyph per cell; see `keycaps_split_for`). Called once at start.
 pub fn init_experiments(cfg_caps: u8) {
     let caps = std::env::var("YTUNE_CAPS").ok().and_then(|v| v.trim().parse::<u8>().ok()).unwrap_or(cfg_caps);
     CAPS_VARIANT.store(caps, Ordering::Relaxed);
     let env = |k: &str| std::env::var(k).ok();
-    KEYCAPS_SPLIT.store(keycaps_split(env("YTUNE_KEYCAPS").as_deref(), env("TERM").as_deref(), env("TERM_PROGRAM").as_deref()), Ordering::Relaxed);
+    KEYCAPS_SPLIT.store(keycaps_split_for(env("YTUNE_KEYCAPS").as_deref(), env("TERM").as_deref(), env("TERM_PROGRAM").as_deref()), Ordering::Relaxed);
 }
 
 /// Split keycaps: env YTUNE_KEYCAPS=split|whole wins; otherwise split only in foot (TERM foot /
 /// foot-extra, or TERM_PROGRAM foot), which squeezes a 2-3 cell wide glyph into one cell.
-pub fn keycaps_split(over: Option<&str>, term: Option<&str>, term_program: Option<&str>) -> bool {
+pub fn keycaps_split_for(over: Option<&str>, term: Option<&str>, term_program: Option<&str>) -> bool {
     match over.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
         Some("split") => return true,
         Some("whole") => return false,
@@ -141,7 +141,7 @@ pub fn keycaps_split(over: Option<&str>, term: Option<&str>, term_program: Optio
 
 #[cfg(test)]
 mod keycaps_tests {
-    use super::keycaps_split;
+    use super::keycaps_split_for as keycaps_split;
 
     #[test]
     fn split_in_foot_unless_overridden() {
