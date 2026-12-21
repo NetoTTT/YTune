@@ -2,6 +2,8 @@
 // a real terminal and font: cargo run --release -p ytune-tui --example glyphs
 #[path = "../src/ui/glyphs.rs"]
 mod glyphs;
+#[path = "../src/ui/icons_gen.rs"]
+mod icons_gen;
 use glyphs::*;
 
 const ROLES: [(Role, (u8, u8, u8)); 6] = [
