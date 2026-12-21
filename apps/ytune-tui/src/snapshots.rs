@@ -300,6 +300,29 @@ fn snap_search() {
 }
 
 #[test]
+fn search_suggestion_click_runs_the_search() {
+    let mut st = state();
+    st.update(key(KeyCode::Char('/')));
+    typed(&mut st, "daft");
+    st.update(key(KeyCode::Enter));
+    let seq = st.search.seq;
+    // results with a top-result header (its buttons sit under the dropdown)
+    st.update(Msg::Loaded(Req::Search { seq, q: "daft".into(), filter: 0 }, Ok(json!([{ "title": "", "card": true, "items": [song("cccccccccc1", "Get Lucky", "Daft Punk", "6:09")] }, { "title": "Songs", "items": [song("cccccccccc2", "One More Time", "Daft Punk", "5:20")] }]))));
+    st.update(key(KeyCode::Char('/')));
+    assert!(st.search.editing);
+    typed(&mut st, " p");
+    st.update(Msg::Loaded(Req::Suggest { seq: st.search.sugg_seq, q: st.search.input.text.clone() }, Ok(json!(["daft punk", "daft punk get lucky"]))));
+    render(&st, 130, 30);
+    let hits = st.hits.borrow().suggestions.clone();
+    assert_eq!(hits.len(), 2, "two clickable suggestion rows");
+    let (r, i) = hits[1];
+    assert_eq!(i, 1);
+    let fx = st.update(Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: r.x + 2, row: r.y, modifiers: KeyModifiers::NONE }));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Search { q, .. }) if q == "daft punk get lucky")), "{fx:?}");
+    assert!(!st.search.editing && st.search.suggestions.is_empty());
+}
+
+#[test]
 fn snap_queue_and_playing() {
     let mut st = playing_state();
     st.update(key(KeyCode::Char('4')));
@@ -3347,7 +3370,8 @@ fn cjk_titles_and_labels_keep_the_layout() {
 #[test]
 fn ai_scan_is_an_advanced_opt_in_that_gates_skip_ai() {
     let mut st = playing_state();
-    let ids = |st: &State| crate::app::settings::rows(st).iter().map(|r| (r.id, r.section.clone())).collect::<Vec<_>>();
+    // (Extensões comes after Opções avançadas)
+    let ids = |st: &State| crate::app::settings::rows(st).iter().filter(|r| !r.id.starts_with("ext_")).map(|r| (r.id, r.section.clone())).collect::<Vec<_>>();
     // off by default: the scan sits last, under Opções avançadas; "Pular" is hidden
     let v = ids(&st);
     assert_eq!(v.last().unwrap(), &("ai_scan", "Opções avançadas".to_string()));
@@ -3757,4 +3781,256 @@ fn news_overlay_layouts() {
     ytune_core::i18n::set_thread(None);
     assert!(failed.contains("Não foi possível carregar as novidades") && failed.contains("github.com/NetoTTT/YTune/releases"));
     snapshot("news_overlay_failed_pt", &failed);
+}
+
+fn ext_state_fixture(st: &mut State) {
+    use ytune_core::ext::{CatalogExt, Entry, Package, Registry};
+    st.ext.supported = true;
+    st.ext.master = true;
+    st.ext.reg = Registry {
+        schema: 1,
+        extensions: vec![
+            Entry { id: "ublock".into(), name: "uBlock Origin Lite".into(), version: "1.0".into(), source: "catalog".into(), enabled: true, ..Default::default() },
+            Entry { id: "manual.dark".into(), name: "Dark Reader".into(), version: "4.9".into(), source: "manual".into(), enabled: false, ..Default::default() },
+        ],
+        pending_remove: vec![],
+    };
+    let cat = |id: &str, name: &str, v: &str, d: &str| CatalogExt {
+        id: id.into(),
+        name: name.into(),
+        version: v.into(),
+        description: d.into(),
+        description_pt: d.into(),
+        author: "Someone".into(),
+        license: "GPL-3.0".into(),
+        package: Package { url: "https://example.invalid/x.zip".into(), sha256: "00".into(), size: 1 },
+        permissions: vec!["storage".into()],
+        host_permissions: vec!["https://music.youtube.com/*".into()],
+        ..Default::default()
+    };
+    st.ext.catalog = Some(vec![cat("ublock", "uBlock Origin Lite", "1.1", "Blocks trackers"), cat("sb", "SponsorBlock", "5.0", "Skips sponsor segments\nsecond line")]);
+    // the running player started with another set: restart offered
+    st.ext.player = crate::app::extensions::Player::Running("on|other@9".into());
+    st.ext.loaded = true;
+}
+
+#[test]
+fn extensions_section_on_windows() {
+    use crate::app::extensions::{ExtAsk, ExtOp};
+    let mut st = state();
+    st.remote = true;
+    st.screen = Screen::Settings;
+    st.focus = Focus::Main;
+    ext_state_fixture(&mut st);
+    let rows = crate::app::settings::rows(&st);
+    let ids: Vec<&str> = rows.iter().filter(|r| r.id.starts_with("ext_")).map(|r| r.id).collect();
+    assert_eq!(ids, ["ext_master", "ext_restart", "ext_item", "ext_item", "ext_cat", "ext_catalog"]);
+    st.settings.sel = rows.len() - 1;
+    let out = render(&st, 140, 60);
+    assert!(out.contains("Extensões") && out.contains("Alpha"), "{out}");
+    assert!(out.contains("Reinício necessário") && out.contains("Reiniciar agora"), "{out}");
+    assert!(out.contains("uBlock Origin Lite") && out.contains("Atualizar") && out.contains("Remover") && out.contains("v1.0 → v1.1"), "{out}");
+    assert!(out.contains("Dark Reader") && out.contains("não validada"), "{out}");
+    assert!(out.contains("SponsorBlock") && out.contains("Instalar") && out.contains("Skips sponsor segments") && !out.contains("second line"), "{out}");
+    // the master switch
+    let master = rows.iter().position(|r| r.id == "ext_master").unwrap();
+    let fx = st.settings_set(master, Some(1));
+    assert!(matches!(fx.as_slice(), [Effect::Ext(ExtOp::Master(false))]));
+    // Enter on an installed extension switches it
+    let ub = rows.iter().position(|r| r.id == "ext_item" && r.arg == "ublock").unwrap();
+    st.settings.sel = ub;
+    let fx = st.update(key(KeyCode::Enter));
+    assert!(matches!(fx.as_slice(), [Effect::Ext(ExtOp::Toggle(id, false))] if id == "ublock"), "{fx:?}");
+    // Remover asks first
+    let rows = crate::app::settings::rows(&st);
+    let remove = match &rows[ub].kind {
+        crate::app::settings::Kind::Choice(o) => o.iter().position(|(v, _)| v == "remove").unwrap(),
+        k => panic!("{k:?}"),
+    };
+    assert!(st.settings_set(ub, Some(remove)).is_empty());
+    assert!(matches!(&st.overlay, Overlay::ExtConfirm(ExtAsk::Remove(id, _)) if id == "ublock"));
+    assert!(render(&st, 140, 60).contains("Remover uBlock Origin Lite?"));
+    let fx = st.update(key(KeyCode::Char('y')));
+    assert!(matches!(fx.as_slice(), [Effect::Ext(ExtOp::Remove(id))] if id == "ublock"), "{fx:?}");
+    // Instalar shows the permissions in the confirmation; n cancels, y installs
+    let cat = rows.iter().position(|r| r.id == "ext_cat").unwrap();
+    st.settings_set(cat, None);
+    let shown = render(&st, 140, 60);
+    assert!(shown.contains("SponsorBlock v5.0") && shown.contains("storage") && shown.contains("https://music.youtube.com/*") && shown.contains("GPL-3.0"), "{shown}");
+    assert!(st.update(key(KeyCode::Char('n'))).is_empty());
+    assert!(matches!(st.overlay, Overlay::None));
+    st.settings_set(cat, None);
+    let fx = st.update(key(KeyCode::Enter));
+    assert!(matches!(fx.as_slice(), [Effect::Ext(ExtOp::Install(x))] if x.id == "sb"), "{fx:?}");
+    assert_eq!(st.ext.busy.as_deref(), Some("sb"));
+    // the restart: asks, then the service restarts its player
+    let rs = rows.iter().position(|r| r.id == "ext_restart").unwrap();
+    st.settings_set(rs, None);
+    assert!(matches!(st.overlay, Overlay::ExtConfirm(ExtAsk::Restart)));
+    let fx = st.update(key(KeyCode::Char('y')));
+    assert!(matches!(fx.as_slice(), [Effect::Ext(ExtOp::Restart)]));
+    // standalone: this process is the player, so only a hint
+    st.remote = false;
+    assert!(st.settings_set(rs, None).is_empty());
+    assert!(matches!(st.overlay, Overlay::None));
+    // no restart line when the player runs what is saved
+    use crate::app::extensions::Player;
+    st.ext.player = Player::Running(ytune_core::ext::state_signature(ytune_core::ext::desired_env(st.ext.master, &st.ext.reg), &st.ext.reg));
+    let rows = crate::app::settings::rows(&st);
+    assert!(!rows.iter().any(|r| r.id == "ext_restart"));
+    let status = |st: &State| crate::app::settings::rows(st).into_iter().find(|r| r.id == "ext_status" || r.id == "ext_restart").map(|r| (r.id, r.inline)).unwrap();
+    assert_eq!(status(&st), ("ext_status", ytune_core::i18n::tr("O player já está usando esta configuração")));
+    st.ext.player = Player::NotRunning;
+    assert_eq!(status(&st), ("ext_status", ytune_core::i18n::tr("As mudanças valem quando o player iniciar.")));
+    // an older service without ext_state: unknown, a restart is offered anyway
+    st.ext.player = Player::Unknown;
+    assert_eq!(status(&st).0, "ext_restart");
+    assert!(render(&st, 140, 60).contains("serviço antigo?"));
+    // master off: the extension rows are muted with a short note
+    st.ext.master = false;
+    let rows = crate::app::settings::rows(&st);
+    let items: Vec<_> = rows.iter().filter(|r| r.id == "ext_item").collect();
+    assert!(items.iter().all(|r| r.dim && r.inline.starts_with(&ytune_core::i18n::tr("extensões desligadas"))), "{items:?}");
+    st.ext.master = true;
+    // opening the page reads the store and the catalog once
+    let mut st = state();
+    let fx = st.go_screen(Screen::Settings);
+    assert!(matches!(fx.as_slice(), [Effect::Ext(ExtOp::Load), Effect::Ext(ExtOp::FetchCatalog)]), "{fx:?}");
+}
+
+#[test]
+fn extensions_section_on_linux_is_only_a_note() {
+    let mut st = state();
+    st.screen = Screen::Settings;
+    st.focus = Focus::Main;
+    ext_state_fixture(&mut st);
+    st.ext.supported = false;
+    let rows = crate::app::settings::rows(&st);
+    let ext: Vec<_> = rows.iter().filter(|r| r.section == ytune_core::i18n::tr("Extensões")).collect();
+    assert_eq!(ext.len(), 1);
+    assert_eq!(ext[0].kind, crate::app::settings::Kind::Note);
+    assert!(!ext[0].enabled);
+    st.settings.sel = rows.len() - 1;
+    let out = render(&st, 140, 60);
+    let line = out.lines().find(|l| l.contains("Em breve")).expect("coming soon line");
+    assert!(line.contains("Linux") && !line.contains("Ligado") && !line.contains('▐'), "{line}");
+    assert!(!out.contains("uBlock") && !out.contains("Instalar"), "{out}");
+    assert!(st.go_screen(Screen::Settings).is_empty(), "nothing to load");
+    let last = rows.len() - 1;
+    assert!(st.settings_set(last, None).is_empty());
+    ytune_core::i18n::load(&crate::ui::CATALOGS);
+    ytune_core::i18n::set_thread(Some("en"));
+    let rows = crate::app::settings::rows(&st);
+    assert_eq!(rows.last().unwrap().inline, "Coming soon (not yet available on Linux)");
+    ytune_core::i18n::set_thread(None);
+}
+
+fn left_click(st: &mut State, x: u16, y: u16) -> Vec<Effect> {
+    st.update(Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE }))
+}
+
+fn vol_pct_hit(st: &State) -> Rect {
+    st.hits.borrow().vol_pct.expect("volume % on screen")
+}
+
+#[test]
+fn volume_percent_click_types_the_value() {
+    let mut st = playing_state();
+    let _ = sized(&mut st, 100, 30);
+    let pct = vol_pct_hit(&st);
+    // a click on "80%" opens the field with the current value
+    assert!(left_click(&mut st, pct.x + 1, pct.y).is_empty());
+    assert_eq!(st.vol_edit, Some(("80".to_string(), true)));
+    let out = render(&st, 100, 30);
+    snapshot("volume_editing", &out);
+    // the first digit replaces the value; digits + Enter set it through the normal path
+    typed(&mut st, "42");
+    assert!(render(&st, 100, 30).contains(" 42_%"));
+    let fx = st.update(key(KeyCode::Enter));
+    assert_eq!(st.vol_edit, None);
+    assert_eq!(st.now.volume, 42);
+    assert!(fx.iter().any(|e| matches!(e, Effect::Player(PCmd::Cmd(c)) if c.contains("setVolume"))));
+    assert!(fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
+    assert!(render(&st, 100, 30).contains(" 42%"));
+}
+
+#[test]
+fn volume_field_clamps_backspaces_and_caps_three_digits() {
+    let mut st = playing_state();
+    let _ = sized(&mut st, 100, 30);
+    // the keyboard way: V
+    st.update(key(KeyCode::Char('V')));
+    assert!(st.vol_edit.is_some());
+    typed(&mut st, "9999");
+    assert_eq!(st.vol_edit.as_ref().unwrap().0, "999", "3 digits at most");
+    st.update(key(KeyCode::Enter));
+    assert_eq!(st.now.volume, 100, ">100 clamps");
+    st.update(key(KeyCode::Char('V')));
+    typed(&mut st, "37");
+    st.update(key(KeyCode::Backspace));
+    typed(&mut st, "5");
+    st.update(key(KeyCode::Enter));
+    assert_eq!(st.now.volume, 35);
+    // an empty field applies nothing
+    st.update(key(KeyCode::Char('V')));
+    st.update(key(KeyCode::Backspace));
+    assert!(st.update(key(KeyCode::Enter)).is_empty());
+    assert_eq!(st.now.volume, 35);
+}
+
+#[test]
+fn volume_field_esc_and_outside_click_cancel() {
+    let mut st = playing_state();
+    let _ = sized(&mut st, 100, 30);
+    st.update(key(KeyCode::Char('V')));
+    typed(&mut st, "12");
+    assert!(st.update(key(KeyCode::Esc)).is_empty());
+    assert_eq!(st.vol_edit, None);
+    assert_eq!(st.now.volume, 80, "Esc keeps the old value");
+    assert!(render(&st, 100, 30).contains(" 80%"));
+    // a click elsewhere cancels too
+    let pct = vol_pct_hit(&st);
+    left_click(&mut st, pct.x, pct.y);
+    typed(&mut st, "3");
+    left_click(&mut st, 0, 29);
+    assert_eq!(st.vol_edit, None);
+    assert_eq!(st.now.volume, 80);
+}
+
+#[test]
+fn volume_field_swallows_global_shortcuts() {
+    let mut st = playing_state();
+    let _ = sized(&mut st, 100, 30);
+    let (screen, view, tab, focus) = (st.screen, st.view, st.now_tab, st.focus);
+    st.update(key(KeyCode::Char('V')));
+    // "5" is screen:lyrics, q quits, m mutes, space pauses, n next, ? help
+    let fx = typed(&mut st, "5qmn ?+-");
+    assert!(fx.is_empty(), "no effects while typing: {fx:?}");
+    assert!(!st.quit);
+    assert!(!st.now.muted);
+    assert!(matches!(st.overlay, Overlay::None));
+    assert_eq!((st.screen, st.view, st.now_tab, st.focus), (screen, view, tab, focus));
+    assert_eq!(st.vol_edit.as_ref().unwrap().0, "5");
+    st.update(key(KeyCode::Enter));
+    assert_eq!(st.now.volume, 5);
+}
+
+#[test]
+fn volume_field_in_the_browse_strip() {
+    let mut st = playing_state();
+    st.update(key(KeyCode::Esc));
+    let _ = sized(&mut st, 140, 34);
+    let pct = vol_pct_hit(&st);
+    left_click(&mut st, pct.x + 2, pct.y);
+    typed(&mut st, "7");
+    assert!(render(&st, 140, 34).contains(" 7_ %"));
+    st.update(key(KeyCode::Enter));
+    assert_eq!(st.now.volume, 7);
+    // no volume on screen (too narrow): V opens the palette with "vol "
+    let _ = sized(&mut st, 30, 12);
+    if st.hits.borrow().vol_pct.is_none() {
+        st.update(key(KeyCode::Char('V')));
+        assert!(matches!(&st.overlay, Overlay::Palette(inp, _) if inp.text == "vol "));
+        assert_eq!(st.vol_edit, None);
+    }
 }

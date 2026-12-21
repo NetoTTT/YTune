@@ -438,6 +438,12 @@ msgstr "lauter"
 msgid "diminuir volume"
 msgstr "leiser"
 
+msgid "digitar o volume (0 a 100)"
+msgstr "Lautstärke eingeben (0 bis 100)"
+
+msgid "no % do volume: digitar o valor (Enter aplica, Esc cancela)"
+msgstr "auf das Lautstärke-%: Wert eingeben (Enter übernimmt, Esc bricht ab)"
+
 msgid "silenciar / tirar o silêncio"
 msgstr "stumm / laut"
 
@@ -1236,3 +1242,136 @@ msgstr "↑/↓ scrollen"
 
 msgid "o que há de novo nesta versão"
 msgstr "was in dieser Version neu ist"
+
+# Extensões (alpha): Configurações > Extensões and `ytune ext`
+msgid "Reinício necessário"
+msgstr "Neustart nötig"
+
+msgid "Em breve (ainda não disponível no Linux)"
+msgstr "Demnächst (unter Linux noch nicht verfügbar)"
+
+msgid "Extensões: em breve (ainda não disponível no Linux)"
+msgstr "Erweiterungen: demnächst (unter Linux noch nicht verfügbar)"
+
+msgid "nenhuma"
+msgstr "keine"
+
+msgid "Instalar? (y/n)"
+msgstr "Installieren? (y/n)"
+
+msgid "Remover {}? (y/n)"
+msgstr "{} entfernen? (y/n)"
+
+msgid "Reiniciar o player agora? A música para por alguns segundos. (y/n)"
+msgstr "Player jetzt neu starten? Die Musik stoppt für ein paar Sekunden. (y/n)"
+
+msgid "Feche e abra o YTune TUI de novo para aplicar as extensões"
+msgstr "YTune TUI schließen und neu öffnen, um die Erweiterungen anzuwenden"
+
+msgid "{} removida."
+msgstr "{} entfernt."
+
+msgid "Extensões ligadas (estavam desligadas)."
+msgstr "Erweiterungen eingeschaltet (sie waren aus)."
+
+msgid "Player reiniciado."
+msgstr "Player neu gestartet."
+
+msgid "Uso: {}"
+msgstr "Verwendung: {}"
+
+msgid "Reinicie o player para aplicar as mudanças: {}"
+msgstr "Starte den Player neu, um die Änderungen anzuwenden: {}"
+
+msgid "As mudanças valem quando o player iniciar."
+msgstr "Die Änderungen gelten, wenn der Player startet."
+
+msgid "Extensões (alpha): ligadas"
+msgstr "Erweiterungen (Alpha): an"
+
+msgid "Extensões (alpha): desligadas"
+msgstr "Erweiterungen (Alpha): aus"
+
+msgid "Instaladas:"
+msgstr "Installiert:"
+
+msgid "ligada"
+msgstr "an"
+
+msgid "desligada"
+msgstr "aus"
+
+msgid "catálogo"
+msgstr "Katalog"
+
+msgid "atualização: {}"
+msgstr "Update: {}"
+
+msgid "Disponíveis no catálogo:"
+msgstr "Im Katalog verfügbar:"
+
+msgid "Autor: {}"
+msgstr "Autor: {}"
+
+msgid "Licença: {}"
+msgstr "Lizenz: {}"
+
+msgid "Instalar? [y/N] "
+msgstr "Installieren? [y/N] "
+
+msgid "Cancelado."
+msgstr "Abgebrochen."
+
+msgid "Extensão desconhecida: {}"
+msgstr "Unbekannte Erweiterung: {}"
+
+msgid "Baixando e verificando {}…"
+msgstr "{} wird heruntergeladen und geprüft…"
+
+msgid "Não encontrado: {}"
+msgstr "Nicht gefunden: {}"
+
+msgid "Extensões ligadas."
+msgstr "Erweiterungen an."
+
+msgid "Extensões desligadas."
+msgstr "Erweiterungen aus."
+
+msgid "Não está instalada: {}"
+msgstr "Nicht installiert: {}"
+
+msgid "{} ligada."
+msgstr "{} an."
+
+msgid "{} desligada."
+msgstr "{} aus."
+
+msgid "Tudo atualizado."
+msgstr "Alles ist aktuell."
+
+msgid "{} atualizada para {}"
+msgstr "{} auf {} aktualisiert"
+
+msgid "O YTune não está rodando: as mudanças valem quando ele ligar."
+msgstr "YTune läuft nicht: die Änderungen gelten beim nächsten Start."
+
+msgid "O player já está usando esta configuração"
+msgstr "Der Player verwendet diese Konfiguration bereits"
+
+msgid "Não foi possível verificar o player (serviço antigo?) — para aplicar: {}"
+msgstr "Player konnte nicht geprüft werden (älterer Dienst?) — zum Anwenden: {}"
+
+msgid "Não foi possível verificar o player (serviço antigo?)"
+msgstr "Player konnte nicht geprüft werden (älterer Dienst?)"
+
+msgid "As extensões estão desligadas — ative com {} (ou em Configurações > Extensões)"
+msgstr "Erweiterungen sind aus — einschalten mit {} (oder unter Einstellungen > Erweiterungen)"
+
+msgid "As extensões estão desligadas: ligue \"Ativar extensões\" acima"
+msgstr "Erweiterungen sind aus: oben \"Erweiterungen aktivieren\" einschalten"
+
+msgid "Estado do player"
+msgstr "Player-Status"
+
+msgid "extensões desligadas"
+msgstr "Erweiterungen aus"

@@ -1121,3 +1121,123 @@ msgstr "Plus récente"
 
 msgid "Fechar"
 msgstr "Fermer"
+
+msgid "Extensões"
+msgstr "Extensions"
+
+msgid "Ativar extensões"
+msgstr "Activer les extensions"
+
+msgid "Disponível apenas no Windows por enquanto"
+msgstr "Disponible uniquement sous Windows pour l’instant"
+
+msgid "Reinicie o player para aplicar as mudanças"
+msgstr "Redémarrez le lecteur pour appliquer les changements"
+
+msgid "Rodam dentro do player do YouTube Music"
+msgstr "Elles s’exécutent dans le lecteur YouTube Music"
+
+msgid "Reiniciar agora"
+msgstr "Redémarrer maintenant"
+
+msgid "Alpha: as extensões também rodam na janela de login do Google. Ligar, desligar, instalar ou remover vale quando o player reinicia."
+msgstr "Alpha : les extensions s’exécutent aussi dans la fenêtre de connexion Google. Activer, désactiver, installer ou supprimer s’applique au redémarrage du lecteur."
+
+msgid "Instaladas"
+msgstr "Installées"
+
+msgid "Nenhuma extensão instalada"
+msgstr "Aucune extension installée"
+
+msgid "Manual"
+msgstr "Manuelle"
+
+msgid "Catálogo"
+msgstr "Catalogue"
+
+msgid "Extensão não validada pelo YTune"
+msgstr "Extension non validée par YTune"
+
+msgid "Remover"
+msgstr "Supprimer"
+
+msgid "Atualizar lista"
+msgstr "Actualiser la liste"
+
+msgid "Atualizar"
+msgstr "Mettre à jour"
+
+msgid "Instalada"
+msgstr "Installée"
+
+msgid "Instalar"
+msgstr "Installer"
+
+msgid "Adicionar manualmente"
+msgstr "Ajouter manuellement"
+
+msgid "Uma pasta com manifest.json (Manifest V3) ou um .zip dela"
+msgstr "Un dossier avec manifest.json (Manifest V3) ou un .zip de celui-ci"
+
+msgid "Extensão não validada pelo YTune: instale só o que você confia"
+msgstr "Extension non validée par YTune : n’installez que ce en quoi vous avez confiance"
+
+msgid "Pasta…"
+msgstr "Dossier…"
+
+msgid "Arquivo .zip…"
+msgstr "Fichier .zip…"
+
+msgid "por {}"
+msgstr "par {}"
+
+msgid "instalada: v{}"
+msgstr "installée : v{}"
+
+msgid "Permissões: {}"
+msgstr "Autorisations : {}"
+
+msgid "Sites: {}"
+msgstr "Sites : {}"
+
+msgid "Carregando o catálogo…"
+msgstr "Chargement du catalogue…"
+
+msgid "Nenhuma extensão disponível para este sistema"
+msgstr "Aucune extension disponible pour ce système"
+
+msgid "Clique em Atualizar lista para ver o catálogo"
+msgstr "Cliquez sur Actualiser la liste pour voir le catalogue"
+
+msgid "Falhou: {}"
+msgstr "Échec : {}"
+
+msgid "Não foi possível carregar o catálogo: {}"
+msgstr "Impossible de charger le catalogue : {}"
+
+msgid "{} instalada"
+msgstr "{} installée"
+
+msgid "Reiniciando…"
+msgstr "Redémarrage…"
+
+msgid "Atualizando…"
+msgstr "Mise à jour…"
+
+msgid "Ocultar detalhes"
+msgstr "Masquer les détails"
+
+msgid "Detalhes"
+msgstr "Détails"
+
+msgid "Adicionar manualmente…"
+msgstr "Ajouter manuellement…"
+
+msgid "Alpha: as extensões também rodam na janela de login do Google."
+msgstr "Alpha : les extensions s'exécutent aussi dans la fenêtre de connexion Google."
+
+msgid "Nada novo no catálogo"
+msgstr "Rien de nouveau dans le catalogue"
+
+msgid "Catálogo não carregado"
+msgstr "Catalogue non chargé"

@@ -186,6 +186,9 @@ impl App {
     }
 
     pub(super) fn apply_ad(self: &Rc<Self>, ad: bool, skip: bool) {
+        if self.st.borrow().ad != ad {
+            log("ad", json!({ "ad": ad, "can_skip": skip }));
+        }
         self.st.borrow_mut().ad = ad;
         self.push_presence();
         self.ui.set_ad(ad);

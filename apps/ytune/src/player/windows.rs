@@ -18,6 +18,11 @@ pub struct Player {
     wv: RefCell<Option<WebView>>,
     ad_layout: Cell<bool>,
     pending: RefCell<Vec<String>>,
+    /// The watch page to open once the extension profile sync finished (the web view waits on
+    /// about:blank: extensions are never added/removed under a loading music.youtube.com).
+    nav: RefCell<Option<String>>,
+    /// Page commands wait in `pending` until the held page finished its first navigation.
+    held: Cell<bool>,
     data_dir: std::path::PathBuf,
 }
 
@@ -62,7 +67,8 @@ thread_local! {
 fn with_shared_env(b: WebViewBuilder<'_>) -> WebViewBuilder<'_> {
     match ENV.with(|e| e.borrow().clone()) {
         Some(env) => b.with_environment(env),
-        None => b,
+        // the builder that creates the shared environment carries its options (M0 extension test)
+        None => ytune_service::player::ext::builder(b),
     }
 }
 
@@ -303,6 +309,8 @@ impl Player {
             wv: RefCell::new(None),
             ad_layout: Cell::new(false),
             pending: RefCell::new(Vec::new()),
+            nav: RefCell::new(None),
+            held: Cell::new(false),
             data_dir,
         });
         p.host.show().unwrap();
@@ -333,7 +341,7 @@ impl Player {
         self.host.window().set_position(slint::PhysicalPosition::new(-4000, -4000));
     }
 
-    fn create(&self, url: &str, on_msg: Rc<dyn Fn(Value)>) -> bool {
+    fn create(self: &Rc<Self>, url: &str, on_msg: Rc<dyn Fn(Value)>) -> bool {
         let Some(hwnd) = hwnd_of(self.host.window()) else { return false };
         unsafe {
             use windows::Win32::UI::WindowsAndMessaging::*;
@@ -351,8 +359,10 @@ impl Player {
         let handle = self.host.window().window_handle();
         let on_fail = on_msg.clone();
         let mut ctx = web_ctx(&self.data_dir);
+        // first web view of the process: the extension sync runs before the watch page opens
+        let gate = !ytune_service::player::ext::synced();
         let built = with_shared_env(WebViewBuilder::new_with_web_context(&mut ctx))
-            .with_url(url)
+            .with_url(if gate { "about:blank" } else { url })
             .with_additional_browser_args(&browser_args())
             .with_initialization_script(&lean_js)
             .with_initialization_script(ytune_core::player::BRIDGE_JS)
@@ -367,17 +377,79 @@ impl Player {
             }
         };
         remember_env(&wv);
+        let mut waiting = false;
+        if gate {
+            if let Ok(core) = unsafe { wv.controller().CoreWebView2() } {
+                let me = Rc::downgrade(self);
+                waiting = ytune_service::player::ext::sync(&core, Box::new(move |n| {
+                    if let Some(p) = me.upgrade() {
+                        p.release(Some(n));
+                    }
+                }));
+                if waiting {
+                    self.drain_on_navigated(&core);
+                }
+            }
+        }
         unsafe { tune_webview(&wv) };
         unsafe { watch_process(&wv, on_fail) };
-        log("webview", json!({ "data": self.data_dir }));
+        log("webview", json!({ "data": self.data_dir, "ext_sync": waiting }));
+        if waiting {
+            *self.nav.borrow_mut() = Some(url.to_string());
+            self.held.set(true);
+            *self.wv.borrow_mut() = Some(wv);
+            // never stuck on about:blank if a completion handler does not come back
+            let me = Rc::downgrade(self);
+            Timer::single_shot(Duration::from_secs(20), move || {
+                if let Some(p) = me.upgrade() {
+                    p.release(None);
+                }
+            });
+            return true;
+        }
+        if gate {
+            let _ = wv.load_url(url);
+        }
         *self.wv.borrow_mut() = Some(wv);
-        for js in self.pending.borrow_mut().drain(..) {
+        for js in self.pending.borrow_mut().drain(..).collect::<Vec<_>>() {
             self.eval(&js);
         }
         true
     }
 
+    /// The extension sync finished (Some(changes)) or timed out (None): opens the watch page.
+    fn release(&self, n: Option<usize>) {
+        let Some(url) = self.nav.borrow_mut().take() else { return };
+        ytune_service::player::ext::log(json!({ "step": "sync-before-nav", "changed": n, "timeout": n.is_none(), "held": self.pending.borrow().len() }));
+        if let Some(w) = self.wv.borrow().as_ref() {
+            let _ = w.load_url(&url);
+        }
+    }
+
+    /// Runs the held page commands once the watch page (opened by `release`) finished navigating.
+    fn drain_on_navigated(self: &Rc<Self>, core: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2) {
+        use webview2_com::NavigationCompletedEventHandler;
+        let me = Rc::downgrade(self);
+        let h = NavigationCompletedEventHandler::create(Box::new(move |_, _| {
+            if let Some(p) = me.upgrade() {
+                if p.held.get() && p.nav.borrow().is_none() {
+                    p.held.set(false);
+                    let js: Vec<String> = p.pending.borrow_mut().drain(..).collect();
+                    for j in js {
+                        p.eval(&j);
+                    }
+                }
+            }
+            Ok(())
+        }));
+        let mut tok = Default::default();
+        let _ = unsafe { core.add_NavigationCompleted(&h, &mut tok) };
+    }
+
     pub fn eval(&self, js: &str) {
+        if self.held.get() {
+            return self.pending.borrow_mut().push(js.to_string());
+        }
         match self.wv.borrow().as_ref() {
             Some(w) => {
                 let _ = w.evaluate_script(js);
@@ -396,6 +468,10 @@ impl Player {
 
     /// Reloads the watch page (after login/logout, so the player picks up the new session).
     pub fn reload(&self, id: &str) {
+        if let Some(u) = self.nav.borrow_mut().as_mut() {
+            *u = format!("https://music.youtube.com/watch?v={id}");
+            return;
+        }
         if let Some(w) = self.wv.borrow().as_ref() {
             let _ = w.load_url(&format!("https://music.youtube.com/watch?v={id}"));
         }

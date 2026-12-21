@@ -121,6 +121,7 @@ impl Fake {
                 self.logged = false;
                 let _ = done.send(Ok(()));
             }
+            PCmd::ExtSynced(_) => {}
             PCmd::Shutdown => return false,
             PCmd::Eval(_) | PCmd::SetAd(_) | PCmd::CloseLogin | PCmd::LoginPage(_) => {}
         }

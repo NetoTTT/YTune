@@ -84,7 +84,8 @@ impl State {
                 }
                 vec![]
             }
-            Screen::Home | Screen::Settings | Screen::Together => vec![],
+            Screen::Settings => self.ext_open(),
+            Screen::Home | Screen::Together => vec![],
         }
     }
 
@@ -155,6 +156,10 @@ impl State {
         if self.setup.is_some() {
             return self.setup_key(k);
         }
+        // the volume percentage field takes every key while it is being typed
+        if self.vol_edit.is_some() {
+            return self.vol_edit_key(&k);
+        }
         // overlays and text fields take keys first
         match &mut self.overlay {
             Overlay::Palette(inp, sel) => {
@@ -214,6 +219,13 @@ impl State {
                 self.overlay = Overlay::None;
                 if matches!(k.code, KeyCode::Char('y') | KeyCode::Enter) {
                     return self.logout();
+                }
+                return vec![];
+            }
+            Overlay::ExtConfirm(_) => {
+                let Overlay::ExtConfirm(ask) = std::mem::replace(&mut self.overlay, Overlay::None) else { return vec![] };
+                if matches!(k.code, KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter) {
+                    return self.ext_confirmed(ask);
                 }
                 return vec![];
             }
@@ -518,6 +530,17 @@ impl State {
             }
             Action::VolUp => self.set_volume(self.now.volume as i32 + 5),
             Action::VolDown => self.set_volume(self.now.volume as i32 - 5),
+            Action::VolEdit => {
+                if self.hits.borrow().vol_pct.is_some() {
+                    self.vol_edit = Some((self.now.volume.to_string(), true));
+                } else {
+                    // no volume on screen: the palette with "vol " typed
+                    let mut inp = TextInput::default();
+                    inp.set("vol ");
+                    self.overlay = Overlay::Palette(inp, 0);
+                }
+                vec![]
+            }
             Action::Mute => self.mute(),
             Action::Shuffle => self.shuffle(),
             Action::Repeat => self.repeat(None),
@@ -810,7 +833,7 @@ impl State {
                     self.toast(format!("lang: one of auto, {}", ytune_core::i18n::LANGS.join(", ")));
                     return vec![];
                 }
-                ytune_core::i18n::set(ytune_core::i18n::resolve(&code));
+                ytune_core::i18n::set(ytune_core::i18n::resolve_terminal(&code));
                 self.cfg.language = code;
                 self.home.loading = true;
                 vec![self.save_cfg(), Effect::Fetch(Req::Home)]
@@ -935,6 +958,24 @@ impl State {
                     self.overlay = Overlay::None;
                     return vec![];
                 }
+                // the search dropdown is drawn over the results (and their buttons): it wins
+                if let Some(&(_, i)) = hits.suggestions.iter().find(|(r, _)| inside(r, x, y)) {
+                    if let Some(s) = self.search.suggestions.get(i).cloned() {
+                        self.search.sugg_sel = Some(i);
+                        self.search.input.set(&s);
+                        return self.do_search();
+                    }
+                }
+                // typing the volume: a click on its field keeps it, anywhere else cancels
+                if self.vol_edit.is_some() {
+                    if hits.vol_pct.is_some_and(|r| inside(&r, x, y)) {
+                        return vec![];
+                    }
+                    self.vol_edit = None;
+                } else if hits.vol_pct.is_some_and(|r| inside(&r, x, y)) {
+                    self.vol_edit = Some((self.now.volume.to_string(), true));
+                    return vec![];
+                }
                 if let Some(r) = hits.progress.filter(|r| inside(r, x, y)) {
                     self.drag = Some("progress");
                     return self.seek_at(&r, x);
@@ -981,12 +1022,6 @@ impl State {
                 if let Some((_, t)) = hits.lib_tabs.iter().find(|(r, _)| inside(r, x, y)) {
                     self.library.tab = *t;
                     return self.load_library();
-                }
-                if let Some((_, i)) = hits.suggestions.iter().find(|(r, _)| inside(r, x, y)) {
-                    if let Some(s) = self.search.suggestions.get(*i).cloned() {
-                        self.search.input.set(&s);
-                        return self.do_search();
-                    }
                 }
                 if hits.lib_filter.map(|r| inside(&r, x, y)).unwrap_or(false) {
                     self.focus = Focus::Main;
@@ -1068,6 +1103,41 @@ impl State {
         }
         let f = (x - r.x) as f64 / r.width.max(1) as f64;
         self.seek_to(f * self.now.dur)
+    }
+
+    /// A key while the volume percentage is typed: digits (3 at most), Backspace, Enter applies
+    /// (0..=100), Esc cancels; every other key is swallowed so no shortcut fires.
+    fn vol_edit_key(&mut self, k: &KeyEvent) -> Vec<Effect> {
+        let Some((text, fresh)) = self.vol_edit.as_mut() else { return vec![] };
+        match k.code {
+            KeyCode::Char(c) if c.is_ascii_digit() && !k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) => {
+                if *fresh {
+                    text.clear();
+                    *fresh = false;
+                }
+                if text.len() < 3 {
+                    text.push(c);
+                }
+            }
+            KeyCode::Backspace => {
+                if *fresh {
+                    text.clear();
+                    *fresh = false;
+                }
+                text.pop();
+            }
+            KeyCode::Enter => {
+                let v = text.parse::<i32>().ok();
+                self.vol_edit = None;
+                return match v {
+                    Some(v) => self.set_volume(v.clamp(0, 100)),
+                    None => vec![],
+                };
+            }
+            KeyCode::Esc => self.vol_edit = None,
+            _ => {}
+        }
+        vec![]
     }
 
     fn volume_at(&mut self, r: &Rect, x: u16) -> Vec<Effect> {

@@ -6,7 +6,7 @@
 use super::components;
 use super::theme::Theme;
 use super::{fit, panel, put, tier, title_style};
-use crate::app::settings::{current, rows, Kind};
+use crate::app::settings::{current_row, rows, Kind};
 use crate::app::{Focus, State};
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -110,7 +110,7 @@ pub fn settings(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
                 let on = *i == sel;
                 let mark = if on { "▸" } else { " " };
                 // labels are plain content; the focused row shows by its ▸ and bold
-                let label_style = if !row.enabled {
+                let label_style = if !row.enabled || row.dim {
                     Style::default().fg(th.dim)
                 } else if on && focused {
                     Style::default().fg(th.fg).add_modifier(Modifier::BOLD)
@@ -123,7 +123,7 @@ pub fn settings(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
                 let mut spans: Vec<Span> = vec![];
                 // swatches: "Da música" then the gradients, the chosen one marked
                 if let Kind::Swatch(g) = &row.kind {
-                    let c = current(st, row.id);
+                    let c = current_row(st, row);
                     let auto_on = c == 0;
                     let p = option(&tr("Da música"), auto_on, on && focused, row.enabled, th, t);
                     st.hits.borrow_mut().settings.push((Rect { x, y, width: p.width, height: 1 }, *i, Some(0)));
@@ -145,16 +145,16 @@ pub fn settings(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
                 } else {
                     let options: Vec<(String, bool)> = match &row.kind {
                         Kind::Choice(o) => {
-                            let c = current(st, row.id);
+                            let c = current_row(st, row);
                             o.iter().enumerate().map(|(k, (_, l))| (l.clone(), k == c)).collect()
                         }
                         Kind::Toggle(v) => vec![(tr("Ligado"), *v), (tr("Desligado"), !*v)],
                         // a button reads as a chosen pill (it is the action)
                         Kind::Button(l) => vec![(l.clone(), true)],
-                        Kind::Swatch(_) => vec![],
+                        Kind::Swatch(_) | Kind::Note => vec![],
                     };
                     for (k, (label, chosen)) in options.iter().enumerate() {
-                        let p = option(label, *chosen, on && focused, row.enabled, th, t);
+                        let p = option(label, *chosen, on && focused, row.enabled && !row.dim, th, t);
                         if x + p.width >= inner.right() {
                             break;
                         }
@@ -167,6 +167,11 @@ pub fn settings(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
                         spans.extend(p.spans);
                         spans.push(Span::raw(" "));
                     }
+                }
+                // a short dim text after the options (Extensões: version, description, state)
+                let room = inner.right().saturating_sub(x + 1) as usize;
+                if !row.inline.is_empty() && room > 3 {
+                    spans.push(Span::styled(fit(&row.inline, room), Style::default().fg(th.dim).add_modifier(Modifier::ITALIC)));
                 }
                 put(f, Rect { x: ox, width: inner.right().saturating_sub(ox), ..line_r }, Paragraph::new(Line::from(spans)));
             }

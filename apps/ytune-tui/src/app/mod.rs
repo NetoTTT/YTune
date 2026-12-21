@@ -1,6 +1,7 @@
 // Elm-like core: State + Msg -> update -> Vec<Effect>. No I/O here; main.rs runs the effects
 // (InnerTube calls, player commands, cover downloads, config saves) and feeds results back as Msg.
 pub mod actions;
+pub mod extensions;
 pub mod settings;
 pub mod playback;
 pub mod queue;
@@ -108,6 +109,8 @@ pub enum Msg {
     News(Option<String>),
     /// a news picture downloaded (None: failed)
     NewsImage(String, Option<news::NewsPic>),
+    /// Configurações > Extensões: the store, the catalog or an action's result
+    Ext(extensions::ExtMsg),
 }
 
 /// Which list a ListMore page goes to (stale answers are dropped).
@@ -178,6 +181,8 @@ pub enum Effect {
     Scrobble(scrobble::ScrobbleFx),
     /// text to the clipboard through the terminal (OSC 52)
     Clipboard(String),
+    /// Configurações > Extensões (answered with Msg::Ext)
+    Ext(extensions::ExtOp),
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -203,6 +208,8 @@ pub enum Overlay {
     Save(save::SaveDlg),
     /// "O que há de novo": release announcements
     News(news::NewsView),
+    /// Extensões: install / remove / restart, waiting for y/n
+    ExtConfirm(extensions::ExtAsk),
 }
 
 /// Album / playlist / artist page on the back stack.
@@ -380,6 +387,8 @@ pub struct Hits {
     pub search_input: Option<Rect>,
     pub progress: Option<Rect>,
     pub volume: Option<Rect>,
+    /// the "NNN%" after the volume slider (a click types the value)
+    pub vol_pct: Option<Rect>,
     pub buttons: Vec<(Rect, Action)>,
     /// synced lyrics rows on screen: (row rect, line index); a click seeks to that line
     pub lyrics: Vec<(Rect, usize)>,
@@ -438,6 +447,8 @@ pub struct State {
     badge_sent: Option<(String, usize)>,
     /// Configurações: cursor and the last update check
     pub settings: settings::SettingsState,
+    /// Configurações > Extensões
+    pub ext: extensions::ExtState,
     /// last time the list view moved (images wait until it rests for SCROLL_SETTLE)
     pub scroll_at: Option<Instant>,
     view_sig: u64,
@@ -476,6 +487,8 @@ pub struct State {
     pub hits: RefCell<Hits>,
     pub last_click: Option<(Instant, u16, u16)>,
     pub drag: Option<&'static str>,
+    /// the volume percentage being typed: (digits, untouched: the first digit replaces them)
+    pub vol_edit: Option<(String, bool)>,
     pub quit: bool,
     pub dirty: bool,
     /// the terminal changed size: the loop repaints everything and drops encoded images
@@ -552,6 +565,7 @@ impl State {
             badge_pending: None,
             badge_sent: None,
             settings: Default::default(),
+            ext: Default::default(),
             scroll_at: None,
             view_sig: 0,
             cover_seq: HashMap::new(),
@@ -580,6 +594,7 @@ impl State {
             width: 100,
             height: 30,
             hits: RefCell::new(Hits::default()),
+            vol_edit: None,
             last_click: None,
             drag: None,
             quit: false,
@@ -862,6 +877,7 @@ impl State {
             Msg::Cover(url, r) => self.on_cover(url, r),
             Msg::Badge(url, r) => self.on_badge(url, r),
             Msg::News(doc) => self.on_news(doc),
+            Msg::Ext(m) => self.on_ext(m),
             Msg::NewsImage(url, pic) => {
                 self.news_pics.insert(url, pic);
                 vec![]

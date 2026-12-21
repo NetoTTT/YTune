@@ -1121,3 +1121,123 @@ msgstr "Más reciente"
 
 msgid "Fechar"
 msgstr "Cerrar"
+
+msgid "Extensões"
+msgstr "Extensiones"
+
+msgid "Ativar extensões"
+msgstr "Activar extensiones"
+
+msgid "Disponível apenas no Windows por enquanto"
+msgstr "Disponible solo en Windows por ahora"
+
+msgid "Reinicie o player para aplicar as mudanças"
+msgstr "Reinicia el reproductor para aplicar los cambios"
+
+msgid "Rodam dentro do player do YouTube Music"
+msgstr "Se ejecutan dentro del reproductor de YouTube Music"
+
+msgid "Reiniciar agora"
+msgstr "Reiniciar ahora"
+
+msgid "Alpha: as extensões também rodam na janela de login do Google. Ligar, desligar, instalar ou remover vale quando o player reinicia."
+msgstr "Alpha: las extensiones también se ejecutan en la ventana de inicio de sesión de Google. Activar, desactivar, instalar o quitar se aplica al reiniciar el reproductor."
+
+msgid "Instaladas"
+msgstr "Instaladas"
+
+msgid "Nenhuma extensão instalada"
+msgstr "No hay extensiones instaladas"
+
+msgid "Manual"
+msgstr "Manual"
+
+msgid "Catálogo"
+msgstr "Catálogo"
+
+msgid "Extensão não validada pelo YTune"
+msgstr "Extensión no validada por YTune"
+
+msgid "Remover"
+msgstr "Quitar"
+
+msgid "Atualizar lista"
+msgstr "Actualizar lista"
+
+msgid "Atualizar"
+msgstr "Actualizar"
+
+msgid "Instalada"
+msgstr "Instalada"
+
+msgid "Instalar"
+msgstr "Instalar"
+
+msgid "Adicionar manualmente"
+msgstr "Añadir manualmente"
+
+msgid "Uma pasta com manifest.json (Manifest V3) ou um .zip dela"
+msgstr "Una carpeta con manifest.json (Manifest V3) o un .zip de ella"
+
+msgid "Extensão não validada pelo YTune: instale só o que você confia"
+msgstr "Extensión no validada por YTune: instala solo lo que confíes"
+
+msgid "Pasta…"
+msgstr "Carpeta…"
+
+msgid "Arquivo .zip…"
+msgstr "Archivo .zip…"
+
+msgid "por {}"
+msgstr "por {}"
+
+msgid "instalada: v{}"
+msgstr "instalada: v{}"
+
+msgid "Permissões: {}"
+msgstr "Permisos: {}"
+
+msgid "Sites: {}"
+msgstr "Sitios: {}"
+
+msgid "Carregando o catálogo…"
+msgstr "Cargando el catálogo…"
+
+msgid "Nenhuma extensão disponível para este sistema"
+msgstr "No hay extensiones disponibles para este sistema"
+
+msgid "Clique em Atualizar lista para ver o catálogo"
+msgstr "Haz clic en Actualizar lista para ver el catálogo"
+
+msgid "Falhou: {}"
+msgstr "Falló: {}"
+
+msgid "Não foi possível carregar o catálogo: {}"
+msgstr "No se pudo cargar el catálogo: {}"
+
+msgid "{} instalada"
+msgstr "{} instalada"
+
+msgid "Reiniciando…"
+msgstr "Reiniciando…"
+
+msgid "Atualizando…"
+msgstr "Actualizando…"
+
+msgid "Ocultar detalhes"
+msgstr "Ocultar detalles"
+
+msgid "Detalhes"
+msgstr "Detalles"
+
+msgid "Adicionar manualmente…"
+msgstr "Añadir manualmente…"
+
+msgid "Alpha: as extensões também rodam na janela de login do Google."
+msgstr "Alfa: las extensiones también se ejecutan en la ventana de inicio de sesión de Google."
+
+msgid "Nada novo no catálogo"
+msgstr "Nada nuevo en el catálogo"
+
+msgid "Catálogo não carregado"
+msgstr "Catálogo no cargado"

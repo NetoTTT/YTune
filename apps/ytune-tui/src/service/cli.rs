@@ -20,6 +20,8 @@ pub enum Cli {
     Cmd(String, Value),
     /// the build version, printed without talking to the service
     Version,
+    /// `ytune ext ...` (extensions, alpha): run by main, it may ask on the terminal
+    Ext(super::ext_cli::ExtCmd),
 }
 
 pub const USAGE: &str = "ytune [--standalone]           terminal UI (client of the background service)
@@ -30,6 +32,7 @@ ytune vol <0-100|+N|-N>  |  seek <sec|m:ss|+N|-N>
 ytune status [--json]  |  queue [--json]
 ytune version  |  --version     print the version
 ytune update [--check]           update YTune TUI (the way it was installed)
+ytune ext [list|install|add|on|off|remove|update|restart]   extensions (alpha, Windows; see ytune ext --help)
 ytune --check-icons              check the icon font in this terminal and every Windows Terminal profile
 ytune --install-icons [--wt-all-profiles] | --uninstall-icons   install / remove the icon font";
 
@@ -68,6 +71,16 @@ pub fn parse(args: &[String]) -> Result<Option<Cli>, String> {
         "status" => Ok(Some(Cli::Status { json: json_out })),
         "queue" => Ok(Some(Cli::Queue { json: json_out })),
         "version" => Ok(Some(Cli::Version)),
+        "ext" | "extensions" => {
+            let yes = flag("--yes") || args.iter().any(|a| a == "-y");
+            let words: Vec<String> = rest.into_iter().filter(|w| w != "-y").collect();
+            match super::ext_cli::parse(&words, yes) {
+                Ok(c) => Ok(Some(Cli::Ext(c))),
+                // not available here: every `ext ...` only says so
+                Err(_) if !super::ext_cli::supported() => Ok(Some(Cli::Ext(super::ext_cli::ExtCmd::List))),
+                Err(e) => Err(e),
+            }
+        }
         "play" if !rest.is_empty() => Ok(Some(Cli::Cmd("play_query".into(), json!({ "q": rest.join(" ") })))),
         c @ ("play" | "pause" | "toggle" | "stop" | "next" | "prev" | "like" | "dislike" | "login") => cmd(c),
         "vol" | "volume" => Ok(Some(Cli::Cmd("vol".into(), amount(rest.first(), "v")?))),
@@ -138,6 +151,8 @@ fn not_running(json: bool) -> (i32, String) {
 pub fn run(c: Cli, ep: &str, spawn: &dyn Fn() -> Result<(), String>) -> (i32, String) {
     match c {
         Cli::Service => (2, String::new()),
+        // main runs these with the terminal (questions); without one, nothing is confirmed
+        Cli::Ext(c) => super::ext_cli::run(c, ep, spawn, &mut |_: &str| false, &mut |l: &str| println!("{l}")),
         Cli::Version => (0, format!("ytune-tui {}", env!("CARGO_PKG_VERSION"))),
         Cli::On { at_login } => match ensure_running(ep, spawn) {
             Ok(_) if at_login => (0, String::new()),
@@ -217,6 +232,14 @@ mod tests {
         assert!(parse(&a("vol")).is_err());
         assert!(parse(&a("vol x")).is_err());
         assert!(parse(&a("dance")).is_err());
+        assert_eq!(parse(&a("ext")).unwrap(), Some(Cli::Ext(super::super::ext_cli::ExtCmd::List)));
+        assert_eq!(parse(&a("ext install ublock --yes")).unwrap(), Some(Cli::Ext(super::super::ext_cli::ExtCmd::Install { id: "ublock".into(), yes: true })));
+        assert_eq!(parse(&a("ext on ublock")).unwrap(), Some(Cli::Ext(super::super::ext_cli::ExtCmd::One("ublock".into(), true))));
+        if super::super::ext_cli::supported() {
+            assert!(parse(&a("ext dance")).is_err());
+        } else {
+            assert_eq!(parse(&a("ext dance")).unwrap(), Some(Cli::Ext(super::super::ext_cli::ExtCmd::List)));
+        }
         // the version never needs the service
         let spawn = || Ok(());
         assert_eq!(run(Cli::Version, "unused", &spawn), (0, format!("ytune-tui {}", env!("CARGO_PKG_VERSION"))));

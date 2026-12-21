@@ -1121,3 +1121,123 @@ msgstr "较新"
 
 msgid "Fechar"
 msgstr "关闭"
+
+msgid "Extensões"
+msgstr "扩展"
+
+msgid "Ativar extensões"
+msgstr "启用扩展"
+
+msgid "Disponível apenas no Windows por enquanto"
+msgstr "目前仅支持 Windows"
+
+msgid "Reinicie o player para aplicar as mudanças"
+msgstr "重启播放器以应用更改"
+
+msgid "Rodam dentro do player do YouTube Music"
+msgstr "在 YouTube Music 播放器内运行"
+
+msgid "Reiniciar agora"
+msgstr "立即重启"
+
+msgid "Alpha: as extensões também rodam na janela de login do Google. Ligar, desligar, instalar ou remover vale quando o player reinicia."
+msgstr "Alpha：扩展也会在 Google 登录窗口中运行。启用、停用、安装或移除会在播放器重启后生效。"
+
+msgid "Instaladas"
+msgstr "已安装"
+
+msgid "Nenhuma extensão instalada"
+msgstr "尚未安装扩展"
+
+msgid "Manual"
+msgstr "手动"
+
+msgid "Catálogo"
+msgstr "目录"
+
+msgid "Extensão não validada pelo YTune"
+msgstr "未经 YTune 验证的扩展"
+
+msgid "Remover"
+msgstr "移除"
+
+msgid "Atualizar lista"
+msgstr "刷新列表"
+
+msgid "Atualizar"
+msgstr "更新"
+
+msgid "Instalada"
+msgstr "已安装"
+
+msgid "Instalar"
+msgstr "安装"
+
+msgid "Adicionar manualmente"
+msgstr "手动添加"
+
+msgid "Uma pasta com manifest.json (Manifest V3) ou um .zip dela"
+msgstr "包含 manifest.json（Manifest V3）的文件夹或其 .zip"
+
+msgid "Extensão não validada pelo YTune: instale só o que você confia"
+msgstr "未经 YTune 验证的扩展：只安装你信任的内容"
+
+msgid "Pasta…"
+msgstr "文件夹…"
+
+msgid "Arquivo .zip…"
+msgstr ".zip 文件…"
+
+msgid "por {}"
+msgstr "作者 {}"
+
+msgid "instalada: v{}"
+msgstr "已安装：v{}"
+
+msgid "Permissões: {}"
+msgstr "权限：{}"
+
+msgid "Sites: {}"
+msgstr "网站：{}"
+
+msgid "Carregando o catálogo…"
+msgstr "正在加载目录…"
+
+msgid "Nenhuma extensão disponível para este sistema"
+msgstr "没有适用于此系统的扩展"
+
+msgid "Clique em Atualizar lista para ver o catálogo"
+msgstr "点击“刷新列表”查看目录"
+
+msgid "Falhou: {}"
+msgstr "失败：{}"
+
+msgid "Não foi possível carregar o catálogo: {}"
+msgstr "无法加载目录：{}"
+
+msgid "{} instalada"
+msgstr "已安装 {}"
+
+msgid "Reiniciando…"
+msgstr "正在重启…"
+
+msgid "Atualizando…"
+msgstr "正在更新…"
+
+msgid "Ocultar detalhes"
+msgstr "隐藏详情"
+
+msgid "Detalhes"
+msgstr "详情"
+
+msgid "Adicionar manualmente…"
+msgstr "手动添加…"
+
+msgid "Alpha: as extensões também rodam na janela de login do Google."
+msgstr "Alpha：扩展也会在 Google 登录窗口中运行。"
+
+msgid "Nada novo no catálogo"
+msgstr "目录中没有新内容"
+
+msgid "Catálogo não carregado"
+msgstr "目录未加载"

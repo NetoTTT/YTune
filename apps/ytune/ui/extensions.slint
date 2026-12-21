@@ -1,0 +1,224 @@
+// Settings > Extensões (alpha, Windows only): master card, restart banner, installed list, the YTune
+// catalog (only what is not installed) and manual install. Data and actions come from Rust
+// (src/app/extensions.rs).
+import { Theme } from "theme.slint";
+import { Paper, Toggle, Btn, Icon } from "base.slint";
+
+// update: a newer catalog version exists; busy: installing/updating
+export struct ExtRow { id: string, name: string, version: string, manual: bool, enabled: bool, update: bool, busy: bool, err: string }
+// state: 0 not installed, 3 working
+export struct ExtCat { id: string, name: string, desc: string, meta: string, perms: string, state: int, err: string }
+
+component Tag inherits Rectangle {
+    in property <string> label;
+    height: 18px; width: tt.preferred-width + 12px; border-radius: 9px;
+    background: Theme.paper2; border-width: 1.5px; border-color: Theme.pline;
+    tt := Text { text: root.label; color: Theme.inkmute; font-size: 10px; font-weight: 800; }
+}
+
+// Small text action ("link" look): muted, ink on hover.
+component Link inherits Text {
+    in property <bool> danger;
+    callback clicked();
+    font-size: 12px; font-weight: 700; vertical-alignment: center;
+    color: danger ? Theme.a1 : (lt.has-hover ? Theme.ink : Theme.inkmute);
+    lt := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Round accent pill ("Atualizar" on an installed row).
+component Pill inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 22px; width: pt.preferred-width + 18px; border-radius: 11px;
+    background: Theme.a1; border-width: 1.5px; border-color: Theme.edge; opacity: enabled ? 1 : 0.5;
+    pt := Text { text: root.label; color: Theme.onacc; font-size: 11px; font-weight: 800; }
+    TouchArea { mouse-cursor: pointer; clicked => { if (root.enabled) { root.clicked(); } } }
+}
+
+component InstalledRow inherits Paper {
+    in property <ExtRow> r;
+    callback toggle(bool);
+    callback remove();
+    callback update();
+    property <bool> menu;
+    height: ri.preferred-height; lift: 4px;
+    ri := VerticalLayout {
+        padding: 10px; padding-left: 18px; padding-right: 12px; spacing: 4px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: r.name; color: Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+            Text { text: "v" + r.version; color: Theme.inkmute; font-size: 11px; vertical-alignment: center; horizontal-stretch: 0; }
+            if r.manual: VerticalLayout { alignment: center; Tag { label: @tr("Manual"); } }
+            if r.update || r.busy: VerticalLayout { alignment: center; Pill { label: r.busy ? @tr("Atualizando…") : @tr("Atualizar"); enabled: !r.busy; clicked => { root.update(); } } }
+            VerticalLayout { alignment: center; Toggle { on: r.enabled; toggled(v) => { root.toggle(v); } } }
+            // overflow: "Remover" behind a small "···"
+            Rectangle {
+                width: 28px; height: 28px; y: (parent.height - self.height) / 2; border-radius: 14px;
+                background: mt.has-hover || root.menu ? Theme.paper2 : transparent;
+                Text { text: "···"; color: Theme.ink; font-size: 16px; font-weight: 900; }
+                mt := TouchArea { mouse-cursor: pointer; clicked => { root.menu = !root.menu; } }
+            }
+        }
+        if root.menu: HorizontalLayout {
+            alignment: end; spacing: 14px;
+            Link { text: @tr("Cancelar"); clicked => { root.menu = false; } }
+            Link { text: @tr("Remover"); danger: true; clicked => { root.menu = false; root.remove(); } }
+        }
+        if r.err != "": Text { text: r.err; color: Theme.a1; font-size: 11px; font-weight: 700; wrap: word-wrap; }
+    }
+}
+
+component CatalogRow inherits Paper {
+    in property <ExtCat> c;
+    callback install();
+    property <bool> details;
+    property <bool> confirm;
+    height: ci.preferred-height; lift: 4px;
+    ci := VerticalLayout {
+        padding: 10px; padding-left: 18px; padding-right: 14px; spacing: 4px;
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center; spacing: 2px; horizontal-stretch: 1;
+                Text { text: c.name; color: Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
+                if c.desc != "": Text { text: c.desc; color: Theme.inkmute; font-size: 12px; overflow: elide; }
+            }
+            if !root.confirm: VerticalLayout {
+                alignment: center;
+                Btn { label: c.state == 3 ? @tr("Instalando…") : @tr("Instalar"); primary: true; enabled: c.state == 0; clicked => { root.confirm = true; } }
+            }
+        }
+        if !root.confirm: HorizontalLayout {
+            alignment: start;
+            Link { text: root.details ? @tr("Ocultar detalhes") : @tr("Detalhes"); font-size: 11px; clicked => { root.details = !root.details; } }
+        }
+        if root.details || root.confirm: VerticalLayout {
+            spacing: 2px;
+            if c.meta != "": Text { text: c.meta; color: Theme.inkmute; font-size: 11px; wrap: word-wrap; }
+            if c.perms != "": Text { text: c.perms; color: Theme.inkmute; font-size: 11px; wrap: word-wrap; }
+        }
+        if root.confirm: HorizontalLayout {
+            alignment: end; spacing: 10px; padding-top: 4px;
+            Btn { label: @tr("Cancelar"); clicked => { root.confirm = false; } }
+            Btn { label: @tr("Instalar"); primary: true; clicked => { root.confirm = false; root.install(); } }
+        }
+        if c.err != "": Text { text: c.err; color: Theme.a1; font-size: 11px; font-weight: 700; wrap: word-wrap; }
+    }
+}
+
+export component ExtSection inherits VerticalLayout {
+    in property <bool> supported;          // Windows
+    in property <bool> on;                 // master switch
+    in property <bool> restart;            // the running player differs from the saved state
+    in property <[ExtRow]> rows;
+    in property <[ExtCat]> catalog;        // not installed only
+    in property <string> catalog-text;     // loading / error / empty
+    in property <string> msg;              // last manual-install result
+    in property <string> manual-pick;      // a picked folder/.zip waiting for confirmation
+    callback set-on(bool);
+    callback toggle(string, bool);
+    callback remove(string);
+    callback install(string);              // catalog install or update
+    callback add-manual(bool);             // true: folder, false: .zip (opens the picker)
+    callback manual-confirm(bool);         // install the picked one (true) or drop it
+    callback reload-catalog();
+    callback restart-now();
+    property <bool> manual-menu;
+    spacing: 10px;
+    Text { text: @tr("Extensões"); color: Theme.text; font-size: 28px; font-family: Theme.brush; }
+    if root.supported && root.restart: Paper {
+        height: rb.preferred-height; lift: 4px; background: Theme.a2.with-alpha(0.35);
+        rb := HorizontalLayout {
+            padding: 10px; padding-left: 18px; padding-right: 14px; spacing: 12px;
+            Text { text: @tr("Reinicie o player para aplicar as mudanças"); color: Theme.ink; font-size: 13px; font-weight: 700; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+            VerticalLayout { alignment: center; Btn { label: @tr("Reiniciar agora"); primary: true; clicked => { root.restart-now(); } } }
+        }
+    }
+    // master card
+    Paper {
+        height: 64px; lift: 4px; opacity: root.supported ? 1 : 0.5;
+        HorizontalLayout {
+            padding-left: 18px; padding-right: 16px; spacing: 12px;
+            VerticalLayout {
+                alignment: center; spacing: 2px; horizontal-stretch: 1;
+                HorizontalLayout {
+                    spacing: 8px; alignment: start;
+                    Text { text: @tr("Extensões"); color: Theme.ink; font-size: 14px; font-weight: 700; vertical-alignment: center; }
+                    Rectangle {
+                        y: (parent.height - self.height) / 2; height: 20px; width: at.preferred-width + 30px; border-radius: 10px; background: Theme.a1;
+                        HorizontalLayout {
+                            padding-left: 8px; padding-right: 6px; spacing: 4px;
+                            at := Text { text: "Alpha"; color: Theme.onacc; font-size: 10px; font-weight: 800; vertical-alignment: center; }
+                            // "i": what alpha means here
+                            Rectangle {
+                                width: 12px; height: 12px; y: 4px; border-radius: 6px; border-width: 1.5px; border-color: Theme.onacc;
+                                Text { text: "i"; color: Theme.onacc; font-size: 8px; font-weight: 900; }
+                            }
+                        }
+                        TouchArea { mouse-cursor: pointer; clicked => { info.show(); } }
+                        info := PopupWindow {
+                            x: 0; y: parent.height + 6px; width: 300px;
+                            Paper {
+                                height: it.preferred-height + 20px; lift: 3px;
+                                it := Text {
+                                    x: 12px; y: 10px; width: parent.width - 24px;
+                                    text: @tr("Alpha: as extensões também rodam na janela de login do Google.");
+                                    color: Theme.ink; font-size: 12px; wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+                Text {
+                    text: root.supported ? @tr("Rodam dentro do player do YouTube Music") : @tr("Disponível apenas no Windows por enquanto");
+                    color: Theme.inkmute; font-size: 12px; overflow: elide;
+                }
+            }
+            if root.supported: VerticalLayout { alignment: center; Toggle { on: root.on; toggled(v) => { root.set-on(v); } } }
+        }
+    }
+    if root.supported && root.on: VerticalLayout {
+        spacing: 10px;
+        Text { text: @tr("Instaladas"); color: Theme.muted; font-size: 12px; font-weight: 700; }
+        if root.rows.length == 0: Text { text: @tr("Nenhuma extensão instalada"); color: Theme.muted; font-size: 12px; }
+        for r in root.rows: InstalledRow {
+            r: r;
+            toggle(v) => { root.toggle(r.id, v); }
+            remove => { root.remove(r.id); }
+            update => { root.install(r.id); }
+        }
+        HorizontalLayout {
+            spacing: 6px; alignment: start; padding-top: 6px;
+            Text { text: @tr("Catálogo"); color: Theme.muted; font-size: 12px; font-weight: 700; vertical-alignment: center; }
+            Rectangle {
+                width: 22px; height: 22px; border-radius: 11px; background: ra.has-hover ? Theme.panel2 : transparent;
+                Icon { text: "\u{E8EE}"; color: ra.has-hover ? Theme.text : Theme.muted; font-size: 12px; }
+                ra := TouchArea { mouse-cursor: pointer; clicked => { root.reload-catalog(); } }
+            }
+        }
+        if root.catalog-text != "": Text { text: root.catalog-text; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+        for c in root.catalog: CatalogRow { c: c; install => { root.install(c.id); } }
+        // manual install: one small link, then folder/.zip, then a confirmation with the warning
+        if root.manual-pick == "": HorizontalLayout {
+            alignment: start; spacing: 10px; padding-top: 6px;
+            Btn { label: @tr("Adicionar manualmente…"); clicked => { root.manual-menu = !root.manual-menu; } }
+            if root.manual-menu: Btn { label: @tr("Pasta…"); clicked => { root.manual-menu = false; root.add-manual(true); } }
+            if root.manual-menu: Btn { label: @tr("Arquivo .zip…"); clicked => { root.manual-menu = false; root.add-manual(false); } }
+        }
+        if root.manual-pick != "": Paper {
+            height: mi.preferred-height; lift: 4px;
+            mi := VerticalLayout {
+                padding: 12px; padding-left: 18px; padding-right: 14px; spacing: 6px;
+                Text { text: root.manual-pick; color: Theme.ink; font-size: 13px; font-weight: 700; overflow: elide; }
+                Text { text: @tr("Extensão não validada pelo YTune: instale só o que você confia"); color: Theme.a1; font-size: 11px; font-weight: 700; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: end; spacing: 10px;
+                    Btn { label: @tr("Cancelar"); clicked => { root.manual-confirm(false); } }
+                    Btn { label: @tr("Instalar"); primary: true; clicked => { root.manual-confirm(true); } }
+                }
+            }
+        }
+        if root.msg != "": Text { text: root.msg; color: Theme.muted; font-size: 11px; font-weight: 700; wrap: word-wrap; }
+    }
+}

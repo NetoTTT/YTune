@@ -13,6 +13,9 @@ pub mod fake;
 mod linux;
 #[cfg(windows)]
 mod win;
+#[cfg(windows)]
+#[path = "ext_win.rs"]
+pub mod ext;
 
 pub type Emit = Arc<dyn Fn(Value) + Send + Sync>;
 
@@ -31,6 +34,9 @@ pub enum PCmd {
     LoginPage(String),
     /// Browser process died: rebuild the web view on this track.
     Recreate(String),
+    /// Windows: the first web view's extension profile sync finished (Some(changes)) or timed out
+    /// (None); the page commands held meanwhile run now.
+    ExtSynced(Option<usize>),
     Shutdown,
 }
 

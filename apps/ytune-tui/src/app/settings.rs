@@ -20,6 +20,8 @@ pub enum Kind {
     Button(String),
     /// colour swatches: the first is "follow the music", then the badge gradients
     Swatch(Vec<[u32; 2]>),
+    /// text only, no control (Extensões where they are not available yet)
+    Note,
 }
 
 #[derive(Clone, Debug)]
@@ -31,6 +33,12 @@ pub struct Row {
     /// greyed out (not available yet)
     pub enabled: bool,
     pub note: String,
+    /// what the row is about when the id repeats (Extensões: the extension id)
+    pub arg: String,
+    /// dim text after the options, on the row itself
+    pub inline: String,
+    /// shown muted but still usable (Extensões while the master switch is off)
+    pub dim: bool,
 }
 
 fn opts(v: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -51,12 +59,12 @@ pub fn rows(st: &State) -> Vec<Row> {
 
 fn all_rows(st: &State) -> Vec<Row> {
     let c = &st.cfg;
-    let row = |id, section: &str, label: &str, kind, enabled, note: String| Row { id, section: tr(section), label: tr(label), kind, enabled, note };
+    let row = |id, section: &str, label: &str, kind, enabled, note: String| Row { id, section: tr(section), label: tr(label), kind, enabled, note, arg: String::new(), inline: String::new(), dim: false };
     let mut langs = vec![("auto".to_string(), tr("Automático"))];
     langs.extend(ytune_core::i18n::LANGS.iter().map(|l| (l.to_string(), l.to_uppercase().replace('_', "-"))));
     let theme_value = if c.theme == "cover" { "cover".to_string() } else { c.preset.clone() };
     let _ = theme_value;
-    vec![
+    let mut v = vec![
         row("theme", "Aparência", "Tema", Kind::Choice(opts(&[("cover", "Da capa"), ("mono", "Mono")])), true, String::new()),
         row("background", "Aparência", "Fundo", Kind::Choice(opts(&[("theme", "Do tema"), ("terminal", "Do terminal")])), true, String::new()),
         // ascii stays available through tui.toml only
@@ -105,7 +113,71 @@ fn all_rows(st: &State) -> Vec<Row> {
         ),
         row("ai_scan", "Opções avançadas", "Detectar músicas feitas com IA (alpha)", Kind::Toggle(c.ai_scan), true, tr("Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar.")),
         row("skip_ai", "Opções avançadas", "Pular músicas feitas com IA", Kind::Toggle(c.skip_ai), true, tr("quando a fila ou o rádio chega numa música marcada como feita com IA")),
-    ]
+    ];
+    v.extend(ext_rows(st));
+    v
+}
+
+/// Extensões (alpha): the master switch, the restart line when the running player differs, the
+/// installed ones (on / off / update / remove), the catalog's new ones (install) and the catalog
+/// state. Where extensions do not work yet: only a muted note.
+fn ext_rows(st: &State) -> Vec<Row> {
+    let x = &st.ext;
+    let row = |id, label: String, kind, enabled, note: String, arg: String, inline: String| Row { id, section: tr("Extensões"), label, kind, enabled, note, arg, inline, dim: false };
+    if !x.supported {
+        return vec![row("ext_soon", tr("Extensões"), Kind::Note, false, String::new(), String::new(), tr("Em breve (ainda não disponível no Linux)"))];
+    }
+    let alpha = tr("Alpha: as extensões também rodam na janela de login do Google. Ligar, desligar, instalar ou remover vale quando o player reinicia.");
+    let mut v = vec![row("ext_master", format!("{} · Alpha", tr("Ativar extensões")), Kind::Toggle(x.master), true, alpha, String::new(), String::new())];
+    // one status line once the store was read: restart needed / not running / in use / unknown
+    if x.loaded {
+        use super::extensions::Status;
+        match x.status() {
+            Status::Restart => v.push(row("ext_restart", tr("Reinício necessário"), Kind::Button(tr("Reiniciar agora")), true, tr("Reinicie o player para aplicar as mudanças"), String::new(), String::new())),
+            // an older service (no `ext_state`) or no answer: a restart applies it anyway
+            Status::Unknown => v.push(row("ext_restart", tr("Estado do player"), Kind::Button(tr("Reiniciar agora")), true, String::new(), String::new(), tr("Não foi possível verificar o player (serviço antigo?)"))),
+            s => v.push(row("ext_status", tr("Estado do player"), Kind::Note, true, String::new(), String::new(), crate::service::ext_cli::status_text(s))),
+        }
+    }
+    let off = !x.master;
+    for e in &x.reg.extensions {
+        let mut o = opts(&[("on", "Ligado"), ("off", "Desligado")]);
+        let update = x.update_for(&e.id).map(|u| u.version.clone());
+        if update.is_some() {
+            o.push(("update".into(), tr("Atualizar")));
+        }
+        o.push(("remove".into(), tr("Remover")));
+        let mut inline = format!("v{}", e.version);
+        if let Some(u) = &update {
+            inline.push_str(&format!(" → v{u}"));
+        }
+        if e.source == "manual" {
+            inline.push_str(&format!(" · {}", tr("Extensão não validada pelo YTune")));
+        }
+        let note = if x.busy.as_deref() == Some(e.id.as_str()) { tr("Instalando…") } else { inline.clone() };
+        if off {
+            inline = format!("{} · {inline}", tr("extensões desligadas"));
+        }
+        let mut r = row("ext_item", e.name.clone(), Kind::Choice(o), true, note, e.id.clone(), inline);
+        r.dim = off;
+        v.push(r);
+    }
+    let lang = ytune_core::i18n::lang();
+    for c in x.catalog_new() {
+        let busy = x.busy.as_deref() == Some(c.id.as_str());
+        let desc = c.description_for(lang).lines().next().unwrap_or("").to_string();
+        let mut perms = vec![];
+        if !c.permissions.is_empty() {
+            perms.push(ytune_core::i18n::trf("Permissões: {}", &[&c.permissions.join(", ")]));
+        }
+        if !c.host_permissions.is_empty() {
+            perms.push(ytune_core::i18n::trf("Sites: {}", &[&c.host_permissions.join(", ")]));
+        }
+        let note = if perms.is_empty() { desc.clone() } else { perms.join(" · ") };
+        v.push(row("ext_cat", c.name.clone(), Kind::Button(if busy { tr("Instalando…") } else { tr("Instalar") }), !busy, note, c.id.clone(), desc));
+    }
+    v.push(row("ext_catalog", tr("Catálogo"), Kind::Button(tr("Atualizar lista")), !x.fetching, String::new(), String::new(), x.catalog_text()));
+    v
 }
 
 /// Minutes before the idle player sleeps (0 = never); a value set by hand in tui.toml stays listed.
@@ -132,6 +204,14 @@ fn scrobble_note(st: &State) -> String {
     match st.scrobble.pending {
         0 => tr("envia o que você ouve ao ListenBrainz"),
         n => ytune_core::i18n::trf("{} envios esperando para tentar de novo", &[&n.to_string()]),
+    }
+}
+
+/// Index of the current option of a row (rows whose id repeats look at their `arg`).
+pub fn current_row(st: &State, r: &Row) -> usize {
+    match r.id {
+        "ext_item" => st.ext.reg.get(&r.arg).map(|e| usize::from(!e.enabled)).unwrap_or(0),
+        id => current(st, id),
     }
 }
 
@@ -167,6 +247,11 @@ impl State {
         }
         self.settings.sel = row;
         match r.kind {
+            Kind::Note => vec![],
+            Kind::Choice(o) if r.id == "ext_item" => {
+                let Some((v, _)) = o.get(i.unwrap_or(0).min(o.len() - 1)).cloned() else { return vec![] };
+                self.ext_item(&r.arg, &v)
+            }
             Kind::Choice(o) => {
                 let Some((v, _)) = o.get(i.unwrap_or(0).min(o.len() - 1)).cloned() else { return vec![] };
                 match r.id {
@@ -241,6 +326,10 @@ impl State {
                         }
                         return fx;
                     }
+                    "ext_master" => {
+                        self.ext.master = on;
+                        return vec![Effect::Ext(super::extensions::ExtOp::Master(on))];
+                    }
                     "scrobble" => {
                         let mut fx = vec![self.save_cfg()];
                         fx.extend(self.scrobble_enable(on));
@@ -265,6 +354,18 @@ impl State {
                 "news" => self.open_news(),
                 "listenbrainz" => self.listenbrainz_button(),
                 "account" => self.run_command(if self.logged { Command::Logout } else { Command::Login }),
+                "ext_restart" => self.ext_restart(),
+                "ext_catalog" => {
+                    self.ext.note.clear();
+                    self.ext.fetching = true;
+                    vec![Effect::Ext(super::extensions::ExtOp::FetchCatalog)]
+                }
+                "ext_cat" => {
+                    if let Some(c) = self.ext.catalog.as_ref().and_then(|c| c.iter().find(|x| x.id == r.arg)).cloned() {
+                        self.overlay = Overlay::ExtConfirm(super::extensions::ExtAsk::Install(c));
+                    }
+                    vec![]
+                }
                 _ => vec![],
             },
         }
@@ -285,30 +386,64 @@ impl State {
                 let d: isize = if *a == Action::Left { -1 } else { 1 };
                 return Some(match &rs[sel].kind {
                     Kind::Choice(o) => {
-                        let cur = current(self, rs[sel].id) as isize;
+                        let cur = current_row(self, &rs[sel]) as isize;
+                        // (an extension's row: past Desligado come Atualizar and Remover, which asks first)
                         let i = (cur + d).clamp(0, o.len() as isize - 1) as usize;
                         self.settings_set(sel, Some(i))
                     }
                     Kind::Toggle(_) => self.settings_set(sel, Some(if d < 0 { 0 } else { 1 })),
                     Kind::Swatch(g) => {
-                        let i = (current(self, rs[sel].id) as isize + d).clamp(0, g.len() as isize) as usize;
+                        let i = (current_row(self, &rs[sel]) as isize + d).clamp(0, g.len() as isize) as usize;
                         self.settings_set(sel, Some(i))
                     }
-                    Kind::Button(_) => vec![],
+                    Kind::Button(_) | Kind::Note => vec![],
                 });
             }
             Action::Open => {
                 return Some(match &rs[sel].kind {
+                    // Enter on an extension switches it on / off
+                    Kind::Choice(_) if rs[sel].id == "ext_item" => self.settings_set(sel, Some(1 - current_row(self, &rs[sel]).min(1))),
                     Kind::Choice(o) => {
-                        let i = (current(self, rs[sel].id) + 1) % o.len();
+                        let i = (current_row(self, &rs[sel]) + 1) % o.len();
                         self.settings_set(sel, Some(i))
                     }
-                    Kind::Swatch(_) => vec![],
+                    Kind::Swatch(_) | Kind::Note => vec![],
                     _ => self.settings_set(sel, None),
                 })
             }
             _ => return None,
         }
         Some(vec![])
+    }
+
+    /// An installed extension's row: on / off, update, remove (asks first).
+    fn ext_item(&mut self, id: &str, v: &str) -> Vec<Effect> {
+        use super::extensions::{ExtAsk, ExtOp};
+        let Some(e) = self.ext.reg.get(id).cloned() else { return vec![] };
+        match v {
+            "on" | "off" => {
+                let on = v == "on";
+                if on == e.enabled {
+                    return vec![];
+                }
+                if let Some(x) = self.ext.reg.get_mut(id) {
+                    x.enabled = on;
+                }
+                vec![Effect::Ext(ExtOp::Toggle(e.id, on))]
+            }
+            "update" => match self.ext.update_for(id).cloned() {
+                Some(c) => {
+                    self.ext.busy = Some(c.id.clone());
+                    self.ext.note = ytune_core::i18n::tr("Instalando…");
+                    vec![Effect::Ext(ExtOp::Install(c))]
+                }
+                None => vec![],
+            },
+            "remove" => {
+                self.overlay = Overlay::ExtConfirm(ExtAsk::Remove(e.id, e.name));
+                vec![]
+            }
+            _ => vec![],
+        }
     }
 }

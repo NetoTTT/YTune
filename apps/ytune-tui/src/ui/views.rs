@@ -1473,9 +1473,16 @@ fn ad_line(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
 fn volume_line(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     // components::volume = icon + 2 spaces, the slider, " NNN%"
     let slots = r.width.saturating_sub(8).clamp(3, 12);
-    let p = components::volume(slots, st.now.volume, st.now.muted, th, tier(st));
+    let p = match &st.vol_edit {
+        Some((text, _)) => components::volume_editing(slots, st.now.volume, st.now.muted, text, th, tier(st)),
+        None => components::volume(slots, st.now.volume, st.now.muted, th, tier(st)),
+    };
     put(f, r, Paragraph::new(Line::from(p.spans)));
-    st.hits.borrow_mut().volume = Some(Rect { x: r.x + 3, width: slots, ..r }.intersection(r));
+    let mut hits = st.hits.borrow_mut();
+    hits.volume = Some(Rect { x: r.x + 3, width: slots, ..r }.intersection(r));
+    // " NNN%": a click types the value
+    let pct = Rect { x: r.x + 3 + slots + 1, width: 4, ..r }.intersection(r);
+    hits.vol_pct = (pct.width > 0).then_some(pct);
 }
 
 /// Narrow browse: 2 lines, "▶ Title — Artist" and the progress bar. Click opens Now Playing.

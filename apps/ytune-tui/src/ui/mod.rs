@@ -194,6 +194,7 @@ pub fn draw(f: &mut Frame, st: &State) {
         Overlay::Pick(p) => pick(f, area, p, &th),
         Overlay::Save(s) => save_view::draw(f, area, st, s, &th),
         Overlay::News(v) => news_view(f, area, v, st, &th),
+        Overlay::ExtConfirm(a) => confirm_lines(f, area, &a.lines(), &th),
     }
     fill_wide_continuations(f.buffer_mut());
     plain_brush(f.buffer_mut());
@@ -405,6 +406,13 @@ fn help(f: &mut Frame, area: Rect, st: &State, th: &Theme, scroll: usize) {
         ("Esc, b, 1-3".to_string(), ytune_core::i18n::tr("Tocando: volta a navegar")),
     ];
     rows.extend(st.keymap.help_rows());
+    // clicking the volume % types it: right after the key that does the same
+    let vol_click = (ytune_core::i18n::tr("clique"), ytune_core::i18n::tr("no % do volume: digitar o valor (Enter aplica, Esc cancela)"));
+    let vol_edit = crate::input::keymap::Action::VolEdit.describe();
+    match rows.iter().position(|(_, d)| *d == vol_edit) {
+        Some(i) => rows.insert(i + 1, vol_click),
+        None => rows.push(vol_click),
+    }
     let kw = 28usize;
     let t = tier(st);
     let click = ytune_core::i18n::tr("clique");
@@ -668,6 +676,15 @@ fn news_lines(
         }
     }
     (lines, placed)
+}
+
+/// A confirmation of several lines (Extensões: what an install asks for).
+fn confirm_lines(f: &mut Frame, area: Rect, lines: &[String], th: &Theme) {
+    let w = (lines.iter().map(|l| l.width()).max().unwrap_or(0) as u16 + 4).min(area.width.saturating_sub(2));
+    let r = centered(area, w, lines.len() as u16 + 2);
+    let inner = boxed(f, r, "YTune", th);
+    let text: Vec<Line> = lines.iter().map(|l| Line::from(l.clone())).collect();
+    f.render_widget(Paragraph::new(text).wrap(ratatui::widgets::Wrap { trim: false }), inner);
 }
 
 fn confirm(f: &mut Frame, area: Rect, msg: &str, th: &Theme) {

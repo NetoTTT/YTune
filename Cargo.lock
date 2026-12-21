@@ -8933,19 +8933,21 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "discord-rich-presence",
+ "flate2",
  "hex",
  "image",
  "minisign-verify",
  "serde",
  "serde_json",
  "sha1",
+ "sha2 0.10.9",
  "ureq",
  "windows 0.62.2",
 ]
 
 [[package]]
 name = "ytune-lite"
-version = "0.2.9"
+version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
  "discord-rich-presence",
@@ -9039,7 +9041,7 @@ dependencies = [
 
 [[package]]
 name = "ytune-tui"
-version = "0.2.8"
+version = "0.3.0"
 dependencies = [
  "dirs 6.0.0",
  "image",
