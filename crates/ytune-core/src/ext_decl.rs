@@ -51,12 +51,13 @@ pub struct Stats {
     pub bad_filter: usize,
     pub dropped_budget: usize,
     pub dropped_big: usize,
+    pub dropped_types: usize,
     pub allow_all: usize,
 }
 
 impl Stats {
     pub fn dropped(&self) -> usize {
-        self.dropped_redirect + self.dropped_headers + self.dropped_allow_all + self.dropped_conditions + self.dropped_scope + self.dropped_other_action + self.bad_regex + self.bad_filter + self.dropped_budget + self.dropped_big
+        self.dropped_redirect + self.dropped_headers + self.dropped_allow_all + self.dropped_conditions + self.dropped_scope + self.dropped_other_action + self.bad_regex + self.bad_filter + self.dropped_budget + self.dropped_big + self.dropped_types
     }
 }
 
@@ -252,17 +253,20 @@ fn domain_pattern(d: &str) -> String {
 }
 
 // ---------------- rule conversion ----------------
-
-/// DNR resource type -> WebKit resource type (the old, widely supported set: "raw" covers xhr/fetch,
 /// websockets, pings and the rest). Frames are handled apart (`type_variants`).
-fn wk_type(t: &str) -> &'static str {
+/// DNR type -> WebKit type. None for types WebKit cannot single out (ping, csp_report, websocket,
+/// webtransport, webbundle, other): widening them to "raw" would turn e.g. easyprivacy's
+/// `{domainType: thirdParty, resourceTypes: [ping]}` into "block every third-party fetch/XHR", which
+/// blocks googlevideo and stalls playback. They are dropped from the list instead.
+fn wk_type(t: &str) -> Option<&'static str> {
     match t {
-        "stylesheet" => "style-sheet",
-        "script" => "script",
-        "image" => "image",
-        "font" => "font",
-        "media" => "media",
-        _ => "raw",
+        "stylesheet" => Some("style-sheet"),
+        "script" => Some("script"),
+        "image" => Some("image"),
+        "font" => Some("font"),
+        "media" => Some("media"),
+        "xmlhttprequest" | "object" => Some("raw"),
+        _ => None,
     }
 }
 
@@ -284,7 +288,7 @@ fn type_variants(c: &Value) -> Vec<Variant> {
     };
     let main = list.contains(&"main_frame");
     let sub = list.contains(&"sub_frame");
-    let others: BTreeSet<&str> = list.iter().filter(|t| **t != "main_frame" && **t != "sub_frame").map(|t| wk_type(t)).collect();
+    let others: BTreeSet<&str> = list.iter().filter(|t| **t != "main_frame" && **t != "sub_frame").filter_map(|t| wk_type(t)).collect();
     let mut v: Vec<Variant> = vec![];
     if !others.is_empty() {
         v.push((others.into_iter().map(String::from).collect(), None));
@@ -401,6 +405,10 @@ pub fn convert_rule(r: &Value, st: &mut Stats, out: &mut Vec<Out>) {
         return;
     }
     let variants = type_variants(c);
+    if variants.is_empty() {
+        st.dropped_types += 1;
+        return;
+    }
     let load = match c["domainType"].as_str() {
         Some("thirdParty") => Some(json!(["third-party"])),
         Some("firstParty") => Some(json!(["first-party"])),
@@ -770,6 +778,9 @@ mod tests {
         let (v, st) = conv(json!({"id":1,"priority":10,"action":{"type":"block"},"condition":{"urlFilter":"||ads.com^","resourceTypes":["script","xmlhttprequest","sub_frame","ping"],"domainType":"thirdParty","initiatorDomains":["youtube.com","example.org"],"excludedInitiatorDomains":["music.youtube.com","foo.org"]}}));
         assert_eq!(st.rules_out, 4);
         assert_eq!(v[0]["trigger"]["resource-type"], json!(["raw", "script"]));
+        // ping is never widened to raw
+        let (v, _) = conv(json!({"action":{"type":"block"},"condition":{"urlFilter":"/x/","resourceTypes":["ping","script"]}}));
+        assert_eq!((v.len(), &v[0]["trigger"]["resource-type"]), (1, &json!(["script"])));
         assert!(v[0]["trigger"]["load-context"].is_null());
         assert_eq!(v[0]["trigger"]["load-type"], json!(["third-party"]));
         assert_eq!(v[0]["trigger"]["if-domain"], json!(["*youtube.com"]));
@@ -797,6 +808,43 @@ mod tests {
         // other sites only: dropped
         let (v, st) = conv(json!({"action":{"type":"block"},"condition":{"urlFilter":"/ad/","initiatorDomains":["example.org"]}}));
         assert!(v.is_empty() && st.dropped_scope == 1);
+    }
+
+    #[test]
+    fn unmappable_types_dropped() {
+        // easyprivacy 7479: would have been "block every third-party raw load" (googlevideo -> 0:00)
+        let (v, st) = conv(json!({"id":7479,"priority":1,"action":{"type":"block"},"condition":{"domainType":"thirdParty","resourceTypes":["ping"]}}));
+        assert!(v.is_empty());
+        assert_eq!((st.dropped_types, st.dropped()), (1, 1));
+        for t in ["csp_report", "websocket", "webtransport", "webbundle", "other"] {
+            let (v, st) = conv(json!({"action":{"type":"block"},"condition":{"urlFilter":"/x/","resourceTypes":[t]}}));
+            assert!(v.is_empty() && st.dropped_types == 1, "{t}");
+        }
+        let (v, st) = conv(json!({"action":{"type":"allow"},"condition":{"urlFilter":"/x/","resourceTypes":["ping","image"]}}));
+        assert_eq!((v[0]["trigger"]["resource-type"].clone(), st.dropped_types), (json!(["image"]), 0));
+        // 7436: '[' and ']' are literal, not a character class
+        let ps = url_filter("[::]^").unwrap();
+        assert_eq!(ps, vec![format!(r"\[::\]{SEP}"), r"\[::\]$".to_string()]);
+        for p in &ps {
+            assert!(webkit_ok(p), "{p}");
+        }
+    }
+
+    #[test]
+    fn no_blanket_third_party_raw_block() {
+        let shapes = [json!(["ping"]), json!(["csp_report", "other"]), json!(["xmlhttprequest"]), json!(["ping", "websocket", "media"])];
+        let rules: Vec<Value> = shapes.iter().map(|t| json!({"action":{"type":"block"},"condition":{"domainType":"thirdParty","resourceTypes":t}})).collect();
+        let (v, _) = convert(&rules);
+        for r in &v {
+            let t = &r["trigger"];
+            let broad = t["resource-type"].as_array().unwrap().iter().any(|x| x == "raw" || x == "fetch");
+            let blanket = t["url-filter"] == ".*" && t["load-type"] == json!(["third-party"]) && t["if-domain"].is_null();
+            // only an explicit xmlhttprequest rule may (DNR semantics) be that broad
+            if r["action"]["type"] == "block" && broad && blanket {
+                assert_eq!(t["resource-type"], json!(["raw"]), "{r}");
+            }
+        }
+        assert_eq!(v.iter().filter(|r| r["trigger"]["resource-type"].as_array().unwrap().contains(&json!("raw"))).count(), 1);
     }
 
     #[test]
