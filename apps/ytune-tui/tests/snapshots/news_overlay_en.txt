@@ -1,0 +1,30 @@
+  YTune  ┄┄┄┄┄┄┄ │  Home  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/4
+ ▸ ⌂  Home       │   Quick picks
+   ⌕  Search  ╭ News ────────────────────────────────────────────────────────────────╮┄┄┄┄┄┄┄┄┄┄┄
+   ▤  Library │ ● 0.2.6  2026-12-15                                                  │        3:41
+   ✱  Settings│ │ Save the queue to a playlist                                       │
+   →  Sign in │ │                                                                    │        4:02
+ Playlists ┄┄┄│ │ The songs already played can now go into one of your playlists or  │
+  :login      │ │ a new one.                                                         │
+              │ │                                                                    │
+              │ │ [image: the Save button on the queue]                              │┄┄┄┄┄┄┄┄┄┄┄
+              │ │                                                                    │
+              │ │ • S or :save on the queue header                                   │
+              │ │ • Search your playlists with Ctrl+F                                │
+              │ │                                                                    │
+              │ │                                                                    │
+              │ ○ 0.2.5  2026-12-13                                                  │
+              │   Listen together                                                    │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │ Esc closes                                                           │
+              ╰──────────────────────────────────────────────────────────────────────╯
+                 │
+ [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]
