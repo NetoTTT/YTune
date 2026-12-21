@@ -4,6 +4,7 @@
 // `ytune-lite service` hosts, so whichever binary started it every front end shares it.
 pub mod cli;
 pub mod client;
+pub mod ext_cli;
 pub mod proto;
 pub mod server;
 pub use ytune_service::{daemon, ipc};

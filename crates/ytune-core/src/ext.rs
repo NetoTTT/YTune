@@ -292,6 +292,22 @@ pub fn master_on() -> bool {
         .unwrap_or(false)
 }
 
+/// Sets settings.json "extensions_enabled", keeping every other key (front ends without the
+/// desktop app's settings object: the TUI and the `ytune ext` commands).
+pub fn set_master(on: bool) -> Result<(), String> {
+    let p = crate::paths::data_dir().join("settings.json");
+    let mut v = std::fs::read_to_string(&p).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()).filter(Value::is_object).unwrap_or_else(|| json!({}));
+    v["extensions_enabled"] = json!(on);
+    if let Some(d) = p.parent() {
+        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    let tmp = p.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec_pretty(&v).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &p).map_err(|e| e.to_string())?;
+    log(json!({ "step": "master", "enabled": on }));
+    Ok(())
+}
+
 /// Should the shared WebView2 environment be created with extensions enabled? Master switch on and at
 /// least one extension enabled. Read once, when the environment is created.
 pub fn active() -> bool {

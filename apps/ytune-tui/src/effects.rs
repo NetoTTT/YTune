@@ -247,6 +247,8 @@ impl Runner {
                 Effect::Scrobble(_) if self.remote.is_some() => {}
                 Effect::Scrobble(op) => self.integrations.scrobble(op),
                 Effect::Clear => clear = true,
+                Effect::Ext(_) if self.headless || self.offline => {}
+                Effect::Ext(op) => self.ext_op(op),
                 Effect::Clipboard(text) => {
                     use std::io::Write;
                     let mut o = std::io::stdout();
@@ -315,5 +317,77 @@ mod tui_update_tests {
             <link href="https://github.com/NetoTTT/YTune/releases/tag/tui-v0.1.0"/>"#;
         assert_eq!(super::newest_tui(feed).as_deref(), Some("0.1.1"));
         assert_eq!(super::newest_tui("nothing"), None);
+    }
+}
+
+impl Runner {
+    /// Configurações > Extensões: file and network work off the UI thread, answered with Msg::Ext
+    /// (each action ends with the store read again, so the page and the restart line follow).
+    fn ext_op(&self, op: crate::app::extensions::ExtOp) {
+        use crate::app::extensions::{ExtMsg, ExtOp};
+        use ytune_core::ext;
+        use ytune_core::i18n::{tr, trf};
+        let tx = self.tx.clone();
+        let remote = self.remote.is_some();
+        std::thread::spawn(move || {
+            let ep = crate::service::ipc::endpoint();
+            let ep2 = ep.clone();
+            let state = move || {
+                // the player that plays: the service (client mode) or this process (--standalone)
+                let effective = if remote {
+                    crate::service::ipc::Client::connect(&ep2).and_then(|mut c| c.call("ext_state", json!({}))).ok().and_then(|v| v["effective"].as_str().map(String::from))
+                } else {
+                    #[cfg(windows)]
+                    let e = ytune_service::player::ext::effective();
+                    #[cfg(not(windows))]
+                    let e: Option<String> = None;
+                    e
+                };
+                Msg::Ext(ExtMsg::State { master: ext::master_on(), reg: ext::Registry::load(), effective })
+            };
+            let agent = || -> ureq::Agent { ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(120))).build().into() };
+            let failed = |e: String| trf("Falhou: {}", &[&e]);
+            let done = match op {
+                ExtOp::Load => None,
+                ExtOp::FetchCatalog => {
+                    let r: Result<Vec<ext::CatalogExt>, String> = ext::fetch_catalog(&agent()).map(|c| c.visible(ext::os_name(), env!("CARGO_PKG_VERSION")).into_iter().cloned().collect());
+                    let _ = tx.send(Msg::Ext(ExtMsg::Catalog(r)));
+                    return;
+                }
+                ExtOp::Master(on) => Some(ext::set_master(on).err().map(failed).unwrap_or_default()),
+                ExtOp::Toggle(id, on) => Some(ext::set_enabled(&ext::root(), &id, on).err().map(failed).unwrap_or_default()),
+                ExtOp::Remove(id) => {
+                    let name = ext::Registry::load().get(&id).map(|e| e.name.clone()).unwrap_or_else(|| id.clone());
+                    Some(match ext::uninstall(&ext::root(), &id) {
+                        Ok(()) => trf("{} removida.", &[&name]),
+                        Err(e) => failed(e),
+                    })
+                }
+                ExtOp::Install(x) => Some(match ext::install_from_catalog(&agent(), &x) {
+                    Ok(e) => {
+                        let _ = ext::set_enabled(&ext::root(), &e.id, true);
+                        if !ext::master_on() && ext::set_master(true).is_ok() {
+                            format!("{} {}", trf("{} instalada", &[&e.name]), tr("Extensões ligadas (estavam desligadas)."))
+                        } else {
+                            trf("{} instalada", &[&e.name])
+                        }
+                    }
+                    Err(e) => failed(e),
+                }),
+                ExtOp::Restart => {
+                    // the service saves what plays and the next one resumes it; this UI's link
+                    // reconnects on its own
+                    let r = ytune_service::client::stop_for_update(&ep).and_then(|_| crate::service::cli::ensure_running(&ep, &crate::service::daemon::spawn_detached));
+                    Some(match r {
+                        Ok(_) => tr("Player reiniciado."),
+                        Err(e) => failed(e),
+                    })
+                }
+            };
+            if let Some(line) = done {
+                let _ = tx.send(Msg::Ext(ExtMsg::Done(line)));
+            }
+            let _ = tx.send(state());
+        });
     }
 }

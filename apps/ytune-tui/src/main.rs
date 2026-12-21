@@ -52,7 +52,9 @@ fn main() {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!("{}
 
-{USAGE}", service::cli::USAGE);
+{}
+
+{USAGE}", service::cli::USAGE, service::ext_cli::USAGE);
         return;
     }
     let (cfg, cfg_err) = config::load();
@@ -131,6 +133,26 @@ fn main() {
             std::process::exit(2);
         }
         Ok(Some(service::cli::Cli::Service)) => std::process::exit(run_service()),
+        Ok(Some(service::cli::Cli::Ext(c))) => {
+            let mut ask = |q: &str| -> bool {
+                use std::io::Write;
+                print!("{q}");
+                let _ = std::io::stdout().flush();
+                let mut line = String::new();
+                let _ = std::io::stdin().read_line(&mut line);
+                matches!(line.trim().to_lowercase().as_str(), "y" | "yes" | "s" | "sim" | "j" | "ja" | "o" | "oui" | "si" | "sí")
+            };
+            let mut say = |l: &str| println!("{l}");
+            let (code, out) = service::ext_cli::run(c, &service::ipc::endpoint(), &service::daemon::spawn_detached, &mut ask, &mut say);
+            if !out.is_empty() {
+                if code == 0 {
+                    println!("{out}");
+                } else {
+                    eprintln!("ytune: {out}");
+                }
+            }
+            std::process::exit(code);
+        }
         Ok(Some(c)) => {
             let json = matches!(c, service::cli::Cli::Status { json: true } | service::cli::Cli::Queue { json: true });
             let (code, out) = service::cli::run(c, &service::ipc::endpoint(), &service::daemon::spawn_detached);

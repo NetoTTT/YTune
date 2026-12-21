@@ -1236,3 +1236,115 @@ msgstr "↑/↓ scorrono"
 
 msgid "o que há de novo nesta versão"
 msgstr "novità di questa versione"
+
+# Extensões (alpha): Configurações > Extensões and `ytune ext`
+msgid "Reinício necessário"
+msgstr "Riavvio necessario"
+
+msgid "Em breve (ainda não disponível no Linux)"
+msgstr "Presto (non ancora disponibile su Linux)"
+
+msgid "Extensões: em breve (ainda não disponível no Linux)"
+msgstr "Estensioni: presto (non ancora disponibili su Linux)"
+
+msgid "nenhuma"
+msgstr "nessuna"
+
+msgid "Instalar? (y/n)"
+msgstr "Installare? (y/n)"
+
+msgid "Remover {}? (y/n)"
+msgstr "Rimuovere {}? (y/n)"
+
+msgid "Reiniciar o player agora? A música para por alguns segundos. (y/n)"
+msgstr "Riavviare il player ora? La musica si ferma per qualche secondo. (y/n)"
+
+msgid "Feche e abra o YTune TUI de novo para aplicar as extensões"
+msgstr "Chiudi e riapri YTune TUI per applicare le estensioni"
+
+msgid "{} removida."
+msgstr "{} rimossa."
+
+msgid "Extensões ligadas (estavam desligadas)."
+msgstr "Estensioni attivate (erano disattivate)."
+
+msgid "Player reiniciado."
+msgstr "Player riavviato."
+
+msgid "Uso: {}"
+msgstr "Uso: {}"
+
+msgid "Reinicie o player para aplicar as mudanças: {}"
+msgstr "Riavvia il player per applicare le modifiche: {}"
+
+msgid "As mudanças valem quando o player iniciar."
+msgstr "Le modifiche si applicano all'avvio del player."
+
+msgid "Extensões (alpha): ligadas"
+msgstr "Estensioni (alpha): attive"
+
+msgid "Extensões (alpha): desligadas"
+msgstr "Estensioni (alpha): disattivate"
+
+msgid "Instaladas:"
+msgstr "Installate:"
+
+msgid "ligada"
+msgstr "attiva"
+
+msgid "desligada"
+msgstr "disattivata"
+
+msgid "catálogo"
+msgstr "catalogo"
+
+msgid "atualização: {}"
+msgstr "aggiornamento: {}"
+
+msgid "Disponíveis no catálogo:"
+msgstr "Disponibili nel catalogo:"
+
+msgid "Autor: {}"
+msgstr "Autore: {}"
+
+msgid "Licença: {}"
+msgstr "Licenza: {}"
+
+msgid "Instalar? [y/N] "
+msgstr "Installare? [y/N] "
+
+msgid "Cancelado."
+msgstr "Annullato."
+
+msgid "Extensão desconhecida: {}"
+msgstr "Estensione sconosciuta: {}"
+
+msgid "Baixando e verificando {}…"
+msgstr "Download e verifica di {}…"
+
+msgid "Não encontrado: {}"
+msgstr "Non trovato: {}"
+
+msgid "Extensões ligadas."
+msgstr "Estensioni attivate."
+
+msgid "Extensões desligadas."
+msgstr "Estensioni disattivate."
+
+msgid "Não está instalada: {}"
+msgstr "Non installata: {}"
+
+msgid "{} ligada."
+msgstr "{} attivata."
+
+msgid "{} desligada."
+msgstr "{} disattivata."
+
+msgid "Tudo atualizado."
+msgstr "Tutto aggiornato."
+
+msgid "{} atualizada para {}"
+msgstr "{} aggiornata a {}"
+
+msgid "O YTune não está rodando: as mudanças valem quando ele ligar."
+msgstr "YTune non è in esecuzione: le modifiche si applicano all'avvio."

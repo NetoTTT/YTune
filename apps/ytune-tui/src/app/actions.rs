@@ -84,7 +84,8 @@ impl State {
                 }
                 vec![]
             }
-            Screen::Home | Screen::Settings | Screen::Together => vec![],
+            Screen::Settings => self.ext_open(),
+            Screen::Home | Screen::Together => vec![],
         }
     }
 
@@ -214,6 +215,13 @@ impl State {
                 self.overlay = Overlay::None;
                 if matches!(k.code, KeyCode::Char('y') | KeyCode::Enter) {
                     return self.logout();
+                }
+                return vec![];
+            }
+            Overlay::ExtConfirm(_) => {
+                let Overlay::ExtConfirm(ask) = std::mem::replace(&mut self.overlay, Overlay::None) else { return vec![] };
+                if matches!(k.code, KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter) {
+                    return self.ext_confirmed(ask);
                 }
                 return vec![];
             }

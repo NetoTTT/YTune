@@ -1236,3 +1236,115 @@ msgstr "↑/↓ スクロール"
 
 msgid "o que há de novo nesta versão"
 msgstr "このバージョンの新機能"
+
+# Extensões (alpha): Configurações > Extensões and `ytune ext`
+msgid "Reinício necessário"
+msgstr "再起動が必要"
+
+msgid "Em breve (ainda não disponível no Linux)"
+msgstr "近日対応（Linux ではまだ利用できません）"
+
+msgid "Extensões: em breve (ainda não disponível no Linux)"
+msgstr "拡張機能：近日対応（Linux ではまだ利用できません）"
+
+msgid "nenhuma"
+msgstr "なし"
+
+msgid "Instalar? (y/n)"
+msgstr "インストールしますか？ (y/n)"
+
+msgid "Remover {}? (y/n)"
+msgstr "{} を削除しますか？ (y/n)"
+
+msgid "Reiniciar o player agora? A música para por alguns segundos. (y/n)"
+msgstr "今すぐプレーヤーを再起動しますか？音楽が数秒止まります。 (y/n)"
+
+msgid "Feche e abra o YTune TUI de novo para aplicar as extensões"
+msgstr "拡張機能を適用するには YTune TUI を開き直してください"
+
+msgid "{} removida."
+msgstr "{} を削除しました。"
+
+msgid "Extensões ligadas (estavam desligadas)."
+msgstr "拡張機能をオンにしました（オフでした）。"
+
+msgid "Player reiniciado."
+msgstr "プレーヤーを再起動しました。"
+
+msgid "Uso: {}"
+msgstr "使い方: {}"
+
+msgid "Reinicie o player para aplicar as mudanças: {}"
+msgstr "変更を適用するにはプレーヤーを再起動してください: {}"
+
+msgid "As mudanças valem quando o player iniciar."
+msgstr "変更はプレーヤーの起動時に適用されます。"
+
+msgid "Extensões (alpha): ligadas"
+msgstr "拡張機能（アルファ）：オン"
+
+msgid "Extensões (alpha): desligadas"
+msgstr "拡張機能（アルファ）：オフ"
+
+msgid "Instaladas:"
+msgstr "インストール済み:"
+
+msgid "ligada"
+msgstr "オン"
+
+msgid "desligada"
+msgstr "オフ"
+
+msgid "catálogo"
+msgstr "カタログ"
+
+msgid "atualização: {}"
+msgstr "アップデート: {}"
+
+msgid "Disponíveis no catálogo:"
+msgstr "カタログで入手可能:"
+
+msgid "Autor: {}"
+msgstr "作者: {}"
+
+msgid "Licença: {}"
+msgstr "ライセンス: {}"
+
+msgid "Instalar? [y/N] "
+msgstr "インストールしますか？ [y/N] "
+
+msgid "Cancelado."
+msgstr "キャンセルしました。"
+
+msgid "Extensão desconhecida: {}"
+msgstr "不明な拡張機能: {}"
+
+msgid "Baixando e verificando {}…"
+msgstr "{} をダウンロードして検証中…"
+
+msgid "Não encontrado: {}"
+msgstr "見つかりません: {}"
+
+msgid "Extensões ligadas."
+msgstr "拡張機能をオンにしました。"
+
+msgid "Extensões desligadas."
+msgstr "拡張機能をオフにしました。"
+
+msgid "Não está instalada: {}"
+msgstr "インストールされていません: {}"
+
+msgid "{} ligada."
+msgstr "{} をオンにしました。"
+
+msgid "{} desligada."
+msgstr "{} をオフにしました。"
+
+msgid "Tudo atualizado."
+msgstr "すべて最新です。"
+
+msgid "{} atualizada para {}"
+msgstr "{} を {} に更新しました"
+
+msgid "O YTune não está rodando: as mudanças valem quando ele ligar."
+msgstr "YTune は実行されていません：変更は起動時に適用されます。"
