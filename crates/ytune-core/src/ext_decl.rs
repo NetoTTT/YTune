@@ -18,8 +18,10 @@ use std::path::{Path, PathBuf};
 
 /// Bump when the conversion changes: part of the compiled-list cache key.
 pub const CONVERTER_VERSION: u32 = 1;
-/// Rules per compiled WebKit list.
-pub const CHUNK: usize = 20_000;
+/// Block rules per compiled WebKit list (each list also repeats every ignore rule, see `chunks`).
+pub const CHUNK: usize = 40_000;
+/// Hard cap on converted rules (uBOL's defaults give ~120k, mostly EasyList/EasyPrivacy domain lists).
+pub const MAX_RULES: usize = 200_000;
 /// Hosts the player loads: rules scoped to other sites (initiatorDomains) are left out.
 pub const HOSTS: &[&str] = &["music.youtube.com", "www.youtube.com", "youtube.com", "m.youtube.com", "consent.youtube.com", "accounts.google.com", "consent.google.com", "www.google.com", "google.com"];
 /// Hosts that get the specific cosmetic CSS.
@@ -40,11 +42,12 @@ pub struct Stats {
     pub dropped_other_action: usize,
     pub bad_regex: usize,
     pub bad_filter: usize,
+    pub dropped_budget: usize,
 }
 
 impl Stats {
     pub fn dropped(&self) -> usize {
-        self.dropped_redirect + self.dropped_headers + self.dropped_allow_all + self.dropped_conditions + self.dropped_scope + self.dropped_other_action + self.bad_regex + self.bad_filter
+        self.dropped_redirect + self.dropped_headers + self.dropped_allow_all + self.dropped_conditions + self.dropped_scope + self.dropped_other_action + self.bad_regex + self.bad_filter + self.dropped_budget
     }
 }
 
@@ -418,21 +421,43 @@ pub fn convert_rule(r: &Value, st: &mut Stats, out: &mut Vec<Out>) {
 
 /// Converts DNR rules to one ordered WebKit rule list: ascending priority, blocks before ignores at
 /// each priority (DNR: allow beats block at equal priority, a higher priority wins).
-pub fn convert(rules: &[Value]) -> (Vec<Value>, Stats) {
+pub fn convert_out(rules: &[Value]) -> (Vec<Out>, Stats) {
     let mut st = Stats::default();
     let mut out = vec![];
     for r in rules {
         convert_rule(r, &mut st, &mut out);
     }
+    if out.len() > MAX_RULES {
+        st.dropped_budget = out.len() - MAX_RULES;
+        out.truncate(MAX_RULES);
+    }
     out.sort_by_key(|o| (o.priority, o.class));
-    let v: Vec<Value> = out.into_iter().map(|o| o.rule).collect();
-    st.rules_out = v.len();
-    (v, st)
+    st.rules_out = out.len();
+    (out, st)
 }
 
-/// Splits a rule list into JSON texts of at most CHUNK rules.
-pub fn chunks(rules: &[Value]) -> Vec<String> {
-    rules.chunks(CHUNK).map(|c| serde_json::to_string(c).unwrap_or_default()).collect()
+/// convert_out, rules only.
+pub fn convert(rules: &[Value]) -> (Vec<Value>, Stats) {
+    let (out, st) = convert_out(rules);
+    (out.into_iter().map(|o| o.rule).collect(), st)
+}
+
+/// Splits ordered rules into WebKit lists as JSON texts. `ignore-previous-rules` only acts inside its
+/// own list, so the block rules are split in CHUNK-sized parts and every list gets all the ignore
+/// rules too, re-ordered by priority with its blocks.
+pub fn chunks(rules: &[Out]) -> Vec<String> {
+    let (blocks, ignores): (Vec<&Out>, Vec<&Out>) = rules.iter().partition(|o| o.class == 0);
+    if blocks.is_empty() {
+        return if ignores.is_empty() { vec![] } else { vec![serde_json::to_string(&ignores.iter().map(|o| &o.rule).collect::<Vec<_>>()).unwrap_or_default()] };
+    }
+    blocks
+        .chunks(CHUNK)
+        .map(|c| {
+            let mut list: Vec<&Out> = c.iter().copied().chain(ignores.iter().copied()).collect();
+            list.sort_by_key(|o| (o.priority, o.class));
+            serde_json::to_string(&list.iter().map(|o| &o.rule).collect::<Vec<_>>()).unwrap_or_default()
+        })
+        .collect()
 }
 
 // ---------------- package ----------------
@@ -732,17 +757,29 @@ mod tests {
 
     #[test]
     fn size_budget() {
-        // 30k generic rules + 6k request domains, like uBOL's defaults: stays in budget and chunked
-        let mut rules: Vec<Value> = (0..30_000).map(|i| json!({"priority":10,"action":{"type":"block"},"condition":{"urlFilter":format!("||ad{i}.example^")}})).collect();
-        rules.push(json!({"action":{"type":"block"},"condition":{"requestDomains":(0..6_000).map(|i| format!("bad{i}.test")).collect::<Vec<_>>()}}));
+        // shaped like uBOL's defaults: ~10k filters, ~100k request domains (EasyList/EasyPrivacy),
+        // 1.5k allows; must stay under MAX_RULES, convert fast and split with the allows in every list
+        let mut rules: Vec<Value> = (0..10_000).map(|i| json!({"priority":10,"action":{"type":"block"},"condition":{"urlFilter":format!("||ad{i}.example^")}})).collect();
+        rules.push(json!({"priority":10,"action":{"type":"block"},"condition":{"requestDomains":(0..100_000).map(|i| format!("bad{i}.test")).collect::<Vec<_>>()}}));
+        rules.extend((0..1_500).map(|i| json!({"priority":30,"action":{"type":"allow"},"condition":{"urlFilter":format!("||ok{i}.example^")}})));
         let t = std::time::Instant::now();
-        let (v, st) = convert(&rules);
-        assert!(v.len() < 50_000, "{}", v.len());
-        assert_eq!(st.rules_out, 36_000);
+        let (v, st) = convert_out(&rules);
+        assert_eq!(st.rules_out, 111_500);
+        assert!(st.rules_out <= MAX_RULES);
+        assert!(v.iter().all(|o| webkit_ok(o.rule["trigger"]["url-filter"].as_str().unwrap())));
         let c = chunks(&v);
-        assert_eq!(c.len(), 2);
-        assert!(v.iter().all(|r| webkit_ok(r["trigger"]["url-filter"].as_str().unwrap())));
-        assert!(t.elapsed().as_secs() < 20);
+        assert_eq!(c.len(), 3);
+        for l in &c {
+            let l: Vec<Value> = serde_json::from_str(l).unwrap();
+            assert!(l.len() <= CHUNK + 1_500);
+            assert_eq!(l.last().unwrap()["action"]["type"], "ignore-previous-rules");
+            assert_eq!(l.iter().filter(|r| r["action"]["type"] == "ignore-previous-rules").count(), 1_500);
+        }
+        assert!(t.elapsed().as_secs() < 30);
+        // cap
+        let many = vec![json!({"action":{"type":"block"},"condition":{"requestDomains":(0..MAX_RULES + 5).map(|i| format!("x{i}.test")).collect::<Vec<_>>()}})];
+        let (_, st) = convert_out(&many);
+        assert_eq!((st.rules_out, st.dropped_budget), (MAX_RULES, 5));
     }
 
     #[test]

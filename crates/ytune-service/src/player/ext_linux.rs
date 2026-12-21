@@ -269,7 +269,7 @@ fn filters(ucm: &webkit2gtk::UserContentManager, profile: &Path, pkg: &Pkg) {
     std::thread::spawn(move || {
         let t = Instant::now();
         let rules = ext_decl::load_rules(&root, &rulesets);
-        let (out, st) = ext_decl::convert(&rules);
+        let (out, st) = ext_decl::convert_out(&rules);
         let _ = tx.send((ext_decl::chunks(&out), st, t.elapsed().as_millis() as u64));
     });
     let key = pkg.key.clone();
