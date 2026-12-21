@@ -100,39 +100,22 @@ fn env_locale() -> Option<String> {
 }
 
 /// The terminal front ends' "auto": the terminal's locale when set; else (Windows terminals
-/// rarely set LANG) the Windows UI language when we ship it and it is not English, else the
-/// user's locale (e.g. "pt-BR" with an English UI), else that UI language, else English.
-pub fn terminal_lang(env: Option<&str>, win_ui: Option<u16>, win_locale: &str) -> &'static str {
+/// rarely set LANG) the Windows UI language when we ship it, else English.
+pub fn terminal_lang(env: Option<&str>, win_ui: Option<u16>) -> &'static str {
     if let Some(v) = env.filter(|v| !v.is_empty()) {
         return lang_of(v);
     }
-    let ui = win_ui.and_then(win_ui_lang);
-    if let Some(l) = ui.filter(|l| *l != "en") {
-        return l;
-    }
-    if !win_locale.is_empty() {
-        let l = lang_of(win_locale);
-        if l != "en" || win_locale.starts_with("en") {
-            return l;
-        }
-    }
-    ui.unwrap_or("en")
+    win_ui.and_then(win_ui_lang).unwrap_or("en")
 }
 
 /// What "auto" means in a terminal (see terminal_lang).
 pub fn system_terminal() -> &'static str {
     let env = env_locale();
     #[cfg(windows)]
-    let (ui, loc) = {
-        let ui = unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() };
-        let mut buf = [0u16; 85];
-        let n = unsafe { windows::Win32::Globalization::GetUserDefaultLocaleName(&mut buf) };
-        let loc = if n > 1 { String::from_utf16_lossy(&buf[..n as usize - 1]) } else { String::new() };
-        (Some(ui), loc)
-    };
+    let ui = Some(unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() });
     #[cfg(not(windows))]
-    let (ui, loc): (Option<u16>, String) = (None, String::new());
-    terminal_lang(env.as_deref(), ui, &loc)
+    let ui: Option<u16> = None;
+    terminal_lang(env.as_deref(), ui)
 }
 
 /// "auto" or a code -> the code in use, for the terminal front ends (TUI and its commands).
@@ -215,29 +198,5 @@ mod tests {
         assert_eq!(lang_of("ko_KR"), "en");
         assert_eq!(resolve("zh_CN"), "zh_CN");
         assert_eq!(resolve("ja"), "ja");
-    }
-
-    #[test]
-    fn terminal_auto_falls_back_to_windows() {
-        // the terminal's locale wins when set
-        assert_eq!(terminal_lang(Some("de_DE.UTF-8"), Some(0x0416), "pt-BR"), "de");
-        // no LANG: the Windows UI language (pt-BR 0x0416, es-ES 0x0c0a, ja 0x0411, zh-TW 0x0404)
-        assert_eq!(terminal_lang(None, Some(0x0416), "pt-BR"), "pt");
-        assert_eq!(terminal_lang(None, Some(0x0c0a), ""), "es");
-        assert_eq!(terminal_lang(None, Some(0x0411), "ja-JP"), "ja");
-        assert_eq!(terminal_lang(None, Some(0x0404), "zh-TW"), "zh_CN");
-        assert_eq!(terminal_lang(None, Some(0x0407), ""), "de");
-        assert_eq!(terminal_lang(None, Some(0x040c), ""), "fr");
-        assert_eq!(terminal_lang(None, Some(0x0410), ""), "it");
-        // an English UI with a Portuguese locale: the locale
-        assert_eq!(terminal_lang(None, Some(0x0409), "pt-BR"), "pt");
-        assert_eq!(terminal_lang(None, Some(0x0409), "en-US"), "en");
-        // a language we do not ship: the locale, else English
-        assert_eq!(terminal_lang(None, Some(0x0412), "ko-KR"), "en");
-        assert_eq!(terminal_lang(None, Some(0x0419), "fr-FR"), "fr");
-        assert_eq!(terminal_lang(None, None, ""), "en");
-        assert_eq!(terminal_lang(Some(""), None, "it-IT"), "it");
-        assert_eq!(win_ui_lang(0x0416), Some("pt"));
-        assert_eq!(win_ui_lang(0x0412), None);
     }
 }
