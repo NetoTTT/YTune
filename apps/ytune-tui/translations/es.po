@@ -1236,3 +1236,15 @@ msgstr "↑/↓ desplazan"
 
 msgid "o que há de novo nesta versão"
 msgstr "novedades de esta versión"
+
+msgid "Carregando faixas…"
+msgstr "Cargando canciones…"
+
+msgid "Não foi possível carregar as faixas — volte (Esc) e abra de novo."
+msgstr "No se pudieron cargar las canciones — vuelve (Esc) y ábrela de nuevo."
+
+msgid "Esta página não tem faixas."
+msgstr "Esta página no tiene canciones."
+
+msgid "Nada para tocar"
+msgstr "Nada para reproducir"

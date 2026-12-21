@@ -1236,3 +1236,15 @@ msgstr "↑/↓ scroll"
 
 msgid "o que há de novo nesta versão"
 msgstr "what's new in this version"
+
+msgid "Carregando faixas…"
+msgstr "Loading tracks…"
+
+msgid "Não foi possível carregar as faixas — volte (Esc) e abra de novo."
+msgstr "Couldn't load the tracks — go back (Esc) and open it again."
+
+msgid "Esta página não tem faixas."
+msgstr "This page has no tracks."
+
+msgid "Nada para tocar"
+msgstr "Nothing to play"

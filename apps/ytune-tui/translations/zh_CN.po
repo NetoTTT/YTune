@@ -1236,3 +1236,15 @@ msgstr "↑/↓ 滚动"
 
 msgid "o que há de novo nesta versão"
 msgstr "此版本的新功能"
+
+msgid "Carregando faixas…"
+msgstr "正在加载曲目…"
+
+msgid "Não foi possível carregar as faixas — volte (Esc) e abra de novo."
+msgstr "无法加载曲目 — 返回 (Esc) 后重新打开。"
+
+msgid "Esta página não tem faixas."
+msgstr "此页面没有曲目。"
+
+msgid "Nada para tocar"
+msgstr "没有可播放的内容"

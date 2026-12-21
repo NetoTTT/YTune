@@ -2254,7 +2254,7 @@ fn song_rows_use_proportional_columns() {
     list.set(vec![json!({ "title": "Q", "items": [
         json!({ "kind": "song", "title": "Song A", "artist": "Artist One", "album": "Album X", "duration": "3:41", "videoId": "aaaaaaaaaa1" }),
         json!({ "kind": "song", "title": "A much longer song title here", "artist": "B", "album": "Another album", "duration": "10:02", "videoId": "aaaaaaaaaa2" }) ] })]);
-    st.pages.push(crate::app::PageView { seq: 99, x: json!({ "kind": "section", "title": "Q" }), header: json!({ "title": "Q" }), list, tracks: Some(0), auto: None });
+    st.pages.push(crate::app::PageView { seq: 99, x: json!({ "kind": "section", "title": "Q" }), header: json!({ "title": "Q" }), list, tracks: Some(0), auto: None, retry_at: None, retried: false });
     let out = sized(&mut st, 120, 20);
     let rows: Vec<&str> = out.lines().filter(|l| l.contains("Song A") || l.contains("longer")).collect();
     let col = |l: &str, s: &str| l.find(s).map(|b| l[..b].chars().count()).unwrap();
@@ -3757,4 +3757,79 @@ fn news_overlay_layouts() {
     ytune_core::i18n::set_thread(None);
     assert!(failed.contains("Não foi possível carregar as novidades") && failed.contains("github.com/NetoTTT/YTune/releases"));
     snapshot("news_overlay_failed_pt", &failed);
+}
+
+// ---------------- playlist page whose tracks come only as a continuation ----------------
+
+fn open_token_only_playlist(st: &mut State) -> u64 {
+    let fx = st.open_page(json!({ "kind": "playlist", "title": "Gostei", "browseId": "VLLM" }));
+    let seq = match &fx[..] {
+        [Effect::Fetch(Req::Page { seq, .. })] => *seq,
+        o => panic!("{o:?}"),
+    };
+    let pg = json!({ "header": { "title": "Gostei", "subtitle": "Playlist automática • 2026" }, "shelves": [{ "title": "", "type": "rows", "items": [], "continuation": "TOK" }] });
+    let fx = st.update(Msg::Loaded(Req::Page { seq, x: json!({ "browseId": "VLLM" }) }, Ok(pg)));
+    // the first page is fetched at once, not only on scroll
+    assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::ListMore { target: MoreTarget::Page(s), token, .. }) if *s == seq && token == "TOK")), "{fx:?}");
+    assert!(render(st, 100, 30).contains("Carregando faixas"));
+    seq
+}
+
+#[test]
+fn playlist_with_only_a_continuation_loads_its_tracks() {
+    let mut st = state();
+    let seq = open_token_only_playlist(&mut st);
+    let more = json!({ "items": [song("t1aaaaaaaaa", "One", "A", "3:00"), song("t2aaaaaaaaa", "Two", "B", "3:00")], "continuation": null });
+    st.update(Msg::Loaded(Req::ListMore { target: MoreTarget::Page(seq), endpoint: "browse", token: "TOK".into() }, Ok(more)));
+    let p = st.pages.last().unwrap();
+    assert_eq!(p.list.shelf_items(p.tracks.unwrap()).len(), 2);
+    assert!(p.list.msg.is_empty());
+    let out = render(&st, 100, 30);
+    assert!(out.contains("One") && out.contains("Two"), "{out}");
+    // Tocar plays the loaded tracks
+    let fx = st.page_action_pub("play");
+    assert!(fx.iter().any(|e| matches!(e, Effect::Player(PCmd::Load(id)) if id == "t1aaaaaaaaa")), "{fx:?}");
+}
+
+#[test]
+fn playlist_whose_first_page_stays_empty_retries_once_then_says_so() {
+    let mut st = state();
+    let seq = open_token_only_playlist(&mut st);
+    let empty = || json!({ "items": [], "continuation": null });
+    let more = |seq| Req::ListMore { target: MoreTarget::Page(seq), endpoint: "browse", token: "TOK".into() };
+    let fx = st.update(Msg::Loaded(more(seq), Ok(empty())));
+    assert!(!fx.iter().any(|e| matches!(e, Effect::Fetch(Req::ListMore { .. }))), "the retry waits a moment");
+    assert!(st.tick_rate().is_some());
+    st.pages.last_mut().unwrap().retry_at = Some(std::time::Instant::now());
+    let fx = st.update(Msg::Tick);
+    assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::ListMore { token, .. }) if token == "TOK")), "{fx:?}");
+    st.update(Msg::Loaded(more(seq), Ok(empty())));
+    let out = render(&st, 100, 30);
+    assert!(out.contains("Não foi possível carregar as faixas"), "{out}");
+    // no third try, even when scrolling
+    assert!(st.pages.last().unwrap().list.more.is_none());
+    // Tocar with no songs and no playlistId: the browse id without "VL"
+    let fx = st.page_action_pub("play");
+    assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::List { x, .. }) if x["playlistId"] == "LM")), "{fx:?}");
+}
+
+#[test]
+fn page_action_with_nothing_to_play_shows_a_toast() {
+    let mut st = state();
+    st.pages.push(crate::app::PageView { x: json!({ "kind": "playlist", "browseId": "MPXYZ" }), header: json!({ "title": "X" }), ..Default::default() });
+    let fx = st.page_action_pub("play");
+    assert!(fx.is_empty());
+    assert!(st.toast.as_ref().is_some_and(|(t, _)| t.contains("Nada para tocar")));
+}
+
+#[test]
+fn playlist_page_without_tracks_or_continuation_says_so() {
+    let mut st = state();
+    let fx = st.open_page(json!({ "kind": "playlist", "title": "P", "browseId": "VLPLx" }));
+    let seq = match &fx[..] {
+        [Effect::Fetch(Req::Page { seq, .. })] => *seq,
+        o => panic!("{o:?}"),
+    };
+    st.update(Msg::Loaded(Req::Page { seq, x: json!({ "browseId": "VLPLx" }) }, Ok(json!({ "header": { "title": "P" }, "shelves": [] }))));
+    assert!(render(&st, 100, 30).contains("Esta página não tem faixas"));
 }

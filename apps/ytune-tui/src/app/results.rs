@@ -104,16 +104,40 @@ impl State {
                     self.search.sugg_sel = None;
                 }
             }
-            Req::Page { seq, .. } => {
+            Req::Page { seq, x } => {
                 let Some(pv) = self.pages.iter_mut().find(|p| p.seq == seq) else { return fx };
                 match r {
                     Ok(pg) => {
                         let artist = pv.x["kind"] == "artist";
                         let mut shelves = vec![page_actions(&pg["header"], artist)];
                         shelves.extend(pg["shelves"].as_array().cloned().unwrap_or_default());
-                        pv.tracks = shelves.iter().position(|sh| sh["type"] == "rows" && sh["items"].as_array().map(|a| a.iter().any(|x| x["kind"] == "song")).unwrap_or(false));
+                        let songs = |sh: &Value| sh["type"] == "rows" && sh["items"].as_array().map(|a| a.iter().any(|x| x["kind"] == "song")).unwrap_or(false);
+                        // a track list that is only a continuation (its first page still to fetch)
+                        let pending = |sh: &Value| sh["type"] == "rows" && sh["items"].as_array().map(|a| a.is_empty()).unwrap_or(true) && sh["continuation"].is_string();
+                        pv.tracks = shelves.iter().position(songs).or_else(|| shelves.iter().position(pending));
+                        let tracks_pending = pv.tracks.map(|t| pending(&shelves[t])).unwrap_or(false);
+                        ytune_core::log::log("page", json!({
+                            "browseId": x["browseId"],
+                            "shelves": shelves.len() - 1,
+                            "tracks": pv.tracks.map(|t| shelves[t]["items"].as_array().map(|a| a.len()).unwrap_or(0)),
+                            "has_continuation": shelves.last().map(|s| s["continuation"].is_string()).unwrap_or(false),
+                            "has_thumb": pg["header"]["thumb"].is_string(),
+                            "playlistId": pg["header"]["playlistId"].is_string(),
+                        }));
                         pv.header = pg["header"].clone();
                         pv.list.set(shelves);
+                        pv.list.msg.clear();
+                        let kind = pv.x["kind"].as_str().unwrap_or("");
+                        if tracks_pending && pv.tracks == Some(pv.list.shelves.len() - 1) {
+                            // fetch the first page now (not only once the user scrolls)
+                            if let Some(token) = pv.list.more.clone() {
+                                pv.list.more_loading = true;
+                                pv.list.msg = tr("Carregando faixas…");
+                                fx.push(Effect::Fetch(Req::ListMore { target: MoreTarget::Page(seq), endpoint: "browse", token }));
+                            }
+                        } else if pv.tracks.is_none() && pv.list.more.is_none() && matches!(kind, "album" | "single" | "ep" | "playlist" | "mix") && pv.list.shelves.len() == 1 {
+                            pv.list.msg = tr("Esta página não tem faixas.");
+                        }
                         let auto = pv.auto.take();
                         // the header's big cover (also the page's theme)
                         let thumb = pv.header["thumb"].as_str().unwrap_or("").to_string();
@@ -124,6 +148,7 @@ impl State {
                         }
                     }
                     Err(e) => {
+                        ytune_core::log::log("error", json!({ "where": "page", "browseId": x["browseId"], "e": e }));
                         pv.list.loading = false;
                         pv.list.msg = trf("Não deu para abrir: {}", &[&e]);
                     }
@@ -150,6 +175,31 @@ impl State {
                             l.offset.set(off);
                         }
                         return fx;
+                    }
+                }
+                if let MoreTarget::Page(seq) = &target {
+                    if let Some(p) = self.pages.iter_mut().find(|p| p.seq == *seq) {
+                        let n = r.as_ref().ok().and_then(|v| v["items"].as_array()).map(|a| a.len());
+                        let cont = r.as_ref().map(|v| v["continuation"].is_string()).unwrap_or(false);
+                        ytune_core::log::log("page-more", json!({ "items": n, "continuation": cont, "e": r.as_ref().err() }));
+                        // the track list's first page: empty (a stale session) -> once more after a
+                        // short pause, then a message instead of a blank page
+                        let first = p.tracks.map(|t| p.list.shelf_items(t).is_empty()).unwrap_or(false);
+                        if first {
+                            p.list.more_loading = false;
+                            if n.unwrap_or(0) > 0 {
+                                p.list.msg.clear();
+                            } else if !p.retried {
+                                p.retried = true;
+                                p.list.more_loading = true;
+                                p.retry_at = Some(std::time::Instant::now() + std::time::Duration::from_millis(1500));
+                                return fx;
+                            } else {
+                                p.list.more = None;
+                                p.list.msg = tr("Não foi possível carregar as faixas — volte (Esc) e abra de novo.");
+                                return fx;
+                            }
+                        }
                     }
                 }
                 let list = match &target {
@@ -379,7 +429,7 @@ impl State {
     pub fn open_page(&mut self, x: Value) -> Vec<Effect> {
         let Some(_) = x["browseId"].as_str() else { return vec![] };
         let seq = self.next_seq();
-        self.pages.push(PageView { seq, x: x.clone(), header: json!({ "title": x["title"] }), list: ListView { loading: true, msg: tr("Carregando…"), ..Default::default() }, tracks: None, auto: None });
+        self.pages.push(PageView { seq, x: x.clone(), header: json!({ "title": x["title"] }), list: ListView { loading: true, msg: tr("Carregando…"), ..Default::default() }, tracks: None, auto: None, retry_at: None, retried: false });
         vec![Effect::Fetch(Req::Page { seq, x })]
     }
 }

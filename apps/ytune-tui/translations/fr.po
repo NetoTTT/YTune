@@ -1236,3 +1236,15 @@ msgstr "↑/↓ défilent"
 
 msgid "o que há de novo nesta versão"
 msgstr "nouveautés de cette version"
+
+msgid "Carregando faixas…"
+msgstr "Chargement des titres…"
+
+msgid "Não foi possível carregar as faixas — volte (Esc) e abra de novo."
+msgstr "Impossible de charger les titres — revenez (Échap) et rouvrez."
+
+msgid "Esta página não tem faixas."
+msgstr "Cette page n'a aucun titre."
+
+msgid "Nada para tocar"
+msgstr "Rien à lire"

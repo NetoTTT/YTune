@@ -207,9 +207,19 @@ pub fn main_panel(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         if r.width > 4 && r.x + 2 + bw < r.right() {
             st.hits.borrow_mut().buttons.push((Rect { x: r.x + 2, y: r.y, width: bw, height: 1 }, Action::Back));
         }
+        // the track list's state when the list itself has rows (the actions): loading its first
+        // page, or why it is empty
+        let status = |f: &mut Frame, area: Rect| -> Rect {
+            if p.list.msg.is_empty() || p.list.rows.is_empty() {
+                return area;
+            }
+            put(f, row(area, 0), Paragraph::new(Span::styled(fit(&format!(" {}", p.list.msg), area.width as usize), Style::default().fg(th.dim))));
+            below(area, 2)
+        };
         if show_header {
             let used = page_header(f, inner, p, st, th);
-            list(f, below(inner, used + 1), &p.list, st, th);
+            let area = status(f, below(inner, used + 1));
+            list(f, area, &p.list, st, th);
             return;
         }
         let sub: Vec<&str> = ["strapline", "subtitle", "second"].iter().filter_map(|k| h[*k].as_str()).filter(|s| !s.is_empty()).collect();
@@ -219,7 +229,8 @@ pub fn main_panel(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
             put(f, row(inner, 0), Paragraph::new(Span::styled(fit(&sub.join(" • "), inner.width as usize), Style::default().fg(th.dim))));
             2
         };
-        list(f, below(inner, skip), &p.list, st, th);
+        let area = status(f, below(inner, skip));
+        list(f, area, &p.list, st, th);
         return;
     }
     match st.screen {

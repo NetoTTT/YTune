@@ -380,13 +380,17 @@ fn collect_shelves(v: &Value, out: &mut Vec<Value>) {
                         }
                         items.insert(0, c);
                     }
-                    if !items.is_empty() {
+                    let cont = continuation(&x["continuations"]).or_else(|| continuation(&x[*field]));
+                    // A track list whose first page came back as only a continuation (seen on
+                    // playlists with a stale session) is kept, so the client fetches that page.
+                    let track_list = k == "musicPlaylistShelfRenderer" || k == "musicShelfRenderer";
+                    if !items.is_empty() || (track_list && cont.is_some()) {
                         let cards = k == "musicCarouselShelfRenderer" || k == "gridRenderer";
                         out.push(json!({
                             "title": shelf_title(x),
                             "type": if cards { "cards" } else { "rows" },
                             "items": items,
-                            "continuation": continuation(&x["continuations"]).or_else(|| continuation(&x[*field])),
+                            "continuation": cont,
                             "card": k == "musicCardShelfRenderer",
                         }));
                     }
@@ -640,5 +644,30 @@ mod ai_tests {
         assert!(ai_made(&ai));
         assert!(!ai_made(&human));
         assert!(!ai_made(&Value::Null));
+    }
+}
+
+#[cfg(test)]
+mod page_tests {
+    use super::*;
+
+    #[test]
+    fn playlist_shelf_with_only_a_continuation_is_kept() {
+        let raw = json!({
+            "header": { "musicResponsiveHeaderRenderer": { "title": { "runs": [{ "text": "Mix" }] } } },
+            "contents": { "musicPlaylistShelfRenderer": { "contents": [
+                { "continuationItemRenderer": { "continuationEndpoint": { "continuationCommand": { "token": "TOK" } } } }
+            ] } }
+        });
+        let p = page(&raw);
+        let sh = &p["shelves"][0];
+        assert_eq!(sh["type"], "rows");
+        assert_eq!(sh["items"].as_array().unwrap().len(), 0);
+        assert_eq!(sh["continuation"], "TOK");
+        // a carousel with nothing but a token is still dropped
+        let raw = json!({ "contents": { "musicCarouselShelfRenderer": { "contents": [
+            { "continuationItemRenderer": { "continuationEndpoint": { "continuationCommand": { "token": "T" } } } }
+        ] } } });
+        assert!(page(&raw)["shelves"].as_array().unwrap().is_empty());
     }
 }

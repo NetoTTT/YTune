@@ -1236,3 +1236,15 @@ msgstr "↑/↓ scrollen"
 
 msgid "o que há de novo nesta versão"
 msgstr "was in dieser Version neu ist"
+
+msgid "Carregando faixas…"
+msgstr "Titel werden geladen…"
+
+msgid "Não foi possível carregar as faixas — volte (Esc) e abra de novo."
+msgstr "Titel konnten nicht geladen werden — zurück (Esc) und erneut öffnen."
+
+msgid "Esta página não tem faixas."
+msgstr "Diese Seite hat keine Titel."
+
+msgid "Nada para tocar"
+msgstr "Nichts zum Abspielen"
