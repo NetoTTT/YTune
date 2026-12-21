@@ -208,8 +208,9 @@ pub fn run_on(c: ExtCmd, supported: bool, ep: &str, spawn: &dyn Fn() -> Result<(
     let root = ext::root();
     let done = |msg: String| -> (i32, String) {
         let reg = Registry::load();
-        let tail = after_change(effective(ep), ext::master_on(), &reg);
-        (0, if tail.is_empty() { msg } else { format!("{msg}\n{tail}") })
+        let tail = after_change(&player_state(ep), ext::master_on(), &reg);
+        (0, format!("{msg}
+{tail}"))
     };
     let master_on_note = || -> Option<String> {
         if ext::master_on() {
