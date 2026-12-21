@@ -1,5 +1,17 @@
 # Changelog
 
+## YTune Lite 0.3.0 / YTune TUI 0.3.0
+
+### New
+- Extensions (Alpha, Windows): install extensions validated by YTune from a catalog (https://github.com/NetoTTT/ytune-extensions), from a new Extensões section in Configurações (YTune Lite and TUI) or with `ytune ext` in the terminal. uBlock Origin Lite (by Raymond Hill, GPLv3) is the first validated extension and is only installed if you choose it. Extensions can also be installed manually. Linux: coming soon.
+- TUI: type the volume - click the % or press V.
+
+### Fixed
+- TUI: some playlists opened empty.
+- TUI: black lines under album covers in terminals using Sixel (foot and others).
+- TUI: a crash when maximising the terminal.
+- TUI: search suggestions can be clicked.
+
 ## YTune Lite 0.2.9 / YTune TUI 0.2.8 / YTune Together for Android 0.1.0
 
 ### New

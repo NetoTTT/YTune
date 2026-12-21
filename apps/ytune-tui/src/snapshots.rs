@@ -70,6 +70,12 @@ fn render(st: &State, w: u16, h: u16) -> String {
 fn snapshot(name: &str, got: &str) {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
     let p = dir.join(format!("{name}.txt"));
+    // on CI a missing snapshot is an error (it would be written and lost): print it so it can be committed
+    if !p.exists() && std::env::var_os("UPDATE_SNAPSHOTS").is_none() && std::env::var_os("CI").is_some() {
+        panic!("snapshot {name} is not committed (tests/snapshots/{name}.txt); its content:
+<<<SNAPSHOT
+{got}SNAPSHOT>>>");
+    }
     if std::env::var_os("UPDATE_SNAPSHOTS").is_some() || !p.exists() {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(&p, got).unwrap();

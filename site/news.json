@@ -1,6 +1,33 @@
 {
   "entries": [
     {
+      "version": "0.3.0",
+      "date": "2026-12-21",
+      "app": "lite",
+      "title": { "pt": "Extensões (Alpha)", "en": "Extensions (Alpha)" },
+      "blocks": [
+        { "type": "item", "text": { "pt": "Extensões (Alpha, Windows): instale extensões validadas pelo YTune a partir de um catálogo (github.com/NetoTTT/ytune-extensions), em Configurações › Extensões.", "en": "Extensions (Alpha, Windows): install extensions validated by YTune from a catalog (github.com/NetoTTT/ytune-extensions), in Settings › Extensions." } },
+        { "type": "item", "text": { "pt": "A primeira extensão validada é o uBlock Origin Lite, de Raymond Hill (licença GPLv3). Ela só é instalada se você escolher.", "en": "The first validated extension is uBlock Origin Lite, by Raymond Hill (GPLv3 licence). It is only installed if you choose to." } },
+        { "type": "item", "text": { "pt": "Também dá para instalar uma extensão manualmente (por sua conta). No Linux: em breve.", "en": "You can also install an extension manually (at your own risk). On Linux: coming soon." } }
+      ]
+    },
+    {
+      "version": "0.3.0",
+      "date": "2026-12-21",
+      "app": "tui",
+      "title": { "pt": "Extensões (Alpha)", "en": "Extensions (Alpha)" },
+      "blocks": [
+        { "type": "item", "text": { "pt": "Extensões (Alpha, Windows): instale extensões validadas pelo YTune a partir de um catálogo (github.com/NetoTTT/ytune-extensions), em Configurações › Extensões.", "en": "Extensions (Alpha, Windows): install extensions validated by YTune from a catalog (github.com/NetoTTT/ytune-extensions), in Settings › Extensions." } },
+        { "type": "item", "text": { "pt": "A primeira extensão validada é o uBlock Origin Lite, de Raymond Hill (licença GPLv3). Ela só é instalada se você escolher.", "en": "The first validated extension is uBlock Origin Lite, by Raymond Hill (GPLv3 licence). It is only installed if you choose to." } },
+        { "type": "item", "text": { "pt": "Também dá para instalar uma extensão manualmente (por sua conta), e há os comandos `ytune ext` no terminal. No Linux: em breve.", "en": "You can also install an extension manually (at your own risk), and there are `ytune ext` commands in the terminal. On Linux: coming soon." } },
+        { "type": "item", "text": { "pt": "Digite o volume: clique no % ou aperte V.", "en": "Type the volume: click the % or press V." } },
+        { "type": "item", "text": { "pt": "Playlists que abriam vazias agora carregam as músicas.", "en": "Playlists that opened empty now load their songs." } },
+        { "type": "item", "text": { "pt": "Sem linhas pretas nas capas em terminais com Sixel (foot e outros).", "en": "No more black lines on covers in terminals using Sixel (foot and others)." } },
+        { "type": "item", "text": { "pt": "O TUI não fecha mais ao maximizar o terminal.", "en": "The TUI no longer crashes when you maximise the terminal." } },
+        { "type": "item", "text": { "pt": "As sugestões da busca agora são clicáveis.", "en": "Search suggestions can now be clicked." } }
+      ]
+    },
+    {
       "version": "0.2.9",
       "date": "2026-12-19",
       "app": "lite",
