@@ -4,8 +4,13 @@
 // - Network: its static DNR rulesets (rulesets/main/<id>.json + rulesets/regex/<id>.json) converted to
 //   a WebKit content-blocker rule list (`convert`). WebKit's url-filter is a small regex subset (no
 //   alternation, no {m,n}, no lookaround, no \d), so DNR's urlFilter syntax is rewritten and regexFilters
-//   that do not fit are dropped (counted). redirect / modifyHeaders / allowAllRequests and rules with
-//   request-method or response-header conditions are dropped (counted).
+//   that do not fit are dropped (counted). redirect / modifyHeaders and rules with request-method or
+//   response-header conditions are dropped (counted). allowAllRequests on the player's hosts becomes an
+//   ignore rule scoped with if-domain. Note: WebKit's if-domain/unless-domain match the TOP document's
+//   host while DNR's initiatorDomains match the requesting frame; for the player (top document always
+//   on HOSTS) this only differs inside third-party frames, accepted.
+//   Giant requestDomains lists (EasyList/EasyPrivacy, tens of thousands of hosts) not scoped to the
+//   player's hosts are skipped (`MAX_REQ_DOMAINS`, counted): they dominate compile time and memory.
 // - Scriptlets: scriptlet-begin.js + the enabled rulesets of a world + scriptlet-end.js, as uBOL
 //   registers them (`scriptlet_bundle`); each ruleset file finds its own hostnames, so no host list.
 // - Specific cosmetic CSS: uBOL's css-specific.js needs its background worker (chrome.storage,
@@ -17,11 +22,13 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 /// Bump when the conversion changes: part of the compiled-list cache key.
-pub const CONVERTER_VERSION: u32 = 1;
+pub const CONVERTER_VERSION: u32 = 2;
 /// Block rules per compiled WebKit list (each list also repeats every ignore rule, see `chunks`).
 pub const CHUNK: usize = 40_000;
 /// Hard cap on converted rules (uBOL's defaults give ~120k, mostly EasyList/EasyPrivacy domain lists).
 pub const MAX_RULES: usize = 200_000;
+/// Rules with more requestDomains than this are skipped unless scoped to the player's hosts.
+pub const MAX_REQ_DOMAINS: usize = 2_000;
 /// Hosts the player loads: rules scoped to other sites (initiatorDomains) are left out.
 pub const HOSTS: &[&str] = &["music.youtube.com", "www.youtube.com", "youtube.com", "m.youtube.com", "consent.youtube.com", "accounts.google.com", "consent.google.com", "www.google.com", "google.com"];
 /// Hosts that get the specific cosmetic CSS.
@@ -43,11 +50,13 @@ pub struct Stats {
     pub bad_regex: usize,
     pub bad_filter: usize,
     pub dropped_budget: usize,
+    pub dropped_big: usize,
+    pub allow_all: usize,
 }
 
 impl Stats {
     pub fn dropped(&self) -> usize {
-        self.dropped_redirect + self.dropped_headers + self.dropped_allow_all + self.dropped_conditions + self.dropped_scope + self.dropped_other_action + self.bad_regex + self.bad_filter + self.dropped_budget
+        self.dropped_redirect + self.dropped_headers + self.dropped_allow_all + self.dropped_conditions + self.dropped_scope + self.dropped_other_action + self.bad_regex + self.bad_filter + self.dropped_budget + self.dropped_big
     }
 }
 
@@ -245,10 +254,9 @@ fn domain_pattern(d: &str) -> String {
 // ---------------- rule conversion ----------------
 
 /// DNR resource type -> WebKit resource type (the old, widely supported set: "raw" covers xhr/fetch,
-/// websockets, pings and the rest).
+/// websockets, pings and the rest). Frames are handled apart (`type_variants`).
 fn wk_type(t: &str) -> &'static str {
     match t {
-        "main_frame" | "sub_frame" => "document",
         "stylesheet" => "style-sheet",
         "script" => "script",
         "image" => "image",
@@ -260,22 +268,41 @@ fn wk_type(t: &str) -> &'static str {
 
 const DNR_TYPES: &[&str] = &["main_frame", "sub_frame", "stylesheet", "script", "image", "font", "object", "xmlhttprequest", "ping", "csp_report", "media", "websocket", "webtransport", "webbundle", "other"];
 
-/// WebKit resource types of a DNR condition; None = no constraint needed. DNR's default (no
-/// resourceTypes) is every type but main_frame: "document" is left out then (WebKit cannot tell a
-/// top document from a frame), so frames are not blocked by those rules.
-fn types_of(c: &Value) -> Option<Vec<String>> {
+/// WebKit (resource-type, load-context) variants of a DNR condition. WebKit has one "document" type for
+/// main_frame and sub_frame, so frames get their own rule with load-context (child-frame for sub_frame
+/// only, top-frame for main_frame only): a sub_frame rule must never block the player's top page. DNR's
+/// default (no resourceTypes) is every type but main_frame; frames are left out then (as before: an
+/// extra rule per filter for little gain), so only rules naming sub_frame block frames.
+pub type Variant = (Vec<String>, Option<&'static str>);
+
+fn type_variants(c: &Value) -> Vec<Variant> {
     let list: Vec<&str> = if let Some(t) = c["resourceTypes"].as_array() {
         t.iter().filter_map(|v| v.as_str()).collect()
     } else {
         let ex: Vec<&str> = c["excludedResourceTypes"].as_array().map(|a| a.iter().filter_map(|v| v.as_str()).collect()).unwrap_or_default();
         DNR_TYPES.iter().copied().filter(|t| *t != "main_frame" && *t != "sub_frame" && !ex.contains(t)).collect()
     };
-    let set: BTreeSet<&str> = list.iter().map(|t| wk_type(t)).collect();
-    Some(set.into_iter().map(String::from).collect())
+    let main = list.contains(&"main_frame");
+    let sub = list.contains(&"sub_frame");
+    let others: BTreeSet<&str> = list.iter().filter(|t| **t != "main_frame" && **t != "sub_frame").map(|t| wk_type(t)).collect();
+    let mut v: Vec<Variant> = vec![];
+    if !others.is_empty() {
+        v.push((others.into_iter().map(String::from).collect(), None));
+    }
+    let doc = vec!["document".to_string()];
+    match (main, sub) {
+        (true, true) => v.push((doc, None)),
+        (true, false) => v.push((doc, Some("top-frame"))),
+        (false, true) => v.push((doc, Some("child-frame"))),
+        _ => {}
+    }
+    v
 }
 
+/// A (registrable or longer) domain covering one of the player's hosts. A bare suffix such as "com"
+/// is not: it would become if-domain "*com", i.e. every site.
 fn relevant(d: &str) -> bool {
-    HOSTS.iter().any(|h| *h == d || h.ends_with(&format!(".{d}")) || d.ends_with(&format!(".{h}")))
+    d.contains('.') && !d.starts_with('.') && HOSTS.iter().any(|h| *h == d || h.ends_with(&format!(".{d}")) || d.ends_with(&format!(".{h}")))
 }
 
 fn wk_domains(list: &[String]) -> Vec<Value> {
@@ -311,10 +338,7 @@ pub fn convert_rule(r: &Value, st: &mut Stats, out: &mut Vec<Out>) {
             st.dropped_headers += 1;
             return;
         }
-        "allowAllRequests" => {
-            st.dropped_allow_all += 1;
-            return;
-        }
+        "allowAllRequests" => return allow_all(r, priority, st, out),
         _ => {
             st.dropped_other_action += 1;
             return;
@@ -337,6 +361,10 @@ pub fn convert_rule(r: &Value, st: &mut Stats, out: &mut Vec<Out>) {
     // url patterns
     let mut pats: Vec<String> = vec![];
     let req_domains = strs(&c["requestDomains"]);
+    if req_domains.len() > MAX_REQ_DOMAINS && if_domains.is_empty() {
+        st.dropped_big += 1;
+        return;
+    }
     if let Some(re) = c["regexFilter"].as_str() {
         match regex_filter(re) {
             Some(p) if req_domains.is_empty() => pats.push(p),
@@ -372,23 +400,23 @@ pub fn convert_rule(r: &Value, st: &mut Stats, out: &mut Vec<Out>) {
         st.bad_filter += 1;
         return;
     }
-    let types = types_of(c);
+    let variants = type_variants(c);
     let load = match c["domainType"].as_str() {
         Some("thirdParty") => Some(json!(["third-party"])),
         Some("firstParty") => Some(json!(["first-party"])),
         _ => None,
     };
     let case = c["isUrlFilterCaseSensitive"].as_bool() == Some(true);
-    let make = |pat: &str, act: &str, ifd: Option<&[String]>, unless: Option<&[String]>| -> Value {
-        let mut t = json!({ "url-filter": pat });
+    let make = |pat: &str, act: &str, var: &Variant, ifd: Option<&[String]>, unless: Option<&[String]>| -> Value {
+        let mut t = json!({ "url-filter": pat, "resource-type": var.0 });
         if case {
             t["url-filter-is-case-sensitive"] = json!(true);
         }
-        if let Some(ty) = &types {
-            t["resource-type"] = json!(ty);
-        }
         if let Some(l) = &load {
             t["load-type"] = l.clone();
+        }
+        if let Some(ctx) = var.1 {
+            t["load-context"] = json!([ctx]);
         }
         if let Some(d) = ifd.filter(|d| !d.is_empty()) {
             t["if-domain"] = json!(wk_domains(d));
@@ -398,25 +426,46 @@ pub fn convert_rule(r: &Value, st: &mut Stats, out: &mut Vec<Out>) {
         json!({ "trigger": t, "action": { "type": act } })
     };
     let excluded_req = strs(&c["excludedRequestDomains"]);
-    for p in &pats {
-        if !if_domains.is_empty() {
-            out.push(Out { priority, class, rule: make(p, action, Some(&if_domains), None) });
-            // WebKit forbids if-domain + unless-domain: exclusions under the kept domains follow as
-            // ignore rules
-            let ex: Vec<String> = excluded.iter().filter(|e| if_domains.iter().any(|d| *e == d || e.ends_with(&format!(".{d}")))).cloned().collect();
-            if class == 0 && !ex.is_empty() {
-                out.push(Out { priority, class: 1, rule: make(p, "ignore-previous-rules", Some(&ex), None) });
+    for var in &variants {
+        for p in &pats {
+            if !if_domains.is_empty() {
+                out.push(Out { priority, class, rule: make(p, action, var, Some(&if_domains), None) });
+                // WebKit forbids if-domain + unless-domain: exclusions under the kept domains follow as
+                // ignore rules
+                let ex: Vec<String> = excluded.iter().filter(|e| if_domains.iter().any(|d| *e == d || e.ends_with(&format!(".{d}")))).cloned().collect();
+                if class == 0 && !ex.is_empty() {
+                    out.push(Out { priority, class: 1, rule: make(p, "ignore-previous-rules", var, Some(&ex), None) });
+                }
+            } else {
+                out.push(Out { priority, class, rule: make(p, action, var, None, Some(&excluded)) });
             }
-        } else {
-            out.push(Out { priority, class, rule: make(p, action, None, Some(&excluded)) });
+        }
+        if class == 0 {
+            for d in &excluded_req {
+                let ifd = if if_domains.is_empty() { None } else { Some(if_domains.as_slice()) };
+                out.push(Out { priority, class: 1, rule: make(&domain_pattern(d), "ignore-previous-rules", var, ifd, None) });
+            }
         }
     }
-    if class == 0 {
-        for d in &excluded_req {
-            let ifd = if if_domains.is_empty() { None } else { Some(if_domains.as_slice()) };
-            out.push(Out { priority, class: 1, rule: make(&domain_pattern(d), "ignore-previous-rules", ifd, None) });
-        }
+}
+
+/// allowAllRequests (uBOL: `@@||site^$document` and site exceptions): every request of a page on one
+/// of the player's hosts is allowed -> ignore-previous-rules on everything, if-domain = those hosts.
+/// Exceptions for other sites are not needed (counted as scope); other shapes are dropped (counted).
+fn allow_all(r: &Value, priority: i64, st: &mut Stats, out: &mut Vec<Out>) {
+    let c = &r["condition"];
+    let doms = strs(&c["requestDomains"]);
+    if doms.is_empty() || !c["urlFilter"].is_null() || !c["regexFilter"].is_null() {
+        st.dropped_allow_all += 1;
+        return;
     }
+    let mine: Vec<String> = doms.into_iter().filter(|d| relevant(d)).collect();
+    if mine.is_empty() {
+        st.dropped_scope += 1;
+        return;
+    }
+    st.allow_all += 1;
+    out.push(Out { priority, class: 1, rule: json!({ "trigger": { "url-filter": ".*", "if-domain": wk_domains(&mine) }, "action": { "type": "ignore-previous-rules" } }) });
 }
 
 /// Converts DNR rules to one ordered WebKit rule list: ascending priority, blocks before ignores at
@@ -428,8 +477,14 @@ pub fn convert_out(rules: &[Value]) -> (Vec<Out>, Stats) {
         convert_rule(r, &mut st, &mut out);
     }
     if out.len() > MAX_RULES {
-        st.dropped_budget = out.len() - MAX_RULES;
-        out.truncate(MAX_RULES);
+        // every ignore is kept (cutting one over-blocks); blocks are cut lowest priority first
+        let (mut blocks, ignores): (Vec<Out>, Vec<Out>) = out.into_iter().partition(|o| o.class == 0);
+        let room = MAX_RULES.saturating_sub(ignores.len());
+        blocks.sort_by_key(|o| std::cmp::Reverse(o.priority));
+        st.dropped_budget = blocks.len().saturating_sub(room);
+        blocks.truncate(room);
+        out = blocks;
+        out.extend(ignores);
     }
     out.sort_by_key(|o| (o.priority, o.class));
     st.rules_out = out.len();
@@ -513,16 +568,21 @@ pub fn load_rules(root: &Path, rulesets: &[String]) -> Vec<Value> {
     all
 }
 
-/// Cache key of the compiled lists: package files used + converter version.
+/// Cache key of the compiled lists: manifest version, rulesets used (with the size and mtime of their
+/// files, no content read: this runs at every player start) + converter version.
 pub fn cache_key(root: &Path, rulesets: &[String]) -> String {
     use sha2::{Digest, Sha256};
     let mut h = Sha256::new();
     h.update(format!("c{CONVERTER_VERSION}|{}|", HOSTS.join(",")));
+    if let Some(m) = read_json(&root.join("manifest.json")) {
+        h.update(m["version"].as_str().unwrap_or("").as_bytes());
+    }
     for id in rulesets {
-        h.update(id.as_bytes());
+        h.update(format!("|{id}"));
         for sub in ["main", "regex"] {
-            if let Ok(b) = std::fs::read(root.join("rulesets").join(sub).join(format!("{id}.json"))) {
-                h.update(&b);
+            if let Ok(md) = std::fs::metadata(root.join("rulesets").join(sub).join(format!("{id}.json"))) {
+                let mt = md.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
+                h.update(format!(":{sub}:{}:{mt}", md.len()));
             }
         }
     }
@@ -646,7 +706,12 @@ pub fn specific_css_from(datas: &[Value], host: &str) -> (String, CssStats) {
             let v: Value = serde_json::from_str(s).unwrap_or_default();
             if v["action"][0].as_str() == Some("style") && v["tasks"].is_null() {
                 if let (Some(q), Some(decl)) = (v["selector"].as_str(), v["action"][1].as_str()) {
-                    css.push_str(&format!("{q}{{{decl} !important}}\n"));
+                    let decls: Vec<String> = decl.split(';').map(str::trim).filter(|d| !d.is_empty()).map(|d| format!("{d} !important")).collect();
+                    if decls.is_empty() {
+                        st.procedural += 1;
+                        continue;
+                    }
+                    css.push_str(&format!("{q}{{{}}}\n", decls.join(";")));
                     st.selectors += 1;
                     continue;
                 }
@@ -703,13 +768,25 @@ mod tests {
     #[test]
     fn resource_types_and_domains() {
         let (v, st) = conv(json!({"id":1,"priority":10,"action":{"type":"block"},"condition":{"urlFilter":"||ads.com^","resourceTypes":["script","xmlhttprequest","sub_frame","ping"],"domainType":"thirdParty","initiatorDomains":["youtube.com","example.org"],"excludedInitiatorDomains":["music.youtube.com","foo.org"]}}));
-        assert_eq!(st.rules_out, 2);
-        assert_eq!(v[0]["trigger"]["resource-type"], json!(["document", "raw", "script"]));
+        assert_eq!(st.rules_out, 4);
+        assert_eq!(v[0]["trigger"]["resource-type"], json!(["raw", "script"]));
+        assert!(v[0]["trigger"]["load-context"].is_null());
         assert_eq!(v[0]["trigger"]["load-type"], json!(["third-party"]));
         assert_eq!(v[0]["trigger"]["if-domain"], json!(["*youtube.com"]));
         assert!(v[0]["trigger"]["unless-domain"].is_null());
-        assert_eq!(v[1]["action"]["type"], "ignore-previous-rules");
-        assert_eq!(v[1]["trigger"]["if-domain"], json!(["*music.youtube.com"]));
+        // sub_frame only: never the top page
+        assert_eq!(v[1]["trigger"]["resource-type"], json!(["document"]));
+        assert_eq!(v[1]["trigger"]["load-context"], json!(["child-frame"]));
+        assert_eq!(v[2]["action"]["type"], "ignore-previous-rules");
+        assert_eq!(v[2]["trigger"]["if-domain"], json!(["*music.youtube.com"]));
+        let (v, _) = conv(json!({"action":{"type":"block"},"condition":{"urlFilter":"/x/","resourceTypes":["main_frame"]}}));
+        assert_eq!((v.len(), &v[0]["trigger"]["load-context"]), (1, &json!(["top-frame"])));
+        let (v, _) = conv(json!({"action":{"type":"block"},"condition":{"urlFilter":"/x/","resourceTypes":["main_frame","sub_frame"]}}));
+        assert_eq!(v.len(), 1);
+        assert!(v[0]["trigger"]["load-context"].is_null());
+        // a bare suffix is not one of the player's hosts
+        let (v, st) = conv(json!({"action":{"type":"block"},"condition":{"urlFilter":"/ad/","initiatorDomains":["com"]}}));
+        assert!(v.is_empty() && st.dropped_scope == 1);
         // excluded types -> complement, no main_frame/sub_frame
         let (v, _) = conv(json!({"action":{"type":"block"},"condition":{"urlFilter":"/ad/","excludedResourceTypes":["script","image"]}}));
         assert_eq!(v[0]["trigger"]["resource-type"], json!(["font", "media", "raw", "style-sheet"]));
@@ -743,29 +820,44 @@ mod tests {
             json!({"action":{"type":"redirect","redirect":{"extensionPath":"/x.js"}},"condition":{"urlFilter":"x"}}),
             json!({"action":{"type":"modifyHeaders"},"condition":{"urlFilter":"x"}}),
             json!({"action":{"type":"allowAllRequests"},"condition":{"urlFilter":"x"}}),
+            json!({"action":{"type":"allowAllRequests"},"condition":{"requestDomains":["example.org"],"resourceTypes":["main_frame"]}}),
             json!({"action":{"type":"block"},"condition":{"urlFilter":"x","requestMethods":["post"]}}),
             json!({"action":{"type":"block"},"condition":{"regexFilter":"a|b"}}),
         ];
         let (v, st) = convert(&rules);
         let acts: Vec<&str> = v.iter().map(|r| r["action"]["type"].as_str().unwrap()).collect();
         assert_eq!(acts, vec!["block", "make-https", "block", "ignore-previous-rules"]);
-        assert_eq!(st.rules_in, 9);
+        assert_eq!(st.rules_in, 10);
+        assert_eq!(st.dropped_scope, 1);
         assert_eq!(st.rules_out, 4);
         assert_eq!((st.dropped_redirect, st.dropped_headers, st.dropped_allow_all, st.dropped_conditions, st.bad_regex), (1, 1, 1, 1, 1));
-        assert_eq!(st.dropped(), 5);
+        assert_eq!(st.dropped(), 6);
+    }
+
+    #[test]
+    fn allow_all_requests() {
+        let rules = vec![
+            json!({"priority":10,"action":{"type":"block"},"condition":{"urlFilter":"/ad/"}}),
+            json!({"priority":20,"action":{"type":"allowAllRequests"},"condition":{"requestDomains":["youtube.com","example.org"],"resourceTypes":["main_frame","sub_frame"]}}),
+        ];
+        let (v, st) = convert(&rules);
+        assert_eq!(st.allow_all, 1);
+        assert_eq!(v[1]["action"]["type"], "ignore-previous-rules");
+        assert_eq!(v[1]["trigger"]["url-filter"], ".*");
+        assert_eq!(v[1]["trigger"]["if-domain"], json!(["*youtube.com"]));
     }
 
     #[test]
     fn size_budget() {
-        // shaped like uBOL's defaults: ~10k filters, ~100k request domains (EasyList/EasyPrivacy),
-        // 1.5k allows; must stay under MAX_RULES, convert fast and split with the allows in every list
-        let mut rules: Vec<Value> = (0..10_000).map(|i| json!({"priority":10,"action":{"type":"block"},"condition":{"urlFilter":format!("||ad{i}.example^")}})).collect();
-        rules.push(json!({"priority":10,"action":{"type":"block"},"condition":{"requestDomains":(0..100_000).map(|i| format!("bad{i}.test")).collect::<Vec<_>>()}}));
+        // shaped like uBOL's defaults: ~85k filters, giant EasyList/EasyPrivacy domain lists, 1.5k
+        // allows; must convert fast and split with the allows in every list
+        let mut rules: Vec<Value> = (0..85_000).map(|i| json!({"priority":10,"action":{"type":"block"},"condition":{"urlFilter":format!("||ad{i}.example^")}})).collect();
+        rules.push(json!({"priority":10,"action":{"type":"block"},"condition":{"requestDomains":(0..48_880).map(|i| format!("bad{i}.test")).collect::<Vec<_>>()}}));
+        rules.push(json!({"priority":10,"action":{"type":"block"},"condition":{"requestDomains":(0..1_500).map(|i| format!("small{i}.test")).collect::<Vec<_>>()}}));
         rules.extend((0..1_500).map(|i| json!({"priority":30,"action":{"type":"allow"},"condition":{"urlFilter":format!("||ok{i}.example^")}})));
         let t = std::time::Instant::now();
         let (v, st) = convert_out(&rules);
-        assert_eq!(st.rules_out, 111_500);
-        assert!(st.rules_out <= MAX_RULES);
+        assert_eq!((st.rules_out, st.dropped_big), (88_000, 1));
         assert!(v.iter().all(|o| webkit_ok(o.rule["trigger"]["url-filter"].as_str().unwrap())));
         let c = chunks(&v);
         assert_eq!(c.len(), 3);
@@ -776,10 +868,22 @@ mod tests {
             assert_eq!(l.iter().filter(|r| r["action"]["type"] == "ignore-previous-rules").count(), 1_500);
         }
         assert!(t.elapsed().as_secs() < 30);
-        // cap
-        let many = vec![json!({"action":{"type":"block"},"condition":{"requestDomains":(0..MAX_RULES + 5).map(|i| format!("x{i}.test")).collect::<Vec<_>>()}})];
-        let (_, st) = convert_out(&many);
-        assert_eq!((st.rules_out, st.dropped_budget), (MAX_RULES, 5));
+        // scoped to the player's hosts: kept even when giant
+        let (_, st) = conv(json!({"action":{"type":"block"},"condition":{"initiatorDomains":["youtube.com"],"requestDomains":(0..3_000).map(|i| format!("x{i}.test")).collect::<Vec<_>>()}}));
+        assert_eq!((st.rules_out, st.dropped_big), (3_000, 0));
+    }
+
+    #[test]
+    fn budget_keeps_allows() {
+        // over the cap: every allow stays, the lowest-priority blocks go first
+        let mut rules: Vec<Value> = vec![json!({"priority":1,"action":{"type":"allow"},"condition":{"urlFilter":"||ok.example^"}})];
+        rules.extend((0..MAX_RULES).map(|i| json!({"priority":5,"action":{"type":"block"},"condition":{"urlFilter":format!("/b{i}/")}})));
+        rules.extend((0..5).map(|i| json!({"priority":9,"action":{"type":"block"},"condition":{"urlFilter":format!("/hi{i}/")}})));
+        rules.push(json!({"priority":2,"action":{"type":"allow"},"condition":{"urlFilter":"||ok2.example^"}}));
+        let (v, st) = convert_out(&rules);
+        assert_eq!((st.rules_out, st.dropped_budget), (MAX_RULES, 7));
+        assert_eq!(v.iter().filter(|o| o.class == 1).count(), 2);
+        assert_eq!(v.iter().filter(|o| o.priority == 9).count(), 5);
     }
 
     #[test]
@@ -805,15 +909,15 @@ mod tests {
         assert_eq!(n, vec!["music.youtube.com", "youtube.com", "com"]);
         assert_eq!(e, vec!["music.youtube.*", "youtube.*"]);
         let data = json!({
-            "selectors": ["#ad", ".promo", "{\"selector\":\"body\",\"action\":[\"style\",\"overflow:auto\"],\"cssable\":true}", "{\"selector\":\"div\",\"tasks\":[[\"has-text\",\"Ad\"]]}", ".keep"],
-            "selectorLists": ["0,1", "-2", "2,3", "4"],
+            "selectors": ["#ad", ".promo", "{\"selector\":\"body\",\"action\":[\"style\",\"overflow:auto\"],\"cssable\":true}", "{\"selector\":\"div\",\"tasks\":[[\"has-text\",\"Ad\"]]}", ".keep", "{\"selector\":\"html\",\"action\":[\"style\",\"top:0; position:static;\"]}"],
+            "selectorLists": ["0,1,5", "-2", "2,3", "4"],
             "selectorListRefs": [3, 0, 1, 2],
             "hostnames": ["example.com", "youtube.com", "music.youtube.com", "youtube.*"],
             "hasEntities": true, "regexes": []
         });
         let (css, st) = specific_css_from(&[data], "music.youtube.com");
-        assert_eq!(css, "#ad{display:none!important}\nbody{overflow:auto !important}\n");
-        assert_eq!(st, CssStats { selectors: 2, procedural: 1, exceptions: 1 });
+        assert_eq!(css, "#ad{display:none!important}\nbody{overflow:auto !important}\nhtml{top:0 !important;position:static !important}\n");
+        assert_eq!(st, CssStats { selectors: 3, procedural: 1, exceptions: 1 });
     }
 
     #[test]

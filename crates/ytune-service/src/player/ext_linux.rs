@@ -7,8 +7,10 @@
 // settings.json "extensions_enabled" + the registry's enabled entries, decided once per process
 // (changes need a player restart, reported through `effective`).
 //
-// Compiled lists are cached in <profile>/content-filters under "ubol-<hash>-c<ver>-<n>" (marker file
-// "<key>.n" = number of lists): later starts only load them. Any failure is logged and the player goes
+// Compiled lists are cached in <profile>/content-filters under "ubol-<hash>-c<ver>-wk<webkit>-<n>"
+// (marker file "<key>.n" = number of lists): later starts only load them; a list that no longer loads
+// (e.g. WebKitGTK update) is compiled again right away. The first start of a package version loads
+// the page before its lists are compiled, so that first page is not network-filtered. Any failure is logged and the player goes
 // on without them. Packages the declarative tier cannot use are logged and skipped.
 // Dev override: YTUNE_EXT_DIR=<unpacked folder> applies that folder (registry ignored).
 use gtk::glib::translate::ToGlibPtr;
@@ -52,9 +54,24 @@ pub fn effective() -> Option<String> {
     EFFECTIVE.get().cloned()
 }
 
-/// Can the declarative tier use this unpacked package?
+/// Can the declarative tier use this unpacked package? Cached per path + folder mtime (the settings
+/// UI asks for every row at each refresh).
 pub fn usable(path: &Path) -> bool {
-    ext_decl::detect(path)
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    static CACHE: OnceLock<Mutex<HashMap<PathBuf, (Option<std::time::SystemTime>, bool)>>> = OnceLock::new();
+    let mt = std::fs::metadata(path).and_then(|m| m.modified()).ok();
+    let c = CACHE.get_or_init(Default::default);
+    if let Some((t, ok)) = c.lock().ok().and_then(|m| m.get(path).copied()) {
+        if t == mt {
+            return ok;
+        }
+    }
+    let ok = ext_decl::detect(path);
+    if let Ok(mut m) = c.lock() {
+        m.insert(path.to_path_buf(), (mt, ok));
+    }
+    ok
 }
 
 struct Pkg {
@@ -116,7 +133,7 @@ fn prepare() -> Prepared {
                 p.css.push((host.to_string(), css));
             }
         }
-        let key = ext_decl::cache_key(&root, &rulesets);
+        let key = format!("{}-wk{}", ext_decl::cache_key(&root, &rulesets), webkit_version());
         log(json!({ "step": "linux-pkg", "id": id, "rulesets": rulesets, "key": key, "lang": lang }));
         p.pkgs.push(Pkg { id, root, rulesets, key });
     }
@@ -161,6 +178,26 @@ extern "C" {
     fn g_bytes_new(data: *const c_void, size: usize) -> Ptr;
     fn g_bytes_unref(b: Ptr);
     fn g_error_free(e: *mut GError);
+    fn webkit_get_major_version() -> u32;
+    fn webkit_get_minor_version() -> u32;
+    fn webkit_get_micro_version() -> u32;
+}
+
+/// Runtime WebKitGTK version: compiled lists are tied to it.
+fn webkit_version() -> String {
+    unsafe { format!("{}.{}.{}", webkit_get_major_version(), webkit_get_minor_version(), webkit_get_micro_version()) }
+}
+
+/// Pages the scriptlets run in: the player's hosts only (not every ad / third-party frame).
+fn script_allow() -> Vec<CString> {
+    let mut v: Vec<CString> = vec![];
+    for h in ext_decl::HOSTS {
+        let p = cstr(&format!("https://{h}/*"));
+        if !v.contains(&p) {
+            v.push(p);
+        }
+    }
+    v
 }
 
 const ALL_FRAMES: c_int = 0; // WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES
@@ -217,14 +254,17 @@ pub fn apply(wv: &webkit2gtk::WebView, profile: &Path) {
     }
     let Some(ucm) = wv.user_content_manager() else { return };
     let m = ucm_ptr(&ucm);
+    let allow_c = script_allow();
+    let mut allow: Vec<*const c_char> = allow_c.iter().map(|c| c.as_ptr()).collect();
+    allow.push(std::ptr::null());
     unsafe {
         for (world, src) in &p.scripts {
             let s = cstr(src);
             let us = match world {
-                None => webkit_user_script_new(s.as_ptr(), ALL_FRAMES, AT_START, std::ptr::null(), std::ptr::null()),
+                None => webkit_user_script_new(s.as_ptr(), ALL_FRAMES, AT_START, allow.as_ptr(), std::ptr::null()),
                 Some(w) => {
                     let w = cstr(w);
-                    webkit_user_script_new_for_world(s.as_ptr(), ALL_FRAMES, AT_START, w.as_ptr(), std::ptr::null(), std::ptr::null())
+                    webkit_user_script_new_for_world(s.as_ptr(), ALL_FRAMES, AT_START, w.as_ptr(), allow.as_ptr(), std::ptr::null())
                 }
             };
             if !us.is_null() {
@@ -257,12 +297,19 @@ fn filters(ucm: &webkit2gtk::UserContentManager, profile: &Path, pkg: &Pkg) {
     if let Some(n) = n {
         return load(ucm, profile, &pkg.key, n);
     }
+    compile(ucm, profile, pkg);
+}
+
+/// Converts + compiles the lists of `pkg`, adding them to `ucm` (and every other manager waiting on the
+/// same key) as each list is saved. Lists keep their ids, so re-adding one replaces it.
+fn compile(ucm: &webkit2gtk::UserContentManager, profile: &Path, pkg: &Pkg) {
     WAITING.with(|w| w.borrow_mut().push((pkg.key.clone(), ucm.clone())));
     if COMPILING.with(|c| c.borrow().contains(&pkg.key)) {
         return;
     }
     COMPILING.with(|c| c.borrow_mut().push(pkg.key.clone()));
-    remove_old(profile, &pkg.key);
+    let keep: Vec<String> = prepared().pkgs.iter().map(|p| p.key.clone()).collect();
+    remove_old(profile, &keep);
     // conversion off the GTK thread; WebKit compiles the lists on its own work queue
     let (tx, rx) = std::sync::mpsc::channel();
     let (root, rulesets, id) = (pkg.root.clone(), pkg.rulesets.clone(), pkg.id.clone());
@@ -372,9 +419,12 @@ unsafe extern "C" fn loaded(src: Ptr, res: Ptr, data: Ptr) {
     let mut err: *mut GError = std::ptr::null_mut();
     let f = webkit_user_content_filter_store_load_finish(src, res, &mut err);
     if f.is_null() {
-        // stale cache: compiled again on the next start
+        // stale cache (store format changed, file gone): compile now, this session stays filtered
         let _ = std::fs::remove_file(marker(&d.profile, &d.key));
-        log(json!({ "step": "linux-filter-error", "key": d.key, "list": d.i, "e": take_err(err) }));
+        log(json!({ "step": "linux-filter-error", "key": d.key, "list": d.i, "e": take_err(err), "recompile": true }));
+        if let Some(pkg) = prepared().pkgs.iter().find(|p| p.key == d.key) {
+            compile(&d.ucm, &d.profile, pkg);
+        }
         return;
     }
     webkit_user_content_manager_add_filter(ucm_ptr(&d.ucm), f);
@@ -384,13 +434,14 @@ unsafe extern "C" fn loaded(src: Ptr, res: Ptr, data: Ptr) {
     }
 }
 
-/// Removes lists of older keys (another package version or converter) from the store. Best effort.
-fn remove_old(profile: &Path, key: &str) {
+/// Removes lists of keys no enabled package uses (another package version, converter or WebKit) from
+/// the store. Best effort.
+fn remove_old(profile: &Path, keep: &[String]) {
     let Ok(rd) = std::fs::read_dir(filters_dir(profile)) else { return };
     let st = store(profile);
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().to_string();
-        let Some(old) = name.strip_suffix(".n").filter(|k| k.starts_with("ubol-") && *k != key) else { continue };
+        let Some(old) = name.strip_suffix(".n").filter(|k| k.starts_with("ubol-") && !keep.iter().any(|x| x == k)) else { continue };
         let n: usize = std::fs::read_to_string(e.path()).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(0);
         for i in 0..n {
             let id = cstr(&format!("{old}-{i}"));
