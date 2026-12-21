@@ -11,6 +11,7 @@
 - TUI: black lines under album covers in terminals using Sixel (foot and others).
 - TUI: a crash when maximising the terminal.
 - TUI: search suggestions can be clicked.
+- TUI: rounded pill ends line up with the pill in more terminals (Alacritty, gnome-terminal, foot).
 
 ## YTune Lite 0.2.9 / YTune TUI 0.2.8 / YTune Together for Android 0.1.0
 

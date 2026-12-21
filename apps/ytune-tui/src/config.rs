@@ -64,7 +64,7 @@ pub struct Config {
     pub replace_declined: String,
     /// "O que há de novo": the last version whose news was offered (empty: fresh install)
     pub news_seen: String,
-    /// Test builds: pill cap shape 0..N (icons_gen::CAP_VARIANTS); env YTUNE_CAPS overrides. Not in the UI.
+    /// Pill cap shape (icons_gen::CAP_VARIANTS): 5 = flatter round end, no seam/step in kitty, Alacritty, VTE, foot and Windows Terminal. Env YTUNE_CAPS overrides. Not in the UI.
     pub caps_variant: u8,
     /// not saved: tui.toml already existed when this run started (the app was used before)
     pub existed: bool,
@@ -103,7 +103,7 @@ impl Default for Config {
             cmd_asked: false,
             replace_declined: String::new(),
             news_seen: String::new(),
-            caps_variant: 0,
+            caps_variant: 5,
             existed: false,
             keys: BTreeMap::new(),
         }
