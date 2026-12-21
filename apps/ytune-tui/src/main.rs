@@ -472,7 +472,7 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
                         let _ = write!(out, "[2J[3J");
                         let _ = out.flush();
                     }
-                    terminal.clear().map_err(|e| e.to_string())?;
+                    clear_all(&mut terminal).map_err(|e| e.to_string())?;
                     if let Some(g) = &st.gfx {
                         g.reset();
                     }
@@ -603,7 +603,7 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
             let clear = runner.run(fx, &st.cfg);
             runner.media_sync(&st);
             if clear {
-                terminal.clear().map_err(|e| e.to_string())?;
+                clear_all(&mut terminal).map_err(|e| e.to_string())?;
                 if let Some(g) = &st.gfx {
                     g.reset();
                 }
@@ -625,6 +625,56 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
         println!("{}", ytune_core::i18n::trf("A música continua em segundo plano. Para parar: {}", &[&cmd]));
     }
     result
+}
+
+/// Wipes the screen and forces the next frame to redraw every cell. Not `Terminal::clear`: that one
+/// asks the terminal where the cursor is first (a CPR query, 2 s timeout), and a terminal busy with a
+/// resize (foot/niri on maximize) may not answer in time: "The cursor position could not be read
+/// within a normal duration" closed the app. A fullscreen `resize` clears without asking.
+fn clear_all<B: ratatui::backend::Backend>(terminal: &mut ratatui::Terminal<B>) -> Result<(), B::Error> {
+    let area = terminal.size()?;
+    terminal.resize(ratatui::layout::Rect::new(0, 0, area.width, area.height))
+}
+
+#[cfg(test)]
+mod clear_tests {
+    use ratatui::backend::{Backend, ClearType, TestBackend, WindowSize};
+    use ratatui::buffer::Cell;
+    use ratatui::layout::{Position, Size};
+
+    /// a terminal that never answers the cursor position query
+    struct Mute(TestBackend);
+    fn mute() -> std::io::Error {
+        std::io::Error::other("The cursor position could not be read within a normal duration")
+    }
+    fn ok<T>(r: Result<T, std::convert::Infallible>) -> std::io::Result<T> {
+        Ok(r.unwrap_or_else(|e| match e {}))
+    }
+    impl Backend for Mute {
+        type Error = std::io::Error;
+        fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, c: I) -> std::io::Result<()> { ok(self.0.draw(c)) }
+        fn hide_cursor(&mut self) -> std::io::Result<()> { ok(self.0.hide_cursor()) }
+        fn show_cursor(&mut self) -> std::io::Result<()> { ok(self.0.show_cursor()) }
+        fn get_cursor_position(&mut self) -> std::io::Result<Position> { Err(mute()) }
+        fn set_cursor_position<P: Into<Position>>(&mut self, p: P) -> std::io::Result<()> { ok(self.0.set_cursor_position(p)) }
+        fn clear(&mut self) -> std::io::Result<()> { ok(self.0.clear()) }
+        fn clear_region(&mut self, t: ClearType) -> std::io::Result<()> { ok(self.0.clear_region(t)) }
+        fn size(&self) -> std::io::Result<Size> { ok(self.0.size()) }
+        fn window_size(&mut self) -> std::io::Result<WindowSize> { ok(self.0.window_size()) }
+        fn flush(&mut self) -> std::io::Result<()> { ok(Backend::flush(&mut self.0)) }
+    }
+
+    #[test]
+    fn clear_never_asks_the_cursor_position() {
+        let mut t = ratatui::Terminal::new(Mute(TestBackend::new(20, 4))).unwrap();
+        t.draw(|f| f.render_widget(ratatui::widgets::Paragraph::new("hello"), f.area())).unwrap();
+        assert!(t.clear().is_err(), "ratatui's clear queries the cursor (why clear_all exists)");
+        super::clear_all(&mut t).unwrap();
+        // the screen is wiped and the next frame redraws everything (the back buffer was reset)
+        assert!(t.backend().0.buffer().content.iter().all(|c| c.symbol() == " "));
+        t.draw(|f| f.render_widget(ratatui::widgets::Paragraph::new("hello"), f.area())).unwrap();
+        assert_eq!(t.backend().0.buffer()[(0, 0)].symbol(), "h");
+    }
 }
 
 fn feed_keys(script: &str, tx: &mpsc::Sender<Msg>) {

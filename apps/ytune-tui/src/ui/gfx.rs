@@ -210,8 +210,17 @@ fn encode_job(picker: &Picker, job: &Job) -> Option<String> {
         image::DynamicImage::ImageRgba8(img).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
         return Some(base64(&png));
     }
+    // Sixel paints in bands of 6 pixel rows: a height that is not a multiple of 6 leaves a last band
+    // reaching past the image, which the terminal paints (P2=0, background colour: black on a
+    // transparent terminal) into the row of cells below, and nothing ever repaints it there. Cut the
+    // image to whole bands; the few rows left at the bottom keep the reserved cells' background.
+    let img = if picker.protocol_type() == ProtocolType::Sixel && img.height() > 6 && img.height() % 6 != 0 {
+        image::imageops::crop_imm(&img, 0, 0, img.width(), img.height() / 6 * 6).to_image()
+    } else {
+        img
+    };
     let r = job.vis;
-    let p = picker.new_protocol(image::DynamicImage::ImageRgba8(img), r, Resize::Fit(Some(FilterType::Triangle))).ok()?;
+    let p =picker.new_protocol(image::DynamicImage::ImageRgba8(img), r, Resize::Fit(Some(FilterType::Triangle))).ok()?;
     match p {
         Protocol::Sixel(s) if s.area.width <= r.width && s.area.height <= r.height => Some(sixel_clean(&s.data)),
         Protocol::ITerm2(s) if s.area.width <= r.width && s.area.height <= r.height => Some(s.data),
@@ -842,9 +851,11 @@ mod tests {
                 let ra = &data[data.find('"').unwrap() + 1..];
                 let nums: Vec<u32> = ra.split(|c: char| !c.is_ascii_digit()).take(4).map(|n| n.parse().unwrap()).collect();
                 assert!(nums[2] <= box_w as u32 * fw as u32 && nums[3] <= h as u32 * fh as u32, "{fw}x{fh} {box_w}x{h}: {nums:?}");
-                // bands: ceil(h / 6) sixel rows, never more (a stray extra band is a line under the image)
+                // whole 6-pixel bands only: a last band reaching past the image paints a line (black on a
+                // transparent terminal) into the cells below
+                assert_eq!(nums[3] % 6, 0, "{fw}x{fh} {box_w}x{h}: {nums:?}");
                 let bands = data.matches('-').count() + 1;
-                assert!(bands as u32 <= (h as u32 * fh as u32).div_ceil(6), "{fw}x{fh} {box_w}x{h}: {bands} bands");
+                assert!(bands as u32 * 6 <= h as u32 * fh as u32, "{fw}x{fh} {box_w}x{h}: {bands} bands");
             }
         }
     }

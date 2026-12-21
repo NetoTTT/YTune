@@ -1259,7 +1259,7 @@ fn partial_covers_crop_top_and_bottom() {
     // box 12x6 starting 2 rows above the clip: the bottom 4 rows are shown, at the clip's top
     let (r, out) = place(Cut { x: 3, y: 3, w: 12, h: 6 }, clip);
     assert_eq!(r, vec![Rect::new(3, 5, 12, 4)]);
-    assert!(out.contains("\"1;1;120;80"), "the crop is 120x80 px");
+    assert!(out.contains("\"1;1;120;78"), "the crop is 120x80 px, cut to whole 6-px sixel bands (78)");
     // box hanging below the clip: its top 3 rows
     let (r, _) = place(Cut { x: 3, y: 12, w: 12, h: 6 }, clip);
     assert_eq!(r, vec![Rect::new(3, 12, 12, 3)]);
