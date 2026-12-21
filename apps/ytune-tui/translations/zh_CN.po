@@ -438,6 +438,12 @@ msgstr "增大音量"
 msgid "diminuir volume"
 msgstr "减小音量"
 
+msgid "digitar o volume (0 a 100)"
+msgstr "输入音量 (0 到 100)"
+
+msgid "no % do volume: digitar o valor (Enter aplica, Esc cancela)"
+msgstr "点击音量 %：输入数值（Enter 应用，Esc 取消）"
+
 msgid "silenciar / tirar o silêncio"
 msgstr "静音 / 取消静音"
 

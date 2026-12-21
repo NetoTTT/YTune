@@ -180,6 +180,19 @@ pub fn volume(w: u16, v: u8, muted: bool, th: &Theme, t: Tier) -> Piece {
     p
 }
 
+/// `volume` with the percentage being typed: the 3-cell field inverted and underlined, the digits
+/// and a "_" cursor while there is room for another one.
+pub fn volume_editing(w: u16, v: u8, muted: bool, text: &str, th: &Theme, t: Tier) -> Piece {
+    let mut p = Piece::new();
+    p.push(format!("{}  ", glyphs::volume_icon(v, muted).get(t)), Style::default().fg(th.fg));
+    p.append(slider(w, v as f64 / 100.0, if muted { th.dim } else { th.accent }, th, t));
+    p.push(" ", Style::default());
+    let field = if text.len() < 3 { format!("{text}_") } else { text.to_string() };
+    p.push(format!("{field:<3}"), Style::default().fg(th.on(th.accent)).bg(th.accent).add_modifier(Modifier::BOLD | Modifier::UNDERLINED));
+    p.push("%", Style::default().fg(th.accent));
+    p
+}
+
 /// An item's title in a list row: its kind icon (note, screen, record, list, person) in the kind's
 /// colour, 2 spaces (font icons spill into the next cell), the title.
 pub fn item(kind: &str, title: &str, th: &Theme, t: Tier) -> Piece {

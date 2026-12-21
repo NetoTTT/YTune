@@ -438,6 +438,12 @@ msgstr "volume up"
 msgid "diminuir volume"
 msgstr "volume down"
 
+msgid "digitar o volume (0 a 100)"
+msgstr "type the volume (0 to 100)"
+
+msgid "no % do volume: digitar o valor (Enter aplica, Esc cancela)"
+msgstr "on the volume %: type the value (Enter applies, Esc cancels)"
+
 msgid "silenciar / tirar o silêncio"
 msgstr "mute / unmute"
 

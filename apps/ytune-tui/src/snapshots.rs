@@ -3924,3 +3924,113 @@ fn extensions_section_on_linux_is_only_a_note() {
     assert_eq!(rows.last().unwrap().inline, "Coming soon (not yet available on Linux)");
     ytune_core::i18n::set_thread(None);
 }
+
+fn left_click(st: &mut State, x: u16, y: u16) -> Vec<Effect> {
+    st.update(Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE }))
+}
+
+fn vol_pct_hit(st: &State) -> Rect {
+    st.hits.borrow().vol_pct.expect("volume % on screen")
+}
+
+#[test]
+fn volume_percent_click_types_the_value() {
+    let mut st = playing_state();
+    let _ = sized(&mut st, 100, 30);
+    let pct = vol_pct_hit(&st);
+    // a click on "80%" opens the field with the current value
+    assert!(left_click(&mut st, pct.x + 1, pct.y).is_empty());
+    assert_eq!(st.vol_edit, Some(("80".to_string(), true)));
+    let out = render(&st, 100, 30);
+    snapshot("volume_editing", &out);
+    // the first digit replaces the value; digits + Enter set it through the normal path
+    typed(&mut st, "42");
+    assert!(render(&st, 100, 30).contains(" 42_%"));
+    let fx = st.update(key(KeyCode::Enter));
+    assert_eq!(st.vol_edit, None);
+    assert_eq!(st.now.volume, 42);
+    assert!(fx.iter().any(|e| matches!(e, Effect::Player(PCmd::Cmd(c)) if c.contains("setVolume"))));
+    assert!(fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
+    assert!(render(&st, 100, 30).contains(" 42%"));
+}
+
+#[test]
+fn volume_field_clamps_backspaces_and_caps_three_digits() {
+    let mut st = playing_state();
+    let _ = sized(&mut st, 100, 30);
+    // the keyboard way: V
+    st.update(key(KeyCode::Char('V')));
+    assert!(st.vol_edit.is_some());
+    typed(&mut st, "9999");
+    assert_eq!(st.vol_edit.as_ref().unwrap().0, "999", "3 digits at most");
+    st.update(key(KeyCode::Enter));
+    assert_eq!(st.now.volume, 100, ">100 clamps");
+    st.update(key(KeyCode::Char('V')));
+    typed(&mut st, "37");
+    st.update(key(KeyCode::Backspace));
+    typed(&mut st, "5");
+    st.update(key(KeyCode::Enter));
+    assert_eq!(st.now.volume, 35);
+    // an empty field applies nothing
+    st.update(key(KeyCode::Char('V')));
+    st.update(key(KeyCode::Backspace));
+    assert!(st.update(key(KeyCode::Enter)).is_empty());
+    assert_eq!(st.now.volume, 35);
+}
+
+#[test]
+fn volume_field_esc_and_outside_click_cancel() {
+    let mut st = playing_state();
+    let _ = sized(&mut st, 100, 30);
+    st.update(key(KeyCode::Char('V')));
+    typed(&mut st, "12");
+    assert!(st.update(key(KeyCode::Esc)).is_empty());
+    assert_eq!(st.vol_edit, None);
+    assert_eq!(st.now.volume, 80, "Esc keeps the old value");
+    assert!(render(&st, 100, 30).contains(" 80%"));
+    // a click elsewhere cancels too
+    let pct = vol_pct_hit(&st);
+    left_click(&mut st, pct.x, pct.y);
+    typed(&mut st, "3");
+    left_click(&mut st, 0, 29);
+    assert_eq!(st.vol_edit, None);
+    assert_eq!(st.now.volume, 80);
+}
+
+#[test]
+fn volume_field_swallows_global_shortcuts() {
+    let mut st = playing_state();
+    let _ = sized(&mut st, 100, 30);
+    let (screen, view, tab, focus) = (st.screen, st.view, st.now_tab, st.focus);
+    st.update(key(KeyCode::Char('V')));
+    // "5" is screen:lyrics, q quits, m mutes, space pauses, n next, ? help
+    let fx = typed(&mut st, "5qmn ?+-");
+    assert!(fx.is_empty(), "no effects while typing: {fx:?}");
+    assert!(!st.quit);
+    assert!(!st.now.muted);
+    assert!(matches!(st.overlay, Overlay::None));
+    assert_eq!((st.screen, st.view, st.now_tab, st.focus), (screen, view, tab, focus));
+    assert_eq!(st.vol_edit.as_ref().unwrap().0, "5");
+    st.update(key(KeyCode::Enter));
+    assert_eq!(st.now.volume, 5);
+}
+
+#[test]
+fn volume_field_in_the_browse_strip() {
+    let mut st = playing_state();
+    st.update(key(KeyCode::Esc));
+    let _ = sized(&mut st, 140, 34);
+    let pct = vol_pct_hit(&st);
+    left_click(&mut st, pct.x + 2, pct.y);
+    typed(&mut st, "7");
+    assert!(render(&st, 140, 34).contains(" 7_ %"));
+    st.update(key(KeyCode::Enter));
+    assert_eq!(st.now.volume, 7);
+    // no volume on screen (too narrow): V opens the palette with "vol "
+    let _ = sized(&mut st, 30, 12);
+    if st.hits.borrow().vol_pct.is_none() {
+        st.update(key(KeyCode::Char('V')));
+        assert!(matches!(&st.overlay, Overlay::Palette(inp, _) if inp.text == "vol "));
+        assert_eq!(st.vol_edit, None);
+    }
+}

@@ -438,6 +438,12 @@ msgstr "alza il volume"
 msgid "diminuir volume"
 msgstr "abbassa il volume"
 
+msgid "digitar o volume (0 a 100)"
+msgstr "digita il volume (da 0 a 100)"
+
+msgid "no % do volume: digitar o valor (Enter aplica, Esc cancela)"
+msgstr "sulla % del volume: digita il valore (Invio applica, Esc annulla)"
+
 msgid "silenciar / tirar o silêncio"
 msgstr "muto / audio"
 

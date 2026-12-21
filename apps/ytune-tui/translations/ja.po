@@ -438,6 +438,12 @@ msgstr "音量を上げる"
 msgid "diminuir volume"
 msgstr "音量を下げる"
 
+msgid "digitar o volume (0 a 100)"
+msgstr "音量を入力 (0〜100)"
+
+msgid "no % do volume: digitar o valor (Enter aplica, Esc cancela)"
+msgstr "音量の % をクリック: 値を入力 (Enter で適用、Esc で取消)"
+
 msgid "silenciar / tirar o silêncio"
 msgstr "ミュート / 解除"
 

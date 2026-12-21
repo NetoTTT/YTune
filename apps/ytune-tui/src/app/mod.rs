@@ -387,6 +387,8 @@ pub struct Hits {
     pub search_input: Option<Rect>,
     pub progress: Option<Rect>,
     pub volume: Option<Rect>,
+    /// the "NNN%" after the volume slider (a click types the value)
+    pub vol_pct: Option<Rect>,
     pub buttons: Vec<(Rect, Action)>,
     /// synced lyrics rows on screen: (row rect, line index); a click seeks to that line
     pub lyrics: Vec<(Rect, usize)>,
@@ -485,6 +487,8 @@ pub struct State {
     pub hits: RefCell<Hits>,
     pub last_click: Option<(Instant, u16, u16)>,
     pub drag: Option<&'static str>,
+    /// the volume percentage being typed: (digits, untouched: the first digit replaces them)
+    pub vol_edit: Option<(String, bool)>,
     pub quit: bool,
     pub dirty: bool,
     /// the terminal changed size: the loop repaints everything and drops encoded images
@@ -590,6 +594,7 @@ impl State {
             width: 100,
             height: 30,
             hits: RefCell::new(Hits::default()),
+            vol_edit: None,
             last_click: None,
             drag: None,
             quit: false,

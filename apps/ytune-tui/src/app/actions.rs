@@ -156,6 +156,10 @@ impl State {
         if self.setup.is_some() {
             return self.setup_key(k);
         }
+        // the volume percentage field takes every key while it is being typed
+        if self.vol_edit.is_some() {
+            return self.vol_edit_key(&k);
+        }
         // overlays and text fields take keys first
         match &mut self.overlay {
             Overlay::Palette(inp, sel) => {
@@ -526,6 +530,17 @@ impl State {
             }
             Action::VolUp => self.set_volume(self.now.volume as i32 + 5),
             Action::VolDown => self.set_volume(self.now.volume as i32 - 5),
+            Action::VolEdit => {
+                if self.hits.borrow().vol_pct.is_some() {
+                    self.vol_edit = Some((self.now.volume.to_string(), true));
+                } else {
+                    // no volume on screen: the palette with "vol " typed
+                    let mut inp = TextInput::default();
+                    inp.set("vol ");
+                    self.overlay = Overlay::Palette(inp, 0);
+                }
+                vec![]
+            }
             Action::Mute => self.mute(),
             Action::Shuffle => self.shuffle(),
             Action::Repeat => self.repeat(None),
@@ -951,6 +966,16 @@ impl State {
                         return self.do_search();
                     }
                 }
+                // typing the volume: a click on its field keeps it, anywhere else cancels
+                if self.vol_edit.is_some() {
+                    if hits.vol_pct.is_some_and(|r| inside(&r, x, y)) {
+                        return vec![];
+                    }
+                    self.vol_edit = None;
+                } else if hits.vol_pct.is_some_and(|r| inside(&r, x, y)) {
+                    self.vol_edit = Some((self.now.volume.to_string(), true));
+                    return vec![];
+                }
                 if let Some(r) = hits.progress.filter(|r| inside(r, x, y)) {
                     self.drag = Some("progress");
                     return self.seek_at(&r, x);
@@ -1078,6 +1103,41 @@ impl State {
         }
         let f = (x - r.x) as f64 / r.width.max(1) as f64;
         self.seek_to(f * self.now.dur)
+    }
+
+    /// A key while the volume percentage is typed: digits (3 at most), Backspace, Enter applies
+    /// (0..=100), Esc cancels; every other key is swallowed so no shortcut fires.
+    fn vol_edit_key(&mut self, k: &KeyEvent) -> Vec<Effect> {
+        let Some((text, fresh)) = self.vol_edit.as_mut() else { return vec![] };
+        match k.code {
+            KeyCode::Char(c) if c.is_ascii_digit() && !k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) => {
+                if *fresh {
+                    text.clear();
+                    *fresh = false;
+                }
+                if text.len() < 3 {
+                    text.push(c);
+                }
+            }
+            KeyCode::Backspace => {
+                if *fresh {
+                    text.clear();
+                    *fresh = false;
+                }
+                text.pop();
+            }
+            KeyCode::Enter => {
+                let v = text.parse::<i32>().ok();
+                self.vol_edit = None;
+                return match v {
+                    Some(v) => self.set_volume(v.clamp(0, 100)),
+                    None => vec![],
+                };
+            }
+            KeyCode::Esc => self.vol_edit = None,
+            _ => {}
+        }
+        vec![]
     }
 
     fn volume_at(&mut self, r: &Rect, x: u16) -> Vec<Effect> {

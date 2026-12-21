@@ -155,6 +155,8 @@ pub enum Action {
     SeekBack,
     VolUp,
     VolDown,
+    /// type the volume (0-100) in the player bar's percentage field
+    VolEdit,
     Mute,
     Shuffle,
     Repeat,
@@ -218,6 +220,7 @@ impl Action {
             "seek_back" => Action::SeekBack,
             "vol_up" => Action::VolUp,
             "vol_down" => Action::VolDown,
+            "vol_edit" => Action::VolEdit,
             "mute" => Action::Mute,
             "shuffle" => Action::Shuffle,
             "repeat" => Action::Repeat,
@@ -273,6 +276,7 @@ impl Action {
             Action::SeekBack => tr("voltar 5 s"),
             Action::VolUp => tr("aumentar volume"),
             Action::VolDown => tr("diminuir volume"),
+            Action::VolEdit => tr("digitar o volume (0 a 100)"),
             Action::Mute => tr("silenciar / tirar o silêncio"),
             Action::Shuffle => tr("aleatório"),
             Action::Repeat => tr("repetir: não / todas / uma"),
@@ -341,6 +345,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("+", "vol_up"),
     ("=", "vol_up"),
     ("-", "vol_down"),
+    ("V", "vol_edit"),
     ("m", "mute"),
     ("s", "shuffle"),
     ("r", "repeat"),
@@ -437,7 +442,7 @@ impl Keymap {
     pub fn help_groups(&self) -> Vec<(&'static str, Vec<(Vec<String>, String)>)> {
         let area = |a: &Action| match a {
             Action::Up | Action::Down | Action::Left | Action::Right | Action::Back | Action::Open | Action::Top | Action::Bottom | Action::HalfDown | Action::HalfUp | Action::PageDown | Action::PageUp | Action::Screen(_) | Action::FocusNext | Action::FocusPrev | Action::ToggleSidebar => 0,
-            Action::Toggle | Action::Next | Action::Prev | Action::SeekFwd | Action::SeekBack | Action::VolUp | Action::VolDown | Action::Mute | Action::Shuffle | Action::Repeat | Action::Like | Action::Dislike | Action::Radio | Action::SkipAd => 1,
+            Action::Toggle | Action::Next | Action::Prev | Action::SeekFwd | Action::SeekBack | Action::VolUp | Action::VolDown | Action::VolEdit | Action::Mute | Action::Shuffle | Action::Repeat | Action::Like | Action::Dislike | Action::Radio | Action::SkipAd => 1,
             Action::Enqueue | Action::PlayNext | Action::Remove | Action::MoveDown | Action::MoveUp | Action::SendToRoom => 2,
             Action::ToggleLyrics | Action::Browse | Action::NowView | Action::FilterNext | Action::FilterPrev | Action::Search | Action::Palette | Action::Help => 3,
             _ => 4,

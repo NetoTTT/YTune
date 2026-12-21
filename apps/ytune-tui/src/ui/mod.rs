@@ -406,6 +406,13 @@ fn help(f: &mut Frame, area: Rect, st: &State, th: &Theme, scroll: usize) {
         ("Esc, b, 1-3".to_string(), ytune_core::i18n::tr("Tocando: volta a navegar")),
     ];
     rows.extend(st.keymap.help_rows());
+    // clicking the volume % types it: right after the key that does the same
+    let vol_click = (ytune_core::i18n::tr("clique"), ytune_core::i18n::tr("no % do volume: digitar o valor (Enter aplica, Esc cancela)"));
+    let vol_edit = crate::input::keymap::Action::VolEdit.describe();
+    match rows.iter().position(|(_, d)| *d == vol_edit) {
+        Some(i) => rows.insert(i + 1, vol_click),
+        None => rows.push(vol_click),
+    }
     let kw = 28usize;
     let t = tier(st);
     let click = ytune_core::i18n::tr("clique");

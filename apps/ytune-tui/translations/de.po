@@ -438,6 +438,12 @@ msgstr "lauter"
 msgid "diminuir volume"
 msgstr "leiser"
 
+msgid "digitar o volume (0 a 100)"
+msgstr "Lautstärke eingeben (0 bis 100)"
+
+msgid "no % do volume: digitar o valor (Enter aplica, Esc cancela)"
+msgstr "auf das Lautstärke-%: Wert eingeben (Enter übernimmt, Esc bricht ab)"
+
 msgid "silenciar / tirar o silêncio"
 msgstr "stumm / laut"
 
