@@ -227,3 +227,33 @@ pub fn media_update(_p: &crate::discord::Presence) {}
 pub fn check_update(agent: &ureq::Agent, url: &str) -> Result<Option<crate::updater::Update>, String> {
     ytune_core::updater::check(agent, url, crate::updater::VERSION)
 }
+
+/// Native "open" dialog: a folder (`folder`) or a .zip file. None when cancelled. Blocking: call it
+/// off the UI thread.
+pub fn pick_path(folder: bool) -> Option<PathBuf> {
+    use windows::core::w;
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+    use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH};
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let r = (|| -> windows::core::Result<PathBuf> {
+            let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+            let mut o = d.GetOptions()?;
+            o |= FOS_FORCEFILESYSTEM;
+            if folder {
+                o |= FOS_PICKFOLDERS;
+            } else {
+                d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: w!("Zip"), pszSpec: w!("*.zip") }])?;
+            }
+            d.SetOptions(o)?;
+            d.Show(None)?;
+            let p = d.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+            let s = p.to_string().unwrap_or_default();
+            CoTaskMemFree(Some(p.0 as *const _));
+            Ok(PathBuf::from(s))
+        })();
+        CoUninitialize();
+        r.ok().filter(|p| !p.as_os_str().is_empty())
+    }
+}

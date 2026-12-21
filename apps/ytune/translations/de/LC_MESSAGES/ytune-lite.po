@@ -1121,3 +1121,102 @@ msgstr "Neuer"
 
 msgid "Fechar"
 msgstr "Schließen"
+
+msgid "Extensões"
+msgstr "Erweiterungen"
+
+msgid "Ativar extensões"
+msgstr "Erweiterungen aktivieren"
+
+msgid "Disponível apenas no Windows por enquanto"
+msgstr "Vorerst nur unter Windows verfügbar"
+
+msgid "Reinicie o player para aplicar as mudanças"
+msgstr "Starte den Player neu, um die Änderungen anzuwenden"
+
+msgid "Rodam dentro do player do YouTube Music"
+msgstr "Sie laufen im YouTube-Music-Player"
+
+msgid "Reiniciar agora"
+msgstr "Jetzt neu starten"
+
+msgid "Alpha: as extensões também rodam na janela de login do Google. Ligar, desligar, instalar ou remover vale quando o player reinicia."
+msgstr "Alpha: Erweiterungen laufen auch im Google-Anmeldefenster. Ein-/Ausschalten, Installieren oder Entfernen gilt nach dem Neustart des Players."
+
+msgid "Instaladas"
+msgstr "Installiert"
+
+msgid "Nenhuma extensão instalada"
+msgstr "Keine Erweiterungen installiert"
+
+msgid "Manual"
+msgstr "Manuell"
+
+msgid "Catálogo"
+msgstr "Katalog"
+
+msgid "Extensão não validada pelo YTune"
+msgstr "Von YTune nicht geprüfte Erweiterung"
+
+msgid "Remover"
+msgstr "Entfernen"
+
+msgid "Atualizar lista"
+msgstr "Liste aktualisieren"
+
+msgid "Atualizar"
+msgstr "Aktualisieren"
+
+msgid "Instalada"
+msgstr "Installiert"
+
+msgid "Instalar"
+msgstr "Installieren"
+
+msgid "Adicionar manualmente"
+msgstr "Manuell hinzufügen"
+
+msgid "Uma pasta com manifest.json (Manifest V3) ou um .zip dela"
+msgstr "Ein Ordner mit manifest.json (Manifest V3) oder ein .zip davon"
+
+msgid "Extensão não validada pelo YTune: instale só o que você confia"
+msgstr "Von YTune nicht geprüfte Erweiterung: installiere nur, was du vertraust"
+
+msgid "Pasta…"
+msgstr "Ordner…"
+
+msgid "Arquivo .zip…"
+msgstr ".zip-Datei…"
+
+msgid "por {}"
+msgstr "von {}"
+
+msgid "instalada: v{}"
+msgstr "installiert: v{}"
+
+msgid "Permissões: {}"
+msgstr "Berechtigungen: {}"
+
+msgid "Sites: {}"
+msgstr "Seiten: {}"
+
+msgid "Carregando o catálogo…"
+msgstr "Katalog wird geladen…"
+
+msgid "Nenhuma extensão disponível para este sistema"
+msgstr "Keine Erweiterungen für dieses System verfügbar"
+
+msgid "Clique em Atualizar lista para ver o catálogo"
+msgstr "Klicke auf Liste aktualisieren, um den Katalog zu sehen"
+
+msgid "Falhou: {}"
+msgstr "Fehlgeschlagen: {}"
+
+msgid "Não foi possível carregar o catálogo: {}"
+msgstr "Katalog konnte nicht geladen werden: {}"
+
+msgid "{} instalada"
+msgstr "{} installiert"
+
+msgid "Reiniciando…"
+msgstr "Wird neu gestartet…"

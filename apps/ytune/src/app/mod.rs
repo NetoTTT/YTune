@@ -44,6 +44,7 @@ pub mod service;
 pub mod together;
 mod save;
 mod news;
+mod extensions;
 mod instance;
 use crate::os::{autostart_on, compact_heap_soon, data_dir, set_autostart, set_clipboard};
 
@@ -575,7 +576,19 @@ pub fn run() {
         let show = || {
             let _ = slint::invoke_from_event_loop(|| with_app(|a| a.tray_cmd(TrayCmd::Show)));
         };
-        if !instance::claim(&ep, show) {
+        // a restart (Settings > Extensões) waits for the old copy to let go of the endpoint
+        let tries = if std::env::var_os("YTUNE_RESTARTED").is_some() { 60 } else { 1 };
+        let mut claimed = false;
+        for i in 0..tries {
+            if instance::claim(&ep, show) {
+                claimed = true;
+                break;
+            }
+            if i + 1 < tries {
+                std::thread::sleep(Duration::from_millis(250));
+            }
+        }
+        if !claimed {
             log("instance", json!({ "running": true, "shown": instance::hand_over(&ep) }));
             return;
         }
@@ -815,6 +828,7 @@ pub fn run() {
     app.wire_together();
     app.wire_save();
     app.wire_news();
+    app.wire_extensions();
     app.ui.set_app_version(crate::updater::VERSION.into());
 
     // Close button -> tray (the app keeps playing). Quit lives in the tray menu.

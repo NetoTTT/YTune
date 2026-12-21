@@ -5,6 +5,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Item, Shelf, LyricLine, ThemeOpt, Theme, SaveRow, NewsBlock } from "theme.slint";
 import { Icon, Paper, IconBtn, YIcon, YMark, Toggle, Seg, SizePick, SettingRow, Btn, Avatar, Section, Chip, Bar, Cover, AiBadge } from "base.slint";
 import { HkRow, ShortcutRow, SecRail } from "settings.slint";
+import { ExtSection, ExtRow, ExtCat } from "extensions.slint";
 import { QueueList, ShelfPage, PageHeader, TogetherUi } from "lists.slint";
 import { TogetherPage, TogetherEntry, TogetherMember, EntryList } from "together.slint";
 export { TogetherEntry, TogetherMember, TogetherUi }
@@ -14,6 +15,7 @@ export { DragMath } from "base.slint";
 export { Item, Shelf, LyricLine, ThemeOpt, Theme, Liker, LikeStack, NewsBlock } from "theme.slint";
 export { PlayerHost, LoginHost } from "hosts.slint";
 export { HkRow } from "settings.slint";
+export { ExtRow, ExtCat } from "extensions.slint";
 export { SkipToast } from "toast.slint";
 export { MiniPlayer } from "mini.slint";
 
@@ -280,6 +282,21 @@ export component AppWindow inherits Window {
     in property <bool> lyrics-fallback: true;  // "Buscar letras em outras fontes" (LRCLIB)
     callback set-lyrics-fallback(bool);
     callback set-gpu-off(bool);
+    // ----- extensions (alpha, Windows) -----
+    in property <bool> ext-supported;
+    in property <bool> ext-on;
+    in property <bool> ext-restart;
+    in property <[ExtRow]> ext-rows;
+    in property <[ExtCat]> ext-catalog;
+    in property <string> ext-catalog-text;
+    in property <string> ext-msg;
+    callback ext-set-on(bool);
+    callback ext-toggle(string, bool);
+    callback ext-remove(string);
+    callback ext-install(string);
+    callback ext-add-manual(bool);
+    callback ext-reload-catalog();
+    callback ext-restart-now();
     callback set-keep-playing(bool);
 
     VerticalLayout {
@@ -530,8 +547,8 @@ export component AppWindow inherits Window {
                           spacing: 8px;
                           // section in view (the last one once the page cannot scroll further)
                           property <length> top: -root.settings-y + 90px;
-                          property <int> seen: root.settings-y <= sv.visible-height - sv.content-height + 2px ? 6
-                              : top >= s-adv.y ? 6 : top >= s-about.y ? 5 : top >= s-sys.y ? 4 : top >= s-int.y ? 3 : top >= s-acc.y ? 2 : top >= s-play.y ? 1 : 0;
+                          property <int> seen: root.settings-y <= sv.visible-height - sv.content-height + 2px ? 7
+                              : top >= s-adv.y ? 7 : top >= s-about.y ? 6 : top >= s-sys.y ? 5 : top >= s-ext.y ? 4 : top >= s-int.y ? 3 : top >= s-acc.y ? 2 : top >= s-play.y ? 1 : 0;
                           // a clicked section stays marked while the page sits where the click put it
                           // (near the end the page cannot bring it to the top, so "seen" would say Sobre)
                           property <int> picked: -1;
@@ -539,7 +556,7 @@ export component AppWindow inherits Window {
                           property <int> cur: picked >= 0 && root.settings-y == picked-y ? picked : seen;
                           function go(i: int) {
                               root.settings-y = max(sv.visible-height - sv.content-height,
-                                  -(i == 0 ? s-look.y : i == 1 ? s-play.y : i == 2 ? s-acc.y : i == 3 ? s-int.y : i == 4 ? s-sys.y : i == 5 ? s-about.y : s-adv.y) + 4px);
+                                  -(i == 0 ? s-look.y : i == 1 ? s-play.y : i == 2 ? s-acc.y : i == 3 ? s-int.y : i == 4 ? s-ext.y : i == 5 ? s-sys.y : i == 6 ? s-about.y : s-adv.y) + 4px);
                               picked = i;
                               picked-y = root.settings-y;
                           }
@@ -712,6 +729,19 @@ export component AppWindow inherits Window {
                                         Toggle { on: root.room-likes; toggled(v) => { root.set-room-likes(v); } }
                                     }
                                 }
+                                s-ext := ExtSection {
+                                    supported: Platform.os == OperatingSystemType.windows && root.ext-supported;
+                                    on: root.ext-on; restart: root.ext-restart;
+                                    rows: root.ext-rows; catalog: root.ext-catalog;
+                                    catalog-text: root.ext-catalog-text; msg: root.ext-msg;
+                                    set-on(v) => { root.ext-set-on(v); }
+                                    toggle(id, v) => { root.ext-toggle(id, v); }
+                                    remove(id) => { root.ext-remove(id); }
+                                    install(id) => { root.ext-install(id); }
+                                    add-manual(f) => { root.ext-add-manual(f); }
+                                    reload-catalog => { root.ext-reload-catalog(); }
+                                    restart-now => { root.ext-restart-now(); }
+                                }
                                 s-sys := Section {
                                     title: @tr("Sistema");
                                     SettingRow { label: Platform.os == OperatingSystemType.windows ? @tr("Iniciar com o Windows") : @tr("Iniciar com o sistema"); hint: @tr("Abrir minimizado na bandeja"); soon: false;
@@ -819,7 +849,7 @@ export component AppWindow inherits Window {
                             VerticalLayout {
                                 width: 160px; padding-top: 70px; alignment: start;
                                 SecRail {
-                                    items: [@tr("Aparência"), @tr("Reprodução"), @tr("Conta"), @tr("Integrações"), @tr("Sistema"), @tr("Sobre"), @tr("Opções avançadas")];
+                                    items: [@tr("Aparência"), @tr("Reprodução"), @tr("Conta"), @tr("Integrações"), @tr("Extensões"), @tr("Sistema"), @tr("Sobre"), @tr("Opções avançadas")];
                                     cur: sp.cur;
                                     go(i) => { sp.go(i); }
                                 }

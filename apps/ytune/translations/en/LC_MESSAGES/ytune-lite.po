@@ -1121,3 +1121,102 @@ msgstr "Newer"
 
 msgid "Fechar"
 msgstr "Close"
+
+msgid "Extensões"
+msgstr "Extensions"
+
+msgid "Ativar extensões"
+msgstr "Enable extensions"
+
+msgid "Disponível apenas no Windows por enquanto"
+msgstr "Only available on Windows for now"
+
+msgid "Reinicie o player para aplicar as mudanças"
+msgstr "Restart the player to apply the changes"
+
+msgid "Rodam dentro do player do YouTube Music"
+msgstr "They run inside the YouTube Music player"
+
+msgid "Reiniciar agora"
+msgstr "Restart now"
+
+msgid "Alpha: as extensões também rodam na janela de login do Google. Ligar, desligar, instalar ou remover vale quando o player reinicia."
+msgstr "Alpha: extensions also run in the Google sign-in window. Turning on/off, installing or removing applies when the player restarts."
+
+msgid "Instaladas"
+msgstr "Installed"
+
+msgid "Nenhuma extensão instalada"
+msgstr "No extensions installed"
+
+msgid "Manual"
+msgstr "Manual"
+
+msgid "Catálogo"
+msgstr "Catalog"
+
+msgid "Extensão não validada pelo YTune"
+msgstr "Extension not validated by YTune"
+
+msgid "Remover"
+msgstr "Remove"
+
+msgid "Atualizar lista"
+msgstr "Refresh list"
+
+msgid "Atualizar"
+msgstr "Update"
+
+msgid "Instalada"
+msgstr "Installed"
+
+msgid "Instalar"
+msgstr "Install"
+
+msgid "Adicionar manualmente"
+msgstr "Add manually"
+
+msgid "Uma pasta com manifest.json (Manifest V3) ou um .zip dela"
+msgstr "A folder with manifest.json (Manifest V3) or a .zip of it"
+
+msgid "Extensão não validada pelo YTune: instale só o que você confia"
+msgstr "Extension not validated by YTune: only install what you trust"
+
+msgid "Pasta…"
+msgstr "Folder…"
+
+msgid "Arquivo .zip…"
+msgstr ".zip file…"
+
+msgid "por {}"
+msgstr "by {}"
+
+msgid "instalada: v{}"
+msgstr "installed: v{}"
+
+msgid "Permissões: {}"
+msgstr "Permissions: {}"
+
+msgid "Sites: {}"
+msgstr "Sites: {}"
+
+msgid "Carregando o catálogo…"
+msgstr "Loading the catalog…"
+
+msgid "Nenhuma extensão disponível para este sistema"
+msgstr "No extensions available for this system"
+
+msgid "Clique em Atualizar lista para ver o catálogo"
+msgstr "Click Refresh list to see the catalog"
+
+msgid "Falhou: {}"
+msgstr "Failed: {}"
+
+msgid "Não foi possível carregar o catálogo: {}"
+msgstr "Could not load the catalog: {}"
+
+msgid "{} instalada"
+msgstr "{} installed"
+
+msgid "Reiniciando…"
+msgstr "Restarting…"

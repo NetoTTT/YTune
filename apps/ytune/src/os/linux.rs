@@ -235,3 +235,8 @@ pub fn check_update(agent: &ureq::Agent, url: &str) -> Result<Option<crate::upda
     let notes = j["notes"].as_str().unwrap_or("").to_string();
     Ok(Some(Update { version, notes, url: DOWNLOAD_PAGE.to_string(), signature: String::new() }))
 }
+
+/// Extensions are Windows-only for now: no picker here.
+pub fn pick_path(_folder: bool) -> Option<PathBuf> {
+    None
+}

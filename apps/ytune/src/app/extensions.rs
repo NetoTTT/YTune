@@ -1,0 +1,237 @@
+// Settings > Extensões (alpha, Windows only): master switch ("extensions_enabled"), installed list,
+// the YTune catalog, manual install. The players apply it when they start (see
+// ytune_service::player::ext), so any change here asks for a restart, which this offers.
+use super::*;
+use crate::{ExtCat, ExtRow};
+use ytune_core::ext::{self, Catalog, Registry};
+
+thread_local! {
+    static CATALOG: RefCell<Option<Catalog>> = const { RefCell::new(None) };
+    static FETCHING: Cell<bool> = const { Cell::new(false) };
+    /// Catalog ids being installed, and the last error per id.
+    static BUSY: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
+    static ERRS: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
+    /// What the players were started with (master switch + installed/enabled set): anything else
+    /// needs a restart.
+    static AT_START: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(120))).build().into()
+}
+
+/// The state the players apply at start, as a comparable string.
+fn signature(master: bool) -> String {
+    let reg = Registry::load();
+    let mut v: Vec<String> = reg.extensions.iter().map(|e| format!("{}@{}:{}", e.id, e.version, e.enabled)).collect();
+    v.sort();
+    format!("{}|{}", master && reg.any_enabled(), if master { v.join(",") } else { String::new() })
+}
+
+fn supported() -> bool {
+    cfg!(windows)
+}
+
+impl App {
+    pub(super) fn wire_extensions(self: &Rc<Self>) {
+        let ui = &self.ui;
+        macro_rules! cb {
+            ($on:ident, |$a:ident $(, $x:ident : $t:ty)*| $body:expr) => {{
+                let w = Rc::downgrade(self);
+                ui.$on(move |$($x: $t),*| { if let Some($a) = w.upgrade() { $body } });
+            }};
+        }
+        cb!(on_ext_set_on, |a, v: bool| a.ext_set_on(v));
+        cb!(on_ext_toggle, |a, id: SharedString, v: bool| a.ext_toggle(&id, v));
+        cb!(on_ext_remove, |a, id: SharedString| a.ext_remove(&id));
+        cb!(on_ext_install, |a, id: SharedString| a.ext_install(&id));
+        cb!(on_ext_add_manual, |a, f: bool| a.ext_add_manual(f));
+        cb!(on_ext_reload_catalog, |a| a.ext_fetch_catalog());
+        cb!(on_ext_restart_now, |a| a.ext_restart_now());
+        let on = self.settings.borrow()["extensions_enabled"].as_bool().unwrap_or(false);
+        AT_START.with(|s| *s.borrow_mut() = Some(signature(on)));
+        ui.set_ext_supported(supported());
+        ui.set_ext_on(on);
+        self.ext_refresh();
+        if supported() && on {
+            self.ext_fetch_catalog();
+        }
+    }
+
+    fn ext_on(&self) -> bool {
+        self.settings.borrow()["extensions_enabled"].as_bool().unwrap_or(false)
+    }
+
+    /// Rebuilds the installed list, the catalog rows and the restart note.
+    fn ext_refresh(&self) {
+        let reg = Registry::load();
+        let rows: Vec<ExtRow> = reg
+            .extensions
+            .iter()
+            .map(|e| ExtRow { id: e.id.clone().into(), name: e.name.clone().into(), version: e.version.clone().into(), manual: e.source == "manual", enabled: e.enabled })
+            .collect();
+        self.ui.set_ext_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
+        let lang = crate::i18n::current();
+        let cat: Vec<ExtCat> = CATALOG.with(|c| {
+            let c = c.borrow();
+            let Some(c) = c.as_ref() else { return vec![] };
+            c.visible(ext::os_name(), crate::updater::VERSION)
+                .into_iter()
+                .map(|x| {
+                    let busy = BUSY.with(|b| b.borrow().contains(&x.id));
+                    let state = match reg.get(&x.id) {
+                        _ if busy => 3,
+                        Some(i) if ext::version_cmp(&x.version, &i.version) == std::cmp::Ordering::Greater => 2,
+                        Some(_) => 1,
+                        None => 0,
+                    };
+                    let mut meta = vec![format!("v{}", x.version)];
+                    if !x.author.is_empty() {
+                        meta.push(trf("por {}", &[&x.author]));
+                    }
+                    if !x.license.is_empty() {
+                        meta.push(x.license.clone());
+                    }
+                    if state == 2 {
+                        if let Some(i) = reg.get(&x.id) {
+                            meta.push(trf("instalada: v{}", &[&i.version]));
+                        }
+                    }
+                    let mut perms = vec![];
+                    if !x.permissions.is_empty() {
+                        perms.push(trf("Permissões: {}", &[&x.permissions.join(", ")]));
+                    }
+                    if !x.host_permissions.is_empty() {
+                        perms.push(trf("Sites: {}", &[&x.host_permissions.join(", ")]));
+                    }
+                    ExtCat {
+                        id: x.id.clone().into(),
+                        name: x.name.clone().into(),
+                        desc: x.description_for(lang).into(),
+                        meta: meta.join(" · ").into(),
+                        perms: perms.join(" · ").into(),
+                        state,
+                        err: ERRS.with(|e| e.borrow().get(&x.id).cloned().unwrap_or_default()).into(),
+                    }
+                })
+                .collect()
+        });
+        let empty = cat.is_empty();
+        self.ui.set_ext_catalog(ModelRc::from(Rc::new(VecModel::from(cat))));
+        if FETCHING.with(|f| f.get()) {
+            self.ui.set_ext_catalog_text(tr("Carregando o catálogo…").into());
+        } else if CATALOG.with(|c| c.borrow().is_some()) && empty {
+            self.ui.set_ext_catalog_text(tr("Nenhuma extensão disponível para este sistema").into());
+        } else if CATALOG.with(|c| c.borrow().is_none()) && self.ui.get_ext_catalog_text().is_empty() {
+            self.ui.set_ext_catalog_text(tr("Clique em Atualizar lista para ver o catálogo").into());
+        } else if !empty {
+            self.ui.set_ext_catalog_text("".into());
+        }
+        let now = AT_START.with(|s| s.borrow().as_ref().map(|s0| *s0 != signature(self.ext_on())).unwrap_or(false));
+        self.ui.set_ext_restart(now);
+    }
+
+    fn ext_set_on(self: &Rc<Self>, on: bool) {
+        self.ui.set_ext_on(on);
+        self.set_setting("extensions_enabled", json!(on));
+        log("ext", json!({ "step": "master", "enabled": on }));
+        if on && CATALOG.with(|c| c.borrow().is_none()) {
+            self.ext_fetch_catalog();
+        }
+        self.ext_refresh();
+    }
+
+    fn ext_toggle(&self, id: &str, on: bool) {
+        if let Err(e) = ext::set_enabled(&ext::root(), id, on) {
+            self.ui.set_ext_msg(trf("Falhou: {}", &[&e]).into());
+        }
+        self.ext_refresh();
+    }
+
+    fn ext_remove(&self, id: &str) {
+        match ext::uninstall(&ext::root(), id) {
+            Ok(()) => self.ui.set_ext_msg("".into()),
+            Err(e) => self.ui.set_ext_msg(trf("Falhou: {}", &[&e]).into()),
+        }
+        self.ext_refresh();
+    }
+
+    fn ext_fetch_catalog(self: &Rc<Self>) {
+        if FETCHING.with(|f| f.replace(true)) {
+            return;
+        }
+        self.ext_refresh();
+        std::thread::spawn(move || {
+            let r = ext::fetch_catalog(&agent());
+            let _ = slint::invoke_from_event_loop(move || {
+                FETCHING.with(|f| f.set(false));
+                with_app(|a| {
+                    match r {
+                        Ok(c) => {
+                            CATALOG.with(|x| *x.borrow_mut() = Some(c));
+                            a.ui.set_ext_catalog_text("".into());
+                        }
+                        Err(e) => a.ui.set_ext_catalog_text(trf("Não foi possível carregar o catálogo: {}", &[&e]).into()),
+                    }
+                    a.ext_refresh();
+                });
+            });
+        });
+    }
+
+    fn ext_install(self: &Rc<Self>, id: &str) {
+        let Some(c) = CATALOG.with(|c| c.borrow().as_ref().and_then(|c| c.extensions.iter().find(|x| x.id == id).cloned())) else { return };
+        if !BUSY.with(|b| b.borrow_mut().insert(c.id.clone())) {
+            return;
+        }
+        ERRS.with(|e| e.borrow_mut().remove(&c.id));
+        self.ext_refresh();
+        std::thread::spawn(move || {
+            let r = ext::install_from_catalog(&agent(), &c);
+            let _ = slint::invoke_from_event_loop(move || {
+                BUSY.with(|b| b.borrow_mut().remove(&c.id));
+                if let Err(e) = r {
+                    ERRS.with(|x| x.borrow_mut().insert(c.id.clone(), trf("Falhou: {}", &[&e])));
+                }
+                with_app(|a| a.ext_refresh());
+            });
+        });
+    }
+
+    fn ext_add_manual(self: &Rc<Self>, folder: bool) {
+        std::thread::spawn(move || {
+            let Some(p) = crate::os::pick_path(folder) else { return };
+            let _ = slint::invoke_from_event_loop(|| with_app(|a| a.ui.set_ext_msg(tr("Instalando…").into())));
+            let r = ext::install_manual(&ext::root(), &p);
+            let _ = slint::invoke_from_event_loop(move || {
+                with_app(|a| {
+                    let m = match r {
+                        Ok(e) => trf("{} instalada", &[&e.name]),
+                        Err(e) => trf("Falhou: {}", &[&e]),
+                    };
+                    a.ui.set_ext_msg(m.into());
+                    a.ext_refresh();
+                });
+            });
+        });
+    }
+
+    /// Restarts the app and its player: the service (client mode) saves its state and stops, a new
+    /// copy is started (it waits for this one to let go of the single-instance endpoint), this quits.
+    fn ext_restart_now(&self) {
+        log("ext", json!({ "step": "restart" }));
+        self.ui.set_ext_msg(tr("Reiniciando…").into());
+        let client = service::client();
+        std::thread::spawn(move || {
+            if client {
+                let st = ytune_service::client::stop_for_update(&ytune_service::ipc::endpoint());
+                log("ext", json!({ "step": "restart-service", "stopped": st }));
+            }
+            let r = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).env("YTUNE_RESTARTED", "1").spawn());
+            let _ = slint::invoke_from_event_loop(move || match r {
+                Ok(_) => quit_as(true),
+                Err(e) => with_app(|a| a.ui.set_ext_msg(trf("Falhou: {}", &[&e.to_string()]).into())),
+            });
+        });
+    }
+}
