@@ -26,7 +26,6 @@ BRUSH_SCALE = 2.55              # caps fill the cell; accents on capitals spill 
 KEY_BASE = 0xF2700              # keycaps: single printable ASCII keys at KEY_BASE + char (2 cells: glyph + blank)
 KEY_NAMED = 0xF2780             # named keys (Enter, PgDn, arrows...) from here, in KEYS order
 MONO = r'C:/Windows/Fonts/CascadiaMono.ttf'   # keycap legends: Cascadia Mono outlines (SIL OFL 1.1)
-POWERLINE = {'cap_left': 0xE0B6, 'cap_right': 0xE0B4}
 BASE_BMP = 0xE400               # same glyphs in a free BMP PUA gap (U+E400-E5F9), for terminals that only fall back there
 
 # ---------- geometry (grid units, y down like SVG) ----------
@@ -737,9 +736,6 @@ def build():
         glyphs[name] = draw(fn())
         cmap[BASE + i] = name
         cmap[BASE_BMP + i] = name
-        # pill ends also answer to the Powerline half circles the TUI uses outside Windows
-        if name in POWERLINE:
-            cmap[POWERLINE[name]] = name
     brush_chars = add_brush(order, glyphs, cmap)
     from fontTools.ttLib import TTFont
     mono = TTFont(MONO)

@@ -109,15 +109,8 @@ pub const EXPAND: Icon = i("\u{F2018}", "⤢", "^");
 pub const SWAP: Icon = i("\u{F201A}", "⇄", "~");
 
 // ---- pill caps (components.rs): fill the whole cell height ----
-// Pill ends. Outside Windows they are the Powerline half circles (U+E0B6/U+E0B4): kitty, Alacritty,
-// foot, WezTerm and Ghostty draw those themselves at exactly the cell size, while our own cap glyph
-// (taller than the text, descender to ascender) is clipped or offset differently by each terminal and
-// left a seam or a step at the pill ends. Our font maps both codepoints too, for terminals that do not
-// draw them. Windows Terminal keeps the font glyph, which it already places right.
-const CAP_L: &str = if cfg!(windows) { "\u{F200D}" } else { "\u{E0B6}" };
-const CAP_R: &str = if cfg!(windows) { "\u{F200E}" } else { "\u{E0B4}" };
-pub const CAP_LEFT: Icon = i(CAP_L, "▐", "[");
-pub const CAP_RIGHT: Icon = i(CAP_R, "▌", "]");
+pub const CAP_LEFT: Icon = i("\u{F200D}", "▐", "[");
+pub const CAP_RIGHT: Icon = i("\u{F200E}", "▌", "]");
 pub const SEP: Icon = i("\u{F2010}", "·", "|");
 
 // ---- slider pieces (progress, volume): a slim track that joins across cells ----
