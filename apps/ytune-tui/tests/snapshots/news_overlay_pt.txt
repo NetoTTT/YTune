@@ -1,0 +1,30 @@
+  YTune  ┄┄┄┄┄┄┄ │  Início  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/4
+ ▸ ⌂  Início     │   Quick picks
+   ⌕  Buscar  ╭ Novidades ───────────────────────────────────────────────────────────╮┄┄┄┄┄┄┄┄┄┄┄
+   ▤  Bibliote│ ● 0.2.6  2026-12-15                                                  │        3:41
+   ✱  Configur│ │ Salve a fila numa playlist                                         │
+   →  Entrar  │ │                                                                    │        4:02
+ Playlists ┄┄┄│ │ As músicas que já tocaram agora podem ir para uma das suas         │
+  :login      │ │ playlists ou para uma nova.                                        │
+              │ │                                                                    │
+              │ │ [imagem: o botão Salvar na fila]                                   │┄┄┄┄┄┄┄┄┄┄┄
+              │ │                                                                    │
+              │ │ • S ou :save no cabeçalho da fila                                  │
+              │ │ • Busque suas playlists com Ctrl+F                                 │
+              │ │                                                                    │
+              │ │                                                                    │
+              │ ○ 0.2.5  2026-12-13                                                  │
+              │   Ouvir junto                                                        │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │                                                                      │
+              │ Esc fecha                                                            │
+              ╰──────────────────────────────────────────────────────────────────────╯
+                 │
+ [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]
