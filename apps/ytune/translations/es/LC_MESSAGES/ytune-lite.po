@@ -1220,3 +1220,24 @@ msgstr "{} instalada"
 
 msgid "Reiniciando…"
 msgstr "Reiniciando…"
+
+msgid "Atualizando…"
+msgstr "Actualizando…"
+
+msgid "Ocultar detalhes"
+msgstr "Ocultar detalles"
+
+msgid "Detalhes"
+msgstr "Detalles"
+
+msgid "Adicionar manualmente…"
+msgstr "Añadir manualmente…"
+
+msgid "Alpha: as extensões também rodam na janela de login do Google."
+msgstr "Alfa: las extensiones también se ejecutan en la ventana de inicio de sesión de Google."
+
+msgid "Nada novo no catálogo"
+msgstr "Nada nuevo en el catálogo"
+
+msgid "Catálogo não carregado"
+msgstr "Catálogo no cargado"

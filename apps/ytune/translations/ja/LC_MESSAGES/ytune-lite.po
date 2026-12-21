@@ -1220,3 +1220,24 @@ msgstr "{} をインストールしました"
 
 msgid "Reiniciando…"
 msgstr "再起動中…"
+
+msgid "Atualizando…"
+msgstr "更新中…"
+
+msgid "Ocultar detalhes"
+msgstr "詳細を隠す"
+
+msgid "Detalhes"
+msgstr "詳細"
+
+msgid "Adicionar manualmente…"
+msgstr "手動で追加…"
+
+msgid "Alpha: as extensões também rodam na janela de login do Google."
+msgstr "アルファ版：拡張機能は Google のログインウィンドウでも動作します。"
+
+msgid "Nada novo no catálogo"
+msgstr "カタログに新しいものはありません"
+
+msgid "Catálogo não carregado"
+msgstr "カタログが読み込まれていません"

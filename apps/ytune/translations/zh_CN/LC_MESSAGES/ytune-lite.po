@@ -1220,3 +1220,24 @@ msgstr "已安装 {}"
 
 msgid "Reiniciando…"
 msgstr "正在重启…"
+
+msgid "Atualizando…"
+msgstr "正在更新…"
+
+msgid "Ocultar detalhes"
+msgstr "隐藏详情"
+
+msgid "Detalhes"
+msgstr "详情"
+
+msgid "Adicionar manualmente…"
+msgstr "手动添加…"
+
+msgid "Alpha: as extensões também rodam na janela de login do Google."
+msgstr "Alpha：扩展也会在 Google 登录窗口中运行。"
+
+msgid "Nada novo no catálogo"
+msgstr "目录中没有新内容"
+
+msgid "Catálogo não carregado"
+msgstr "目录未加载"

@@ -14,6 +14,12 @@ thread_local! {
     /// What the players were started with (master switch + installed/enabled set): anything else
     /// needs a restart.
     static AT_START: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// What the running player reported (ytune_core::ext::state_signature): Some(None) = asked, the
+    /// player has not started; None = not known (an older service): the session check above is used.
+    static EFFECTIVE: RefCell<Option<Option<String>>> = const { RefCell::new(None) };
+    static QUERYING: Cell<bool> = const { Cell::new(false) };
+    /// A manual install picked in the file dialog, waiting for the confirmation.
+    static PICK: RefCell<Option<std::path::PathBuf>> = const { RefCell::new(None) };
 }
 
 fn agent() -> ureq::Agent {
@@ -48,6 +54,7 @@ impl App {
         cb!(on_ext_add_manual, |a, f: bool| a.ext_add_manual(f));
         cb!(on_ext_reload_catalog, |a| a.ext_fetch_catalog());
         cb!(on_ext_restart_now, |a| a.ext_restart_now());
+        cb!(on_ext_manual_confirm, |a, v: bool| a.ext_manual_confirm(v));
         let on = self.settings.borrow()["extensions_enabled"].as_bool().unwrap_or(false);
         AT_START.with(|s| *s.borrow_mut() = Some(signature(on)));
         ui.set_ext_supported(supported());
@@ -68,34 +75,41 @@ impl App {
         let rows: Vec<ExtRow> = reg
             .extensions
             .iter()
-            .map(|e| ExtRow { id: e.id.clone().into(), name: e.name.clone().into(), version: e.version.clone().into(), manual: e.source == "manual", enabled: e.enabled })
+            .map(|e| {
+                let update = e.source != "manual"
+                    && CATALOG.with(|c| {
+                        c.borrow().as_ref().and_then(|c| c.extensions.iter().find(|x| x.id == e.id).map(|x| ext::version_cmp(&x.version, &e.version) == std::cmp::Ordering::Greater)).unwrap_or(false)
+                    });
+                ExtRow {
+                    id: e.id.clone().into(),
+                    name: e.name.clone().into(),
+                    version: e.version.clone().into(),
+                    manual: e.source == "manual",
+                    enabled: e.enabled,
+                    update,
+                    busy: BUSY.with(|b| b.borrow().contains(&e.id)),
+                    err: ERRS.with(|x| x.borrow().get(&e.id).cloned().unwrap_or_default()).into(),
+                }
+            })
             .collect();
         self.ui.set_ext_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
         let lang = crate::i18n::current();
         let cat: Vec<ExtCat> = CATALOG.with(|c| {
             let c = c.borrow();
             let Some(c) = c.as_ref() else { return vec![] };
+            // installed ones are listed above (an update shows there)
             c.visible(ext::os_name(), crate::updater::VERSION)
                 .into_iter()
+                .filter(|x| reg.get(&x.id).is_none())
                 .map(|x| {
                     let busy = BUSY.with(|b| b.borrow().contains(&x.id));
-                    let state = match reg.get(&x.id) {
-                        _ if busy => 3,
-                        Some(i) if ext::version_cmp(&x.version, &i.version) == std::cmp::Ordering::Greater => 2,
-                        Some(_) => 1,
-                        None => 0,
-                    };
+                    let state = if busy { 3 } else { 0 };
                     let mut meta = vec![format!("v{}", x.version)];
                     if !x.author.is_empty() {
                         meta.push(trf("por {}", &[&x.author]));
                     }
                     if !x.license.is_empty() {
                         meta.push(x.license.clone());
-                    }
-                    if state == 2 {
-                        if let Some(i) = reg.get(&x.id) {
-                            meta.push(trf("instalada: v{}", &[&i.version]));
-                        }
                     }
                     let mut perms = vec![];
                     if !x.permissions.is_empty() {
@@ -121,14 +135,53 @@ impl App {
         if FETCHING.with(|f| f.get()) {
             self.ui.set_ext_catalog_text(tr("Carregando o catálogo…").into());
         } else if CATALOG.with(|c| c.borrow().is_some()) && empty {
-            self.ui.set_ext_catalog_text(tr("Nenhuma extensão disponível para este sistema").into());
+            self.ui.set_ext_catalog_text(tr("Nada novo no catálogo").into());
         } else if CATALOG.with(|c| c.borrow().is_none()) && self.ui.get_ext_catalog_text().is_empty() {
-            self.ui.set_ext_catalog_text(tr("Clique em Atualizar lista para ver o catálogo").into());
+            self.ui.set_ext_catalog_text(tr("Catálogo não carregado").into());
         } else if !empty {
             self.ui.set_ext_catalog_text("".into());
         }
-        let now = AT_START.with(|s| s.borrow().as_ref().map(|s0| *s0 != signature(self.ext_on())).unwrap_or(false));
-        self.ui.set_ext_restart(now);
+        self.ext_update_restart();
+        self.ext_query_effective();
+    }
+
+    /// The restart banner: the running player's state (when known) against the saved one; else
+    /// whether this session changed anything.
+    fn ext_update_restart(&self) {
+        let reg = Registry::load();
+        let need = match EFFECTIVE.with(|e| e.borrow().clone()) {
+            Some(eff) => ext::needs_restart(eff.as_deref(), self.ext_on(), &reg),
+            None => AT_START.with(|s| s.borrow().as_ref().map(|s0| *s0 != signature(self.ext_on())).unwrap_or(false)),
+        };
+        self.ui.set_ext_restart(supported() && need);
+    }
+
+    /// Asks the player for its effective state: the service over ipc (`ext_state`), or this
+    /// process's own player.
+    fn ext_query_effective(&self) {
+        if !supported() {
+            return;
+        }
+        if !service::client() {
+            #[cfg(windows)]
+            EFFECTIVE.with(|e| *e.borrow_mut() = Some(ytune_service::player::ext::effective()));
+            return self.ext_update_restart();
+        }
+        if QUERYING.with(|q| q.replace(true)) {
+            return;
+        }
+        std::thread::spawn(|| {
+            let r = ytune_service::ipc::Client::connect(&ytune_service::ipc::endpoint()).and_then(|mut c| c.call("ext_state", json!({})));
+            let _ = slint::invoke_from_event_loop(move || {
+                QUERYING.with(|q| q.set(false));
+                let eff = match r {
+                    Ok(v) => Some(v["effective"].as_str().map(String::from)),
+                    Err(_) => None,
+                };
+                EFFECTIVE.with(|e| *e.borrow_mut() = eff);
+                with_app(|a| a.ext_update_restart());
+            });
+        });
     }
 
     fn ext_set_on(self: &Rc<Self>, on: bool) {
@@ -198,10 +251,29 @@ impl App {
         });
     }
 
+    /// Opens the picker; the picked folder/.zip waits for the confirmation (with the warning).
     fn ext_add_manual(self: &Rc<Self>, folder: bool) {
         std::thread::spawn(move || {
             let Some(p) = crate::os::pick_path(folder) else { return };
-            let _ = slint::invoke_from_event_loop(|| with_app(|a| a.ui.set_ext_msg(tr("Instalando…").into())));
+            let _ = slint::invoke_from_event_loop(move || {
+                with_app(|a| {
+                    let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| p.display().to_string());
+                    PICK.with(|x| *x.borrow_mut() = Some(p));
+                    a.ui.set_ext_msg("".into());
+                    a.ui.set_ext_manual_pick(name.into());
+                })
+            });
+        });
+    }
+
+    fn ext_manual_confirm(self: &Rc<Self>, go: bool) {
+        self.ui.set_ext_manual_pick("".into());
+        let Some(p) = PICK.with(|x| x.borrow_mut().take()) else { return };
+        if !go {
+            return;
+        }
+        self.ui.set_ext_msg(tr("Instalando…").into());
+        std::thread::spawn(move || {
             let r = ext::install_manual(&ext::root(), &p);
             let _ = slint::invoke_from_event_loop(move || {
                 with_app(|a| {

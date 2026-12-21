@@ -290,6 +290,8 @@ export component AppWindow inherits Window {
     in property <[ExtCat]> ext-catalog;
     in property <string> ext-catalog-text;
     in property <string> ext-msg;
+    in property <string> ext-manual-pick;
+    callback ext-manual-confirm(bool);
     callback ext-set-on(bool);
     callback ext-toggle(string, bool);
     callback ext-remove(string);
@@ -733,7 +735,8 @@ export component AppWindow inherits Window {
                                     supported: Platform.os == OperatingSystemType.windows && root.ext-supported;
                                     on: root.ext-on; restart: root.ext-restart;
                                     rows: root.ext-rows; catalog: root.ext-catalog;
-                                    catalog-text: root.ext-catalog-text; msg: root.ext-msg;
+                                    catalog-text: root.ext-catalog-text; msg: root.ext-msg; manual-pick: root.ext-manual-pick;
+                                    manual-confirm(v) => { root.ext-manual-confirm(v); }
                                     set-on(v) => { root.ext-set-on(v); }
                                     toggle(id, v) => { root.ext-toggle(id, v); }
                                     remove(id) => { root.ext-remove(id); }
