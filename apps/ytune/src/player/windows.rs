@@ -62,7 +62,8 @@ thread_local! {
 fn with_shared_env(b: WebViewBuilder<'_>) -> WebViewBuilder<'_> {
     match ENV.with(|e| e.borrow().clone()) {
         Some(env) => b.with_environment(env),
-        None => b,
+        // the builder that creates the shared environment carries its options (M0 extension test)
+        None => ytune_service::player::ext::builder(b),
     }
 }
 
@@ -367,6 +368,9 @@ impl Player {
             }
         };
         remember_env(&wv);
+        if let Ok(core) = unsafe { wv.controller().CoreWebView2() } {
+            ytune_service::player::ext::sync(&core);
+        }
         unsafe { tune_webview(&wv) };
         unsafe { watch_process(&wv, on_fail) };
         log("webview", json!({ "data": self.data_dir }));

@@ -13,6 +13,9 @@ pub mod fake;
 mod linux;
 #[cfg(windows)]
 mod win;
+#[cfg(windows)]
+#[path = "ext_win.rs"]
+pub mod ext;
 
 pub type Emit = Arc<dyn Fn(Value) + Send + Sync>;
 

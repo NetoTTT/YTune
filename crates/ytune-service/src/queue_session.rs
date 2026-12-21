@@ -1928,6 +1928,9 @@ impl QueueSession {
     }
 
     fn set_ad(&mut self, ad: bool, skip: bool) {
+        if ad != self.ad {
+            log_ev(json!({ "ad": ad, "can_skip": skip, "video": self.want }));
+        }
         if !ad {
             self.auto_skip = (0, None);
             self.ad_cd = [-1, -1];

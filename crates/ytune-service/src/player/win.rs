@@ -66,7 +66,7 @@ impl Player {
         self.wv = None;
         let lean_js = format!("window.__YTL_LEAN_CSS = {};", serde_json::to_string(LEAN_CSS).unwrap());
         let emit = self.emit.clone();
-        let mut b = WebViewBuilder::new_with_web_context(&mut self.ctx)
+        let mut b = super::ext::builder(WebViewBuilder::new_with_web_context(&mut self.ctx))
             .with_url(url)
             .with_additional_browser_args(&self.args)
             .with_initialization_script(&lean_js)
@@ -79,6 +79,9 @@ impl Player {
             Ok(wv) => {
                 if self.env.is_none() {
                     self.env = Some(wv.environment());
+                }
+                if let Ok(core) = unsafe { wv.controller().CoreWebView2() } {
+                    super::ext::sync(&core);
                 }
                 unsafe {
                     tune_webview(&wv);
@@ -180,7 +183,7 @@ impl Player {
                     }
                 };
                 let proxy = self.proxy.clone();
-                let mut b = WebViewBuilder::new_with_web_context(&mut self.ctx)
+                let mut b = super::ext::builder(WebViewBuilder::new_with_web_context(&mut self.ctx))
                     .with_url(LOGIN_URL)
                     .with_additional_browser_args(&self.args)
                     .with_on_page_load_handler(move |ev, url| {
