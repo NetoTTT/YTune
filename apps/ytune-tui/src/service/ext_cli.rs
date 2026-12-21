@@ -24,18 +24,24 @@ pub enum ExtCmd {
     Restart,
 }
 
-pub const USAGE: &str = "ytune ext [list]                 extensions (alpha, Windows): state, installed, catalog
+pub const USAGE: &str = "ytune ext [list]                 extensions (alpha; Linux: declarative): state, installed, catalog
 ytune ext install <id> [--yes]   install from the YTune catalog  |  ext add <folder|zip> [--yes]
 ytune ext on|off [id]            master switch, or one extension  |  ext remove <id>
 ytune ext update [id]  |  ext restart   update from the catalog / restart the player to apply";
 
-/// Extensions work here (WebView2 players).
+/// Extensions work here: Windows (WebView2 players, the full runtime) and Linux (WebKitGTK players,
+/// the declarative tier: the package's network rules, scriptlets and CSS).
 pub fn supported() -> bool {
-    cfg!(windows)
+    cfg!(windows) || cfg!(target_os = "linux")
+}
+
+/// The platform's limit, shown with the section / list ("" where extensions run in full).
+pub fn platform_note() -> String {
+    if cfg!(target_os = "linux") { tr("Linux: bloqueio declarativo (alpha)") } else { String::new() }
 }
 
 pub fn soon() -> String {
-    tr("Extensões: em breve (ainda não disponível no Linux)")
+    tr("Extensões: em breve (ainda não disponível neste sistema)")
 }
 
 /// `words`: what follows `ext` (no `--` flags); `yes`: --yes / -y.
@@ -135,7 +141,12 @@ pub fn master_off_hint() -> String {
 
 /// The `ytune ext` / `ytune ext list` text.
 pub fn format_list(master: bool, reg: &Registry, cat: &Result<Vec<CatalogExt>, String>, restart: &str, lang: &str) -> String {
-    let mut out = vec![if master { tr("Extensões (alpha): ligadas") } else { tr("Extensões (alpha): desligadas") }, String::new()];
+    let mut out = vec![if master { tr("Extensões (alpha): ligadas") } else { tr("Extensões (alpha): desligadas") }];
+    let note = platform_note();
+    if !note.is_empty() {
+        out.push(note);
+    }
+    out.push(String::new());
     if reg.extensions.is_empty() {
         out.push(tr("Nenhuma extensão instalada"));
     } else {
@@ -386,7 +397,7 @@ mod tests {
         }
         ytune_core::i18n::load(&crate::ui::CATALOGS);
         ytune_core::i18n::set_thread(Some("en"));
-        assert_eq!(soon(), "Extensions: coming soon (not yet available on Linux)");
+        assert_eq!(soon(), "Extensions: coming soon (not yet available on this system)");
         ytune_core::i18n::set_thread(None);
     }
 

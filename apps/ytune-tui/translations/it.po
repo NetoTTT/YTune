@@ -1247,11 +1247,11 @@ msgstr "novità di questa versione"
 msgid "Reinício necessário"
 msgstr "Riavvio necessario"
 
-msgid "Em breve (ainda não disponível no Linux)"
-msgstr "Presto (non ancora disponibile su Linux)"
+msgid "Em breve (ainda não disponível neste sistema)"
+msgstr "Presto (non ancora disponibile su questo sistema)"
 
-msgid "Extensões: em breve (ainda não disponível no Linux)"
-msgstr "Estensioni: presto (non ancora disponibili su Linux)"
+msgid "Extensões: em breve (ainda não disponível neste sistema)"
+msgstr "Estensioni: presto (non ancora disponibili su questo sistema)"
 
 msgid "nenhuma"
 msgstr "nessuna"
@@ -1387,3 +1387,12 @@ msgstr "Questa pagina non ha brani."
 
 msgid "Nada para tocar"
 msgstr "Niente da riprodurre"
+
+msgid "Linux: bloqueio declarativo (alpha)"
+msgstr "Linux: blocco dichiarativo (alpha)"
+
+msgid "Plataforma"
+msgstr "Piattaforma"
+
+msgid "A versão {} acabou de sair; o download ainda não está disponível. Tente de novo em alguns minutos."
+msgstr "La versione {} è appena uscita; il download non è ancora disponibile. Riprova tra qualche minuto."

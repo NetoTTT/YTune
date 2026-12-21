@@ -1247,11 +1247,11 @@ msgstr "what's new in this version"
 msgid "Reinício necessário"
 msgstr "Restart needed"
 
-msgid "Em breve (ainda não disponível no Linux)"
-msgstr "Coming soon (not yet available on Linux)"
+msgid "Em breve (ainda não disponível neste sistema)"
+msgstr "Coming soon (not yet available on this system)"
 
-msgid "Extensões: em breve (ainda não disponível no Linux)"
-msgstr "Extensions: coming soon (not yet available on Linux)"
+msgid "Extensões: em breve (ainda não disponível neste sistema)"
+msgstr "Extensions: coming soon (not yet available on this system)"
 
 msgid "nenhuma"
 msgstr "none"
@@ -1387,3 +1387,12 @@ msgstr "This page has no tracks."
 
 msgid "Nada para tocar"
 msgstr "Nothing to play"
+
+msgid "Linux: bloqueio declarativo (alpha)"
+msgstr "Linux: declarative blocking (alpha)"
+
+msgid "Plataforma"
+msgstr "Platform"
+
+msgid "A versão {} acabou de sair; o download ainda não está disponível. Tente de novo em alguns minutos."
+msgstr "Version {} was just released; the download is not available yet. Try again in a few minutes."

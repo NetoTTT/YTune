@@ -3905,7 +3905,7 @@ fn extensions_section_on_windows() {
 }
 
 #[test]
-fn extensions_section_on_linux_is_only_a_note() {
+fn extensions_section_where_unsupported_is_only_a_note() {
     let mut st = state();
     st.screen = Screen::Settings;
     st.focus = Focus::Main;
@@ -3919,7 +3919,7 @@ fn extensions_section_on_linux_is_only_a_note() {
     st.settings.sel = rows.len() - 1;
     let out = render(&st, 140, 60);
     let line = out.lines().find(|l| l.contains("Em breve")).expect("coming soon line");
-    assert!(line.contains("Linux") && !line.contains("Ligado") && !line.contains('▐'), "{line}");
+    assert!(line.contains("sistema") && !line.contains("Ligado") && !line.contains('▐'), "{line}");
     assert!(!out.contains("uBlock") && !out.contains("Instalar"), "{out}");
     assert!(st.go_screen(Screen::Settings).is_empty(), "nothing to load");
     let last = rows.len() - 1;
@@ -3927,7 +3927,7 @@ fn extensions_section_on_linux_is_only_a_note() {
     ytune_core::i18n::load(&crate::ui::CATALOGS);
     ytune_core::i18n::set_thread(Some("en"));
     let rows = crate::app::settings::rows(&st);
-    assert_eq!(rows.last().unwrap().inline, "Coming soon (not yet available on Linux)");
+    assert_eq!(rows.last().unwrap().inline, "Coming soon (not yet available on this system)");
     ytune_core::i18n::set_thread(None);
 }
 

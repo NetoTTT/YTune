@@ -125,10 +125,13 @@ fn ext_rows(st: &State) -> Vec<Row> {
     let x = &st.ext;
     let row = |id, label: String, kind, enabled, note: String, arg: String, inline: String| Row { id, section: tr("Extensões"), label, kind, enabled, note, arg, inline, dim: false };
     if !x.supported {
-        return vec![row("ext_soon", tr("Extensões"), Kind::Note, false, String::new(), String::new(), tr("Em breve (ainda não disponível no Linux)"))];
+        return vec![row("ext_soon", tr("Extensões"), Kind::Note, false, String::new(), String::new(), tr("Em breve (ainda não disponível neste sistema)"))];
     }
     let alpha = tr("Alpha: as extensões também rodam na janela de login do Google. Ligar, desligar, instalar ou remover vale quando o player reinicia.");
     let mut v = vec![row("ext_master", format!("{} · Alpha", tr("Ativar extensões")), Kind::Toggle(x.master), true, alpha, String::new(), String::new())];
+    if !x.platform_note.is_empty() {
+        v.push(row("ext_platform", tr("Plataforma"), Kind::Note, true, String::new(), String::new(), x.platform_note.clone()));
+    }
     // one status line once the store was read: restart needed / not running / in use / unknown
     if x.loaded {
         use super::extensions::Status;

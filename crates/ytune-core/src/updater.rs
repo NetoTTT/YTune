@@ -89,12 +89,23 @@ pub fn verify(data: &[u8], signature: &str, pubkey: &str) -> Result<(), String> 
     pk.verify(data, &sig, true).map_err(|_| tr("a assinatura do instalador não confere"))
 }
 
+/// Shown instead of the HTTP error when a release's asset answers 404: right after a release GitHub
+/// may list the new version before its files are served.
+pub fn just_released(version: &str) -> String {
+    trf("A versão {} acabou de sair; o download ainda não está disponível. Tente de novo em alguns minutos.", &[version])
+}
+
+/// An asset that is not there (yet): HTTP 404.
+pub fn is_not_found(e: &ureq::Error) -> bool {
+    matches!(e, ureq::Error::StatusCode(404))
+}
+
 /// Downloads and verifies the installer; returns its path in %TEMP%. Nothing runs on failure.
 pub fn download(agent: &ureq::Agent, up: &Update, pubkey: &str) -> Result<PathBuf, String> {
     if pubkey.trim().is_empty() {
         return Err(tr("chave pública do atualizador não configurada neste build"));
     }
-    let mut r = agent.get(&up.url).call().map_err(|e| trf("falha no download: {}", &[&e.to_string()]))?;
+    let mut r = agent.get(&up.url).call().map_err(|e| if is_not_found(&e) { just_released(&up.version) } else { trf("falha no download: {}", &[&e.to_string()]) })?;
     let mut data = Vec::new();
     r.body_mut().with_config().limit(300 << 20).reader().read_to_end(&mut data).map_err(|e| trf("falha no download: {}", &[&e.to_string()]))?;
     verify(&data, &up.signature, pubkey)?;
@@ -135,6 +146,13 @@ pub fn launch(path: &std::path::Path) -> Result<(), String> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn not_found_is_just_released() {
+        assert!(is_not_found(&ureq::Error::StatusCode(404)));
+        assert!(!is_not_found(&ureq::Error::StatusCode(500)));
+        assert!(just_released("0.3.1").contains("0.3.1"));
+    }
 
     #[test]
     fn versions() {

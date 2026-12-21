@@ -99,10 +99,11 @@ fn run(cmd: &str, args: &[&str]) -> Result<(), String> {
     if st.success() { Ok(()) } else { Err(format!("{cmd} failed ({st})")) }
 }
 
-fn download(url: &str, to: &Path) -> Result<(), String> {
+/// `v`: the version being downloaded (a 404 right after its release gets a friendly message).
+fn download(v: &str, url: &str, to: &Path) -> Result<(), String> {
     println!("Downloading {url}");
     let agent = crate::effects::agent();
-    let mut r = agent.get(url).call().map_err(|e| format!("{url}: {e}"))?;
+    let mut r = agent.get(url).call().map_err(|e| if ytune_core::updater::is_not_found(&e) { ytune_core::updater::just_released(v) } else { format!("{url}: {e}") })?;
     let mut f = std::fs::File::create(to).map_err(|e| format!("{}: {e}", to.display()))?;
     std::io::copy(&mut r.body_mut().as_reader(), &mut f).map_err(|e| e.to_string())?;
     Ok(())
@@ -143,7 +144,7 @@ fn fetch_binary(v: &str) -> Result<PathBuf, String> {
         (format!("ytune-tui_{v}_linux_x86_64"), "ytune-tui")
     };
     let archive = d.join(if cfg!(windows) { format!("{name}.zip") } else { format!("{name}.tar.gz") });
-    download(&format!("{REPO}/tui-v{v}/{}", archive.file_name().unwrap().to_string_lossy()), &archive)?;
+    download(v, &format!("{REPO}/tui-v{v}/{}", archive.file_name().unwrap().to_string_lossy()), &archive)?;
     let st = Command::new("tar").arg("-xf").arg(&archive).arg("-C").arg(&d).status().map_err(|e| format!("tar: {e}"))?;
     if !st.success() {
         return Err(format!("tar could not extract {}", archive.display()));
@@ -210,7 +211,7 @@ pub fn main(args: &[String]) -> i32 {
         Method::Apt { repo: true } => run("sudo", &["apt-get", "update"]).and_then(|_| run("sudo", &["apt-get", "install", "--only-upgrade", "-y", "ytune-tui"])),
         Method::Apt { repo: false } => temp_dir(&latest).and_then(|d| {
             let deb = d.join(format!("ytune-tui_{latest}_amd64.deb"));
-            download(&format!("{REPO}/tui-v{latest}/ytune-tui_{latest}_amd64.deb"), &deb)?;
+            download(&latest, &format!("{REPO}/tui-v{latest}/ytune-tui_{latest}_amd64.deb"), &deb)?;
             run("sudo", &["apt-get", "install", "-y", &deb.to_string_lossy()])
         }),
         Method::Binary => update_binary(&latest, &exe),
@@ -219,6 +220,10 @@ pub fn main(args: &[String]) -> i32 {
         Ok(()) => {
             println!("Done.");
             0
+        }
+        Err(e) if e == ytune_core::updater::just_released(&latest) => {
+            eprintln!("{e}");
+            1
         }
         Err(e) => {
             eprintln!("Update failed: {e}");

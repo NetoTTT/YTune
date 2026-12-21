@@ -13,6 +13,8 @@ use ytune_core::i18n::{tr, trf};
 pub struct ExtState {
     /// extensions work on this OS (an injectable flag: tests render both)
     pub supported: bool,
+    /// the platform note under the master switch (Linux: declarative tier); injectable like `supported`
+    pub platform_note: String,
     pub master: bool,
     pub reg: Registry,
     /// the catalog entries for this OS and version (None: not loaded)
@@ -31,7 +33,7 @@ pub struct ExtState {
 impl Default for ExtState {
     fn default() -> Self {
         // the tests render the Windows section unless they say otherwise
-        ExtState { supported: cfg!(windows) || cfg!(test), master: false, reg: Registry::default(), catalog: None, fetching: false, note: String::new(), player: Player::Unknown, busy: None, loaded: false }
+        ExtState { supported: crate::service::ext_cli::supported() || cfg!(test), platform_note: if cfg!(test) { String::new() } else { crate::service::ext_cli::platform_note() }, master: false, reg: Registry::default(), catalog: None, fetching: false, note: String::new(), player: Player::Unknown, busy: None, loaded: false }
     }
 }
 

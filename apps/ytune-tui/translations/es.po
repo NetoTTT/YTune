@@ -1247,11 +1247,11 @@ msgstr "novedades de esta versión"
 msgid "Reinício necessário"
 msgstr "Reinicio necesario"
 
-msgid "Em breve (ainda não disponível no Linux)"
-msgstr "Próximamente (aún no disponible en Linux)"
+msgid "Em breve (ainda não disponível neste sistema)"
+msgstr "Próximamente (aún no disponible en este sistema)"
 
-msgid "Extensões: em breve (ainda não disponível no Linux)"
-msgstr "Extensiones: próximamente (aún no disponible en Linux)"
+msgid "Extensões: em breve (ainda não disponível neste sistema)"
+msgstr "Extensiones: próximamente (aún no disponible en este sistema)"
 
 msgid "nenhuma"
 msgstr "ninguno"
@@ -1387,3 +1387,12 @@ msgstr "Esta página no tiene canciones."
 
 msgid "Nada para tocar"
 msgstr "Nada para reproducir"
+
+msgid "Linux: bloqueio declarativo (alpha)"
+msgstr "Linux: bloqueo declarativo (alfa)"
+
+msgid "Plataforma"
+msgstr "Plataforma"
+
+msgid "A versão {} acabou de sair; o download ainda não está disponível. Tente de novo em alguns minutos."
+msgstr "La versión {} acaba de salir; la descarga aún no está disponible. Vuelve a intentarlo en unos minutos."

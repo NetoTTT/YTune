@@ -1247,11 +1247,11 @@ msgstr "此版本的新功能"
 msgid "Reinício necessário"
 msgstr "需要重启"
 
-msgid "Em breve (ainda não disponível no Linux)"
-msgstr "即将推出（Linux 上暂不可用）"
+msgid "Em breve (ainda não disponível neste sistema)"
+msgstr "即将推出（此系统上暂不可用）"
 
-msgid "Extensões: em breve (ainda não disponível no Linux)"
-msgstr "扩展：即将推出（Linux 上暂不可用）"
+msgid "Extensões: em breve (ainda não disponível neste sistema)"
+msgstr "扩展：即将推出（此系统上暂不可用）"
 
 msgid "nenhuma"
 msgstr "无"
@@ -1387,3 +1387,12 @@ msgstr "此页面没有曲目。"
 
 msgid "Nada para tocar"
 msgstr "没有可播放的内容"
+
+msgid "Linux: bloqueio declarativo (alpha)"
+msgstr "Linux：声明式拦截（alpha）"
+
+msgid "Plataforma"
+msgstr "平台"
+
+msgid "A versão {} acabou de sair; o download ainda não está disponível. Tente de novo em alguns minutos."
+msgstr "版本 {} 刚刚发布，暂时还无法下载。请几分钟后再试。"

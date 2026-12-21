@@ -1247,11 +1247,11 @@ msgstr "このバージョンの新機能"
 msgid "Reinício necessário"
 msgstr "再起動が必要"
 
-msgid "Em breve (ainda não disponível no Linux)"
-msgstr "近日対応（Linux ではまだ利用できません）"
+msgid "Em breve (ainda não disponível neste sistema)"
+msgstr "近日対応（このシステムではまだ利用できません）"
 
-msgid "Extensões: em breve (ainda não disponível no Linux)"
-msgstr "拡張機能：近日対応（Linux ではまだ利用できません）"
+msgid "Extensões: em breve (ainda não disponível neste sistema)"
+msgstr "拡張機能：近日対応（このシステムではまだ利用できません）"
 
 msgid "nenhuma"
 msgstr "なし"
@@ -1387,3 +1387,12 @@ msgstr "このページには曲がありません。"
 
 msgid "Nada para tocar"
 msgstr "再生するものがありません"
+
+msgid "Linux: bloqueio declarativo (alpha)"
+msgstr "Linux：宣言的ブロック（アルファ）"
+
+msgid "Plataforma"
+msgstr "プラットフォーム"
+
+msgid "A versão {} acabou de sair; o download ainda não está disponível. Tente de novo em alguns minutos."
+msgstr "バージョン {} は公開されたばかりで、まだダウンロードできません。数分後にもう一度お試しください。"

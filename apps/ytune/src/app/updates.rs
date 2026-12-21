@@ -91,6 +91,7 @@ impl App {
         self.ui.set_upd_state(4);
         self.ui.set_upd_text(trf("Baixando a versão {} e conferindo a assinatura…", &[&u.version]).into());
         log("update-install", json!({ "version": u.version }));
+        let fresh = crate::updater::just_released(&u.version);
         std::thread::spawn(move || {
             let r = crate::updater::download(&Self::upd_agent(), &u, crate::updater::pubkey());
             if let Ok(p) = &r {
@@ -115,7 +116,9 @@ impl App {
                 }
                 Err(e) => {
                     log("update-error", json!({ "stage": "install", "e": e }));
-                    a.ui.set_upd_text(trf("Atualização recusada: {}", &[&e]).into());
+                    // a 404 right after a release: the friendly message alone, not "refused"
+                    let text = if e == fresh { e } else { trf("Atualização recusada: {}", &[&e]) };
+                    a.ui.set_upd_text(text.into());
                     a.ui.set_upd_state(5);
                 }
             }));

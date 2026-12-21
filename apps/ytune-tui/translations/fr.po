@@ -1247,11 +1247,11 @@ msgstr "nouveautés de cette version"
 msgid "Reinício necessário"
 msgstr "Redémarrage requis"
 
-msgid "Em breve (ainda não disponível no Linux)"
-msgstr "Bientôt (pas encore disponible sous Linux)"
+msgid "Em breve (ainda não disponível neste sistema)"
+msgstr "Bientôt (pas encore disponible sur ce système)"
 
-msgid "Extensões: em breve (ainda não disponível no Linux)"
-msgstr "Extensions : bientôt (pas encore disponible sous Linux)"
+msgid "Extensões: em breve (ainda não disponível neste sistema)"
+msgstr "Extensions : bientôt (pas encore disponible sur ce système)"
 
 msgid "nenhuma"
 msgstr "aucune"
@@ -1387,3 +1387,12 @@ msgstr "Cette page n'a aucun titre."
 
 msgid "Nada para tocar"
 msgstr "Rien à lire"
+
+msgid "Linux: bloqueio declarativo (alpha)"
+msgstr "Linux : blocage déclaratif (alpha)"
+
+msgid "Plataforma"
+msgstr "Plateforme"
+
+msgid "A versão {} acabou de sair; o download ainda não está disponível. Tente de novo em alguns minutos."
+msgstr "La version {} vient de sortir ; le téléchargement n’est pas encore disponible. Réessayez dans quelques minutes."
