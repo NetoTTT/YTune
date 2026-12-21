@@ -779,9 +779,6 @@ mod tests {
         let (v, st) = conv(json!({"id":1,"priority":10,"action":{"type":"block"},"condition":{"urlFilter":"||ads.com^","resourceTypes":["script","xmlhttprequest","sub_frame","ping"],"domainType":"thirdParty","initiatorDomains":["youtube.com","example.org"],"excludedInitiatorDomains":["music.youtube.com","foo.org"]}}));
         assert_eq!(st.rules_out, 4);
         assert_eq!(v[0]["trigger"]["resource-type"], json!(["raw", "script"]));
-        // ping is never widened to raw
-        let (v, _) = conv(json!({"action":{"type":"block"},"condition":{"urlFilter":"/x/","resourceTypes":["ping","script"]}}));
-        assert_eq!((v.len(), &v[0]["trigger"]["resource-type"]), (1, &json!(["script"])));
         assert!(v[0]["trigger"]["load-context"].is_null());
         assert_eq!(v[0]["trigger"]["load-type"], json!(["third-party"]));
         assert_eq!(v[0]["trigger"]["if-domain"], json!(["*youtube.com"]));
@@ -809,6 +806,9 @@ mod tests {
         // other sites only: dropped
         let (v, st) = conv(json!({"action":{"type":"block"},"condition":{"urlFilter":"/ad/","initiatorDomains":["example.org"]}}));
         assert!(v.is_empty() && st.dropped_scope == 1);
+        // ping is never widened to raw
+        let (v, _) = conv(json!({"action":{"type":"block"},"condition":{"urlFilter":"/x/","resourceTypes":["ping","script"]}}));
+        assert_eq!((v.len(), &v[0]["trigger"]["resource-type"]), (1, &json!(["script"])));
     }
 
     #[test]
