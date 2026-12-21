@@ -323,7 +323,6 @@ def key_glyph(legend, cells, mono_gs, mono_cm, pen=None):
     own = pen is None
     pen = pen or TTGlyphPen(None)
     x0, x1 = KEY_PAD, CELL * cells - KEY_PAD
-    draw([Raw(rounded([(x0, KEY_Y0), (x1, KEY_Y0), (x1, KEY_Y1), (x0, KEY_Y1)], KEY_R))], pen)
     cx, cy = (x0 + x1) / 2, (KEY_Y0 + KEY_Y1) / 2
     if len(legend) > 1 and legend[0] == '@':
         # arrow pointing up, rotated; one polygon so the cut-out has no overlaps
@@ -331,7 +330,7 @@ def key_glyph(legend, cells, mono_gs, mono_cm, pen=None):
         pts = [(0, h), (-a * 1.25, h - a * 1.25), (-a * 0.42, h - a * 1.25), (-a * 0.42, -h), (a * 0.42, -h), (a * 0.42, h - a * 1.25), (a * 1.25, h - a * 1.25)]
         rot = {'up': (1, 0, 0, 1), 'down': (1, 0, 0, -1), 'left': (0, -1, 1, 0), 'right': (0, 1, -1, 0)}[legend[1:]]
         pts = [(cx + rot[0] * x + rot[1] * y, cy + rot[2] * x + rot[3] * y) for x, y in pts]
-        draw([RawHole(poly(pts))], pen)
+        draw([Raw(rounded([(x0, KEY_Y0), (x1, KEY_Y0), (x1, KEY_Y1), (x0, KEY_Y1)], KEY_R)), RawHole(poly(pts))], pen)
         return pen.glyph() if own else None
     # legend: Cascadia Mono letters, as big as the key allows, centred on their bounds
     adv = 1200 * len(legend)
@@ -347,13 +346,24 @@ def key_glyph(legend, cells, mono_gs, mono_cm, pen=None):
     dx = cx - (bx0 + bx1) / 2 * k
     dy = cy - (lo + hi) / 2 * k
     from fontTools.pens.recordingPen import DecomposingRecordingPen
-    rev = ReverseContourPen(pen)
+    # The variable Cascadia letters keep overlapping contours (e.g. the stem and arm of "r"). Drawn
+    # reversed as holes, an overlap winds -2+1 = -1 under non-zero fill and shows up filled (the "r"
+    # read as an "x"), so union the legend first and cut it from the body with skia-pathops.
+    import pathops
+    body = pathops.Path()
+    draw([Raw(rounded([(x0, KEY_Y0), (x1, KEY_Y0), (x1, KEY_Y1), (x0, KEY_Y1)], KEY_R))], body.getPen())
+    letters = pathops.Path()
     xs = 0
     for ch in legend:
         rec = DecomposingRecordingPen(mono_gs)
         mono_gs[mono_cm[ord(ch)]].draw(rec)
-        rec.replay(TransformPen(rev, (k, 0, 0, k, dx + xs * k, dy)))
+        rec.replay(TransformPen(letters.getPen(), (k, 0, 0, k, dx + xs * k, dy)))
         xs += 1200
+    letters.simplify(fix_winding=True)
+    cut = pathops.op(body, letters, pathops.PathOp.DIFFERENCE, fix_winding=True, keep_starting_points=False, clockwise=True)
+    if own:
+        pen = TTGlyphPen(None)
+    cut.draw(pen)
     return pen.glyph() if own else None
 
 
