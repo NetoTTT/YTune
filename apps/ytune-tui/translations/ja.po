@@ -1348,3 +1348,24 @@ msgstr "{} を {} に更新しました"
 
 msgid "O YTune não está rodando: as mudanças valem quando ele ligar."
 msgstr "YTune は実行されていません：変更は起動時に適用されます。"
+
+msgid "O player já está usando esta configuração"
+msgstr "プレーヤーはすでにこの設定を使用しています"
+
+msgid "Não foi possível verificar o player (serviço antigo?) — para aplicar: {}"
+msgstr "プレーヤーを確認できませんでした（古いサービス？）— 適用するには: {}"
+
+msgid "Não foi possível verificar o player (serviço antigo?)"
+msgstr "プレーヤーを確認できませんでした（古いサービス？）"
+
+msgid "As extensões estão desligadas — ative com {} (ou em Configurações > Extensões)"
+msgstr "拡張機能はオフです — {} でオンにしてください（または 設定 > 拡張機能）"
+
+msgid "As extensões estão desligadas: ligue \"Ativar extensões\" acima"
+msgstr "拡張機能はオフです: 上の\"拡張機能を有効にする\"をオンにしてください"
+
+msgid "Estado do player"
+msgstr "プレーヤーの状態"
+
+msgid "extensões desligadas"
+msgstr "拡張機能オフ"

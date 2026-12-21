@@ -300,6 +300,29 @@ fn snap_search() {
 }
 
 #[test]
+fn search_suggestion_click_runs_the_search() {
+    let mut st = state();
+    st.update(key(KeyCode::Char('/')));
+    typed(&mut st, "daft");
+    st.update(key(KeyCode::Enter));
+    let seq = st.search.seq;
+    // results with a top-result header (its buttons sit under the dropdown)
+    st.update(Msg::Loaded(Req::Search { seq, q: "daft".into(), filter: 0 }, Ok(json!([{ "title": "", "card": true, "items": [song("cccccccccc1", "Get Lucky", "Daft Punk", "6:09")] }, { "title": "Songs", "items": [song("cccccccccc2", "One More Time", "Daft Punk", "5:20")] }]))));
+    st.update(key(KeyCode::Char('/')));
+    assert!(st.search.editing);
+    typed(&mut st, " p");
+    st.update(Msg::Loaded(Req::Suggest { seq: st.search.sugg_seq, q: st.search.input.text.clone() }, Ok(json!(["daft punk", "daft punk get lucky"]))));
+    render(&st, 130, 30);
+    let hits = st.hits.borrow().suggestions.clone();
+    assert_eq!(hits.len(), 2, "two clickable suggestion rows");
+    let (r, i) = hits[1];
+    assert_eq!(i, 1);
+    let fx = st.update(Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: r.x + 2, row: r.y, modifiers: KeyModifiers::NONE }));
+    assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Search { q, .. }) if q == "daft punk get lucky")), "{fx:?}");
+    assert!(!st.search.editing && st.search.suggestions.is_empty());
+}
+
+#[test]
 fn snap_queue_and_playing() {
     let mut st = playing_state();
     st.update(key(KeyCode::Char('4')));
@@ -3787,7 +3810,8 @@ fn ext_state_fixture(st: &mut State) {
     };
     st.ext.catalog = Some(vec![cat("ublock", "uBlock Origin Lite", "1.1", "Blocks trackers"), cat("sb", "SponsorBlock", "5.0", "Skips sponsor segments\nsecond line")]);
     // the running player started with another set: restart offered
-    st.ext.effective = Some("on|other@9".into());
+    st.ext.player = crate::app::extensions::Player::Running("on|other@9".into());
+    st.ext.loaded = true;
 }
 
 #[test]
@@ -3850,8 +3874,24 @@ fn extensions_section_on_windows() {
     assert!(st.settings_set(rs, None).is_empty());
     assert!(matches!(st.overlay, Overlay::None));
     // no restart line when the player runs what is saved
-    st.ext.effective = Some(ytune_core::ext::state_signature(ytune_core::ext::desired_env(st.ext.master, &st.ext.reg), &st.ext.reg));
-    assert!(!crate::app::settings::rows(&st).iter().any(|r| r.id == "ext_restart"));
+    use crate::app::extensions::Player;
+    st.ext.player = Player::Running(ytune_core::ext::state_signature(ytune_core::ext::desired_env(st.ext.master, &st.ext.reg), &st.ext.reg));
+    let rows = crate::app::settings::rows(&st);
+    assert!(!rows.iter().any(|r| r.id == "ext_restart"));
+    let status = |st: &State| crate::app::settings::rows(st).into_iter().find(|r| r.id == "ext_status" || r.id == "ext_restart").map(|r| (r.id, r.inline)).unwrap();
+    assert_eq!(status(&st), ("ext_status", ytune_core::i18n::tr("O player já está usando esta configuração")));
+    st.ext.player = Player::NotRunning;
+    assert_eq!(status(&st), ("ext_status", ytune_core::i18n::tr("As mudanças valem quando o player iniciar.")));
+    // an older service without ext_state: unknown, a restart is offered anyway
+    st.ext.player = Player::Unknown;
+    assert_eq!(status(&st).0, "ext_restart");
+    assert!(render(&st, 140, 60).contains("serviço antigo?"));
+    // master off: the extension rows are muted with a short note
+    st.ext.master = false;
+    let rows = crate::app::settings::rows(&st);
+    let items: Vec<_> = rows.iter().filter(|r| r.id == "ext_item").collect();
+    assert!(items.iter().all(|r| r.dim && r.inline.starts_with(&ytune_core::i18n::tr("extensões desligadas"))), "{items:?}");
+    st.ext.master = true;
     // opening the page reads the store and the catalog once
     let mut st = state();
     let fx = st.go_screen(Screen::Settings);

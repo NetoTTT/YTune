@@ -5,6 +5,7 @@
 // (ytune_service::player::ext). Elsewhere the section only says "coming soon".
 // No I/O here: the runner does it (effects.rs) and answers with Msg::Ext.
 use super::*;
+pub use crate::service::ext_cli::{Player, Status};
 use ytune_core::ext::{self, CatalogExt, Registry};
 use ytune_core::i18n::{tr, trf};
 
@@ -19,9 +20,8 @@ pub struct ExtState {
     pub fetching: bool,
     /// catalog error, or the last result of an action
     pub note: String,
-    /// what the running player runs with (ytune_core::ext::state_signature); None: not started or
-    /// not known
-    pub effective: Option<String>,
+    /// what the running player runs with (unknown until the store was read)
+    pub player: Player,
     /// catalog id being installed / updated
     pub busy: Option<String>,
     /// the registry was read once (the page asks again each time it opens)
@@ -31,13 +31,18 @@ pub struct ExtState {
 impl Default for ExtState {
     fn default() -> Self {
         // the tests render the Windows section unless they say otherwise
-        ExtState { supported: cfg!(windows) || cfg!(test), master: false, reg: Registry::default(), catalog: None, fetching: false, note: String::new(), effective: None, busy: None, loaded: false }
+        ExtState { supported: cfg!(windows) || cfg!(test), master: false, reg: Registry::default(), catalog: None, fetching: false, note: String::new(), player: Player::Unknown, busy: None, loaded: false }
     }
 }
 
 impl ExtState {
     pub fn restart_needed(&self) -> bool {
-        self.supported && ext::needs_restart(self.effective.as_deref(), self.master, &self.reg)
+        self.supported && self.status() == Status::Restart
+    }
+
+    /// Restart needed / not running / already in use / unknown.
+    pub fn status(&self) -> Status {
+        crate::service::ext_cli::status(&self.player, self.master, &self.reg)
     }
 
     /// The catalog's newer version of an installed extension.
@@ -83,7 +88,7 @@ pub enum ExtOp {
 
 #[derive(Debug)]
 pub enum ExtMsg {
-    State { master: bool, reg: Registry, effective: Option<String> },
+    State { master: bool, reg: Registry, player: Player },
     Catalog(Result<Vec<CatalogExt>, String>),
     /// an action finished: the line to show
     Done(String),
@@ -142,10 +147,10 @@ impl State {
 
     pub fn on_ext(&mut self, m: ExtMsg) -> Vec<Effect> {
         match m {
-            ExtMsg::State { master, reg, effective } => {
+            ExtMsg::State { master, reg, player } => {
                 self.ext.master = master;
                 self.ext.reg = reg;
-                self.ext.effective = effective;
+                self.ext.player = player;
                 self.ext.loaded = true;
             }
             ExtMsg::Catalog(r) => {

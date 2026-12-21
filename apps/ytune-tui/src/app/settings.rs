@@ -37,6 +37,8 @@ pub struct Row {
     pub arg: String,
     /// dim text after the options, on the row itself
     pub inline: String,
+    /// shown muted but still usable (Extensões while the master switch is off)
+    pub dim: bool,
 }
 
 fn opts(v: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -57,7 +59,7 @@ pub fn rows(st: &State) -> Vec<Row> {
 
 fn all_rows(st: &State) -> Vec<Row> {
     let c = &st.cfg;
-    let row = |id, section: &str, label: &str, kind, enabled, note: String| Row { id, section: tr(section), label: tr(label), kind, enabled, note, arg: String::new(), inline: String::new() };
+    let row = |id, section: &str, label: &str, kind, enabled, note: String| Row { id, section: tr(section), label: tr(label), kind, enabled, note, arg: String::new(), inline: String::new(), dim: false };
     let mut langs = vec![("auto".to_string(), tr("Automático"))];
     langs.extend(ytune_core::i18n::LANGS.iter().map(|l| (l.to_string(), l.to_uppercase().replace('_', "-"))));
     let theme_value = if c.theme == "cover" { "cover".to_string() } else { c.preset.clone() };
@@ -121,15 +123,23 @@ fn all_rows(st: &State) -> Vec<Row> {
 /// state. Where extensions do not work yet: only a muted note.
 fn ext_rows(st: &State) -> Vec<Row> {
     let x = &st.ext;
-    let row = |id, label: String, kind, enabled, note: String, arg: String, inline: String| Row { id, section: tr("Extensões"), label, kind, enabled, note, arg, inline };
+    let row = |id, label: String, kind, enabled, note: String, arg: String, inline: String| Row { id, section: tr("Extensões"), label, kind, enabled, note, arg, inline, dim: false };
     if !x.supported {
         return vec![row("ext_soon", tr("Extensões"), Kind::Note, false, String::new(), String::new(), tr("Em breve (ainda não disponível no Linux)"))];
     }
     let alpha = tr("Alpha: as extensões também rodam na janela de login do Google. Ligar, desligar, instalar ou remover vale quando o player reinicia.");
     let mut v = vec![row("ext_master", format!("{} · Alpha", tr("Ativar extensões")), Kind::Toggle(x.master), true, alpha, String::new(), String::new())];
-    if x.restart_needed() {
-        v.push(row("ext_restart", tr("Reinício necessário"), Kind::Button(tr("Reiniciar agora")), true, tr("Reinicie o player para aplicar as mudanças"), String::new(), String::new()));
+    // one status line once the store was read: restart needed / not running / in use / unknown
+    if x.loaded {
+        use super::extensions::Status;
+        match x.status() {
+            Status::Restart => v.push(row("ext_restart", tr("Reinício necessário"), Kind::Button(tr("Reiniciar agora")), true, tr("Reinicie o player para aplicar as mudanças"), String::new(), String::new())),
+            // an older service (no `ext_state`) or no answer: a restart applies it anyway
+            Status::Unknown => v.push(row("ext_restart", tr("Estado do player"), Kind::Button(tr("Reiniciar agora")), true, String::new(), String::new(), tr("Não foi possível verificar o player (serviço antigo?)"))),
+            s => v.push(row("ext_status", tr("Estado do player"), Kind::Note, true, String::new(), String::new(), crate::service::ext_cli::status_text(s))),
+        }
     }
+    let off = !x.master;
     for e in &x.reg.extensions {
         let mut o = opts(&[("on", "Ligado"), ("off", "Desligado")]);
         let update = x.update_for(&e.id).map(|u| u.version.clone());
@@ -145,7 +155,12 @@ fn ext_rows(st: &State) -> Vec<Row> {
             inline.push_str(&format!(" · {}", tr("Extensão não validada pelo YTune")));
         }
         let note = if x.busy.as_deref() == Some(e.id.as_str()) { tr("Instalando…") } else { inline.clone() };
-        v.push(row("ext_item", e.name.clone(), Kind::Choice(o), true, note, e.id.clone(), inline));
+        if off {
+            inline = format!("{} · {inline}", tr("extensões desligadas"));
+        }
+        let mut r = row("ext_item", e.name.clone(), Kind::Choice(o), true, note, e.id.clone(), inline);
+        r.dim = off;
+        v.push(r);
     }
     let lang = ytune_core::i18n::lang();
     for c in x.catalog_new() {

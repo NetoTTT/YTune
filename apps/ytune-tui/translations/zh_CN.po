@@ -1348,3 +1348,24 @@ msgstr "{} 已更新到 {}"
 
 msgid "O YTune não está rodando: as mudanças valem quando ele ligar."
 msgstr "YTune 未运行：更改将在其启动时生效。"
+
+msgid "O player já está usando esta configuração"
+msgstr "播放器已在使用此配置"
+
+msgid "Não foi possível verificar o player (serviço antigo?) — para aplicar: {}"
+msgstr "无法检查播放器（旧版服务？）— 要应用：{}"
+
+msgid "Não foi possível verificar o player (serviço antigo?)"
+msgstr "无法检查播放器（旧版服务？）"
+
+msgid "As extensões estão desligadas — ative com {} (ou em Configurações > Extensões)"
+msgstr "扩展已关闭 — 使用 {} 开启（或在 设置 > 扩展 中）"
+
+msgid "As extensões estão desligadas: ligue \"Ativar extensões\" acima"
+msgstr "扩展已关闭：请开启上方的\"启用扩展\""
+
+msgid "Estado do player"
+msgstr "播放器状态"
+
+msgid "extensões desligadas"
+msgstr "扩展已关闭"

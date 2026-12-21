@@ -72,21 +72,65 @@ fn catalog() -> Result<Vec<CatalogExt>, String> {
     Ok(c.visible(ext::os_name(), env!("CARGO_PKG_VERSION")).into_iter().cloned().collect())
 }
 
-/// The running player's state (ytune_core::ext::state_signature): Err when no service answers,
-/// Ok(None) when it has not started its player yet.
-fn effective(ep: &str) -> Result<Option<String>, String> {
-    let mut c = ipc::Client::connect(ep)?;
-    let v = c.call("ext_state", json!({}))?;
-    Ok(v["effective"].as_str().map(String::from))
+/// What the player runs with, as far as this front end can tell.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Player {
+    /// the state could not be read (an older service without `ext_state`, a timeout...)
+    #[default]
+    Unknown,
+    /// no service answers, or it has not started its player yet
+    NotRunning,
+    /// the running player's ytune_core::ext::state_signature
+    Running(String),
 }
 
-/// What to do after a change: restart the running player, or nothing (it applies at the next start).
-pub fn after_change(eff: Result<Option<String>, String>, master: bool, reg: &Registry) -> String {
-    match eff {
-        Ok(e) if ext::needs_restart(e.as_deref(), master, reg) => trf("Reinicie o player para aplicar as mudanças: {}", &["ytune ext restart"]),
-        Ok(_) => String::new(),
-        Err(_) => tr("As mudanças valem quando o player iniciar."),
+/// Asks the background service (`ext_state`).
+pub fn player_state(ep: &str) -> Player {
+    let Ok(mut c) = ipc::Client::connect(ep) else { return Player::NotRunning };
+    match c.call("ext_state", json!({})) {
+        Ok(v) => match v["effective"].as_str() {
+            Some(e) => Player::Running(e.to_string()),
+            None => Player::NotRunning,
+        },
+        Err(_) => Player::Unknown,
     }
+}
+
+/// The four outcomes of a change.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Status {
+    Restart,
+    NotRunning,
+    Matches,
+    Unknown,
+}
+
+pub fn status(p: &Player, master: bool, reg: &Registry) -> Status {
+    match p {
+        Player::Unknown => Status::Unknown,
+        Player::NotRunning => Status::NotRunning,
+        Player::Running(e) if ext::needs_restart(Some(e), master, reg) => Status::Restart,
+        Player::Running(_) => Status::Matches,
+    }
+}
+
+pub fn status_text(s: Status) -> String {
+    match s {
+        Status::Restart => trf("Reinicie o player para aplicar as mudanças: {}", &["ytune ext restart"]),
+        Status::NotRunning => tr("As mudanças valem quando o player iniciar."),
+        Status::Matches => tr("O player já está usando esta configuração"),
+        Status::Unknown => trf("Não foi possível verificar o player (serviço antigo?) — para aplicar: {}", &["ytune ext restart"]),
+    }
+}
+
+/// The one status line after a change (never empty).
+pub fn after_change(p: &Player, master: bool, reg: &Registry) -> String {
+    status_text(status(p, master, reg))
+}
+
+/// Shown when an extension is switched on while the master switch is off.
+pub fn master_off_hint() -> String {
+    trf("As extensões estão desligadas — ative com {} (ou em Configurações > Extensões)", &["ytune ext on"])
 }
 
 /// The `ytune ext` / `ytune ext list` text.
@@ -177,9 +221,12 @@ pub fn run_on(c: ExtCmd, supported: bool, ep: &str, spawn: &dyn Fn() -> Result<(
         ExtCmd::List => {
             let reg = Registry::load();
             let master = ext::master_on();
-            let restart = after_change(effective(ep), master, &reg);
-            // "applies at the next start" is noise in a plain listing
-            let restart = if ipc::alive(ep).is_some() { restart } else { String::new() };
+            // only what needs doing: "applies at the next start" / "already in use" are noise here
+            let p = player_state(ep);
+            let restart = match status(&p, master, &reg) {
+                Status::Restart | Status::Unknown => after_change(&p, master, &reg),
+                _ => String::new(),
+            };
             (0, format_list(master, &reg, &catalog(), &restart, lang))
         }
         ExtCmd::Install { id, yes } => {
@@ -233,7 +280,14 @@ pub fn run_on(c: ExtCmd, supported: bool, ep: &str, spawn: &dyn Fn() -> Result<(
             let name = Registry::load().get(&id).map(|e| e.name.clone());
             let Some(name) = name else { return (1, trf("Não está instalada: {}", &[&id])) };
             match ext::set_enabled(&root, &id, on) {
-                Ok(()) => done(if on { trf("{} ligada.", &[&name]) } else { trf("{} desligada.", &[&name]) }),
+                Ok(()) => {
+                    let mut msg = if on { trf("{} ligada.", &[&name]) } else { trf("{} desligada.", &[&name]) };
+                    if on && !ext::master_on() {
+                        msg = format!("{msg}
+{}", master_off_hint());
+                    }
+                    done(msg)
+                }
                 Err(e) => (1, trf("Falhou: {}", &[&e])),
             }
         }
@@ -356,10 +410,15 @@ mod tests {
         assert!(out.contains("sb  SponsorBlock  — Skips sponsor segments") && !out.contains("second line"), "{out}");
         let out = format_list(false, &Registry::default(), &Err("offline".into()), "restart!", "en");
         assert!(out.contains(&tr("Nenhuma extensão instalada")) && out.contains("offline") && out.ends_with("restart!"), "{out}");
-        // the restart note only when the running player differs from the saved state
-        let sig = ext::state_signature(true, &reg);
-        assert_eq!(after_change(Ok(Some(sig)), true, &reg), "");
-        assert!(after_change(Ok(Some("off".into())), true, &reg).contains("ytune ext restart"));
-        assert_eq!(after_change(Err("down".into()), true, &reg), tr("As mudanças valem quando o player iniciar."));
+        // always one status line: restart / not running / already in use / unknown
+        let sig = ext::state_signature(ext::desired_env(true, &reg), &reg);
+        assert_eq!(status(&Player::Running(sig.clone()), true, &reg), Status::Matches);
+        assert_eq!(after_change(&Player::Running(sig), true, &reg), tr("O player já está usando esta configuração"));
+        assert_eq!(status(&Player::Running("off".into()), true, &reg), Status::Restart);
+        assert!(after_change(&Player::Running("off".into()), true, &reg).contains("ytune ext restart"));
+        assert_eq!(after_change(&Player::NotRunning, true, &reg), tr("As mudanças valem quando o player iniciar."));
+        assert_eq!(status(&Player::Unknown, true, &reg), Status::Unknown);
+        assert!(after_change(&Player::Unknown, true, &reg).contains("ytune ext restart"));
+        assert!(master_off_hint().contains("ytune ext on"));
     }
 }

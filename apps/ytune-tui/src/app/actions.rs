@@ -818,7 +818,7 @@ impl State {
                     self.toast(format!("lang: one of auto, {}", ytune_core::i18n::LANGS.join(", ")));
                     return vec![];
                 }
-                ytune_core::i18n::set(ytune_core::i18n::resolve(&code));
+                ytune_core::i18n::set(ytune_core::i18n::resolve_terminal(&code));
                 self.cfg.language = code;
                 self.home.loading = true;
                 vec![self.save_cfg(), Effect::Fetch(Req::Home)]
@@ -943,6 +943,14 @@ impl State {
                     self.overlay = Overlay::None;
                     return vec![];
                 }
+                // the search dropdown is drawn over the results (and their buttons): it wins
+                if let Some(&(_, i)) = hits.suggestions.iter().find(|(r, _)| inside(r, x, y)) {
+                    if let Some(s) = self.search.suggestions.get(i).cloned() {
+                        self.search.sugg_sel = Some(i);
+                        self.search.input.set(&s);
+                        return self.do_search();
+                    }
+                }
                 if let Some(r) = hits.progress.filter(|r| inside(r, x, y)) {
                     self.drag = Some("progress");
                     return self.seek_at(&r, x);
@@ -989,12 +997,6 @@ impl State {
                 if let Some((_, t)) = hits.lib_tabs.iter().find(|(r, _)| inside(r, x, y)) {
                     self.library.tab = *t;
                     return self.load_library();
-                }
-                if let Some((_, i)) = hits.suggestions.iter().find(|(r, _)| inside(r, x, y)) {
-                    if let Some(s) = self.search.suggestions.get(*i).cloned() {
-                        self.search.input.set(&s);
-                        return self.do_search();
-                    }
                 }
                 if hits.lib_filter.map(|r| inside(&r, x, y)).unwrap_or(false) {
                     self.focus = Focus::Main;

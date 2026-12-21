@@ -334,16 +334,17 @@ impl Runner {
             let ep2 = ep.clone();
             let state = move || {
                 // the player that plays: the service (client mode) or this process (--standalone)
-                let effective = if remote {
-                    crate::service::ipc::Client::connect(&ep2).and_then(|mut c| c.call("ext_state", json!({}))).ok().and_then(|v| v["effective"].as_str().map(String::from))
+                use crate::app::extensions::Player;
+                let player = if remote {
+                    crate::service::ext_cli::player_state(&ep2)
                 } else {
                     #[cfg(windows)]
                     let e = ytune_service::player::ext::effective();
                     #[cfg(not(windows))]
                     let e: Option<String> = None;
-                    e
+                    e.map(Player::Running).unwrap_or(Player::NotRunning)
                 };
-                Msg::Ext(ExtMsg::State { master: ext::master_on(), reg: ext::Registry::load(), effective })
+                Msg::Ext(ExtMsg::State { master: ext::master_on(), reg: ext::Registry::load(), player })
             };
             let agent = || -> ureq::Agent { ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(120))).build().into() };
             let failed = |e: String| trf("Falhou: {}", &[&e]);
@@ -355,7 +356,12 @@ impl Runner {
                     return;
                 }
                 ExtOp::Master(on) => Some(ext::set_master(on).err().map(failed).unwrap_or_default()),
-                ExtOp::Toggle(id, on) => Some(ext::set_enabled(&ext::root(), &id, on).err().map(failed).unwrap_or_default()),
+                ExtOp::Toggle(id, on) => Some(match ext::set_enabled(&ext::root(), &id, on) {
+                    // switched on with the master switch off: nothing changes in the player
+                    Ok(()) if on && !ext::master_on() => tr("As extensões estão desligadas: ligue \"Ativar extensões\" acima"),
+                    Ok(()) => String::new(),
+                    Err(e) => failed(e),
+                }),
                 ExtOp::Remove(id) => {
                     let name = ext::Registry::load().get(&id).map(|e| e.name.clone()).unwrap_or_else(|| id.clone());
                     Some(match ext::uninstall(&ext::root(), &id) {

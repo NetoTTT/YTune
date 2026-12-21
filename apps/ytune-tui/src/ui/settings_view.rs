@@ -110,7 +110,7 @@ pub fn settings(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
                 let on = *i == sel;
                 let mark = if on { "▸" } else { " " };
                 // labels are plain content; the focused row shows by its ▸ and bold
-                let label_style = if !row.enabled {
+                let label_style = if !row.enabled || row.dim {
                     Style::default().fg(th.dim)
                 } else if on && focused {
                     Style::default().fg(th.fg).add_modifier(Modifier::BOLD)
@@ -154,7 +154,7 @@ pub fn settings(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
                         Kind::Swatch(_) | Kind::Note => vec![],
                     };
                     for (k, (label, chosen)) in options.iter().enumerate() {
-                        let p = option(label, *chosen, on && focused, row.enabled, th, t);
+                        let p = option(label, *chosen, on && focused, row.enabled && !row.dim, th, t);
                         if x + p.width >= inner.right() {
                             break;
                         }

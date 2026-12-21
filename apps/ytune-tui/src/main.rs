@@ -35,7 +35,7 @@ const USAGE: &str = "ytune-tui [--log=path] [--smoke] [--play-test VIDEO_ID [sec
 
 fn init_i18n(lang: &str) {
     ytune_core::i18n::load(&ui::CATALOGS);
-    ytune_core::i18n::set(ytune_core::i18n::resolve(lang));
+    ytune_core::i18n::set(ytune_core::i18n::resolve_terminal(lang));
 }
 
 fn main() {

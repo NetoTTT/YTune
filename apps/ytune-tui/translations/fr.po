@@ -1348,3 +1348,24 @@ msgstr "{} mise à jour vers {}"
 
 msgid "O YTune não está rodando: as mudanças valem quando ele ligar."
 msgstr "YTune n'est pas lancé : les changements s'appliquent à son démarrage."
+
+msgid "O player já está usando esta configuração"
+msgstr "Le lecteur utilise déjà cette configuration"
+
+msgid "Não foi possível verificar o player (serviço antigo?) — para aplicar: {}"
+msgstr "Impossible de vérifier le lecteur (service ancien ?) — pour appliquer : {}"
+
+msgid "Não foi possível verificar o player (serviço antigo?)"
+msgstr "Impossible de vérifier le lecteur (service ancien ?)"
+
+msgid "As extensões estão desligadas — ative com {} (ou em Configurações > Extensões)"
+msgstr "Les extensions sont désactivées — activez-les avec {} (ou dans Paramètres > Extensions)"
+
+msgid "As extensões estão desligadas: ligue \"Ativar extensões\" acima"
+msgstr "Les extensions sont désactivées : activez \"Activer les extensions\" ci-dessus"
+
+msgid "Estado do player"
+msgstr "État du lecteur"
+
+msgid "extensões desligadas"
+msgstr "extensions désactivées"
