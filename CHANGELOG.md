@@ -1,5 +1,15 @@
 # Changelog
 
+## YTune Lite 0.3.1 / YTune TUI 0.3.1
+
+### New
+- Extensions on Linux (Alpha): YTune Lite and the TUI (Configurações › Extensões and `ytune ext`) now install and run extensions on Linux too, with declarative blocking - the extension's network rules, scriptlets and CSS, applied by WebKitGTK. uBlock Origin Lite blocks ads on Linux as well.
+- TUI: in foot the shortcut keys are drawn whole and readable (split keycaps are picked automatically; `YTUNE_KEYCAPS=split` or `whole` overrides). Key letters no longer blur together (an "r" could look like an "x").
+
+### Fixed
+- YTune Lite: changing extensions while the player is not running now says the changes apply when the player starts.
+- Updating right after a release: when the new version's download is not available yet, the updater says so and asks to try again in a few minutes, instead of failing with "404".
+
 ## YTune Lite 0.3.0 / YTune TUI 0.3.0
 
 ### New

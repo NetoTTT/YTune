@@ -1,6 +1,28 @@
 {
   "entries": [
     {
+      "version": "0.3.1",
+      "date": "2026-12-21",
+      "app": "lite",
+      "title": { "pt": "Extensões no Linux (Alpha)", "en": "Extensions on Linux (Alpha)" },
+      "blocks": [
+        { "type": "item", "text": { "pt": "Extensões no Linux (Alpha): agora dá para instalar e usar extensões no Linux também, com bloqueio declarativo (regras de rede, scriptlets e CSS da extensão). O uBlock Origin Lite também bloqueia anúncios no Linux.", "en": "Extensions on Linux (Alpha): you can now install and use extensions on Linux too, with declarative blocking (the extension's network rules, scriptlets and CSS). uBlock Origin Lite blocks ads on Linux as well." } },
+        { "type": "item", "text": { "pt": "Ao mudar as extensões com o player parado, aparece o aviso \"As mudanças valem quando o player iniciar\".", "en": "When you change extensions while the player is stopped, a notice says \"Changes apply when the player starts\"." } },
+        { "type": "item", "text": { "pt": "Logo depois de um lançamento, se o download da nova versão ainda não estiver disponível, o atualizador avisa e pede para tentar de novo em alguns minutos (em vez de falhar com \"404\").", "en": "Right after a release, if the new version's download is not available yet, the updater says so and asks you to try again in a few minutes (instead of failing with \"404\")." } }
+      ]
+    },
+    {
+      "version": "0.3.1",
+      "date": "2026-12-21",
+      "app": "tui",
+      "title": { "pt": "Extensões no Linux (Alpha)", "en": "Extensions on Linux (Alpha)" },
+      "blocks": [
+        { "type": "item", "text": { "pt": "Extensões no Linux (Alpha): agora dá para (em Configurações › Extensões e com `ytune ext`) instalar e usar extensões no Linux também, com bloqueio declarativo (regras de rede, scriptlets e CSS da extensão). O uBlock Origin Lite também bloqueia anúncios no Linux.", "en": "Extensions on Linux (Alpha): you can now (in Settings › Extensions and with `ytune ext`) install and use extensions on Linux too, with declarative blocking (the extension's network rules, scriptlets and CSS). uBlock Origin Lite blocks ads on Linux as well." } },
+        { "type": "item", "text": { "pt": "No foot, as teclas de atalho aparecem inteiras e legíveis (as teclas divididas são escolhidas automaticamente; YTUNE_KEYCAPS=split ou whole muda isso). As letras das teclas não se embaralham mais (um \"r\" podia parecer um \"x\").", "en": "In foot, shortcut keys are drawn whole and readable (split keycaps are picked automatically; YTUNE_KEYCAPS=split or whole overrides). Key letters no longer blur together (an \"r\" could look like an \"x\")." } },
+        { "type": "item", "text": { "pt": "Logo depois de um lançamento, se o download da nova versão ainda não estiver disponível, o atualizador avisa e pede para tentar de novo em alguns minutos (em vez de falhar com \"404\").", "en": "Right after a release, if the new version's download is not available yet, the updater says so and asks you to try again in a few minutes (instead of failing with \"404\")." } }
+      ]
+    },
+    {
       "version": "0.3.0",
       "date": "2026-12-21",
       "app": "lite",
