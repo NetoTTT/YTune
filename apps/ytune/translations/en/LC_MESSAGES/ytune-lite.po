@@ -1241,3 +1241,6 @@ msgstr "Nothing new in the catalog"
 
 msgid "Catálogo não carregado"
 msgstr "Catalog not loaded"
+
+msgid "As mudanças valem quando o player iniciar"
+msgstr "Changes apply when the player starts"

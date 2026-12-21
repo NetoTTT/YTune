@@ -111,6 +111,7 @@ export component ExtSection inherits VerticalLayout {
     in property <bool> supported;          // Windows
     in property <bool> on;                 // master switch
     in property <bool> restart;            // the running player differs from the saved state
+    in property <bool> pending;            // changed while no player runs: applies when it starts
     in property <[ExtRow]> rows;
     in property <[ExtCat]> catalog;        // not installed only
     in property <string> catalog-text;     // loading / error / empty
@@ -127,12 +128,12 @@ export component ExtSection inherits VerticalLayout {
     property <bool> manual-menu;
     spacing: 10px;
     Text { text: @tr("Extensões"); color: Theme.text; font-size: 28px; font-family: Theme.brush; }
-    if root.supported && root.restart: Paper {
+    if root.supported && (root.restart || root.pending): Paper {
         height: rb.preferred-height; lift: 4px; background: Theme.a2.with-alpha(0.35);
         rb := HorizontalLayout {
             padding: 10px; padding-left: 18px; padding-right: 14px; spacing: 12px;
-            Text { text: @tr("Reinicie o player para aplicar as mudanças"); color: Theme.ink; font-size: 13px; font-weight: 700; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
-            VerticalLayout { alignment: center; Btn { label: @tr("Reiniciar agora"); primary: true; clicked => { root.restart-now(); } } }
+            Text { text: root.restart ? @tr("Reinicie o player para aplicar as mudanças") : @tr("As mudanças valem quando o player iniciar"); color: Theme.ink; font-size: 13px; font-weight: 700; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+            if root.restart: VerticalLayout { alignment: center; Btn { label: @tr("Reiniciar agora"); primary: true; clicked => { root.restart-now(); } } }
         }
     }
     // master card
