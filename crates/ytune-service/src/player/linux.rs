@@ -215,6 +215,7 @@ impl Player {
                 let url = if id.is_empty() { "about:blank".to_string() } else { watch_url(&id) };
                 self.build(&url);
             }
+            PCmd::ExtSynced(_) => {}
             PCmd::Shutdown => return false,
         }
         true

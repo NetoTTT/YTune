@@ -59,6 +59,10 @@ struct Player {
     on_watch: bool,
     ad_layout: bool,
     login: Option<(Window, WebView)>,
+    /// The extension profile sync is running: page commands wait in `held` (the page stays on
+    /// about:blank, so extensions are never added/removed under a loading music.youtube.com).
+    syncing: bool,
+    held: Vec<PCmd>,
 }
 
 impl Player {
@@ -81,7 +85,17 @@ impl Player {
                     self.env = Some(wv.environment());
                 }
                 if let Ok(core) = unsafe { wv.controller().CoreWebView2() } {
-                    super::ext::sync(&core);
+                    let proxy = self.proxy.clone();
+                    if super::ext::sync(&core, Box::new(move |n| {
+                        let _ = proxy.send_event(PCmd::ExtSynced(Some(n)));
+                    })) {
+                        self.syncing = true;
+                        let proxy = self.proxy.clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_secs(20));
+                            let _ = proxy.send_event(PCmd::ExtSynced(None));
+                        });
+                    }
                 }
                 unsafe {
                     tune_webview(&wv);
@@ -127,7 +141,21 @@ impl Player {
     }
 
     fn handle(&mut self, cmd: PCmd, target: &tao::event_loop::EventLoopWindowTarget<PCmd>) -> bool {
+        if self.syncing && matches!(cmd, PCmd::Load(_) | PCmd::Cmd(_) | PCmd::Eval(_) | PCmd::Reload(_) | PCmd::SkipAd) {
+            self.held.push(cmd);
+            return true;
+        }
         match cmd {
+            PCmd::ExtSynced(n) => {
+                if self.syncing {
+                    self.syncing = false;
+                    let held = std::mem::take(&mut self.held);
+                    super::ext::log(json!({ "step": "sync-before-nav", "changed": n, "timeout": n.is_none(), "held": held.len() }));
+                    for c in held {
+                        self.handle(c, target);
+                    }
+                }
+            }
             PCmd::Load(id) => {
                 if self.on_watch {
                     self.eval(&bridge_cmd(&format!("{{op:'load',id:{}}}", serde_json::to_string(&id).unwrap())));
@@ -266,6 +294,8 @@ fn run(dir: PathBuf, gpu_off: bool, emit: Emit, tx: std::sync::mpsc::Sender<Resu
         on_watch: false,
         ad_layout: false,
         login: None,
+        syncing: false,
+        held: vec![],
     };
     // the app gets the proxy right away; the web view (a second or so) reports `tui-ready` / `tui-error`
     let _ = tx.send(Ok(proxy));

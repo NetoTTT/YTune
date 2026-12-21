@@ -298,6 +298,29 @@ pub fn active() -> bool {
     master_on() && Registry::load().any_enabled()
 }
 
+/// What a player runs with, as a comparable string: whether the environment has extensions on, and
+/// (only then) the enabled extensions with their versions. The players record it when they start
+/// (`effective`); the app compares it with `state_signature(desired_env(master, reg), reg)` of the
+/// saved state and offers a restart when they differ.
+pub fn state_signature(env_on: bool, reg: &Registry) -> String {
+    if !env_on {
+        return "off".into();
+    }
+    let mut v: Vec<String> = reg.extensions.iter().filter(|e| e.enabled).map(|e| format!("{}@{}", e.id, e.version)).collect();
+    v.sort();
+    format!("on|{}", v.join(","))
+}
+
+/// The environment option a player would start with now.
+pub fn desired_env(master: bool, reg: &Registry) -> bool {
+    master && reg.any_enabled()
+}
+
+/// Does the running player (`effective`, None when it has not started) differ from the saved state?
+pub fn needs_restart(effective: Option<&str>, master: bool, reg: &Registry) -> bool {
+    effective.is_some_and(|e| e != state_signature(desired_env(master, reg), reg))
+}
+
 /// Deletes version folders no entry points at (old versions after an update, leftovers of
 /// uninstalls whose files were busy). Best effort.
 pub fn gc() {
@@ -681,6 +704,30 @@ pub fn set_enabled(root: &Path, id: &str, on: bool) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn restart_needed_only_when_saved_state_differs_from_running() {
+        use super::*;
+        let ent = |id: &str, v: &str, on: bool| Entry { id: id.into(), version: v.into(), enabled: on, ..Default::default() };
+        let mut reg = Registry { schema: 1, extensions: vec![ent("ubol", "1", true), ent("x", "2", false)], pending_remove: vec![] };
+        let running = state_signature(true, &reg);
+        assert_eq!(running, "on|ubol@1");
+        assert!(!needs_restart(None, false, &reg), "player not started: nothing to restart");
+        assert!(!needs_restart(Some(&running), true, &reg));
+        assert!(needs_restart(Some(&running), false, &reg), "master saved off, env still on");
+        assert!(needs_restart(Some("off"), true, &reg), "master saved on, env started off");
+        assert!(!needs_restart(Some("off"), false, &reg));
+        reg.extensions[1].enabled = true;
+        assert!(needs_restart(Some(&running), true, &reg), "another extension enabled");
+        reg.extensions[1].enabled = false;
+        reg.extensions[0].version = "2".into();
+        assert!(needs_restart(Some(&running), true, &reg), "updated version");
+        reg.extensions[0].enabled = false;
+        assert!(!needs_restart(Some("off"), true, &reg), "master on but nothing enabled: env stays off");
+        assert!(needs_restart(Some(&running), true, &reg), "only extension disabled");
+        reg.extensions.clear();
+        assert!(needs_restart(Some(&running), true, &reg), "removed");
+    }
+
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {

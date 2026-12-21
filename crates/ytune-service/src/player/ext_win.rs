@@ -15,8 +15,10 @@
 //   (registry ignored, nothing removed).
 // Known alpha limitation: extensions live in the profile, so the login window gets them too.
 use serde_json::json;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2, ICoreWebView2BrowserExtension, ICoreWebView2BrowserExtensionList, ICoreWebView2Profile7, ICoreWebView2_13};
@@ -24,7 +26,7 @@ use webview2_com::{BrowserExtensionRemoveCompletedHandler, ProfileAddBrowserExte
 use windows_core::{Interface, BOOL, HSTRING, PWSTR};
 use ytune_core::ext::Registry;
 
-fn log(p: serde_json::Value) {
+pub fn log(p: serde_json::Value) {
     ytune_core::log::log("ext", p);
 }
 
@@ -38,9 +40,20 @@ pub fn env_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         let on = ext_dir().is_some() || ytune_core::ext::active();
+        if ext_dir().is_none() {
+            let _ = EFFECTIVE.set(ytune_core::ext::state_signature(on, &Registry::load()));
+        }
         log(json!({ "step": "env", "enabled": on, "dev": ext_dir().is_some(), "master": ytune_core::ext::master_on() }));
         on
     })
+}
+
+static EFFECTIVE: OnceLock<String> = OnceLock::new();
+
+/// What this process's players run with (ytune_core::ext::state_signature), once the environment
+/// options were decided; None before that (and with the YTUNE_EXT_DIR dev override).
+pub fn effective() -> Option<String> {
+    EFFECTIVE.get().cloned()
 }
 
 /// Sets AreBrowserExtensionsEnabled on a builder (only the builder that creates the shared
@@ -56,31 +69,72 @@ pub fn builder(b: wry::WebViewBuilder<'_>) -> wry::WebViewBuilder<'_> {
 
 static DONE: AtomicBool = AtomicBool::new(false);
 
-/// Once per process, on the first web view: brings the profile in line with the registry.
-pub fn sync(core: &ICoreWebView2) {
+/// Has this process's profile sync started already (the next web views need not wait for it)?
+pub fn synced() -> bool {
+    DONE.load(Ordering::SeqCst)
+}
+
+/// Counts the profile operations in flight; `done(changed)` runs once the last completion handler
+/// came back (on the thread that created the web view: WebView2 calls back on it, never blocking it).
+struct Track {
+    pending: Cell<usize>,
+    changed: Cell<usize>,
+    done: RefCell<Option<Box<dyn FnOnce(usize)>>>,
+}
+
+type T = Rc<Track>;
+
+fn begin(t: &T) {
+    t.pending.set(t.pending.get() + 1);
+}
+
+fn end(t: &T, changed: bool) {
+    if changed {
+        t.changed.set(t.changed.get() + 1);
+    }
+    t.pending.set(t.pending.get().saturating_sub(1));
+    if t.pending.get() == 0 {
+        let f = t.done.borrow_mut().take();
+        if let Some(f) = f {
+            f(t.changed.get());
+        }
+    }
+}
+
+/// Once per process, on the first web view: brings the profile in line with the registry. Returns
+/// true when `done(changed)` will be called later, after every add/remove completed (the caller
+/// keeps the page on about:blank until then); false when nothing is pending (`done` is dropped).
+pub fn sync(core: &ICoreWebView2, done: Box<dyn FnOnce(usize)>) -> bool {
     if DONE.swap(true, Ordering::SeqCst) {
-        return;
+        return false;
     }
     let profile = match unsafe { core.cast::<ICoreWebView2_13>().and_then(|c| c.Profile()).and_then(|p| p.cast::<ICoreWebView2Profile7>()) } {
         Ok(p) => p,
-        Err(e) => return log(json!({ "step": "profile", "e": e.to_string() })),
+        Err(e) => {
+            log(json!({ "step": "profile", "e": e.to_string() }));
+            return false;
+        }
     };
+    let t: T = Rc::new(Track { pending: Cell::new(1), changed: Cell::new(0), done: RefCell::new(Some(done)) });
     if let Some(dir) = ext_dir() {
         log(json!({ "step": "start", "dev": true, "dir": dir.display().to_string() }));
         if !dir.join("manifest.json").is_file() {
             log(json!({ "step": "add", "e": "manifest.json not found at the folder root", "dir": dir.display().to_string() }));
         }
-        add(&profile, dir, None);
-        return;
+        add(&profile, dir, None, &t);
+        end(&t, false);
+        return true;
     }
     let on = env_enabled();
     ytune_core::ext::gc();
     let reg = Registry::load();
     log(json!({ "step": "start", "enabled": on, "installed": reg.extensions.len(), "active": reg.extensions.iter().filter(|e| e.enabled).count() }));
     let p2 = profile.clone();
+    let t2 = t.clone();
     let h = ProfileGetBrowserExtensionsCompletedHandler::create(Box::new(move |res, l: Option<ICoreWebView2BrowserExtensionList>| {
         if let Err(e) = res {
             log(json!({ "step": "list", "e": e.to_string() }));
+            end(&t2, false);
             return Ok(());
         }
         let mut items: Vec<(String, String, bool, ICoreWebView2BrowserExtension)> = vec![];
@@ -94,12 +148,15 @@ pub fn sync(core: &ICoreWebView2) {
             }
         }
         log(json!({ "step": "list", "count": items.len(), "items": items.iter().map(|(id, n, e, _)| json!({ "id": id, "name": n, "enabled": e })).collect::<Vec<_>>() }));
-        reconcile(&p2, on, items);
+        reconcile(&p2, on, items, &t2);
+        end(&t2, false);
         Ok(())
     }));
     if let Err(e) = unsafe { profile.GetBrowserExtensions(&h) } {
         log(json!({ "step": "list", "e": e.to_string() }));
+        return false;
     }
+    true
 }
 
 /// What to do with one profile extension: None keeps it; Some(reason) removes it.
@@ -126,12 +183,12 @@ pub fn removal_reason(reg: &Registry, on: bool, id: &str, name: &str) -> Option<
     None
 }
 
-fn reconcile(profile: &ICoreWebView2Profile7, on: bool, items: Vec<(String, String, bool, ICoreWebView2BrowserExtension)>) {
+fn reconcile(profile: &ICoreWebView2Profile7, on: bool, items: Vec<(String, String, bool, ICoreWebView2BrowserExtension)>, t: &T) {
     let mut reg = Registry::load();
     let mut kept: HashSet<String> = HashSet::new();
     for (id, name, _, ext) in &items {
         match removal_reason(&reg, on, id, name) {
-            Some(why) => remove(ext, id.clone(), name.clone(), why),
+            Some(why) => remove(ext, id.clone(), name.clone(), why, t),
             None => {
                 kept.insert(id.clone());
             }
@@ -149,25 +206,32 @@ fn reconcile(profile: &ICoreWebView2Profile7, on: bool, items: Vec<(String, Stri
     for e in reg.extensions.iter().filter(|e| e.enabled) {
         let present = e.webview_ext_id.as_ref().is_some_and(|w| kept.contains(w));
         if !present {
-            add(profile, PathBuf::from(&e.path), Some(e.id.clone()));
+            add(profile, PathBuf::from(&e.path), Some(e.id.clone()), t);
         }
     }
 }
 
-fn remove(ext: &ICoreWebView2BrowserExtension, id: String, name: String, why: &'static str) {
+fn remove(ext: &ICoreWebView2BrowserExtension, id: String, name: String, why: &'static str, t: &T) {
+    begin(t);
+    let t2 = t.clone();
     let h = BrowserExtensionRemoveCompletedHandler::create(Box::new(move |r| {
-        log(json!({ "step": "removed", "id": id, "name": name, "why": why, "ok": r.is_ok(), "e": r.err().map(|e| e.to_string()) }));
+        log(json!({ "step": "removed", "id": id, "name": name, "why": why, "ok": r.is_ok(), "e": r.as_ref().err().map(|e| e.to_string()) }));
+        end(&t2, r.is_ok());
         Ok(())
     }));
     if let Err(e) = unsafe { ext.Remove(&h) } {
         log(json!({ "step": "remove", "e": e.to_string() }));
+        end(t, false);
     }
 }
 
 /// Adds an unpacked folder; `reg_id`: the registry entry that gets the WebView2 id and folder.
-fn add(profile: &ICoreWebView2Profile7, dir: PathBuf, reg_id: Option<String>) {
+fn add(profile: &ICoreWebView2Profile7, dir: PathBuf, reg_id: Option<String>, t: &T) {
     let path = dir.display().to_string();
+    begin(t);
+    let t2 = t.clone();
     let h = ProfileAddBrowserExtensionCompletedHandler::create(Box::new(move |res, ext| {
+        let ok = res.is_ok() && ext.is_some();
         match (res, ext) {
             (Ok(()), Some(ext)) => {
                 let (wid, name, on) = describe(&ext);
@@ -186,10 +250,12 @@ fn add(profile: &ICoreWebView2Profile7, dir: PathBuf, reg_id: Option<String>) {
             (Ok(()), None) => log(json!({ "step": "added", "e": "no extension returned", "path": path })),
             (Err(e), _) => log(json!({ "step": "add", "e": e.to_string(), "ytune_id": reg_id, "path": path })),
         }
+        end(&t2, ok);
         Ok(())
     }));
     if let Err(e) = unsafe { profile.AddBrowserExtension(&HSTRING::from(dir.as_path()), &h) } {
         log(json!({ "step": "add", "e": e.to_string() }));
+        end(t, false);
     }
 }
 

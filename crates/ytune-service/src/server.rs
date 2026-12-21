@@ -185,6 +185,15 @@ pub fn run<S: Session>(opts: ServeOpts, make: impl FnOnce(Sender<S::Msg>) -> S) 
                     st.ui_connected(!subs.is_empty());
                     let _ = reply.send(Ok(clients_info(&subs)));
                     false
+                } else if cmd == "ext_state" {
+                    // what the player of this process runs with (extensions alpha): the app offers a
+                    // restart while it differs from the saved settings; null before the player started
+                    #[cfg(windows)]
+                    let eff = crate::player::ext::effective();
+                    #[cfg(not(windows))]
+                    let eff: Option<String> = None;
+                    let _ = reply.send(Ok(json!({ "effective": eff })));
+                    false
                 } else if let Some(reply) = st.handle_deferred(&cmd, &args, Box::new(move |r| {
                     let _ = reply.send(r);
                 })) {
