@@ -5,6 +5,7 @@ pub mod covers;
 pub mod discord;
 pub mod drag;
 pub mod ext;
+pub mod ext_decl;
 pub mod i18n;
 pub mod innertube;
 pub mod item;

@@ -67,6 +67,7 @@ impl Player {
             Ok(wv) => {
                 watch_process(&wv, self.emit.clone());
                 tune_webview(&wv, &self.dir, self.emit.clone());
+                super::ext::apply(&wv.webview(), &self.dir);
                 no_hidden_throttling(&wv);
                 self.win.show_all();
                 self.place();

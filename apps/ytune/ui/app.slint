@@ -284,6 +284,7 @@ export component AppWindow inherits Window {
     callback set-gpu-off(bool);
     // ----- extensions (alpha, Windows) -----
     in property <bool> ext-supported;
+    in property <string> ext-note;
     in property <bool> ext-on;
     in property <bool> ext-restart;
     in property <bool> ext-pending;
@@ -733,7 +734,8 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 s-ext := ExtSection {
-                                    supported: Platform.os == OperatingSystemType.windows && root.ext-supported;
+                                    supported: (Platform.os == OperatingSystemType.windows || Platform.os == OperatingSystemType.linux) && root.ext-supported;
+                                    note: root.ext-note;
                                     on: root.ext-on; restart: root.ext-restart; pending: root.ext-pending;
                                     rows: root.ext-rows; catalog: root.ext-catalog;
                                     catalog-text: root.ext-catalog-text; msg: root.ext-msg; manual-pick: root.ext-manual-pick;

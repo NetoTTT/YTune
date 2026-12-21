@@ -118,6 +118,10 @@ pub struct CatalogExt {
     pub validated: Value,
     #[serde(default)]
     pub pending_validation: bool,
+    /// Per-platform tier, e.g. {"linux": "declarative"} (Linux has no extension runtime: only the
+    /// package's static rules, scriptlets and CSS are applied). Absent = the full runtime.
+    #[serde(default)]
+    pub tiers: std::collections::BTreeMap<String, String>,
 }
 
 impl CatalogExt {

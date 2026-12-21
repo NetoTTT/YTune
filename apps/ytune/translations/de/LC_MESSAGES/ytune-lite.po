@@ -1244,3 +1244,9 @@ msgstr "Katalog nicht geladen"
 
 msgid "As mudanças valem quando o player iniciar"
 msgstr "Änderungen gelten, sobald der Player startet"
+
+msgid "Linux: bloqueio declarativo (alpha) — regras de rede, scriptlets e CSS do pacote"
+msgstr "Linux: declarative blocking (alpha) — the package's network rules, scriptlets and CSS"
+
+msgid "Linux: pacote não suportado (só bloqueio declarativo)"
+msgstr "Linux: package not supported (declarative blocking only)"

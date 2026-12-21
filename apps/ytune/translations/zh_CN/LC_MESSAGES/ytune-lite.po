@@ -1244,3 +1244,9 @@ msgstr "目录未加载"
 
 msgid "As mudanças valem quando o player iniciar"
 msgstr "更改将在播放器启动时生效"
+
+msgid "Linux: bloqueio declarativo (alpha) — regras de rede, scriptlets e CSS do pacote"
+msgstr "Linux: declarative blocking (alpha) — the package's network rules, scriptlets and CSS"
+
+msgid "Linux: pacote não suportado (só bloqueio declarativo)"
+msgstr "Linux: package not supported (declarative blocking only)"

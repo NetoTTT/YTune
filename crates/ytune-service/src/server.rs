@@ -188,9 +188,9 @@ pub fn run<S: Session>(opts: ServeOpts, make: impl FnOnce(Sender<S::Msg>) -> S) 
                 } else if cmd == "ext_state" {
                     // what the player of this process runs with (extensions alpha): the app offers a
                     // restart while it differs from the saved settings; null before the player started
-                    #[cfg(windows)]
+                    #[cfg(any(windows, target_os = "linux"))]
                     let eff = crate::player::ext::effective();
-                    #[cfg(not(windows))]
+                    #[cfg(not(any(windows, target_os = "linux")))]
                     let eff: Option<String> = None;
                     let _ = reply.send(Ok(json!({ "effective": eff })));
                     false

@@ -361,6 +361,7 @@ impl Player {
         };
         watch_process(&wv, on_fail);
         tune_webview(&wv, &self.data_dir);
+        ytune_service::player::ext::apply(&wv.webview(), &self.data_dir);
         self.win.show_all();
         self.place();
         log("webview", json!({ "data": self.data_dir, "engine": "webkitgtk" }));
