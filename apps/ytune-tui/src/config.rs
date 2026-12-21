@@ -64,6 +64,8 @@ pub struct Config {
     pub replace_declined: String,
     /// "O que há de novo": the last version whose news was offered (empty: fresh install)
     pub news_seen: String,
+    /// Test builds: pill cap shape 0..N (icons_gen::CAP_VARIANTS); env YTUNE_CAPS overrides. Not in the UI.
+    pub caps_variant: u8,
     /// not saved: tui.toml already existed when this run started (the app was used before)
     pub existed: bool,
     pub keys: BTreeMap<String, String>,
@@ -101,6 +103,7 @@ impl Default for Config {
             cmd_asked: false,
             replace_declined: String::new(),
             news_seen: String::new(),
+            caps_variant: 0,
             existed: false,
             keys: BTreeMap::new(),
         }

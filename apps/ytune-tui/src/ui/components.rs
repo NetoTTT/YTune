@@ -41,7 +41,7 @@ pub fn pill(label: &str, fg: Color, fill: Color, base: Color, t: Tier, bold: boo
     }
     // no fill (an unselected option over the terminal's own background): plain padding, no caps
     // (a cap in Reset would be drawn in the terminal's default foreground)
-    let (l, r) = if fill == Color::Reset { (" ", " ") } else { (glyphs::CAP_LEFT.get(t), glyphs::CAP_RIGHT.get(t)) };
+    let (l, r) = if fill == Color::Reset { (" ", " ") } else { glyphs::caps(t) };
     p.push(l, if t == Tier::Ascii || fill == Color::Reset { body } else { cap });
     p.push(label.to_string(), body);
     p.push(r, if t == Tier::Ascii || fill == Color::Reset { body } else { cap });
@@ -259,15 +259,19 @@ pub fn key(name: &str, color: Color, t: Tier) -> Piece {
             rest = r;
         }
         parts.push(rest);
-        let caps: Option<Vec<(String, u16)>> = if t == Tier::Lite { parts.iter().map(|k| keycap_glyph(k)).collect() } else { None };
+        let split = glyphs::keycaps_split();
+        let caps: Option<Vec<(String, u16)>> = if t == Tier::Lite { parts.iter().map(|k| keycap_glyph(k, split)).collect() } else { None };
         match caps {
             Some(g) => {
                 for (i, (ch, cells)) in g.into_iter().enumerate() {
                     if i > 0 {
                         p.push(" ", Style::default());
                     }
+                    let pad = cells as usize - ch.chars().count();
                     p.push(ch, st);
-                    p.push(" ".repeat(cells as usize - 1), Style::default());
+                    if pad > 0 {
+                        p.push(" ".repeat(pad), Style::default());
+                    }
                 }
             }
             None => {
@@ -290,14 +294,24 @@ pub fn key(name: &str, color: Color, t: Tier) -> Piece {
     p
 }
 
-/// The icon font's keycap for one key and the cells it spans; None when the font has none.
-fn keycap_glyph(k: &str) -> Option<(String, u16)> {
-    use super::icons_gen::{KEY_BASE, KEY_NAMED};
-    if let Some((_, g, cells)) = KEY_NAMED.iter().find(|(n, _, _)| *n == k) {
-        return Some((g.to_string(), *cells));
+/// The icon font's keycap for one key and the cells it spans; None when the font has none. `split`:
+/// one 1-cell glyph per cell (for terminals that clip a glyph to its cell), else one glyph + blanks.
+fn keycap_glyph(k: &str, split: bool) -> Option<(String, u16)> {
+    use super::icons_gen::{KEY_BASE, KEY_NAMED, KEY_NAMED_SPLIT, KEY_SPLIT_L, KEY_SPLIT_R};
+    if let Some(i) = KEY_NAMED.iter().position(|(n, _, _)| *n == k) {
+        let (_, g, cells) = KEY_NAMED[i];
+        if split {
+            let s = (0..cells as u32).filter_map(|j| char::from_u32(KEY_NAMED_SPLIT + 3 * i as u32 + j)).collect();
+            return Some((s, cells));
+        }
+        return Some((g.to_string(), cells));
     }
     let mut cs = k.chars();
     match (cs.next(), cs.next()) {
+        (Some(c), None) if c.is_ascii_graphic() && split => {
+            let s = [KEY_SPLIT_L, KEY_SPLIT_R].iter().filter_map(|b| char::from_u32(b + c as u32)).collect();
+            Some((s, 2))
+        }
         (Some(c), None) if c.is_ascii_graphic() => char::from_u32(KEY_BASE + c as u32).map(|g| (g.to_string(), 2)),
         _ => None,
     }
@@ -381,5 +395,19 @@ mod tests {
         assert_eq!(text(&key("g g", c, Tier::Unicode)), "[g] [g]");
         assert_eq!(text(&key("Ctrl-Up", c, Tier::Unicode)), "[Ctrl-↑]");
         assert_eq!(text(&key("Ctrl-d", c, Tier::Ascii)), "[Ctrl-d]");
+    }
+
+    #[test]
+    fn split_keycaps_use_one_glyph_per_cell() {
+        use super::super::icons_gen::{KEY_NAMED_SPLIT, KEY_SPLIT_L, KEY_SPLIT_R};
+        let (s, cells) = keycap_glyph("j", true).unwrap();
+        assert_eq!(cells, 2);
+        assert_eq!(s.chars().map(|c| c as u32).collect::<Vec<_>>(), vec![KEY_SPLIT_L + 'j' as u32, KEY_SPLIT_R + 'j' as u32]);
+        let (s, cells) = keycap_glyph("Enter", true).unwrap();
+        assert_eq!(cells, 3);
+        assert_eq!(s.chars().map(|c| c as u32).collect::<Vec<_>>(), vec![KEY_NAMED_SPLIT, KEY_NAMED_SPLIT + 1, KEY_NAMED_SPLIT + 2]);
+        assert_eq!(s.width(), 3);
+        assert_eq!(keycap_glyph("Up", true).unwrap().0.chars().count(), 2);
+        assert_eq!(keycap_glyph("j", false).unwrap().0.chars().count(), 1);
     }
 }

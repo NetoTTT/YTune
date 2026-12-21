@@ -70,3 +70,18 @@ pub const KEY_NAMED: &[(&str, &str, u16)] = &[
     ("Left", "\u{F279B}", 2),
     ("Right", "\u{F279C}", 2),
 ];
+
+/// Pill cap experiment: (left, right) per variant id (YTUNE_CAPS / tui.toml caps_variant).
+pub const CAP_VARIANTS: &[(&str, &str)] = &[
+    ("\u{F200D}", "\u{F200E}"), // 0: original: DESC..ASC, round end 0.92 cell, 40 overlap
+    ("\u{F2802}", "\u{F2803}"), // 1: exact cell box: DESC..ASC, round end reaches the outer cell edge, no overlap
+    ("\u{F2804}", "\u{F2805}"), // 2: 90% of the cell height centred on the midline
+    ("\u{F2806}", "\u{F2807}"), // 3: keycap height (KEY_Y0..KEY_Y1)
+    ("\u{F2808}", "\u{F2809}"), // 4: semicircle, 0.8 of the cell height centred (typical typo ascender/descender band)
+    ("\u{F280A}", "\u{F280B}"), // 5: original band and outer reach, flatter round end (centre 60 out), 100 overlap into the body (hides seams)
+];
+/// 1-cell keycap halves (YTUNE_KEYCAPS=split): ASCII key c at KEY_SPLIT_L + c / KEY_SPLIT_R + c;
+/// named key i (KEY_NAMED order), cell j at KEY_NAMED_SPLIT + 3i + j.
+pub const KEY_SPLIT_L: u32 = 0xF2900;
+pub const KEY_SPLIT_R: u32 = 0xF2980;
+pub const KEY_NAMED_SPLIT: u32 = 0xF2A00;

@@ -113,6 +113,36 @@ pub const CAP_LEFT: Icon = i("\u{F200D}", "▐", "[");
 pub const CAP_RIGHT: Icon = i("\u{F200E}", "▌", "]");
 pub const SEP: Icon = i("\u{F2010}", "·", "|");
 
+// ---- pill cap / keycap experiment (test builds): which cap shape the font tier draws ----
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+static CAPS_VARIANT: AtomicU8 = AtomicU8::new(0);
+static KEYCAPS_SPLIT: AtomicBool = AtomicBool::new(false);
+
+/// Picks the cap variant (env YTUNE_CAPS=0..N wins over tui.toml `caps_variant`) and the keycap
+/// mode (env YTUNE_KEYCAPS=split: 2-3 cell keycaps as one 1-cell glyph per cell). Called once at start.
+pub fn init_experiments(cfg_caps: u8) {
+    let caps = std::env::var("YTUNE_CAPS").ok().and_then(|v| v.trim().parse::<u8>().ok()).unwrap_or(cfg_caps);
+    CAPS_VARIANT.store(caps, Ordering::Relaxed);
+    KEYCAPS_SPLIT.store(std::env::var("YTUNE_KEYCAPS").is_ok_and(|v| v.trim() == "split"), Ordering::Relaxed);
+}
+
+/// (left, right) cap of variant `v` in tier `t`; unknown variants fall back to 0 (CAP_LEFT/CAP_RIGHT).
+pub fn cap_pair(v: u8, t: Tier) -> (&'static str, &'static str) {
+    match t {
+        Tier::Lite => super::icons_gen::CAP_VARIANTS.get(v as usize).copied().unwrap_or((CAP_LEFT.lite, CAP_RIGHT.lite)),
+        _ => (CAP_LEFT.get(t), CAP_RIGHT.get(t)),
+    }
+}
+
+/// The pill caps in use (the one place pills read CAP_LEFT / CAP_RIGHT).
+pub fn caps(t: Tier) -> (&'static str, &'static str) {
+    cap_pair(CAPS_VARIANT.load(Ordering::Relaxed), t)
+}
+
+pub fn keycaps_split() -> bool {
+    KEYCAPS_SPLIT.load(Ordering::Relaxed)
+}
+
 // ---- slider pieces (progress, volume): a slim track that joins across cells ----
 pub const TRACK: Icon = i("\u{F2011}", "━", "=");
 pub const TRACK_LEFT: Icon = i("\u{F2012}", "━", "=");
@@ -297,6 +327,22 @@ mod tests {
         QUEUE, LYRICS, SETTINGS, BACK, ACCOUNT, SIGN_IN, SIGN_OUT, ADD, REMOVE, CHECK, LINK, CLOCK, DOT, CHEVRON, EXPAND, SWAP,
         AD, SKIP, CAP_LEFT, CAP_RIGHT, SEP, TRACK, TRACK_LEFT, TRACK_RIGHT, KNOB,
     ];
+
+    #[test]
+    fn cap_variants_map_to_their_codepoints() {
+        use super::super::icons_gen::CAP_VARIANTS;
+        assert_eq!(cap_pair(0, Tier::Lite), (CAP_LEFT.lite, CAP_RIGHT.lite));
+        assert!(CAP_VARIANTS.len() >= 6);
+        for v in 1..CAP_VARIANTS.len() {
+            let (l, r) = cap_pair(v as u8, Tier::Lite);
+            assert_eq!(l.chars().next().unwrap() as u32, 0xF2800 + 2 * v as u32, "variant {v} left");
+            assert_eq!(r.chars().next().unwrap() as u32, 0xF2800 + 2 * v as u32 + 1, "variant {v} right");
+            assert_eq!(l.width() + r.width(), 2);
+            // other tiers ignore the experiment
+            assert_eq!(cap_pair(v as u8, Tier::Unicode), (CAP_LEFT.uni, CAP_RIGHT.uni));
+        }
+        assert_eq!(cap_pair(200, Tier::Lite), (CAP_LEFT.lite, CAP_RIGHT.lite));
+    }
 
     #[test]
     fn every_icon_is_one_cell() {
