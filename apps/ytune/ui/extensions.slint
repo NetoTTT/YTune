@@ -108,7 +108,8 @@ component CatalogRow inherits Paper {
 }
 
 export component ExtSection inherits VerticalLayout {
-    in property <bool> supported;          // Windows
+    in property <bool> supported;          // Windows, Linux (declarative tier)
+    in property <string> note;             // platform note (Linux: declarative tier)
     in property <bool> on;                 // master switch
     in property <bool> restart;            // the running player differs from the saved state
     in property <[ExtRow]> rows;
@@ -171,7 +172,7 @@ export component ExtSection inherits VerticalLayout {
                     }
                 }
                 Text {
-                    text: root.supported ? @tr("Rodam dentro do player do YouTube Music") : @tr("Disponível apenas no Windows por enquanto");
+                    text: !root.supported ? @tr("Disponível apenas no Windows por enquanto") : root.note != "" ? root.note : @tr("Rodam dentro do player do YouTube Music");
                     color: Theme.inkmute; font-size: 12px; overflow: elide;
                 }
             }

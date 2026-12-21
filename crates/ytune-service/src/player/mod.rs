@@ -16,6 +16,9 @@ mod win;
 #[cfg(windows)]
 #[path = "ext_win.rs"]
 pub mod ext;
+#[cfg(target_os = "linux")]
+#[path = "ext_linux.rs"]
+pub mod ext;
 
 pub type Emit = Arc<dyn Fn(Value) + Send + Sync>;
 

@@ -1,4 +1,4 @@
-// Settings > Extensões (alpha, Windows only): master switch ("extensions_enabled"), installed list,
+// Settings > Extensões (alpha; Windows: WebView2 extensions, Linux: declarative tier): master switch ("extensions_enabled"), installed list,
 // the YTune catalog, manual install. The players apply it when they start (see
 // ytune_service::player::ext), so any change here asks for a restart, which this offers.
 use super::*;
@@ -35,7 +35,29 @@ fn signature(master: bool) -> String {
 }
 
 fn supported() -> bool {
-    cfg!(windows)
+    cfg!(windows) || cfg!(target_os = "linux")
+}
+
+/// Linux has no extension runtime: only packages the declarative tier can read are applied.
+fn platform_note() -> String {
+    if cfg!(target_os = "linux") {
+        tr("Linux: bloqueio declarativo (alpha) — regras de rede, scriptlets e CSS do pacote")
+    } else {
+        String::new()
+    }
+}
+
+/// Error shown on an installed row the declarative tier cannot use (Linux).
+fn row_unusable(path: &str) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        !ytune_service::player::ext::usable(std::path::Path::new(path))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = path;
+        false
+    }
 }
 
 impl App {
@@ -58,6 +80,7 @@ impl App {
         let on = self.settings.borrow()["extensions_enabled"].as_bool().unwrap_or(false);
         AT_START.with(|s| *s.borrow_mut() = Some(signature(on)));
         ui.set_ext_supported(supported());
+        ui.set_ext_note(platform_note().into());
         ui.set_ext_on(on);
         self.ext_refresh();
         if supported() && on {
@@ -88,7 +111,11 @@ impl App {
                     enabled: e.enabled,
                     update,
                     busy: BUSY.with(|b| b.borrow().contains(&e.id)),
-                    err: ERRS.with(|x| x.borrow().get(&e.id).cloned().unwrap_or_default()).into(),
+                    err: ERRS
+                        .with(|x| x.borrow().get(&e.id).cloned())
+                        .or_else(|| row_unusable(&e.path).then(|| tr("Linux: pacote não suportado (só bloqueio declarativo)")))
+                        .unwrap_or_default()
+                        .into(),
                 }
             })
             .collect();
@@ -163,7 +190,7 @@ impl App {
             return;
         }
         if !service::client() {
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             EFFECTIVE.with(|e| *e.borrow_mut() = Some(ytune_service::player::ext::effective()));
             return self.ext_update_restart();
         }
