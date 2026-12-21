@@ -2022,7 +2022,7 @@ fn terminal_background_keeps_components_whole() {
             let buf = t.draw(|f| crate::ui::draw(f, &st)).unwrap().buffer.clone();
             for c in buf.content.iter() {
                 let sym = c.symbol();
-                let cap = matches!(sym, "▐" | "▌" | "\u{F200D}" | "\u{F200E}");
+                let cap = matches!(sym, "▐" | "▌" | "\u{F200D}" | "\u{F200E}" | "\u{E0B6}" | "\u{E0B4}");
                 let track = matches!(sym, "━" | "─" | "\u{F2011}" | "\u{F2012}" | "\u{F2013}" | "●" | "\u{F2014}");
                 if cap || track {
                     assert_ne!(c.fg, Color::Reset, "{icons}: {sym:?} drawn in the default colour");
