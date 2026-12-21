@@ -253,8 +253,9 @@ fn domain_pattern(d: &str) -> String {
 }
 
 // ---------------- rule conversion ----------------
-/// websockets, pings and the rest). Frames are handled apart (`type_variants`).
-/// DNR type -> WebKit type. None for types WebKit cannot single out (ping, csp_report, websocket,
+
+/// DNR type -> WebKit type ("raw" = xhr/fetch; frames are handled apart in `type_variants`).
+/// None for types WebKit cannot single out (ping, csp_report, websocket,
 /// webtransport, webbundle, other): widening them to "raw" would turn e.g. easyprivacy's
 /// `{domainType: thirdParty, resourceTypes: [ping]}` into "block every third-party fetch/XHR", which
 /// blocks googlevideo and stalls playback. They are dropped from the list instead.
