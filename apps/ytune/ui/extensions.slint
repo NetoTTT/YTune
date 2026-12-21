@@ -201,10 +201,10 @@ export component ExtSection inherits VerticalLayout {
         for c in root.catalog: CatalogRow { c: c; install => { root.install(c.id); } }
         // manual install: one small link, then folder/.zip, then a confirmation with the warning
         if root.manual-pick == "": HorizontalLayout {
-            alignment: start; spacing: 14px; padding-top: 6px;
-            Link { text: @tr("Adicionar manualmente…"); color: Theme.muted; clicked => { root.manual-menu = !root.manual-menu; } }
-            if root.manual-menu: Link { text: @tr("Pasta…"); clicked => { root.manual-menu = false; root.add-manual(true); } }
-            if root.manual-menu: Link { text: @tr("Arquivo .zip…"); clicked => { root.manual-menu = false; root.add-manual(false); } }
+            alignment: start; spacing: 10px; padding-top: 6px;
+            Btn { label: @tr("Adicionar manualmente…"); clicked => { root.manual-menu = !root.manual-menu; } }
+            if root.manual-menu: Btn { label: @tr("Pasta…"); clicked => { root.manual-menu = false; root.add-manual(true); } }
+            if root.manual-menu: Btn { label: @tr("Arquivo .zip…"); clicked => { root.manual-menu = false; root.add-manual(false); } }
         }
         if root.manual-pick != "": Paper {
             height: mi.preferred-height; lift: 4px;
