@@ -119,11 +119,44 @@ static CAPS_VARIANT: AtomicU8 = AtomicU8::new(0);
 static KEYCAPS_SPLIT: AtomicBool = AtomicBool::new(false);
 
 /// Picks the cap variant (env YTUNE_CAPS=0..N wins over tui.toml `caps_variant`) and the keycap
-/// mode (env YTUNE_KEYCAPS=split: 2-3 cell keycaps as one 1-cell glyph per cell). Called once at start.
+/// mode (split: 2-3 cell keycaps as one 1-cell glyph per cell; see `keycaps_split`). Called once at start.
 pub fn init_experiments(cfg_caps: u8) {
     let caps = std::env::var("YTUNE_CAPS").ok().and_then(|v| v.trim().parse::<u8>().ok()).unwrap_or(cfg_caps);
     CAPS_VARIANT.store(caps, Ordering::Relaxed);
-    KEYCAPS_SPLIT.store(std::env::var("YTUNE_KEYCAPS").is_ok_and(|v| v.trim() == "split"), Ordering::Relaxed);
+    let env = |k: &str| std::env::var(k).ok();
+    KEYCAPS_SPLIT.store(keycaps_split(env("YTUNE_KEYCAPS").as_deref(), env("TERM").as_deref(), env("TERM_PROGRAM").as_deref()), Ordering::Relaxed);
+}
+
+/// Split keycaps: env YTUNE_KEYCAPS=split|whole wins; otherwise split only in foot (TERM foot /
+/// foot-extra, or TERM_PROGRAM foot), which squeezes a 2-3 cell wide glyph into one cell.
+pub fn keycaps_split(over: Option<&str>, term: Option<&str>, term_program: Option<&str>) -> bool {
+    match over.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
+        Some("split") => return true,
+        Some("whole") => return false,
+        _ => {}
+    }
+    let foot = |v: Option<&str>| v.is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("foot"));
+    foot(term) || foot(term_program)
+}
+
+#[cfg(test)]
+mod keycaps_tests {
+    use super::keycaps_split;
+
+    #[test]
+    fn split_in_foot_unless_overridden() {
+        assert!(keycaps_split(None, Some("foot"), None));
+        assert!(keycaps_split(None, Some("foot-extra"), None));
+        assert!(keycaps_split(None, Some("xterm-256color"), Some("foot")));
+        assert!(!keycaps_split(None, Some("xterm-kitty"), None));
+        assert!(!keycaps_split(None, Some("xterm-256color"), Some("WezTerm")));
+        assert!(!keycaps_split(None, None, None));
+        assert!(!keycaps_split(Some("whole"), Some("foot"), None));
+        assert!(keycaps_split(Some("split"), Some("alacritty"), None));
+        assert!(keycaps_split(Some(" Split "), None, None));
+        // an unknown value falls back to detection
+        assert!(keycaps_split(Some("x"), Some("foot"), None));
+    }
 }
 
 /// (left, right) cap of variant `v` in tier `t`; unknown variants fall back to 0 (CAP_LEFT/CAP_RIGHT).
