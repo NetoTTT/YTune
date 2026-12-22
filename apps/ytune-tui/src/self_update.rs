@@ -118,8 +118,22 @@ fn temp_dir(v: &str) -> Result<PathBuf, String> {
 
 /// Puts `new` where `dst` is, also when `dst` is running (it is moved aside first).
 fn replace(new: &Path, dst: &Path) -> Result<(), String> {
-    let old = dst.with_file_name(format!("{}.old", dst.file_name().unwrap_or_default().to_string_lossy()));
-    let _ = std::fs::remove_file(&old);
+    let name = dst.file_name().unwrap_or_default().to_string_lossy().to_string();
+    let mut old = dst.with_file_name(format!("{name}.old"));
+    // an older process may still run from the previous `.old` (Windows locks a running exe, so it
+    // cannot be deleted nor renamed over): leave it and move this one aside under a fresh name
+    if std::fs::remove_file(&old).is_err() && old.exists() {
+        let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        old = dst.with_file_name(format!("{name}.old-{ts}"));
+    }
+    // leftovers from earlier updates whose processes have ended since
+    if let Some(Ok(rd)) = dst.parent().map(std::fs::read_dir) {
+        for e in rd.flatten() {
+            if e.file_name().to_string_lossy().starts_with(&format!("{name}.old-")) {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
     if dst.exists() {
         std::fs::rename(dst, &old).map_err(|e| format!("{}: {e}", dst.display()))?;
     }
