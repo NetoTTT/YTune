@@ -9,6 +9,7 @@
 ### Fixed
 - YTune Lite: changing extensions while the player is not running now says the changes apply when the player starts.
 - Updating right after a release: when the new version's download is not available yet, the updater says so and asks to try again in a few minutes, instead of failing with "404".
+- YTune Lite: an expired Google session (e.g. after the player was suspended for hours) no longer shows a signed-in account with no name or photo; the app re-reads the session and, if it really expired, signs out and asks you to sign in again.
 
 ## YTune Lite 0.3.0 / YTune TUI 0.3.0
 

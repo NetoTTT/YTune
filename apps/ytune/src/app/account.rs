@@ -1,5 +1,9 @@
 // Account and session.
 use super::*;
+use std::sync::atomic::{AtomicU8, Ordering};
+
+/// Re-reads of the cookies after Google answered "no account" to a session that looked signed in.
+static ACCOUNT_RETRY: AtomicU8 = AtomicU8::new(0);
 
 impl App {
     // ---------------- account ----------------
@@ -17,6 +21,7 @@ impl App {
             let api = self.api.clone();
             bg(move || api.account(), |app, r| match r {
                 Ok(a) => {
+                    ACCOUNT_RETRY.store(0, Ordering::SeqCst);
                     log("account", json!({ "has_name": a["name"].as_str().map(|n| !n.is_empty()), "has_photo": a["photo"].as_str().map(|n| !n.is_empty()) }));
                     app.ui.set_account_name(s(&a["name"]));
                     app.ui.set_account_handle(s(&a["handle"]));
@@ -24,7 +29,12 @@ impl App {
                     *app.account_photo.borrow_mut() = photo.clone();
                     app.ui.set_account_img(app.img(&photo, AVATAR));
                 }
-                Err(e) => log("error", json!({ "where": "account", "e": e })),
+                Err(e) => {
+                    log("error", json!({ "where": "account", "e": e }));
+                    if e == "sem conta" {
+                        app.account_missing();
+                    }
+                }
             });
             self.load_resume();
         } else {
@@ -39,6 +49,38 @@ impl App {
         if self.ui.get_page() == LIBRARY || !self.library.data.borrow().is_empty() {
             self.load_library();
         }
+    }
+
+    /// The cookies look signed in but Google answered without an account (e.g. read from a player
+    /// that just woke up, before the page rotated them): read them again twice, a few seconds apart;
+    /// if there is still no account the session expired, so go back to signed out and say so,
+    /// instead of an account chip with no name or photo.
+    fn account_missing(self: &Rc<Self>) {
+        let n = ACCOUNT_RETRY.fetch_add(1, Ordering::SeqCst);
+        log("account-missing", json!({ "try": n }));
+        if n >= 2 {
+            ACCOUNT_RETRY.store(0, Ordering::SeqCst);
+            self.apply_cookies(HashMap::new(), true);
+            self.toast(&tr("Sua sessão expirou. Entre na conta de novo."));
+            return;
+        }
+        Timer::single_shot(Duration::from_secs(4), || {
+            with_app(|a| {
+                if !a.st.borrow().logged {
+                    return;
+                }
+                if service::client() {
+                    return a.service_cookies(1);
+                }
+                let Some(p) = a.player.borrow().clone() else { return a.probe_cookies() };
+                p.cookies(Box::new(|r| {
+                    with_app(|a| match r {
+                        Ok(c) => a.apply_cookies(c, false),
+                        Err(e) => log("error", json!({ "where": "account-retry", "e": e })),
+                    })
+                }));
+            })
+        });
     }
 
     /// Startup with a saved session: reads the cookies through a short-lived hidden WebView2 (the

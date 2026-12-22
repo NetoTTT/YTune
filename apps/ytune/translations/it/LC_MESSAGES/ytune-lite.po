@@ -1253,3 +1253,6 @@ msgstr "Linux: package not supported (declarative blocking only)"
 
 msgid "A versão {} acabou de sair; o download ainda não está disponível. Tente de novo em alguns minutos."
 msgstr "La versione {} è appena uscita; il download non è ancora disponibile. Riprova tra qualche minuto."
+
+msgid "Sua sessão expirou. Entre na conta de novo."
+msgstr "La sessione è scaduta. Accedi di nuovo."
