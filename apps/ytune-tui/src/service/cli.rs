@@ -238,8 +238,7 @@ fn run_discord(d: DiscordCmd) -> (i32, String) {
             Ok(l) => {
                 let mut out = if l.name.is_empty() { tr("Discord vinculado") } else { trf("Discord vinculado: {}", &[&l.name]) };
                 if let Some(rc) = l.recovery_code {
-                    out.push('
-');
+                    out.push('\n');
                     out.push_str(&trf("Código de recuperação (guarde, só aparece agora): {}", &[&rc]));
                 }
                 (0, out)
