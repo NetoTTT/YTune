@@ -142,6 +142,7 @@ pub fn web_ctx(dir: &std::path::Path) -> std::cell::RefMut<'static, WebContext> 
     let c = CTX.with(|c| match c.get() {
         Some(x) => x,
         None => {
+            jsc_defaults();
             std::fs::create_dir_all(dir).ok();
             let x: &'static RefCell<WebContext> = Box::leak(Box::new(RefCell::new(WebContext::new(Some(dir.to_path_buf())))));
             c.set(Some(x));
@@ -540,4 +541,28 @@ impl ytune_core::player::PlayerBackend for Player {
 pub fn select_backend() {
     init();
     slint::BackendSelector::new().renderer_name("software".into()).with_winit_window_attributes_hook(window_attrs).select().ok();
+}
+
+/// Issue #7: JavaScriptCore knobs for the hidden player, on by default. JSC reads `JSC_*` from the
+/// environment in every WebKit process, so they must be set before the first WebContext exists.
+/// Measured on Linux Mint (3 tracks, 180 s, total RSS of WebKit processes + service):
+/// - jsc-no-ftl  (YTUNE_WK_NO_FTL=0 to disable): no FTL tier, -3..-5% RSS (938 -> 896 MB with others).
+/// - jsc-jit-lean (YTUNE_WK_JIT_LEAN=0 to disable): later baseline/DFG tier-up, shallow inlining,
+///   about -80 MB (930 -> 851 MB, -16% web anon), same CPU, playback/ads ok.
+/// A `JSC_*` already present in the environment always wins.
+fn jsc_defaults() {
+    let on = |k: &str| std::env::var(k).map_or(true, |v| v != "0");
+    let set = |k: &str, v: &str| {
+        if std::env::var_os(k).is_none() {
+            std::env::set_var(k, v);
+        }
+    };
+    if on("YTUNE_WK_NO_FTL") {
+        set("JSC_useFTLJIT", "false");
+    }
+    if on("YTUNE_WK_JIT_LEAN") {
+        set("JSC_thresholdForJITAfterWarmUp", "5000");
+        set("JSC_thresholdForOptimizeAfterWarmUp", "10000");
+        set("JSC_maximumInliningDepth", "2");
+    }
 }

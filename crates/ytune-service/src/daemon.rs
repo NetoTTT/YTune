@@ -8,6 +8,11 @@ pub fn log_path() -> std::path::PathBuf {
 
 pub fn spawn_detached() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    // the player is a (hidden) WebKitGTK window: without a graphical session it never starts and
+    // nothing plays, so say it here instead of failing silently (e.g. `ytune play` over SSH)
+    if cfg!(target_os = "linux") && std::env::var_os("DISPLAY").is_none() && std::env::var_os("WAYLAND_DISPLAY").is_none() {
+        eprintln!("YTune: no graphical session (DISPLAY / WAYLAND_DISPLAY not set): the player cannot start, so nothing will play. Run it from the desktop, or set DISPLAY=:0.");
+    }
     let _ = std::fs::create_dir_all(ytune_core::paths::data_dir());
     // the log is appended to: start over once it gets big
     if std::fs::metadata(log_path()).map(|m| m.len() > 4 << 20).unwrap_or(false) {

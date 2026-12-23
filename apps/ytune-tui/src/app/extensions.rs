@@ -1,4 +1,4 @@
-// Configurações > Extensões (alpha, Windows only): the master switch (settings.json
+// Configurações > Extensões (alpha, Windows and Linux): the master switch (settings.json
 // "extensions_enabled", shared with the desktop app), the installed list (on/off, remove, update),
 // the YTune catalog (install, after a confirmation with the permissions) and, when the running
 // player differs from the saved state, a restart. The player applies all of it when it starts

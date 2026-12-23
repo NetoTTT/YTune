@@ -32,7 +32,7 @@ ytune vol <0-100|+N|-N>  |  seek <sec|m:ss|+N|-N>
 ytune status [--json]  |  queue [--json]
 ytune version  |  --version     print the version
 ytune update [--check]           update YTune TUI (the way it was installed)
-ytune ext [list|install|add|on|off|remove|update|restart]   extensions (alpha, Windows; see ytune ext --help)
+ytune ext [list|install|add|on|off|remove|update|restart]   extensions (alpha, Windows + Linux; see ytune ext --help)
 ytune --check-icons              check the icon font in this terminal and every Windows Terminal profile
 ytune --install-icons [--wt-all-profiles] | --uninstall-icons   install / remove the icon font";
 

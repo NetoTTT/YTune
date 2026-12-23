@@ -1,4 +1,4 @@
-// `ytune ext ...`: browser extensions (alpha, Windows only). The store, the catalog and installing
+// `ytune ext ...`: browser extensions (alpha, Windows and Linux). The store, the catalog and installing
 // live in ytune_core::ext; the player (the background service, or --standalone / the desktop app)
 // applies them when it starts, so every change ends with how to restart it (never done silently).
 // Elsewhere every subcommand only says "coming soon".

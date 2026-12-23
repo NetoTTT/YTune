@@ -1,5 +1,15 @@
 # Changelog
 
+## YTune Lite 0.3.2 / YTune TUI 0.3.2
+
+### Improved
+- Linux: the hidden player uses about 70 MB less memory (JavaScriptCore without the FTL tier and with leaner JIT tiering; `YTUNE_WK_NO_FTL=0` / `YTUNE_WK_JIT_LEAN=0` turn them off). Issue #7.
+
+### Fixed
+- TUI on Windows: `ytune update` no longer fails with "Access denied" when an older process still runs from the previous `.old` copy.
+- TUI on Linux: starting the service without a graphical session (no DISPLAY / WAYLAND_DISPLAY) now says the player cannot start instead of silently playing nothing.
+- TUI: `ytune --help` lists extensions as Windows + Linux.
+
 ## YTune Lite 0.3.1 / YTune TUI 0.3.1
 
 ### New
