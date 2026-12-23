@@ -16,5 +16,6 @@ pub mod paths;
 pub mod player;
 pub mod queue;
 pub mod scrobble;
+pub mod slim;
 pub mod together;
 pub mod updater;

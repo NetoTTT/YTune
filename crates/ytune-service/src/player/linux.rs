@@ -54,12 +54,14 @@ thread_local! { static SKIP_VIEW: RefCell<Option<webkit2gtk::WebView>> = const {
 impl Player {
     fn build(&mut self, url: &str) {
         self.wv = None;
+        let slim_js = ytune_core::slim::script();
         let lean_js = format!("window.__YTL_LEAN_CSS = {};", serde_json::to_string(LEAN_CSS).unwrap());
         let emit = self.emit.clone();
         let built = WebViewBuilder::new_with_web_context(&mut self.ctx)
             .with_url(url)
             .with_autoplay(true)
             .with_initialization_script(&lean_js)
+            .with_initialization_script(&slim_js)
             .with_initialization_script(BRIDGE_JS)
             .with_ipc_handler(move |req| emit(serde_json::from_str(req.body()).unwrap_or_default()))
             .build_gtk(&self.win);
@@ -336,6 +338,10 @@ fn tune_webview(wv: &WebView, dir: &std::path::Path, emit: Emit) {
         {"trigger":{"url-filter":"^https://yt3\\.ggpht\\.com/","resource-type":["image"]},"action":{"type":"block"}},
         {"trigger":{"url-filter":"^https://yt3\\.googleusercontent\\.com/","resource-type":["image"]},"action":{"type":"block"}}
     ]"#;
+    // yt-slim knobs append their URL blocks to the same rule list
+    let (extra, tag) = ytune_core::slim::rules();
+    let rules = if extra.is_empty() { RULES.to_string() } else { format!("{},{extra}]", RULES.trim_end().trim_end_matches(']')) };
+    let name = std::ffi::CString::new(format!("ytune-images{tag}")).unwrap_or_default();
     struct Data {
         ucm: webkit2gtk::UserContentManager,
         emit: Emit,
@@ -355,10 +361,10 @@ fn tune_webview(wv: &WebView, dir: &std::path::Path, emit: Emit) {
     }
     let Some(ucm) = wv.webview().user_content_manager() else { return };
     let path = std::ffi::CString::new(dir.join("content-filters").to_string_lossy().as_bytes()).unwrap_or_default();
-    let bytes = gtk::glib::Bytes::from_static(RULES.as_bytes());
+    let bytes = gtk::glib::Bytes::from_owned(rules.into_bytes());
     unsafe {
         let store = ffi::webkit_user_content_filter_store_new(path.as_ptr());
-        ffi::webkit_user_content_filter_store_save(store, c"ytune-images".as_ptr(), bytes.to_glib_none().0, std::ptr::null_mut(), Some(saved), Box::into_raw(Box::new(Data { ucm, emit })) as _);
+        ffi::webkit_user_content_filter_store_save(store, name.as_ptr(), bytes.to_glib_none().0, std::ptr::null_mut(), Some(saved), Box::into_raw(Box::new(Data { ucm, emit })) as _);
     }
 }
 

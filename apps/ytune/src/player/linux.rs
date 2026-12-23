@@ -342,6 +342,7 @@ impl Player {
     }
 
     fn create(&self, url: &str, on_msg: Rc<dyn Fn(Value)>) {
+        let slim_js = ytune_core::slim::script();
         let lean_js = format!("window.__YTL_LEAN_CSS = {};", serde_json::to_string(ytune_core::player::LEAN_CSS).unwrap());
         let on_fail = on_msg.clone();
         let mut ctx = web_ctx(&self.data_dir);
@@ -349,6 +350,7 @@ impl Player {
             .with_url(url)
             .with_autoplay(true)
             .with_initialization_script(&lean_js)
+            .with_initialization_script(&slim_js)
             .with_initialization_script(ytune_core::player::BRIDGE_JS)
             .with_ipc_handler(move |req| on_msg(serde_json::from_str(req.body()).unwrap_or_default()))
             .build_gtk(&self.win);
@@ -485,6 +487,10 @@ fn tune_webview(wv: &WebView, dir: &std::path::Path) {
         {"trigger":{"url-filter":"^https://yt3\\.ggpht\\.com/","resource-type":["image"]},"action":{"type":"block"}},
         {"trigger":{"url-filter":"^https://yt3\\.googleusercontent\\.com/","resource-type":["image"]},"action":{"type":"block"}}
     ]"#;
+    // yt-slim knobs append their URL blocks to the same rule list
+    let (extra, tag) = ytune_core::slim::rules();
+    let rules = if extra.is_empty() { RULES.to_string() } else { format!("{},{extra}]", RULES.trim_end().trim_end_matches(']')) };
+    let name = std::ffi::CString::new(format!("ytune-images{tag}")).unwrap_or_default();
     // the content-filter API has no safe binding in webkit2gtk-rs: plain FFI, one async save
     unsafe extern "C" fn saved(src: *mut gtk::glib::gobject_ffi::GObject, res: *mut gtk::gio::ffi::GAsyncResult, data: gtk::glib::ffi::gpointer) {
         let ucm = Box::from_raw(data as *mut webkit2gtk::UserContentManager);
@@ -502,10 +508,10 @@ fn tune_webview(wv: &WebView, dir: &std::path::Path) {
     }
     let Some(ucm) = wv.webview().user_content_manager() else { return };
     let path = std::ffi::CString::new(dir.join("content-filters").to_string_lossy().as_bytes()).unwrap_or_default();
-    let bytes = gtk::glib::Bytes::from_static(RULES.as_bytes());
+    let bytes = gtk::glib::Bytes::from_owned(rules.into_bytes());
     unsafe {
         let store = ffi::webkit_user_content_filter_store_new(path.as_ptr());
-        ffi::webkit_user_content_filter_store_save(store, c"ytune-images".as_ptr(), bytes.to_glib_none().0, std::ptr::null_mut(), Some(saved), Box::into_raw(Box::new(ucm)) as _);
+        ffi::webkit_user_content_filter_store_save(store, name.as_ptr(), bytes.to_glib_none().0, std::ptr::null_mut(), Some(saved), Box::into_raw(Box::new(ucm)) as _);
     }
 }
 
