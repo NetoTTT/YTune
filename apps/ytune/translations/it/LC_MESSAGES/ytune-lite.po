@@ -1267,7 +1267,7 @@ msgid "Vinculado"
 msgstr "Collegato"
 
 msgid "Não vinculado. Use /vincular no bot e cole o código aqui"
-msgstr "Non collegato. Usa /vincular nel bot e incolla qui il codice"
+msgstr "Non collegato. Usa /collega nel bot e incolla qui il codice"
 
 msgid "Desvincular"
 msgstr "Scollega"
@@ -1288,7 +1288,7 @@ msgid "Já guardei"
 msgstr "Salvato"
 
 msgid "Código inválido ou expirado. Gere outro com /vincular"
-msgstr "Codice non valido o scaduto. Generane un altro con /vincular"
+msgstr "Codice non valido o scaduto. Generane un altro con /collega"
 
 msgid "Essa conta do Discord já tem outro histórico"
 msgstr "Questo account Discord ha già un'altra cronologia"
@@ -1306,7 +1306,7 @@ msgid "Código de recuperação (guarde, só aparece agora): {}"
 msgstr "Codice di recupero (conservalo, appare solo ora): {}"
 
 msgid "Não vinculado. Use /vincular no bot e depois: ytune discord vincular <código>"
-msgstr "Non collegato. Usa /vincular nel bot, poi: ytune discord vincular <codice>"
+msgstr "Non collegato. Usa /collega nel bot, poi: ytune discord collega <codice>"
 
 msgid "{} músicas na fila"
 msgstr "{} brani in coda"

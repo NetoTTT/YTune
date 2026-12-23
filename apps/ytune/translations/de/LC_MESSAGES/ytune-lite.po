@@ -1267,7 +1267,7 @@ msgid "Vinculado"
 msgstr "Verknüpft"
 
 msgid "Não vinculado. Use /vincular no bot e cole o código aqui"
-msgstr "Nicht verknüpft. Nutze /vincular im Bot und füge den Code hier ein"
+msgstr "Nicht verknüpft. Nutze /verknuepfen im Bot und füge den Code hier ein"
 
 msgid "Desvincular"
 msgstr "Trennen"
@@ -1288,7 +1288,7 @@ msgid "Já guardei"
 msgstr "Gespeichert"
 
 msgid "Código inválido ou expirado. Gere outro com /vincular"
-msgstr "Ungültiger oder abgelaufener Code. Erzeuge einen neuen mit /vincular"
+msgstr "Ungültiger oder abgelaufener Code. Erzeuge einen neuen mit /verknuepfen"
 
 msgid "Essa conta do Discord já tem outro histórico"
 msgstr "Dieses Discord-Konto hat bereits einen anderen Verlauf"
@@ -1306,7 +1306,7 @@ msgid "Código de recuperação (guarde, só aparece agora): {}"
 msgstr "Wiederherstellungscode (aufbewahren, wird nur jetzt angezeigt): {}"
 
 msgid "Não vinculado. Use /vincular no bot e depois: ytune discord vincular <código>"
-msgstr "Nicht verknüpft. Nutze /vincular im Bot, dann: ytune discord vincular <Code>"
+msgstr "Nicht verknüpft. Nutze /verknuepfen im Bot, dann: ytune discord verknuepfen <Code>"
 
 msgid "{} músicas na fila"
 msgstr "{} Titel in der Warteschlange"

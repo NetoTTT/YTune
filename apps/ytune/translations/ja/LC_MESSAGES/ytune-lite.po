@@ -1267,7 +1267,7 @@ msgid "Vinculado"
 msgstr "連携済み"
 
 msgid "Não vinculado. Use /vincular no bot e cole o código aqui"
-msgstr "未連携。ボットで /vincular を使い、ここにコードを貼り付けてください"
+msgstr "未連携。ボットで /連携 を使い、ここにコードを貼り付けてください"
 
 msgid "Desvincular"
 msgstr "連携解除"
@@ -1288,7 +1288,7 @@ msgid "Já guardei"
 msgstr "保存しました"
 
 msgid "Código inválido ou expirado. Gere outro com /vincular"
-msgstr "コードが無効か期限切れです。/vincular で新しく生成してください"
+msgstr "コードが無効か期限切れです。/連携 で新しく生成してください"
 
 msgid "Essa conta do Discord já tem outro histórico"
 msgstr "この Discord アカウントには別の履歴があります"
@@ -1306,7 +1306,7 @@ msgid "Código de recuperação (guarde, só aparece agora): {}"
 msgstr "リカバリーコード（保管してください。今だけ表示）: {}"
 
 msgid "Não vinculado. Use /vincular no bot e depois: ytune discord vincular <código>"
-msgstr "未連携。ボットで /vincular を使い、次に: ytune discord vincular <コード>"
+msgstr "未連携。ボットで /連携 を使い、次に: ytune discord 連携 <コード>"
 
 msgid "{} músicas na fila"
 msgstr "{} 曲が送信待ち"

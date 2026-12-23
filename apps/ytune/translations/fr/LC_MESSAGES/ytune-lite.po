@@ -1267,7 +1267,7 @@ msgid "Vinculado"
 msgstr "Associé"
 
 msgid "Não vinculado. Use /vincular no bot e cole o código aqui"
-msgstr "Non associé. Utilisez /vincular dans le bot et collez le code ici"
+msgstr "Non associé. Utilisez /lier dans le bot et collez le code ici"
 
 msgid "Desvincular"
 msgstr "Dissocier"
@@ -1288,7 +1288,7 @@ msgid "Já guardei"
 msgstr "C'est noté"
 
 msgid "Código inválido ou expirado. Gere outro com /vincular"
-msgstr "Code invalide ou expiré. Générez-en un autre avec /vincular"
+msgstr "Code invalide ou expiré. Générez-en un autre avec /lier"
 
 msgid "Essa conta do Discord já tem outro histórico"
 msgstr "Ce compte Discord a déjà un autre historique"
@@ -1306,7 +1306,7 @@ msgid "Código de recuperação (guarde, só aparece agora): {}"
 msgstr "Code de récupération (gardez-le, affiché uniquement maintenant) : {}"
 
 msgid "Não vinculado. Use /vincular no bot e depois: ytune discord vincular <código>"
-msgstr "Non associé. Utilisez /vincular dans le bot, puis : ytune discord vincular <code>"
+msgstr "Non associé. Utilisez /lier dans le bot, puis : ytune discord lier <code>"
 
 msgid "{} músicas na fila"
 msgstr "{} titres en attente"

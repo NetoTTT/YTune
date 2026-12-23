@@ -39,7 +39,7 @@ ytune play [\"search\"] | pause | toggle | stop | next | prev
 ytune like | dislike | login
 ytune vol <0-100|+N|-N>  |  seek <sec|m:ss|+N|-N>
 ytune status [--json]  |  queue [--json]
-ytune discord vincular <código> | status | desvincular   histórico no bot do Discord
+ytune discord link <código> | status | unlink           histórico no bot do Discord
 ytune version  |  --version     print the version
 ytune update [--check]           update YTune TUI (the way it was installed)
 ytune ext [list|install|add|on|off|remove|update|restart]   extensions (alpha, Windows + Linux; see ytune ext --help)
@@ -67,6 +67,10 @@ fn amount(s: Option<&String>, abs_key: &str) -> Result<Value, String> {
 }
 
 /// `Ok(None)`: no subcommand, the terminal UI runs.
+const DISCORD_LINK: &[&str] = &["link", "vincular", "verknuepfen", "verknüpfen", "lier", "collega", "連携", "绑定"];
+const DISCORD_UNLINK: &[&str] = &["unlink", "desvincular", "trennen", "delier", "délier", "scollega", "連携解除", "解绑"];
+const DISCORD_STATUS: &[&str] = &["status", "estado", "statut", "stato", "状態", "状态"];
+
 pub fn parse(args: &[String]) -> Result<Option<Cli>, String> {
     let words: Vec<&String> = args.iter().skip(1).filter(|a| !a.starts_with("--")).collect();
     let flag = |f: &str| args.iter().any(|a| a == f);
@@ -92,10 +96,12 @@ pub fn parse(args: &[String]) -> Result<Option<Cli>, String> {
             }
         }
         "discord" => match rest.first().map(|s| s.as_str()) {
-            Some("vincular" | "link") if rest.len() > 1 => Ok(Some(Cli::Discord(DiscordCmd::Link(rest[1..].join(""))))),
-            Some("vincular" | "link") => Err(tr("Falta o valor")),
-            Some("status") | None => Ok(Some(Cli::Discord(DiscordCmd::Status))),
-            Some("desvincular" | "unlink") => Ok(Some(Cli::Discord(DiscordCmd::Unlink))),
+            // English base + aliases in the app's languages (same words as the bot's localized commands).
+            Some(w) if DISCORD_LINK.contains(&w) && rest.len() > 1 => Ok(Some(Cli::Discord(DiscordCmd::Link(rest[1..].join(""))))),
+            Some(w) if DISCORD_LINK.contains(&w) => Err(tr("Falta o valor")),
+            None => Ok(Some(Cli::Discord(DiscordCmd::Status))),
+            Some(w) if DISCORD_STATUS.contains(&w) => Ok(Some(Cli::Discord(DiscordCmd::Status))),
+            Some(w) if DISCORD_UNLINK.contains(&w) => Ok(Some(Cli::Discord(DiscordCmd::Unlink))),
             Some(o) => Err(trf("Comando desconhecido: {}", &[o])),
         },
         "play" if !rest.is_empty() => Ok(Some(Cli::Cmd("play_query".into(), json!({ "q": rest.join(" ") })))),
@@ -293,6 +299,9 @@ mod tests {
         assert_eq!(parse(&a("discord status")).unwrap(), Some(Cli::Discord(DiscordCmd::Status)));
         assert_eq!(parse(&a("discord desvincular")).unwrap(), Some(Cli::Discord(DiscordCmd::Unlink)));
         assert!(parse(&a("discord vincular")).is_err());
+        assert_eq!(parse(&a("discord link K7P-29Q")).unwrap(), Some(Cli::Discord(DiscordCmd::Link("K7P-29Q".into()))));
+        assert_eq!(parse(&a("discord trennen")).unwrap(), Some(Cli::Discord(DiscordCmd::Unlink)));
+        assert_eq!(parse(&a("discord 状態")).unwrap(), Some(Cli::Discord(DiscordCmd::Status)));
         assert_eq!(parse(&a("ext")).unwrap(), Some(Cli::Ext(super::super::ext_cli::ExtCmd::List)));
         assert_eq!(parse(&a("ext install ublock --yes")).unwrap(), Some(Cli::Ext(super::super::ext_cli::ExtCmd::Install { id: "ublock".into(), yes: true })));
         assert_eq!(parse(&a("ext on ublock")).unwrap(), Some(Cli::Ext(super::super::ext_cli::ExtCmd::One("ublock".into(), true))));

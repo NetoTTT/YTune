@@ -1267,7 +1267,7 @@ msgid "Vinculado"
 msgstr "已关联"
 
 msgid "Não vinculado. Use /vincular no bot e cole o código aqui"
-msgstr "未关联。在机器人中使用 /vincular 并将代码粘贴到这里"
+msgstr "未关联。在机器人中使用 /绑定 并将代码粘贴到这里"
 
 msgid "Desvincular"
 msgstr "取消关联"
@@ -1288,7 +1288,7 @@ msgid "Já guardei"
 msgstr "已保存"
 
 msgid "Código inválido ou expirado. Gere outro com /vincular"
-msgstr "代码无效或已过期。请用 /vincular 重新生成"
+msgstr "代码无效或已过期。请用 /绑定 重新生成"
 
 msgid "Essa conta do Discord já tem outro histórico"
 msgstr "此 Discord 账号已有其他历史"
@@ -1306,7 +1306,7 @@ msgid "Código de recuperação (guarde, só aparece agora): {}"
 msgstr "恢复代码（请保存，仅显示这一次）：{}"
 
 msgid "Não vinculado. Use /vincular no bot e depois: ytune discord vincular <código>"
-msgstr "未关联。在机器人中使用 /vincular，然后：ytune discord vincular <代码>"
+msgstr "未关联。在机器人中使用 /绑定，然后：ytune discord 绑定 <代码>"
 
 msgid "{} músicas na fila"
 msgstr "{} 首歌曲待上传"
