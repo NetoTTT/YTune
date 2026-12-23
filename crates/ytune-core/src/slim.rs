@@ -42,6 +42,25 @@ const BLOCKS: &[(&str, &[&str])] = &[
         "/youtubei/v1/account/account_menu",
         "/youtubei/v1/music/get_search_suggestions",
     ]),
+    ("sw", &["^https://music\\.youtube\\.com/sw\\.js"]),
+    ("gtm-block", &["^https?://www\\.googletagmanager\\.com/gtm\\.js", "^https?://www\\.googletagmanager\\.com/ns\\.html"]),
+    ("payments-block", &["^https?://payments\\.youtube\\.com/payments/v4/js/integrator\\.js"]),
+    ("log-urls", &[
+        "^https://music\\.youtube\\.com/youtubei/v1/log_event",
+        "^https://[^/]*\\.youtube\\.com/csi_204",
+        "^https://[^/]*\\.google\\.com/gen_204",
+        "^https://play\\.google\\.com/log",
+    ]),
+];
+
+/// ytcfg EXPERIMENT_FLAGS overrides per knob (JS object literal bodies).
+const FLAGS: &[(&str, &str)] = &[
+    ("tel-loggevent", "networkless_logging:false,web_csi_action_sampling_enabled:false,enable_web_tiered_gel:false,log_heartbeat_on_blur:false,web_attention_logging_enabled:false,enable_client_ve_spec_logging:false,polymer_enable_property_access_logging:false,nwl_csi_killswitch:true"),
+    ("exp-polymer-logging", "polymer_property_access_logging_debug:false,polymer_enable_property_access_logging:false,cow_logging_in_component_wrapper:false,web_enable_wiz_next_hover_logging:false,expectation_logging:false,web_flexible_menu_logging_rate_limit:true"),
+    ("sw-off", "music_web_enable_service_worker:false"),
+    ("prefetch-off", "web_prefetch_preload_video:false"),
+    ("animations-off", "enable_player_bar_slide_up_animation:false,enable_music_web_cairo_voting_animation:false,enable_web_delhi_icons:false"),
+    ("logging-off", "web_attention_logging_enabled:false,enable_attention_logging_measure_on_shown:false,enable_client_sli_logging:false,enable_observability_logging_web_remix:false,web_tracing_export_to_csi:false,web_csi_action_sampling_enabled:false,log_heartbeat_with_lifecycles:false,log_gel_compression_latency:false,web_enable_wiz_next_hover_logging:false,log_window_onerror_fraction:0,ytcsi_debug_max_size:0"),
 ];
 
 /// Extra content-blocker rules (JSON array body, without brackets; empty when none) and a short tag
@@ -79,11 +98,24 @@ ytmusic-multi-select-menu-bar ytmusic-description-shelf-renderer";
 /// Document-start script for the active knobs (empty when none).
 pub fn script() -> String {
     let mut s = String::new();
-    if on("tel-loggevent") {
+    let flags: Vec<&str> = FLAGS.iter().filter(|(id, _)| on(id)).map(|(_, f)| *f).collect();
+    if !flags.is_empty() {
         // merge flags into every ytcfg.set call (ytcfg is (re)declared by an inline page script)
-        s.push_str(r#"(()=>{const F={networkless_logging:false,web_csi_action_sampling_enabled:false,enable_web_tiered_gel:false,log_heartbeat_on_blur:false,web_attention_logging_enabled:false,enable_client_ve_spec_logging:false,polymer_enable_property_access_logging:false,nwl_csi_killswitch:true};
-const fix=(c)=>{try{if(!c||c.__ytsl)return c;const o=c.set;if(typeof o!=='function')return c;c.set=function(...a){const r=o.apply(this,a);try{const e=c.get&&c.get('EXPERIMENT_FLAGS');if(e)Object.assign(e,F);}catch(_){}return r;};c.__ytsl=1;}catch(_){}return c;};
-let v;try{Object.defineProperty(window,'ytcfg',{configurable:true,get(){return v;},set(x){v=fix(x);}});}catch(_){}})();
+        s.push_str(&format!(r#"(()=>{{const F={{{}}};
+const fix=(c)=>{{try{{if(!c||c.__ytsl)return c;const o=c.set;if(typeof o!=='function')return c;c.set=function(...a){{try{{for(const x of a)if(x&&typeof x==='object'&&x.EXPERIMENT_FLAGS)Object.assign(x.EXPERIMENT_FLAGS,F);}}catch(_){{}}const r=o.apply(this,a);try{{const e=c.get&&c.get('EXPERIMENT_FLAGS');if(e)Object.assign(e,F);}}catch(_){{}}return r;}};c.__ytsl=1;}}catch(_){{}}return c;}};
+let v;try{{Object.defineProperty(window,'ytcfg',{{configurable:true,get(){{return v;}},set(x){{v=fix(x);}}}});}}catch(_){{}}}})();
+"#, flags.join(",")));
+    }
+    if on("sw") || on("sw-off") {
+        s.push_str(r#"(()=>{try{const sw=navigator.serviceWorker;if(sw){sw.register=()=>Promise.reject(new Error('disabled'));if(sw.getRegistrations)sw.getRegistrations().then(r=>r.forEach(x=>x.unregister())).catch(()=>{});}}catch(_){}})();
+"#);
+    }
+    if on("gtm-block") {
+        s.push_str("(()=>{try{if(!window.dataLayer)window.dataLayer=[];}catch(_){}})();\n");
+    }
+    if on("ui-observers") {
+        // ResizeObserver only for the player; other targets are never observed (hidden UI)
+        s.push_str(r#"(()=>{try{const P=ResizeObserver.prototype,o=P.observe,K='ytmusic-player-bar,#movie_player,ytmusic-player,.html5-video-player,video';P.observe=function(t,...r){try{if(t&&t.closest&&!t.closest(K)&&!(t.querySelector&&t.querySelector('#movie_player,video')))return;}catch(_){}return o.call(this,t,...r);};}catch(_){}})();
 "#);
     }
     if on("tel-ytcsi-stub") {
@@ -110,6 +142,15 @@ CustomElementRegistry.prototype.define=function(n,...r){{if(S.has(n)||String(n).
     if on("ui-mealbar-upsell") {
         css.push_str(CSS_UPSELL);
         css.push_str("{display:none!important}");
+    }
+    if on("i18n-a11y-announcer") {
+        css.push_str("#ytmusic-a11y-announcer,yt-a11y-announcements-manager,#a11y-announcements-container{display:none!important}");
+    }
+    if on("animations-off") {
+        css.push_str("*,*::before,*::after{animation:none!important;transition:none!important}");
+    }
+    if on("ytp-chrome-css") {
+        css.push_str(".ytp-chrome-bottom,.ytp-chrome-top,.ytp-gradient-top,.ytp-gradient-bottom,.ytp-tooltip,.ytp-settings-menu,.ytp-popup,.ytp-endscreen-content,.ytp-ce-element,.ytp-storyboard-framepreview,.ytp-spinner,.ytp-cards-teaser,.ytp-paid-content-overlay{display:none!important}");
     }
     if !css.is_empty() {
         s.push_str(&format!(r#"(()=>{{const c=document.createElement('style');c.textContent={};const add=()=>{{const r=document.head||document.documentElement;if(!r)return false;r.appendChild(c);return true;}};if(!add())document.addEventListener('DOMContentLoaded',add,{{once:true}});}})();
