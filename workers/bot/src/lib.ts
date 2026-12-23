@@ -1,0 +1,144 @@
+// Pure helpers (no Worker bindings, no imports) so Node can unit-test them directly.
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+export function b64urlEncode(bytes: Uint8Array): string {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export function b64urlDecode(s: string): Uint8Array | null {
+  if (!/^[A-Za-z0-9_-]*$/.test(s)) return null;
+  try {
+    const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+export function hexToBytes(hex: string): Uint8Array {
+  const out = new Uint8Array(hex.length >> 1);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+export async function sha256hex(s: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+  return [...d].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function hmac(key: string, data: string): Promise<Uint8Array> {
+  const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(data)));
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+  return d === 0;
+}
+
+export interface TokenPayload {
+  u: number;
+  v: number;
+  iat: number;
+}
+
+export async function signToken(key: string, p: TokenPayload): Promise<string> {
+  const body = b64urlEncode(enc.encode(JSON.stringify({ u: p.u, v: p.v, iat: p.iat })));
+  return body + "." + b64urlEncode(await hmac(key, body));
+}
+
+/** Checks shape and signature only; the caller must compare `v` with users.ver. */
+export async function verifyToken(key: string, token: string): Promise<TokenPayload | null> {
+  if (typeof token !== "string" || token.length > 300) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const sig = b64urlDecode(parts[1]);
+  if (!sig || !sameBytes(sig, await hmac(key, parts[0]))) return null;
+  const raw = b64urlDecode(parts[0]);
+  if (!raw) return null;
+  try {
+    const p = JSON.parse(dec.decode(raw));
+    if (!Number.isSafeInteger(p.u) || !Number.isSafeInteger(p.v) || !Number.isSafeInteger(p.iat)) return null;
+    return { u: p.u, v: p.v, iat: p.iat };
+  } catch {
+    return null;
+  }
+}
+
+/** One listen inside a day row: track id (24 bits) + minute of day (0..1439). */
+export interface Packed {
+  track: number;
+  minute: number;
+}
+
+export function pack(items: Packed[]): Uint8Array {
+  const out = new Uint8Array(items.length * 5);
+  items.forEach((it, i) => {
+    const o = i * 5;
+    out[o] = (it.track >>> 16) & 255;
+    out[o + 1] = (it.track >>> 8) & 255;
+    out[o + 2] = it.track & 255;
+    out[o + 3] = (it.minute >>> 8) & 255;
+    out[o + 4] = it.minute & 255;
+  });
+  return out;
+}
+
+export function unpack(data: Uint8Array): Packed[] {
+  const out: Packed[] = [];
+  for (let o = 0; o + 5 <= data.length; o += 5) {
+    out.push({ track: (data[o] << 16) | (data[o + 1] << 8) | data[o + 2], minute: (data[o + 3] << 8) | data[o + 4] });
+  }
+  return out;
+}
+
+/** D1 returns BLOBs as number[] (or ArrayBuffer); normalize. */
+export function toBytes(v: unknown): Uint8Array {
+  if (v instanceof Uint8Array) return v;
+  if (v instanceof ArrayBuffer) return new Uint8Array(v);
+  if (Array.isArray(v)) return Uint8Array.from(v as number[]);
+  if (typeof v === "string") return Uint8Array.from(v, (c) => c.charCodeAt(0) & 255);
+  return new Uint8Array(0);
+}
+
+// No 0/O/1/I/L to avoid misreads.
+const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+export function randomCode(n: number): string {
+  const r = crypto.getRandomValues(new Uint8Array(n));
+  let s = "";
+  for (const b of r) s += ALPHABET[b % ALPHABET.length];
+  return s;
+}
+
+/** Link code: 6 chars, shown as K7P-29Q. Stored without the dash. */
+export function newLinkCode(): string {
+  return randomCode(6);
+}
+
+export function formatLinkCode(c: string): string {
+  return c.slice(0, 3) + "-" + c.slice(3);
+}
+
+/** Uppercase, drop separators, map the excluded look-alikes. */
+export function normalizeCode(c: unknown): string {
+  if (typeof c !== "string") return "";
+  return c.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+}
+
+export function newRecoveryCode(): string {
+  const s = randomCode(12);
+  return `${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}`;
+}
+
+export const DAY = 86400;
+export const dayOf = (unix: number): number => Math.floor(unix / DAY);
+export const minuteOf = (unix: number): number => Math.floor((unix - dayOf(unix) * DAY) / 60);

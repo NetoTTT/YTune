@@ -1,0 +1,118 @@
+// End-to-end tests against a local `wrangler dev` started by test/run.mjs.
+import { createPrivateKey, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { execSync } from "node:child_process";
+
+const BASE = process.env.BOT_URL ?? "http://127.0.0.1:8788";
+const key = createPrivateKey({ key: JSON.parse(readFileSync("test/.testkey.json", "utf8")), format: "jwk" });
+let failed = 0;
+const ok = (c, msg) => {
+  console.log(`${c ? "ok  " : "FAIL"} ${msg}`);
+  if (!c) failed++;
+};
+const post = (path, body, headers = {}) =>
+  fetch(BASE + path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
+const signed = (obj) => {
+  const body = JSON.stringify(obj);
+  const ts = String(Math.floor(Date.now() / 1000));
+  const sig = sign(null, Buffer.from(ts + body), key).toString("hex");
+  return post("/interactions", body, { "x-signature-ed25519": sig, "x-signature-timestamp": ts });
+};
+const cmd = async (uid, name, options, locale = "pt-BR") => (await signed({ type: 2, locale, user: { id: uid, username: "u" + uid }, data: { name, options } })).json();
+const sql = (q) => execSync(`npx wrangler d1 execute DB --local --persist-to ${process.env.PERSIST} --command "${q}"`, { stdio: "ignore" });
+const now = () => Math.floor(Date.now() / 1000);
+const vid = (i) => ("vid" + i).padEnd(11, "x");
+const listen = (i, d = 200, ts = now() - 60) => ({ v: vid(i), t: "Song " + i, a: "Artist " + i, d, ts });
+
+ok((await (await fetch(BASE + "/")).text()) === "ytune-bot ok", "health");
+ok((await post("/admin/migrate", {}, { "x-admin-key": "nope" })).status === 403, "admin needs key");
+ok((await post("/admin/migrate", {}, { "x-admin-key": process.env.ADMIN_KEY })).ok, "migrate");
+ok((await post("/admin/migrate", {}, { "x-admin-key": process.env.ADMIN_KEY })).ok, "migrate is idempotent");
+
+// interactions
+ok((await post("/interactions", { type: 1 })).status === 401, "interaction without signature rejected");
+ok((await post("/interactions", JSON.stringify({ type: 1 }), { "x-signature-ed25519": "ab".repeat(64), "x-signature-timestamp": "1" })).status === 401, "interaction bad signature rejected");
+ok((await (await signed({ type: 1 })).json()).type === 1, "PING -> PONG");
+
+// link: create
+const getCode = async (uid) => (await cmd(uid, "link")).data.content.match(/\*\*([A-Z0-9]{3}-[A-Z0-9]{3})\*\*/)[1];
+const c1 = await getCode("111");
+ok(/^[2-9A-HJKMNP-Z]{3}-[2-9A-HJKMNP-Z]{3}$/.test(c1), `/vincular code ${c1}`);
+let r = await post("/link", { code: c1 });
+const a = await r.json();
+ok(r.ok && a.token && a.recovery_code && a.discord_id === "111", "/link creates user + recovery code");
+ok((await post("/link", { code: c1 })).status === 404, "/link code is one-time");
+r = await post("/link", { code: await getCode("111") });
+const a2 = await r.json();
+ok(r.ok && a2.token && !a2.recovery_code, "/link existing user: no recovery code");
+sql("INSERT INTO link_codes VALUES ('ZZZ222','999',NULL,1)");
+ok((await post("/link", { code: "ZZZ-222" })).status === 410, "/link expired code rejected");
+
+// sync rejects
+const auth = (t) => ({ authorization: "Bearer " + t });
+ok((await post("/sync", { seq: 1, listens: [], pad: "x".repeat(9000) }, auth(a.token))).status === 413, "sync >8KB rejected");
+ok((await post("/sync", { seq: 1, listens: Array.from({ length: 51 }, (_, i) => ({ v: vid(i) })) }, auth(a.token))).status === 413, "sync >50 listens rejected");
+ok((await post("/sync", { seq: 1, listens: [] }, auth(a.token.slice(0, -3) + "AAA"))).status === 401, "sync bad token rejected");
+ok((await post("/sync", { seq: 1, listens: [] })).status === 401, "sync no token rejected");
+
+let s = await (await post("/sync", { seq: 1, listens: [listen(1), listen(2), { v: "bad", d: 1, ts: now() }, listen(3, 100, now() - 5 * 86400), listen(4, 100, now() + 3600)] }, auth(a.token))).json();
+ok(s.ok && s.accepted === 2 && s.backoff_s === 3600, `sync accepts valid, drops invalid (accepted=${s.accepted})`);
+s = await (await post("/sync", { seq: 1, listens: [listen(5)] }, auth(a.token))).json();
+ok(s.ok && s.dup === true, "sync dup seq");
+// right after a sync, only ~900s of play time is plausible
+s = await (await post("/sync", { seq: 2, listens: [listen(6, 600), listen(7, 600)] }, auth(a.token))).json();
+ok(s.accepted === 1, `sync plausibility drops excess play time (accepted=${s.accepted})`);
+
+// recentes
+let rr = await cmd("111", "recent");
+const emb = rr.data.embeds?.[0];
+ok(emb && emb.description.includes("Song 6") && emb.description.includes("Song 1") && emb.thumbnail.url.includes(vid(6)), "/recentes own listens, latest thumbnail");
+rr = await cmd("222", "recent", [{ name: "user", value: "111" }]);
+ok(rr.data.content.includes("privado") && !rr.data.embeds, "/recentes other user private");
+await cmd("111", "privacy", [{ name: "public", value: "on" }]);
+rr = await cmd("222", "recent", [{ name: "user", value: "111" }]);
+ok(rr.data.embeds?.[0]?.description.includes("Song 6"), "/recentes other user public");
+rr = await cmd("333", "recent");
+ok(rr.data.content.includes("/vincular"), "/recentes not linked");
+ok((await cmd("333", "recent", undefined, "en-US")).data.content.includes("/link"), "/recent replies in English for en-US");
+ok((await cmd("333", "recent", undefined, "ja")).data.content.includes("/連携"), "/recent replies in Japanese for ja");
+
+// daily cap: 1500/day (d=0 listens pass the time check)
+let total = 3;
+for (let seq = 3; seq < 40 && total < 1500; seq++) {
+  const res = await (await post("/sync", { seq, listens: Array.from({ length: 50 }, (_, i) => listen(seq * 100 + i, 0)) }, auth(a.token))).json();
+  total += res.accepted;
+}
+s = await (await post("/sync", { seq: 100, listens: [listen(9999, 0)] }, auth(a.token))).json();
+ok(total === 1500 && s.accepted === 0, `sync daily cap (total=${total}, after=${s.accepted})`);
+
+// transfer via old_token: user 111's history moves to discord 444
+r = await post("/link", { code: await getCode("444"), old_token: a.token });
+const t1 = await r.json();
+ok(r.ok && t1.discord_id === "444" && t1.token, "/link transfer via old_token");
+ok((await post("/sync", { seq: 200, listens: [] }, auth(a.token))).status === 401, "old token revoked after transfer");
+rr = await cmd("444", "recent");
+ok(rr.data.embeds?.[0]?.description.includes("Song"), "history follows the transfer");
+ok((await cmd("111", "recent")).data.content.includes("/vincular"), "old discord account no longer linked");
+
+// transfer onto an account with history -> 409
+const cB = await getCode("555");
+const b = await (await post("/link", { code: cB })).json();
+await post("/sync", { seq: 1, listens: [listen(1)] }, auth(b.token));
+ok((await post("/link", { code: await getCode("555"), old_token: t1.token })).status === 409, "transfer onto account with history rejected");
+
+// recovery code transfer (555 -> 666), then /desvincular, /recuperacao, /apagar
+r = await post("/link", { code: await getCode("666"), recovery: b.recovery_code });
+const t2 = await r.json();
+ok(r.ok && t2.discord_id === "666", "/link transfer via recovery code");
+const rec = (await cmd("666", "recovery")).data.content;
+ok(/[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}/.test(rec) && rec.includes("substitui"), "/recuperacao regenerates");
+const r7 = await (await post("/link", { code: await getCode("777"), recovery: b.recovery_code })).json();
+ok(r7.discord_id === "777" && r7.recovery_code && !r7.transferred, "old recovery code no longer transfers (plain new link)");
+ok((await cmd("666", "unlink", [{ name: "confirm", value: true }])).data.content.includes("desconectado"), "/desvincular");
+ok((await post("/sync", { seq: 2, listens: [] }, auth(t2.token))).status === 401, "token revoked after /desvincular");
+ok((await cmd("666", "delete", [{ name: "confirm", value: true }])).data.content.includes("apagados"), "/apagar");
+ok((await cmd("666", "recent")).data.content.includes("/vincular"), "data gone after /apagar");
+
+console.log(failed ? `\n${failed} e2e test(s) failed` : "\ne2e: all passed");
+process.exit(failed ? 1 : 0);

@@ -199,17 +199,27 @@ impl Engine {
 
     fn run(&mut self, rx: Receiver<Cmd>) {
         let mut next_flush = Instant::now();
+        // Discord bot history upload: first try a few minutes in, then hourly
+        let mut next_sync = Instant::now() + Duration::from_secs(300);
         loop {
             let now = Instant::now();
             if now >= next_flush {
                 self.flush();
                 next_flush = now + FLUSH_EVERY;
             }
-            let wait = next_flush.saturating_duration_since(now);
+            if now >= next_sync {
+                crate::discord_sync::flush(false);
+                next_sync = now + crate::discord_sync::EVERY;
+            }
+            let wait = next_flush.min(next_sync).saturating_duration_since(now);
             match rx.recv_timeout(wait) {
                 Ok(c) => self.handle(c),
                 Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return,
+                Err(RecvTimeoutError::Disconnected) => {
+                    // the app dropped its scrobbler (closing or handing over): best-effort upload
+                    crate::discord_sync::flush_on_close();
+                    return;
+                }
             }
         }
     }
@@ -275,6 +285,9 @@ impl Engine {
     }
 
     fn scrobble(&mut self, l: Listen) {
+        // the Discord bot history is independent of the scrobbling switch (no-op unless linked)
+        let t = &l.track;
+        crate::discord_sync::record_listen(&t.video_id, &t.title, &t.artist, t.duration, l.started_at);
         if !self.enabled {
             return;
         }

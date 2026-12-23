@@ -1256,3 +1256,57 @@ msgstr "La versione {} è appena uscita; il download non è ancora disponibile. 
 
 msgid "Sua sessão expirou. Entre na conta de novo."
 msgstr "La sessione è scaduta. Accedi di nuovo."
+
+msgid "Histórico no bot do Discord"
+msgstr "Cronologia nel bot di Discord"
+
+msgid "Vinculado: {}"
+msgstr "Collegato: {}"
+
+msgid "Vinculado"
+msgstr "Collegato"
+
+msgid "Não vinculado. Use /vincular no bot e cole o código aqui"
+msgstr "Non collegato. Usa /vincular nel bot e incolla qui il codice"
+
+msgid "Desvincular"
+msgstr "Scollega"
+
+msgid "Código"
+msgstr "Codice"
+
+msgid "Vincular"
+msgstr "Collega"
+
+msgid "Código de recuperação"
+msgstr "Codice di recupero"
+
+msgid "Guarde: ele recupera seu histórico se você perder a conta do Discord. Só aparece agora"
+msgstr "Conservalo: recupera la cronologia se perdi l'account Discord. Appare solo ora"
+
+msgid "Já guardei"
+msgstr "Salvato"
+
+msgid "Código inválido ou expirado. Gere outro com /vincular"
+msgstr "Codice non valido o scaduto. Generane un altro con /vincular"
+
+msgid "Essa conta do Discord já tem outro histórico"
+msgstr "Questo account Discord ha già un'altra cronologia"
+
+msgid "Discord vinculado"
+msgstr "Discord collegato"
+
+msgid "Discord desvinculado. Para apagar o histórico, use /apagar no bot"
+msgstr "Discord scollegato. Per cancellare la cronologia, usa /apagar nel bot"
+
+msgid "Discord vinculado: {}"
+msgstr "Discord collegato: {}"
+
+msgid "Código de recuperação (guarde, só aparece agora): {}"
+msgstr "Codice di recupero (conservalo, appare solo ora): {}"
+
+msgid "Não vinculado. Use /vincular no bot e depois: ytune discord vincular <código>"
+msgstr "Non collegato. Usa /vincular nel bot, poi: ytune discord vincular <codice>"
+
+msgid "{} músicas na fila"
+msgstr "{} brani in coda"

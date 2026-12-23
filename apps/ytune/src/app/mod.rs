@@ -33,6 +33,7 @@ mod bridge;
 mod mini;
 mod presence;
 mod scrobble;
+mod bot_sync;
 mod like;
 mod account;
 mod prefs;
@@ -815,6 +816,9 @@ pub fn run() {
     cb!(on_lb_connect, |a, t: SharedString| a.lb_connect(t.to_string()));
     cb!(on_lb_disconnect, |a| a.lb_disconnect());
     cb!(on_lb_open_site, |a| a.lb_open_site());
+    cb!(on_bot_link, |a, c: SharedString| a.bot_link(c.to_string()));
+    cb!(on_bot_unlink, |a| a.bot_unlink());
+    cb!(on_bot_recovery_done, |a| a.ui.set_bot_recovery("".into()));
     cb!(on_set_autostart, |a, v: bool| a.set_autostart(v));
     cb!(on_set_hotkeys, |a, v: bool| a.set_hotkeys(v));
     cb!(on_hk_edit, |a, i: i32| a.hk_edit(i));
@@ -1005,4 +1009,6 @@ pub fn run() {
     }
     slint::run_event_loop_until_quit().unwrap();
     APP.with(|a| *a.borrow_mut() = None);
+    // Discord bot history: best-effort upload before the process ends (no-op unless linked)
+    ytune_core::discord_sync::flush_on_close();
 }

@@ -3,6 +3,7 @@
 pub mod color;
 pub mod covers;
 pub mod discord;
+pub mod discord_sync;
 pub mod drag;
 pub mod ext;
 pub mod ext_decl;

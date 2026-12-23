@@ -1256,3 +1256,57 @@ msgstr "版本 {} 刚刚发布，暂时还无法下载。请几分钟后再试�
 
 msgid "Sua sessão expirou. Entre na conta de novo."
 msgstr "会话已过期，请重新登录。"
+
+msgid "Histórico no bot do Discord"
+msgstr "Discord 机器人中的历史"
+
+msgid "Vinculado: {}"
+msgstr "已关联：{}"
+
+msgid "Vinculado"
+msgstr "已关联"
+
+msgid "Não vinculado. Use /vincular no bot e cole o código aqui"
+msgstr "未关联。在机器人中使用 /vincular 并将代码粘贴到这里"
+
+msgid "Desvincular"
+msgstr "取消关联"
+
+msgid "Código"
+msgstr "代码"
+
+msgid "Vincular"
+msgstr "关联"
+
+msgid "Código de recuperação"
+msgstr "恢复代码"
+
+msgid "Guarde: ele recupera seu histórico se você perder a conta do Discord. Só aparece agora"
+msgstr "请保存：丢失 Discord 账号时可用它恢复历史。仅显示这一次"
+
+msgid "Já guardei"
+msgstr "已保存"
+
+msgid "Código inválido ou expirado. Gere outro com /vincular"
+msgstr "代码无效或已过期。请用 /vincular 重新生成"
+
+msgid "Essa conta do Discord já tem outro histórico"
+msgstr "此 Discord 账号已有其他历史"
+
+msgid "Discord vinculado"
+msgstr "Discord 已关联"
+
+msgid "Discord desvinculado. Para apagar o histórico, use /apagar no bot"
+msgstr "已取消关联 Discord。要删除历史，请在机器人中使用 /apagar"
+
+msgid "Discord vinculado: {}"
+msgstr "Discord 已关联：{}"
+
+msgid "Código de recuperação (guarde, só aparece agora): {}"
+msgstr "恢复代码（请保存，仅显示这一次）：{}"
+
+msgid "Não vinculado. Use /vincular no bot e depois: ytune discord vincular <código>"
+msgstr "未关联。在机器人中使用 /vincular，然后：ytune discord vincular <代码>"
+
+msgid "{} músicas na fila"
+msgstr "{} 首歌曲待上传"

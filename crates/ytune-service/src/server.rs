@@ -246,6 +246,8 @@ pub fn run<S: Session>(opts: ServeOpts, make: impl FnOnce(Sender<S::Msg>) -> S) 
     let _ = opts.transport.connect(&opts.ep);
     st.shutdown();
     opts.transport.cleanup(&opts.ep);
+    // Discord bot history: best-effort upload before the daemon ends (no-op unless linked)
+    ytune_core::discord_sync::flush_on_close();
     Ok(())
 }
 

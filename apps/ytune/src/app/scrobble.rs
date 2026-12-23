@@ -26,6 +26,7 @@ impl App {
             s.set_enabled(on);
         }
         self.scrobble_ui_sync();
+        self.bot_ui_sync();
     }
 
     pub fn set_scrobble(&self, on: bool) {

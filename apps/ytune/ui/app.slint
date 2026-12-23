@@ -101,6 +101,13 @@ export component AppWindow inherits Window {
     in property <string> lb-user;
     in property <bool> lb-busy;
     in-out property <string> lb-token;
+    // Discord bot (listening history): linked by a code from the bot's /vincular
+    in property <bool> bot-linked;
+    in property <string> bot-name;
+    in property <bool> bot-busy;
+    in-out property <string> bot-code;
+    // recovery code shown once after a new link ("" = hidden)
+    in property <string> bot-recovery;
     in property <string> scrobble-info;     // pending count / last error
     in property <int> discord-bar;          // 0 full, 1 elapsed, 2 none
     // liked badge on the Discord card: style (heart, star) and color (0 = follow the music, 1.. gradients)
@@ -273,6 +280,9 @@ export component AppWindow inherits Window {
     callback lb-connect(string);
     callback lb-disconnect();
     callback lb-open-site();
+    callback bot-link(string);
+    callback bot-unlink();
+    callback bot-recovery-done();
     callback set-autostart(bool);
     callback set-hotkeys(bool);
     callback hk-edit(int);
@@ -726,6 +736,37 @@ export component AppWindow inherits Window {
                                             }
                                             Btn { label: root.lb-busy ? @tr("Verificando…") : @tr("Conectar"); primary: true; enabled: !root.lb-busy && root.lb-token != "";
                                                 clicked => { root.lb-connect(root.lb-token); } }
+                                        }
+                                    }
+                                    SettingRow { label: @tr("Histórico no bot do Discord"); soon: false;
+                                        hint: root.bot-linked ? (root.bot-name != "" ? @tr("Vinculado: {}", root.bot-name) : @tr("Vinculado")) : @tr("Não vinculado. Use /vincular no bot e cole o código aqui");
+                                        if root.bot-linked: VerticalLayout { alignment: center; Btn { label: @tr("Desvincular"); clicked => { root.bot-unlink(); } } }
+                                        if !root.bot-linked: HorizontalLayout {
+                                            spacing: 8px; padding-top: 13px; padding-bottom: 13px;
+                                            Rectangle {
+                                                width: 140px; border-radius: 17px; background: Theme.paper; border-width: 2px; border-color: Theme.edge; clip: true;
+                                                TextInput {
+                                                    x: 12px; width: parent.width - 24px; height: 100%;
+                                                    text <=> root.bot-code; color: Theme.ink; font-size: 13px; selection-background-color: Theme.a2;
+                                                    vertical-alignment: center; single-line: true; enabled: !root.bot-busy;
+                                                    accepted => { root.bot-link(self.text); }
+                                                }
+                                                if root.bot-code == "": Text { x: 12px; text: @tr("Código"); color: Theme.inkmute; font-size: 13px; vertical-alignment: center; }
+                                            }
+                                            Btn { label: root.bot-busy ? @tr("Verificando…") : @tr("Vincular"); primary: true; enabled: !root.bot-busy && root.bot-code != "";
+                                                clicked => { root.bot-link(root.bot-code); } }
+                                        }
+                                    }
+                                    if root.bot-recovery != "": SettingRow { label: @tr("Código de recuperação"); soon: false;
+                                        hint: @tr("Guarde: ele recupera seu histórico se você perder a conta do Discord. Só aparece agora");
+                                        HorizontalLayout {
+                                            spacing: 8px; padding-top: 13px; padding-bottom: 13px;
+                                            Rectangle {
+                                                width: 160px; border-radius: 17px; background: Theme.paper; border-width: 2px; border-color: Theme.edge; clip: true;
+                                                TextInput { x: 12px; width: parent.width - 24px; height: 100%; text: root.bot-recovery; read-only: true;
+                                                    color: Theme.ink; font-size: 13px; font-weight: 700; vertical-alignment: center; single-line: true; selection-background-color: Theme.a2; }
+                                            }
+                                            Btn { label: @tr("Já guardei"); clicked => { root.bot-recovery-done(); } }
                                         }
                                     }
                                     if root.client-mode: SettingRow { label: @tr("Mostrar minhas curtidas na sala"); soon: false;

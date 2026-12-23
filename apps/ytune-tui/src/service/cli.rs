@@ -22,6 +22,15 @@ pub enum Cli {
     Version,
     /// `ytune ext ...` (extensions, alpha): run by main, it may ask on the terminal
     Ext(super::ext_cli::ExtCmd),
+    /// `ytune discord ...`: Discord bot history link, run here without the service
+    Discord(DiscordCmd),
+}
+
+#[derive(Debug, PartialEq)]
+pub enum DiscordCmd {
+    Link(String),
+    Status,
+    Unlink,
 }
 
 pub const USAGE: &str = "ytune [--standalone]           terminal UI (client of the background service)
@@ -30,6 +39,7 @@ ytune play [\"search\"] | pause | toggle | stop | next | prev
 ytune like | dislike | login
 ytune vol <0-100|+N|-N>  |  seek <sec|m:ss|+N|-N>
 ytune status [--json]  |  queue [--json]
+ytune discord vincular <código> | status | desvincular   histórico no bot do Discord
 ytune version  |  --version     print the version
 ytune update [--check]           update YTune TUI (the way it was installed)
 ytune ext [list|install|add|on|off|remove|update|restart]   extensions (alpha, Windows + Linux; see ytune ext --help)
@@ -81,6 +91,13 @@ pub fn parse(args: &[String]) -> Result<Option<Cli>, String> {
                 Err(e) => Err(e),
             }
         }
+        "discord" => match rest.first().map(|s| s.as_str()) {
+            Some("vincular" | "link") if rest.len() > 1 => Ok(Some(Cli::Discord(DiscordCmd::Link(rest[1..].join(""))))),
+            Some("vincular" | "link") => Err(tr("Falta o valor")),
+            Some("status") | None => Ok(Some(Cli::Discord(DiscordCmd::Status))),
+            Some("desvincular" | "unlink") => Ok(Some(Cli::Discord(DiscordCmd::Unlink))),
+            Some(o) => Err(trf("Comando desconhecido: {}", &[o])),
+        },
         "play" if !rest.is_empty() => Ok(Some(Cli::Cmd("play_query".into(), json!({ "q": rest.join(" ") })))),
         c @ ("play" | "pause" | "toggle" | "stop" | "next" | "prev" | "like" | "dislike" | "login") => cmd(c),
         "vol" | "volume" => Ok(Some(Cli::Cmd("vol".into(), amount(rest.first(), "v")?))),
@@ -153,6 +170,7 @@ pub fn run(c: Cli, ep: &str, spawn: &dyn Fn() -> Result<(), String>) -> (i32, St
         Cli::Service => (2, String::new()),
         // main runs these with the terminal (questions); without one, nothing is confirmed
         Cli::Ext(c) => super::ext_cli::run(c, ep, spawn, &mut |_: &str| false, &mut |l: &str| println!("{l}")),
+        Cli::Discord(d) => run_discord(d),
         Cli::Version => (0, format!("ytune-tui {}", env!("CARGO_PKG_VERSION"))),
         Cli::On { at_login } => match ensure_running(ep, spawn) {
             Ok(_) if at_login => (0, String::new()),
@@ -206,6 +224,45 @@ pub fn run(c: Cli, ep: &str, spawn: &dyn Fn() -> Result<(), String>) -> (i32, St
     }
 }
 
+/// `ytune discord ...`: talks only to the YTune bot Worker (never to Discord itself).
+fn run_discord(d: DiscordCmd) -> (i32, String) {
+    use ytune_core::discord_sync::{self, LinkError};
+    match d {
+        DiscordCmd::Link(code) => match discord_sync::link(&code) {
+            Ok(l) => {
+                let mut out = if l.name.is_empty() { tr("Discord vinculado") } else { trf("Discord vinculado: {}", &[&l.name]) };
+                if let Some(rc) = l.recovery_code {
+                    out.push('
+');
+                    out.push_str(&trf("Código de recuperação (guarde, só aparece agora): {}", &[&rc]));
+                }
+                (0, out)
+            }
+            Err(e) => (
+                1,
+                match e {
+                    LinkError::BadCode => tr("Código inválido ou expirado. Gere outro com /vincular"),
+                    LinkError::Conflict => tr("Essa conta do Discord já tem outro histórico"),
+                    LinkError::Network => tr("Sem conexão com o serviço; tentaremos de novo"),
+                    LinkError::Other => tr("Algo deu errado no envio"),
+                },
+            ),
+        },
+        DiscordCmd::Status => {
+            let s = discord_sync::status();
+            if !s.linked {
+                return (0, tr("Não vinculado. Use /vincular no bot e depois: ytune discord vincular <código>"));
+            }
+            let who = if s.name.is_empty() { tr("Vinculado") } else { trf("Vinculado: {}", &[&s.name]) };
+            (0, format!("{who} • {}", trf("{} músicas na fila", &[&s.pending.to_string()])))
+        }
+        DiscordCmd::Unlink => {
+            discord_sync::unlink();
+            (0, tr("Discord desvinculado. Para apagar o histórico, use /apagar no bot"))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -232,6 +289,10 @@ mod tests {
         assert!(parse(&a("vol")).is_err());
         assert!(parse(&a("vol x")).is_err());
         assert!(parse(&a("dance")).is_err());
+        assert_eq!(parse(&a("discord vincular K7P-29Q")).unwrap(), Some(Cli::Discord(DiscordCmd::Link("K7P-29Q".into()))));
+        assert_eq!(parse(&a("discord status")).unwrap(), Some(Cli::Discord(DiscordCmd::Status)));
+        assert_eq!(parse(&a("discord desvincular")).unwrap(), Some(Cli::Discord(DiscordCmd::Unlink)));
+        assert!(parse(&a("discord vincular")).is_err());
         assert_eq!(parse(&a("ext")).unwrap(), Some(Cli::Ext(super::super::ext_cli::ExtCmd::List)));
         assert_eq!(parse(&a("ext install ublock --yes")).unwrap(), Some(Cli::Ext(super::super::ext_cli::ExtCmd::Install { id: "ublock".into(), yes: true })));
         assert_eq!(parse(&a("ext on ublock")).unwrap(), Some(Cli::Ext(super::super::ext_cli::ExtCmd::One("ublock".into(), true))));

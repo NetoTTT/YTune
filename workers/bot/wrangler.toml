@@ -1,0 +1,15 @@
+name = "ytune-bot"
+main = "src/index.ts"
+workers_dev = true
+compatibility_date = "2026-12-01"
+
+# Public values (not secrets). Secrets are set with `wrangler secret put`:
+# DISCORD_BOT_TOKEN, ADMIN_KEY, SYNC_KEY
+[vars]
+DISCORD_APP_ID = "1513965769199980634"
+DISCORD_PUBLIC_KEY = "3f156f9f25af3dd3a36beb6bf1f2c598169fe5fe11dadd1299359e3b7ae464e8"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ytune-bot"
+database_id = "39362e5c-14b1-466a-8312-b13b4ee72abc"

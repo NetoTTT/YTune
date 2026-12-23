@@ -1256,3 +1256,57 @@ msgstr "Version {} was just released; the download is not available yet. Try aga
 
 msgid "Sua sessão expirou. Entre na conta de novo."
 msgstr "Your session expired. Sign in again."
+
+msgid "Histórico no bot do Discord"
+msgstr "History in the Discord bot"
+
+msgid "Vinculado: {}"
+msgstr "Linked: {}"
+
+msgid "Vinculado"
+msgstr "Linked"
+
+msgid "Não vinculado. Use /vincular no bot e cole o código aqui"
+msgstr "Not linked. Use /vincular in the bot and paste the code here"
+
+msgid "Desvincular"
+msgstr "Unlink"
+
+msgid "Código"
+msgstr "Code"
+
+msgid "Vincular"
+msgstr "Link"
+
+msgid "Código de recuperação"
+msgstr "Recovery code"
+
+msgid "Guarde: ele recupera seu histórico se você perder a conta do Discord. Só aparece agora"
+msgstr "Keep it: it recovers your history if you lose your Discord account. Shown only now"
+
+msgid "Já guardei"
+msgstr "Saved it"
+
+msgid "Código inválido ou expirado. Gere outro com /vincular"
+msgstr "Invalid or expired code. Get a new one with /vincular"
+
+msgid "Essa conta do Discord já tem outro histórico"
+msgstr "This Discord account already has another history"
+
+msgid "Discord vinculado"
+msgstr "Discord linked"
+
+msgid "Discord desvinculado. Para apagar o histórico, use /apagar no bot"
+msgstr "Discord unlinked. To delete your history, use /apagar in the bot"
+
+msgid "Discord vinculado: {}"
+msgstr "Discord linked: {}"
+
+msgid "Código de recuperação (guarde, só aparece agora): {}"
+msgstr "Recovery code (keep it, shown only now): {}"
+
+msgid "Não vinculado. Use /vincular no bot e depois: ytune discord vincular <código>"
+msgstr "Not linked. Use /vincular in the bot, then: ytune discord vincular <code>"
+
+msgid "{} músicas na fila"
+msgstr "{} songs waiting to upload"

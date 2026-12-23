@@ -1,0 +1,403 @@
+// YTune Discord bot: HTTP interactions endpoint + listen sync API for the app.
+// The app only talks to this Worker; it never touches Discord itself.
+import { CHOICE, CMD, DESC, cmd, langOf, loc, t, type Lang } from "./i18n";
+import { SCHEMA } from "./schema";
+import {
+  DAY, dayOf, formatLinkCode, hexToBytes, minuteOf, newLinkCode, newRecoveryCode, normalizeCode,
+  pack, sha256hex, signToken, toBytes, unpack, verifyToken, type Packed,
+} from "./lib";
+
+export interface Env {
+  DB: D1Database;
+  DISCORD_APP_ID: string;
+  DISCORD_PUBLIC_KEY: string;
+  DISCORD_BOT_TOKEN?: string;
+  ADMIN_KEY?: string;
+  SYNC_KEY: string;
+}
+
+const MAX_BODY = 8 * 1024;
+const MAX_LISTENS = 50;
+const DAILY_CAP = 1500;
+const BACKOFF_S = 3600;
+const LINK_TTL = 600;
+const SLACK_S = 900;
+
+const now = () => Math.floor(Date.now() / 1000);
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+const err = (status: number, error: string) => json({ ok: false, error }, status);
+
+/** Reads the body up to `max` bytes; null when larger. */
+async function readLimited(req: Request, max: number): Promise<string | null> {
+  const cl = Number(req.headers.get("content-length") ?? "0");
+  if (cl > max) return null;
+  const buf = await req.arrayBuffer();
+  if (buf.byteLength > max) return null;
+  return new TextDecoder().decode(buf);
+}
+
+function parseJson(s: string): any {
+  try {
+    return JSON.parse(s);
+  } catch {
+    return null;
+  }
+}
+
+interface UserRow {
+  id: number;
+  discord_id: string;
+  name: string | null;
+  public: number;
+  ver: number;
+  last_seq: number;
+  last_sync: number;
+  day: number;
+  day_count: number;
+}
+
+// ---------------------------------------------------------------- /sync
+
+interface Listen {
+  v: string;
+  t: string;
+  a: string;
+  d: number;
+  ts: number;
+}
+
+function cleanListen(x: any, t: number): Listen | null {
+  if (!x || typeof x !== "object") return null;
+  if (typeof x.v !== "string" || !/^[A-Za-z0-9_-]{11}$/.test(x.v)) return null;
+  if (!Number.isFinite(x.ts) || x.ts < t - 3 * DAY || x.ts > t + 300) return null;
+  const d = Number.isFinite(x.d) ? Math.max(0, Math.min(Math.floor(x.d), 6 * 3600)) : 0;
+  const str = (s: unknown) => (typeof s === "string" ? s.slice(0, 200) : "");
+  return { v: x.v, t: str(x.t), a: str(x.a), d, ts: Math.floor(x.ts) };
+}
+
+async function sync(req: Request, env: Env): Promise<Response> {
+  // Cheap rejects before touching D1.
+  const text = await readLimited(req, MAX_BODY);
+  if (text === null) return err(413, "too_large");
+  const auth = req.headers.get("authorization") ?? "";
+  const tok = await verifyToken(env.SYNC_KEY, auth.startsWith("Bearer ") ? auth.slice(7) : "");
+  if (!tok) return err(401, "bad_token");
+  const body = parseJson(text);
+  if (!body || !Number.isSafeInteger(body.seq) || body.seq < 1 || !Array.isArray(body.listens)) return err(400, "bad_body");
+  if (body.listens.length > MAX_LISTENS) return err(413, "too_many");
+
+  const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(tok.u).first<UserRow>();
+  if (!user || user.ver !== tok.v) return err(401, "revoked");
+  if (body.seq <= user.last_seq) return json({ ok: true, dup: true, accepted: 0, backoff_s: BACKOFF_S });
+
+  const t = now();
+  const today = dayOf(t);
+  let count = user.day === today ? user.day_count : 0;
+  // Played time cannot exceed wall time since the last sync (plus slack).
+  let budget = user.last_sync > 0 ? t - user.last_sync + SLACK_S : Infinity;
+  const listens: Listen[] = [];
+  for (const raw of body.listens) {
+    const l = cleanListen(raw, t);
+    if (!l || l.d > budget || count >= DAILY_CAP) continue;
+    budget -= l.d;
+    count++;
+    listens.push(l);
+  }
+  listens.sort((a, b) => a.ts - b.ts);
+
+  const db = env.DB;
+  const finish = db
+    .prepare("UPDATE users SET last_seq = ?, last_sync = ?, day = ?, day_count = ? WHERE id = ? AND last_seq < ?")
+    .bind(body.seq, t, today, count, user.id, body.seq);
+  if (listens.length === 0) {
+    await finish.run();
+    return json({ ok: true, accepted: 0, backoff_s: BACKOFF_S });
+  }
+
+  // Round trip 1: catalog upsert + id lookup.
+  const uniq = new Map<string, Listen>();
+  for (const l of listens) uniq.set(l.v, l);
+  const vids = [...uniq.keys()];
+  const ins = db.prepare("INSERT OR IGNORE INTO tracks (vid, title, artist, dur) VALUES (?, ?, ?, ?)");
+  const stmts = vids.map((v) => {
+    const l = uniq.get(v)!;
+    return ins.bind(v, l.t || null, l.a || null, l.d || null);
+  });
+  stmts.push(db.prepare(`SELECT id, vid FROM tracks WHERE vid IN (${vids.map(() => "?").join(",")})`).bind(...vids));
+  const res = await db.batch<{ id: number; vid: string }>(stmts);
+  const ids = new Map<string, number>();
+  for (const r of res[res.length - 1].results) ids.set(r.vid, r.id);
+
+  // Round trip 2: append per day row (usually one) + user bookkeeping.
+  const perDay = new Map<number, Packed[]>();
+  for (const l of listens) {
+    const id = ids.get(l.v);
+    if (id === undefined || id > 0xffffff) continue;
+    const d = dayOf(l.ts);
+    if (!perDay.has(d)) perDay.set(d, []);
+    perDay.get(d)!.push({ track: id, minute: minuteOf(l.ts) });
+  }
+  const up = db.prepare(
+    "INSERT INTO days (user_id, day, data, n) VALUES (?, ?, ?, ?) " +
+      "ON CONFLICT(user_id, day) DO UPDATE SET data = CAST(data || excluded.data AS BLOB), n = n + excluded.n",
+  );
+  const writes = [...perDay].map(([d, items]) => up.bind(user.id, d, pack(items), items.length));
+  writes.push(finish);
+  await db.batch(writes);
+  return json({ ok: true, accepted: listens.length, backoff_s: BACKOFF_S });
+}
+
+// ---------------------------------------------------------------- /link
+
+async function link(req: Request, env: Env): Promise<Response> {
+  const text = await readLimited(req, 2048);
+  if (text === null) return err(413, "too_large");
+  const body = parseJson(text);
+  const code = normalizeCode(body?.code);
+  if (code.length !== 6) return err(400, "bad_code");
+  const db = env.DB;
+  const t = now();
+
+  const row = await db.prepare("DELETE FROM link_codes WHERE code = ? RETURNING discord_id, name, exp").bind(code)
+    .first<{ discord_id: string; name: string | null; exp: number }>();
+  if (!row) return err(404, "unknown_code");
+  if (row.exp < t) return err(410, "expired_code");
+
+  // Account transfer source: a still-valid old token, or the recovery code.
+  let src: UserRow | null = null;
+  if (typeof body.old_token === "string") {
+    const tok = await verifyToken(env.SYNC_KEY, body.old_token);
+    if (tok) {
+      const u = await db.prepare("SELECT * FROM users WHERE id = ?").bind(tok.u).first<UserRow>();
+      if (u && u.ver === tok.v) src = u;
+    }
+  }
+  if (!src && typeof body.recovery === "string" && body.recovery.length <= 40) {
+    const h = await sha256hex(normalizeCode(body.recovery));
+    src = await db.prepare("SELECT * FROM users WHERE recovery_hash = ?").bind(h).first<UserRow>();
+  }
+
+  if (src && src.discord_id !== row.discord_id) {
+    const other = await db.prepare("SELECT id, EXISTS(SELECT 1 FROM days WHERE user_id = users.id) AS hist FROM users WHERE discord_id = ?")
+      .bind(row.discord_id).first<{ id: number; hist: number }>();
+    if (other?.hist) return err(409, "target_has_history");
+    const stmts = [];
+    if (other) {
+      stmts.push(db.prepare("DELETE FROM months WHERE user_id = ?").bind(other.id));
+      stmts.push(db.prepare("DELETE FROM users WHERE id = ?").bind(other.id));
+    }
+    // ver bump: tokens bound to the old Discord account stop working.
+    stmts.push(db.prepare("UPDATE users SET discord_id = ?, name = ?, ver = ver + 1 WHERE id = ? RETURNING ver").bind(row.discord_id, row.name, src.id));
+    const res = await db.batch<{ ver: number }>(stmts);
+    const ver = res[res.length - 1].results[0].ver;
+    const token = await signToken(env.SYNC_KEY, { u: src.id, v: ver, iat: t });
+    return json({ token, discord_id: row.discord_id, name: row.name, transferred: true });
+  }
+
+  const existing = await db.prepare("SELECT id, ver FROM users WHERE discord_id = ?").bind(row.discord_id)
+    .first<{ id: number; ver: number }>();
+  if (existing) {
+    if (row.name) await db.prepare("UPDATE users SET name = ? WHERE id = ?").bind(row.name, existing.id).run();
+    const token = await signToken(env.SYNC_KEY, { u: existing.id, v: existing.ver, iat: t });
+    return json({ token, discord_id: row.discord_id, name: row.name });
+  }
+  const recovery = newRecoveryCode();
+  const created = await db
+    .prepare("INSERT INTO users (discord_id, name, recovery_hash, created) VALUES (?, ?, ?, ?) RETURNING id, ver")
+    .bind(row.discord_id, row.name, await sha256hex(normalizeCode(recovery)), t)
+    .first<{ id: number; ver: number }>();
+  if (!created) return err(500, "db");
+  const token = await signToken(env.SYNC_KEY, { u: created.id, v: created.ver, iat: t });
+  return json({ token, recovery_code: recovery, discord_id: row.discord_id, name: row.name });
+}
+
+// ---------------------------------------------------------------- Discord
+
+async function verifyDiscord(req: Request, env: Env, body: string): Promise<boolean> {
+  const sig = req.headers.get("x-signature-ed25519");
+  const ts = req.headers.get("x-signature-timestamp");
+  if (!sig || !ts || !/^[0-9a-f]{128}$/i.test(sig)) return false;
+  try {
+    const key = await crypto.subtle.importKey("raw", hexToBytes(env.DISCORD_PUBLIC_KEY), { name: "Ed25519" }, false, ["verify"]);
+    return await crypto.subtle.verify("Ed25519", key, hexToBytes(sig), new TextEncoder().encode(ts + body));
+  } catch {
+    return false;
+  }
+}
+
+const EPHEMERAL = 64;
+const reply = (content: string, ephemeral = true, embeds?: unknown[]) =>
+  json({ type: 4, data: { content, embeds, flags: ephemeral ? EPHEMERAL : 0, allowed_mentions: { parse: [] } } });
+
+function opt(data: any, name: string): any {
+  return (data?.options ?? []).find((o: any) => o.name === name)?.value;
+}
+
+async function recent(env: Env, L: Lang, caller: string, data: any): Promise<Response> {
+  const target = String(opt(data, "user") ?? caller);
+  const self = target === caller;
+  const db = env.DB;
+  const u = await db.prepare("SELECT id, name, public FROM users WHERE discord_id = ?").bind(target)
+    .first<{ id: number; name: string | null; public: number }>();
+  if (!u) return reply(self ? t(L, "notLinked", cmd(L, "link")) : t(L, "otherNotLinked"));
+  if (!self && !u.public) return reply(t(L, "private"));
+  const today = dayOf(now());
+  const rows = await db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day IN (?, ?) ORDER BY day")
+    .bind(u.id, today - 1, today).all<{ day: number; data: unknown }>();
+  const all: { track: number; ts: number }[] = [];
+  for (const r of rows.results) for (const p of unpack(toBytes(r.data))) all.push({ track: p.track, ts: r.day * DAY + p.minute * 60 });
+  const last = all.slice(-10).reverse();
+  if (last.length === 0) return reply(t(L, self ? "noneSelf" : "noneOther"), self);
+  const ids = [...new Set(last.map((l) => l.track))];
+  const tr = await db.prepare(`SELECT id, vid, title, artist FROM tracks WHERE id IN (${ids.map(() => "?").join(",")})`)
+    .bind(...ids).all<{ id: number; vid: string; title: string | null; artist: string | null }>();
+  const byId = new Map(tr.results.map((r) => [r.id, r]));
+  const lines = last.map((l) => {
+    const x = byId.get(l.track);
+    const title = (x?.title || x?.vid || "?").replace(/[\[\]]/g, "");
+    return `<t:${l.ts}:t> **[${title}](https://music.youtube.com/watch?v=${x?.vid})**${x?.artist ? " — " + x.artist : ""}`;
+  });
+  const first = byId.get(last[0].track);
+  const embed = {
+    title: u.name ? t(L, "recentTitleBy", u.name) : t(L, "recentTitle"),
+    description: lines.join("\n").slice(0, 4000),
+    color: 0xff0033,
+    thumbnail: first ? { url: `https://i.ytimg.com/vi/${first.vid}/mqdefault.jpg` } : undefined,
+  };
+  return reply("", self, [embed]);
+}
+
+async function command(env: Env, it: any): Promise<Response> {
+  const L = langOf(it.locale);
+  const user = it.member?.user ?? it.user;
+  if (!user?.id) return reply(t(L, "unknownUser"));
+  const id = String(user.id);
+  const name = String(user.global_name ?? user.username ?? "").slice(0, 64) || null;
+  const data = it.data;
+  const db = env.DB;
+  const ts = now();
+  const notLinked = () => reply(t(L, "notLinked", cmd(L, "link")));
+  switch (data?.name) {
+    case "link": {
+      const code = newLinkCode();
+      await db.batch([
+        db.prepare("DELETE FROM link_codes WHERE exp < ? OR discord_id = ?").bind(ts, id),
+        db.prepare("INSERT INTO link_codes (code, discord_id, name, exp) VALUES (?, ?, ?, ?)").bind(code, id, name, ts + LINK_TTL),
+      ]);
+      return reply(t(L, "code", formatLinkCode(code)));
+    }
+    case "unlink": {
+      if (!opt(data, "confirm")) return reply(t(L, "unlinkNo", cmd(L, "unlink"), cmd(L, "confirm")));
+      const r = await db.prepare("UPDATE users SET ver = ver + 1 WHERE discord_id = ?").bind(id).run();
+      if (!r.meta.changes) return notLinked();
+      return reply(t(L, "unlinkOk", cmd(L, "link"), cmd(L, "delete")));
+    }
+    case "recent":
+      return recent(env, L, id, data);
+    case "privacy": {
+      const on = opt(data, "public") === "on";
+      const r = await db.prepare("UPDATE users SET public = ? WHERE discord_id = ?").bind(on ? 1 : 0, id).run();
+      if (!r.meta.changes) return notLinked();
+      return reply(t(L, on ? "pubOn" : "pubOff"));
+    }
+    case "recovery": {
+      const code = newRecoveryCode();
+      const r = await db.prepare("UPDATE users SET recovery_hash = ? WHERE discord_id = ?").bind(await sha256hex(normalizeCode(code)), id).run();
+      if (!r.meta.changes) return notLinked();
+      return reply(t(L, "recovery", code));
+    }
+    case "delete": {
+      if (!opt(data, "confirm")) return reply(t(L, "deleteNo", cmd(L, "delete"), cmd(L, "confirm")));
+      const sub = "(SELECT id FROM users WHERE discord_id = ?)";
+      const res = await db.batch([
+        db.prepare(`DELETE FROM days WHERE user_id = ${sub}`).bind(id),
+        db.prepare(`DELETE FROM months WHERE user_id = ${sub}`).bind(id),
+        db.prepare("DELETE FROM users WHERE discord_id = ?").bind(id),
+        db.prepare("DELETE FROM link_codes WHERE discord_id = ?").bind(id),
+      ]);
+      if (!res[2].meta.changes) return reply(t(L, "nothingStored"));
+      return reply(t(L, "deleted"));
+    }
+  }
+  return reply(t(L, "unknownCmd"));
+}
+
+async function interactions(req: Request, env: Env): Promise<Response> {
+  const body = await readLimited(req, 64 * 1024);
+  if (body === null) return err(413, "too_large");
+  if (!(await verifyDiscord(req, env, body))) return new Response("bad signature", { status: 401 });
+  const it = parseJson(body);
+  if (!it) return err(400, "bad_body");
+  if (it.type === 1) return json({ type: 1 });
+  if (it.type === 2) return command(env, it);
+  return err(400, "unsupported");
+}
+
+// ---------------------------------------------------------------- admin
+
+const CTX = { dm_permission: true, integration_types: [0, 1], contexts: [0, 2, 1] };
+type K = keyof typeof CMD;
+const named = (k: K, d: keyof typeof DESC = k as keyof typeof DESC) => ({
+  name: CMD[k].en, name_localizations: loc(CMD[k]),
+  description: DESC[d].en, description_localizations: loc(DESC[d]),
+});
+const confirmOpt = { type: 5, ...named("confirm"), required: true };
+export const COMMANDS = [
+  { ...named("link"), ...CTX },
+  { ...named("unlink"), options: [confirmOpt], ...CTX },
+  { ...named("recent"), options: [{ type: 6, ...named("user"), required: false }], ...CTX },
+  {
+    ...named("privacy"),
+    options: [{ type: 3, ...named("public"), required: true, choices: [
+      { name: CHOICE.yes.en, name_localizations: loc(CHOICE.yes), value: "on" },
+      { name: CHOICE.no.en, name_localizations: loc(CHOICE.no), value: "off" },
+    ] }],
+    ...CTX,
+  },
+  { ...named("recovery"), ...CTX },
+  { ...named("delete"), options: [confirmOpt], ...CTX },
+];
+
+async function adminOk(req: Request, env: Env): Promise<boolean> {
+  const k = req.headers.get("x-admin-key");
+  if (!env.ADMIN_KEY || !k) return false;
+  // Compare digests in constant time so the key length/prefix does not leak via timing.
+  return (await sha256hex(k)) === (await sha256hex(env.ADMIN_KEY));
+}
+
+async function admin(path: string, req: Request, env: Env): Promise<Response> {
+  if (!(await adminOk(req, env))) return err(403, "forbidden");
+  if (path === "/admin/migrate") {
+    await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
+    return json({ ok: true, statements: SCHEMA.length });
+  }
+  if (path === "/admin/register-commands") {
+    if (!env.DISCORD_BOT_TOKEN) return err(500, "no_bot_token");
+    const r = await fetch(`https://discord.com/api/v10/applications/${env.DISCORD_APP_ID}/commands`, {
+      method: "PUT",
+      headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "content-type": "application/json" },
+      body: JSON.stringify(COMMANDS),
+    });
+    return json({ ok: r.ok, status: r.status, body: await r.text() }, r.ok ? 200 : 502);
+  }
+  return err(404, "not_found");
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const path = new URL(req.url).pathname;
+    if (req.method === "GET" && path === "/") return new Response("ytune-bot ok");
+    if (req.method !== "POST") return err(405, "method");
+    try {
+      if (path === "/interactions") return await interactions(req, env);
+      if (path === "/sync") return await sync(req, env);
+      if (path === "/link") return await link(req, env);
+      if (path.startsWith("/admin/")) return await admin(path, req, env);
+    } catch (e) {
+      console.error(e);
+      return err(500, "internal");
+    }
+    return err(404, "not_found");
+  },
+};

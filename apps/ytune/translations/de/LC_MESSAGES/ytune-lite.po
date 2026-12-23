@@ -1256,3 +1256,57 @@ msgstr "Version {} ist gerade erschienen; der Download ist noch nicht verfügbar
 
 msgid "Sua sessão expirou. Entre na conta de novo."
 msgstr "Deine Sitzung ist abgelaufen. Melde dich erneut an."
+
+msgid "Histórico no bot do Discord"
+msgstr "Verlauf im Discord-Bot"
+
+msgid "Vinculado: {}"
+msgstr "Verknüpft: {}"
+
+msgid "Vinculado"
+msgstr "Verknüpft"
+
+msgid "Não vinculado. Use /vincular no bot e cole o código aqui"
+msgstr "Nicht verknüpft. Nutze /vincular im Bot und füge den Code hier ein"
+
+msgid "Desvincular"
+msgstr "Trennen"
+
+msgid "Código"
+msgstr "Code"
+
+msgid "Vincular"
+msgstr "Verknüpfen"
+
+msgid "Código de recuperação"
+msgstr "Wiederherstellungscode"
+
+msgid "Guarde: ele recupera seu histórico se você perder a conta do Discord. Só aparece agora"
+msgstr "Bewahre ihn auf: Er stellt deinen Verlauf wieder her, falls du dein Discord-Konto verlierst. Wird nur jetzt angezeigt"
+
+msgid "Já guardei"
+msgstr "Gespeichert"
+
+msgid "Código inválido ou expirado. Gere outro com /vincular"
+msgstr "Ungültiger oder abgelaufener Code. Erzeuge einen neuen mit /vincular"
+
+msgid "Essa conta do Discord já tem outro histórico"
+msgstr "Dieses Discord-Konto hat bereits einen anderen Verlauf"
+
+msgid "Discord vinculado"
+msgstr "Discord verknüpft"
+
+msgid "Discord desvinculado. Para apagar o histórico, use /apagar no bot"
+msgstr "Discord getrennt. Um den Verlauf zu löschen, nutze /apagar im Bot"
+
+msgid "Discord vinculado: {}"
+msgstr "Discord verknüpft: {}"
+
+msgid "Código de recuperação (guarde, só aparece agora): {}"
+msgstr "Wiederherstellungscode (aufbewahren, wird nur jetzt angezeigt): {}"
+
+msgid "Não vinculado. Use /vincular no bot e depois: ytune discord vincular <código>"
+msgstr "Nicht verknüpft. Nutze /vincular im Bot, dann: ytune discord vincular <Code>"
+
+msgid "{} músicas na fila"
+msgstr "{} Titel in der Warteschlange"
