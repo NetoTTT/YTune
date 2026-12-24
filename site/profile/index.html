@@ -621,7 +621,7 @@ const PROFILE = (() => {
       pinned: T[3].v, defaultView: "card", hidden: [], order: ["st","spot"],
       stickers: ["note", "leaf"], mixName: "rainy bus rides", mix: [T[9].v, T[4].v, T[7].v, T[12].v],
       /* demo only: real profiles start with the spotlight tucked away in Add section */
-      spot: "dQw4w9WgXcQ", spotT: "the song that started it all", spotC: "Heard it on a rainy bus ride and never let go." },
+      spot: "", spotT: "", spotC: "" },
     month: { key: "2026-12", minutes: monthMin, plays: Math.round(monthMin / 3.3), artists: 38,
       streak: streak(days.slice(334)), favHour: 22, newTracks: 47,
       top: tops([0,3,2,9,5,4,1,7,6,8], 41), topArtists: artists(["The Paper Lanterns","Nightjar Radio","Cedro Azul","Lua de Papel","Velvet Orchard"], monthMin) },
@@ -1047,7 +1047,7 @@ const initials = s => s.split(/\s+/).filter(w => /^[\p{L}\p{N}]/u.test(w)).slice
 function cover(track) {
   const c = ["#a44a31","#4f6f58","#8a6420","#3f6670","#7a4a66","#56683a","#8f5a3c","#44557a"][hue(track.title) % 8];
   const img = !PROFILE.mockCovers && /^[\w-]{11}$/.test(track.v)
-    ? `<img src="https://i.ytimg.com/vi/${track.v}/mqdefault.jpg" alt="" loading="lazy" decoding="async" width="320" height="180" onerror="this.remove()">` : "";
+    ? `<img src="https://i.ytimg.com/vi/${track.v}/mqdefault.jpg" alt="" loading="lazy" decoding="async" width="320" height="180" onload="if(this.naturalWidth<=120)coverPh(this)" onerror="coverPh(this)">` : "";
   return `<span class="cover" style="--c:${c}" aria-hidden="true"><span>${esc(initials(track.title))}</span>${img}</span>`;
 }
 const link = v => "https://music.youtube.com/watch?v=" + encodeURIComponent(v);
@@ -1077,12 +1077,15 @@ function orderFor(view) {
 const TINTS = new Map();
 /* Big cover: maxresdefault (1280x720, no bars) when the video has it; YouTube answers 404 or a 120x90
    placeholder otherwise, so fall back to mqdefault (320x180). */
+/* Default cover when a song has no art or it fails to load: a record sleeve in the site colors with the singing mark. */
+const COVER_PH = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#2f4338"/><circle cx="100" cy="100" r="78" fill="#1b2621"/><circle cx="100" cy="100" r="62" fill="none" stroke="#f3ead4" stroke-opacity=".12" stroke-width="2"/><circle cx="100" cy="100" r="46" fill="none" stroke="#f3ead4" stroke-opacity=".12" stroke-width="2"/><circle cx="100" cy="100" r="28" fill="#e8b86b"/><circle cx="100" cy="100" r="4" fill="#1b2621"/><path d="M84 104q4-8 8 0t8 0 8 0 8 0" fill="none" stroke="#c9674a" stroke-width="4" stroke-linecap="round"/><circle cx="95" cy="93" r="2.4" fill="#1b2621"/><circle cx="105" cy="93" r="2.4" fill="#1b2621"/></svg>`);
+function coverPh(img) { img.onerror = null; img.onload = null; img.removeAttribute("data-tint"); img.src = COVER_PH; }
 function coverFallback(img) {
-  if (img.dataset.fb) { img.remove(); return; }
+  if (img.dataset.fb) { coverPh(img); return; }
   img.dataset.fb = "1"; img.src = `https://i.ytimg.com/vi/${img.dataset.tint}/mqdefault.jpg`;
 }
 function coverLoaded(img) {
-  if (!img.dataset.fb && img.naturalWidth <= 120) { coverFallback(img); return; }
+  if (img.naturalWidth <= 120) { img.dataset.fb ? coverPh(img) : coverFallback(img); return; }
   tintCover(img);
 }
 function tintCover(img) {
