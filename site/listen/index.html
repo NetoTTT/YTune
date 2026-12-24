@@ -23,14 +23,19 @@ html, body { margin: 0; min-height: 100%; }
 .sky.clouds { z-index: -3; background: url("../art/bg-clouds.svg?v=7") center top / calc(var(--skyW) * 1.24) var(--skyH) no-repeat; pointer-events: none; }
 body {
   background: transparent;
-  color: var(--paper); font-family: Nunito, system-ui, sans-serif; line-height: 1.45;
+  color: var(--paper); font-family: Nunito, system-ui, "Hiragino Sans", "Yu Gothic", "Noto Sans JP", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif; line-height: 1.45;
   display: flex; flex-direction: column; align-items: center; padding: 28px 16px 40px;
 }
 a { color: inherit; }
 .top { width: 100%; max-width: 980px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: "YTune Brush", cursive; font-size: 30px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: "YTune Brush", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", cursive; font-size: 30px; }
 .brand img { width: 34px; height: 34px; }
-.lang { background: #ffffff12; border: 0; color: var(--paper); border-radius: 999px; padding: 6px 12px; font: inherit; font-weight: 800; cursor: pointer; }
+.lang { position: relative; }
+.lang-btn { background: #ffffff12; border: 0; color: var(--paper); border-radius: 999px; padding: 6px 12px; font: inherit; font-weight: 800; cursor: pointer; }
+.lang-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; list-style: none; margin: 0; padding: 6px; min-width: 190px; background: var(--paper); border-radius: 12px; box-shadow: 0 10px 30px #0006; }
+.lang-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--ink); padding: 7px 10px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.lang-menu button:hover, .lang-menu button:focus-visible { background: #1b26211a; outline: none; }
+.lang-menu button[aria-checked="true"] { text-decoration: underline wavy var(--clay); text-underline-offset: 4px; }
 .stage { width: 100%; max-width: 980px; display: grid; grid-template-columns: 1.05fr .95fr; gap: 28px; align-items: start; }
 .card { background: var(--paper); color: var(--ink); border-radius: 20px; padding: 18px; transform: rotate(-.6deg); box-shadow: 0 18px 50px #0007; position: relative; }
 .card::before { content: ""; position: absolute; top: -12px; left: 50%; width: 110px; height: 26px; transform: translateX(-50%) rotate(2deg); background: #e8b86bcc; border-radius: 3px; }
@@ -58,7 +63,7 @@ a { color: inherit; }
 .btn:hover { transform: translateY(-1px); }
 .btn svg { width: 18px; height: 18px; fill: currentColor; }
 .hint { font-size: 12px; opacity: .6; padding: 0 6px; }
-.pitch h2 { font-family: "YTune Brush", cursive; font-weight: 400; font-size: clamp(32px, 4vw, 46px); margin: 6px 0 8px; line-height: 1.05; }
+.pitch h2 { font-family: "YTune Brush", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", cursive; font-weight: 400; font-size: clamp(32px, 4vw, 46px); margin: 6px 0 8px; line-height: 1.05; }
 .pitch p { color: var(--muted); margin: 0 0 16px; font-size: 17px; }
 .feat { list-style: none; padding: 0; margin: 0 0 20px; display: grid; gap: 10px; }
 .feat li { display: flex; gap: 12px; align-items: flex-start; background: #ffffff0b; border-radius: 14px; padding: 12px 14px; }
@@ -86,7 +91,10 @@ footer { margin-top: 38px; font-size: 13px; color: var(--muted); text-align: cen
 <div class="sky"></div><div class="sky stars soft"></div><div class="sky stars"></div><div class="sky clouds"></div>
 <header class="top">
   <a class="brand" href="../"><img src="../art/logo-mark.svg" alt="">YTune</a>
-  <button class="lang" id="lang" type="button"></button>
+  <div class="lang" id="langCtl">
+    <button type="button" class="lang-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu"><span class="lang-code">EN</span> ▾</button>
+    <ul class="lang-menu" id="langMenu" role="menu" aria-label="Language" hidden></ul>
+  </div>
 </header>
 
 <main class="stage" id="stage" hidden>
@@ -131,7 +139,7 @@ footer { margin-top: 38px; font-size: 13px; color: var(--muted); text-align: cen
 </main>
 
 <section class="err" id="err" hidden>
-  <h2 class="pitch" style="font-family:'YTune Brush',cursive;font-weight:400;font-size:40px" data-i="errTitle"></h2>
+  <h2 class="pitch" style="font-family:'YTune Brush','Hiragino Sans','Yu Gothic','Noto Sans JP','Microsoft YaHei','PingFang SC','Noto Sans SC',cursive;font-weight:400;font-size:40px" data-i="errTitle"></h2>
   <p data-i="errText"></p>
   <a class="cta" href="../"><span data-i="meet"></span></a>
 </section>
@@ -145,7 +153,7 @@ footer { margin-top: 38px; font-size: 13px; color: var(--muted); text-align: cen
 const STR = {
   en: {
     app: "Open in YTune", ytm: "YouTube Music", yt: "YouTube", noApp: "YTune didn't open? Download it on the right.", copy: "Copy link", copied: "Copied!",
-    privacy: "The player only loads when you press play.", by: "Shared by {0} from YTune",
+    privacy: "The player only loads when you press play.", by: "Shared by {0} from YTune", play: "Play {0}", song: "song",
     pitchTitle: "Like what you hear?", pitchText: "YTune is a free, open-source desktop player for YouTube Music. Light and focused.",
     f1: "Your YouTube Music, lighter", f1s: "Your library, playlists and likes in a small app that stays out of the way.",
     f2: "Free and open source", f2s: "No account of ours, no tracking. Windows and Linux.",
@@ -153,11 +161,11 @@ const STR = {
     cta: "Get YTune", meet: "Meet YTune", dlWin: "Download for Windows", dlLinux: "Download for Linux (.deb)", dlOther: "See all downloads",
     reqWin: "Windows 10 / 11 · 64-bit installer · free", reqLinux: "Ubuntu / Debian / Mint · 64-bit · free", reqOther: "Windows and Linux · free",
     errTitle: "This song link is broken", errText: "The link is missing the song. Ask your friend to share it again, or meet YTune meanwhile.",
-    foot: "YTune is not affiliated with YouTube or Google", lang: "PT",
+    foot: "YTune is not affiliated with YouTube or Google",
   },
-  pt: {
+  "pt-BR": {
     app: "Abrir no YTune", ytm: "YouTube Music", yt: "YouTube", noApp: "O YTune não abriu? Baixe ao lado.", copy: "Copiar link", copied: "Copiado!",
-    privacy: "O player só carrega quando você aperta o play.", by: "Compartilhada por {0} pelo YTune",
+    privacy: "O player só carrega quando você aperta o play.", by: "Compartilhada por {0} pelo YTune", play: "Tocar {0}", song: "música",
     pitchTitle: "Curtiu o som?", pitchText: "O YTune é um player gratuito e open source do YouTube Music para o computador. Leve e sem distrações.",
     f1: "Seu YouTube Music, mais leve", f1s: "Sua biblioteca, playlists e curtidas num app pequeno que não atrapalha.",
     f2: "Gratuito e open source", f2s: "Sem conta nossa, sem rastreamento. Windows e Linux.",
@@ -165,11 +173,123 @@ const STR = {
     cta: "Baixar o YTune", meet: "Conheça o YTune", dlWin: "Baixar para Windows", dlLinux: "Baixar para Linux (.deb)", dlOther: "Ver todos os downloads",
     reqWin: "Windows 10 / 11 · 64 bits · gratuito", reqLinux: "Ubuntu / Debian / Mint · 64 bits · gratuito", reqOther: "Windows e Linux · gratuito",
     errTitle: "Esse link de música está quebrado", errText: "Falta a música no link. Peça para compartilharem de novo ou conheça o YTune enquanto isso.",
-    foot: "O YTune não é afiliado ao YouTube nem ao Google", lang: "EN",
+    foot: "O YTune não é afiliado ao YouTube nem ao Google",
+  },
+  de: {
+    app: "In YTune öffnen", ytm: "YouTube Music", yt: "YouTube", noApp: "YTune hat sich nicht geöffnet? Lade es rechts herunter.", copy: "Link kopieren", copied: "Kopiert!",
+    privacy: "Der Player lädt erst, wenn du auf Play drückst.", by: "Von {0} über YTune geteilt", play: "{0} abspielen", song: "Song",
+    pitchTitle: "Gefällt dir, was du hörst?", pitchText: "YTune ist ein kostenloser Open-Source-Desktop-Player für YouTube Music. Leicht und fokussiert.",
+    f1: "Dein YouTube Music, leichter", f1s: "Deine Mediathek, Playlists und Likes in einer kleinen App, die nicht im Weg steht.",
+    f2: "Kostenlos und Open Source", f2s: "Kein Konto bei uns, kein Tracking. Windows und Linux.",
+    f3: "Discord eingebaut", f3s: "Zeig, was du gerade hörst, und teile deinen Rückblick mit Freunden.",
+    cta: "YTune holen", meet: "YTune kennenlernen", dlWin: "Für Windows herunterladen", dlLinux: "Für Linux herunterladen (.deb)", dlOther: "Alle Downloads ansehen",
+    reqWin: "Windows 10 / 11 · 64-Bit-Installer · kostenlos", reqLinux: "Ubuntu / Debian / Mint · 64-Bit · kostenlos", reqOther: "Windows und Linux · kostenlos",
+    errTitle: "Dieser Song-Link ist kaputt", errText: "Im Link fehlt der Song. Bitte deine Freunde, ihn nochmal zu teilen, oder lerne in der Zwischenzeit YTune kennen.",
+    foot: "YTune steht in keiner Verbindung zu YouTube oder Google",
+  },
+  es: {
+    app: "Abrir en YTune", ytm: "YouTube Music", yt: "YouTube", noApp: "¿No se abrió YTune? Descárgalo a la derecha.", copy: "Copiar enlace", copied: "¡Copiado!",
+    privacy: "El reproductor solo carga cuando pulsas play.", by: "Compartida por {0} desde YTune", play: "Reproducir {0}", song: "canción",
+    pitchTitle: "¿Te gusta lo que escuchas?", pitchText: "YTune es un reproductor de escritorio gratuito y de código abierto para YouTube Music. Ligero y sin distracciones.",
+    f1: "Tu YouTube Music, más ligero", f1s: "Tu biblioteca, playlists y me gusta en una app pequeña que no estorba.",
+    f2: "Gratis y de código abierto", f2s: "Sin cuenta nuestra, sin rastreo. Windows y Linux.",
+    f3: "Discord integrado", f3s: "Muestra lo que estás escuchando y comparte tu resumen con tus amigos.",
+    cta: "Consigue YTune", meet: "Conoce YTune", dlWin: "Descargar para Windows", dlLinux: "Descargar para Linux (.deb)", dlOther: "Ver todas las descargas",
+    reqWin: "Windows 10 / 11 · instalador de 64 bits · gratis", reqLinux: "Ubuntu / Debian / Mint · 64 bits · gratis", reqOther: "Windows y Linux · gratis",
+    errTitle: "Este enlace de canción está roto", errText: "Al enlace le falta la canción. Pide que te lo compartan otra vez, o conoce YTune mientras tanto.",
+    foot: "YTune no está afiliado a YouTube ni a Google",
+  },
+  fr: {
+    app: "Ouvrir dans YTune", ytm: "YouTube Music", yt: "YouTube", noApp: "YTune ne s'est pas ouvert ? Téléchargez-le à droite.", copy: "Copier le lien", copied: "Copié !",
+    privacy: "Le lecteur ne se charge que lorsque vous appuyez sur lecture.", by: "Partagé par {0} depuis YTune", play: "Lire {0}", song: "le titre",
+    pitchTitle: "Ça vous plaît ?", pitchText: "YTune est un lecteur de bureau gratuit et open source pour YouTube Music. Léger et sans distraction.",
+    f1: "Votre YouTube Music, en plus léger", f1s: "Votre bibliothèque, vos playlists et vos j'aime dans une petite app discrète.",
+    f2: "Gratuit et open source", f2s: "Pas de compte chez nous, pas de pistage. Windows et Linux.",
+    f3: "Discord intégré", f3s: "Montrez ce que vous écoutez et partagez votre rétro avec vos amis.",
+    cta: "Obtenir YTune", meet: "Découvrir YTune", dlWin: "Télécharger pour Windows", dlLinux: "Télécharger pour Linux (.deb)", dlOther: "Voir tous les téléchargements",
+    reqWin: "Windows 10 / 11 · installateur 64 bits · gratuit", reqLinux: "Ubuntu / Debian / Mint · 64 bits · gratuit", reqOther: "Windows et Linux · gratuit",
+    errTitle: "Ce lien de chanson est cassé", errText: "Il manque la chanson dans le lien. Demandez à votre ami de le repartager, ou découvrez YTune en attendant.",
+    foot: "YTune n'est pas affilié à YouTube ni à Google",
+  },
+  it: {
+    app: "Apri in YTune", ytm: "YouTube Music", yt: "YouTube", noApp: "YTune non si è aperto? Scaricalo qui a destra.", copy: "Copia link", copied: "Copiato!",
+    privacy: "Il player si carica solo quando premi play.", by: "Condivisa da {0} con YTune", play: "Riproduci {0}", song: "brano",
+    pitchTitle: "Ti piace quello che senti?", pitchText: "YTune è un player desktop gratuito e open source per YouTube Music. Leggero e senza distrazioni.",
+    f1: "Il tuo YouTube Music, più leggero", f1s: "La tua raccolta, le playlist e i Mi piace in una piccola app che non disturba.",
+    f2: "Gratuito e open source", f2s: "Nessun account nostro, nessun tracciamento. Windows e Linux.",
+    f3: "Discord integrato", f3s: "Mostra cosa stai ascoltando e condividi il tuo riepilogo con gli amici.",
+    cta: "Scarica YTune", meet: "Scopri YTune", dlWin: "Scarica per Windows", dlLinux: "Scarica per Linux (.deb)", dlOther: "Vedi tutti i download",
+    reqWin: "Windows 10 / 11 · installer a 64 bit · gratis", reqLinux: "Ubuntu / Debian / Mint · 64 bit · gratis", reqOther: "Windows e Linux · gratis",
+    errTitle: "Questo link al brano non funziona", errText: "Nel link manca il brano. Chiedi al tuo amico di condividerlo di nuovo, o intanto scopri YTune.",
+    foot: "YTune non è affiliato a YouTube né a Google",
+  },
+  ja: {
+    app: "YTuneで開く", ytm: "YouTube Music", yt: "YouTube", noApp: "YTuneが開きませんか？右側からダウンロードしてください。", copy: "リンクをコピー", copied: "コピーしました！",
+    privacy: "プレーヤーは再生ボタンを押したときだけ読み込まれます。", by: "{0}さんがYTuneから共有", play: "{0}を再生", song: "曲",
+    pitchTitle: "気に入りましたか？", pitchText: "YTuneは無料でオープンソースのYouTube Music用デスクトッププレーヤーです。軽くて集中できます。",
+    f1: "YouTube Musicをもっと軽く", f1s: "ライブラリ、プレイリスト、高評価を、邪魔にならない小さなアプリで。",
+    f2: "無料でオープンソース", f2s: "独自アカウント不要、トラッキングなし。WindowsとLinuxに対応。",
+    f3: "Discord連携", f3s: "再生中の曲を表示して、ふりかえりを友だちとシェアできます。",
+    cta: "YTuneを入手", meet: "YTuneについて", dlWin: "Windows版をダウンロード", dlLinux: "Linux版をダウンロード(.deb)", dlOther: "すべてのダウンロードを見る",
+    reqWin: "Windows 10 / 11 · 64ビットインストーラー · 無料", reqLinux: "Ubuntu / Debian / Mint · 64ビット · 無料", reqOther: "WindowsとLinux · 無料",
+    errTitle: "この曲のリンクは壊れています", errText: "リンクに曲が含まれていません。もう一度共有してもらうか、その間にYTuneをチェックしてみてください。",
+    foot: "YTuneはYouTubeおよびGoogleとは提携していません",
+  },
+  "zh-CN": {
+    app: "在YTune中打开", ytm: "YouTube Music", yt: "YouTube", noApp: "YTune没有打开？在右侧下载。", copy: "复制链接", copied: "已复制！",
+    privacy: "只有在你按下播放时才会加载播放器。", by: "{0}通过YTune分享", play: "播放{0}", song: "歌曲",
+    pitchTitle: "喜欢听到的吗？", pitchText: "YTune是一款免费、开源的YouTube Music桌面播放器。轻巧专注。",
+    f1: "更轻巧的YouTube Music", f1s: "音乐库、歌单和喜欢，都在一个不打扰你的小应用里。",
+    f2: "免费且开源", f2s: "无需注册我们的账号，没有追踪。支持Windows和Linux。",
+    f3: "内置Discord", f3s: "展示你正在听的歌，并和朋友分享你的回顾。",
+    cta: "获取YTune", meet: "了解YTune", dlWin: "下载Windows版", dlLinux: "下载Linux版(.deb)", dlOther: "查看所有下载",
+    reqWin: "Windows 10 / 11 · 64位安装程序 · 免费", reqLinux: "Ubuntu / Debian / Mint · 64位 · 免费", reqOther: "Windows和Linux · 免费",
+    errTitle: "这个歌曲链接已失效", errText: "链接中缺少歌曲。请朋友再分享一次，或者先来了解一下YTune。",
+    foot: "YTune与YouTube或Google无关联",
   },
 };
+/* Compact language menu: a small "PT ▾" button opening a list of native names. Keyboard: Enter/Space/ArrowDown open,
+   arrows/Home/End move, Esc closes and returns focus. */
+const LANG_NAMES = { en:"English", "pt-BR":"Português do Brasil", de:"Deutsch", es:"Español", fr:"Français", it:"Italiano", ja:"日本語", "zh-CN":"简体中文" };
+/* navigator.languages -> per preferred tag in order: exact match, else primary subtag (pt* -> pt-BR, zh* -> zh-CN), else English */
+function pickLang(list, have) {
+  const tags = (list || []).filter(Boolean).map(String);
+  for (const tg of tags) {
+    const x = tg.toLowerCase(), p = x.split(/[-_]/)[0];
+    const hit = have.find(h => h.toLowerCase() === x) || have.find(h => h.toLowerCase().split("-")[0] === p);
+    if (hit) return hit;
+  }
+  return "en";
+}
+function langMenu(root, getLang, setLang) {
+  const btn = root.querySelector(".lang-btn"), menu = root.querySelector(".lang-menu");
+  menu.innerHTML = Object.entries(LANG_NAMES).map(([k, n]) => `<li role="none"><button type="button" role="menuitemradio" data-lang="${k}" lang="${k}" tabindex="-1">${n}</button></li>`).join("");
+  const items = () => [...menu.querySelectorAll("[role=menuitemradio]")];
+  const open = (focusIdx) => { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); const L = items(); (L[focusIdx ?? Math.max(0, L.findIndex(b => b.dataset.lang === getLang()))] || L[0]).focus(); };
+  const close = (refocus) => { if (menu.hidden) return; menu.hidden = true; btn.setAttribute("aria-expanded", "false"); if (refocus) btn.focus(); };
+  btn.addEventListener("click", () => menu.hidden ? open() : close(false));
+  menu.addEventListener("click", e => { const b = e.target.closest("[data-lang]"); if (!b) return; e.stopPropagation(); close(true); setLang(b.dataset.lang); });
+  root.addEventListener("keydown", e => {
+    if (e.target === btn && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); open(e.key === "ArrowUp" ? items().length - 1 : undefined); return; }
+    if (menu.hidden) return;
+    const L = items(), i = L.indexOf(document.activeElement);
+    const n = { ArrowDown:i + 1, ArrowUp:i - 1, Home:0, End:L.length - 1 }[e.key];
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
+    else if (e.key === "Tab") close(false);
+    else if (n !== undefined) { e.preventDefault(); L[(n + L.length) % L.length].focus(); }
+  });
+  document.addEventListener("click", e => { if (!root.contains(e.target)) close(false); });
+  return { sync() {
+    const cur = getLang();
+    root.querySelector(".lang-code").textContent = cur.split("-")[0].toUpperCase();
+    btn.setAttribute("aria-label", `Language: ${LANG_NAMES[cur]}`);
+    items().forEach(b => b.setAttribute("aria-checked", b.dataset.lang === cur));
+  } };
+}
 const q = new URLSearchParams(location.search);
-let L = (q.get("lang") || navigator.language || "en").toLowerCase().startsWith("pt") ? "pt" : "en";
+const storedLang = (() => { try { return localStorage.getItem("ytune-lang"); } catch { return null; } })();
+// ?lang= wins, then the saved choice, then the browser languages
+let L = pickLang([q.get("lang"), storedLang, ...(navigator.languages?.length ? navigator.languages : [navigator.language])], Object.keys(STR));
 const clip = (s, n) => (s && s.length > n ? s.slice(0, n - 1) + "…" : s || "");
 const v = q.get("v") || "";
 const ok = /^[A-Za-z0-9_-]{11}$/.test(v);
@@ -200,14 +320,14 @@ function paint() {
   document.getElementById("dlLbl").textContent = pick === "win" ? S.dlWin : S.dlLinux;
   document.getElementById("dlReq").textContent = (ver ? `YTune v${ver} · ` : "") + (pick === "win" ? S.reqWin : S.reqLinux);
   document.querySelectorAll(".os button").forEach((b) => { const on = b.dataset.os === pick; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
-  document.documentElement.lang = L === "pt" ? "pt-BR" : "en";
+  document.documentElement.lang = L;
   document.querySelectorAll("[data-i]").forEach((e) => (e.textContent = S[e.dataset.i]));
-  document.getElementById("lang").textContent = S.lang;
-  document.getElementById("play").setAttribute("aria-label", (L === "pt" ? "Tocar " : "Play ") + (title || "song"));
+  LANG_UI.sync();
+  document.getElementById("play").setAttribute("aria-label", S.play.replace("{0}", title || S.song));
   const b = document.getElementById("by");
   b.hidden = !by; b.textContent = S.by.replace("{0}", by);
 }
-document.getElementById("lang").onclick = () => { L = L === "pt" ? "en" : "pt"; paint(); };
+const LANG_UI = langMenu(document.getElementById("langCtl"), () => L, (l) => { L = l; try { localStorage.setItem("ytune-lang", l); } catch {} paint(); });
 
 if (!ok) {
   document.getElementById("err").hidden = false;
