@@ -81,6 +81,7 @@ button{cursor:pointer}
 .card.tape::before{content:"";position:absolute;top:-11px;left:calc(50% - 46px);width:92px;height:24px;background:var(--accent);opacity:.75;transform:rotate(-3deg);clip-path:polygon(3% 0,100% 6%,96% 48%,100% 100%,2% 94%,6% 52%)}
 .card h2{font-size:30px;margin-bottom:14px}
 .muted{color:var(--soft)}
+.bio-def{opacity:.6;font-style:italic}
 .ell{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* covers */
@@ -643,7 +644,7 @@ const PROFILE = (() => {
 
 /* ============ STRINGS ============ */
 const STRINGS = {
-  en: {
+  en: { bioDefault:"Listening on YTune. A bio can go here.",
     skip:"Skip to content", card:"Card", recap:"Recap", timeline:"Timeline", since:"Listening since {d}",
     minutes:"minutes", plays:"plays", artists:"artists", streakDays:"day streak", topTracks:"Top 10 this month", topArtists:"Top artists", recent:"Recently played",
     plays_one:"{n} play", plays_other:"{n} plays", days_one:"{n} day", days_other:"{n} days", min:"{n} min",
@@ -685,7 +686,7 @@ const STRINGS = {
     e_expired:"This link has expired. Get a new one with /edit in Discord.", e_used:"This link was already used or is not valid. Get a new one with /edit in Discord.", e_net:"Couldn’t reach the server. Check your connection and try again.", e_wrong:"This edit link belongs to another profile.", e_ended:"Editing session ended. Use /edit again.", e_resumed:"Editing session renewed. You can save now.", e_restored:"Your unsaved changes are back.", e_saved:"Profile saved", e_blocked:"That text isn’t allowed", e_big:"Too big to save. Shorten some text.", e_saveFail:"Couldn’t save. Try again.", e_expSoon:"Session ends soon. Save to keep it.", saving:"Saving…",
     demo:"Demo state:", d_full:"Full profile", d_empty:"Empty", d_private:"Private (visitor)", d_loading:"Loading", d_error:"Not found"
   },
-  "pt-BR": {
+  "pt-BR": { bioDefault:"Ouvindo música no YTune. Aqui vai uma bio.",
     skip:"Pular para o conteúdo", card:"Cartão", recap:"Retrô", timeline:"Linha do tempo", since:"Ouvindo desde {d}",
     minutes:"minutos", plays:"reproduções", artists:"artistas", streakDays:"dias seguidos", topTracks:"Top 10 do mês", topArtists:"Artistas do topo", recent:"Tocadas há pouco",
     plays_one:"{n} vez", plays_other:"{n} vezes", days_one:"{n} dia", days_other:"{n} dias", min:"{n} min",
@@ -727,7 +728,7 @@ const STRINGS = {
     e_expired:"Este link expirou. Gere outro com /editar no Discord.", e_used:"Este link já foi usado ou não é válido. Gere outro com /editar no Discord.", e_net:"Não deu para falar com o servidor. Confira a conexão e tente de novo.", e_wrong:"Este link de edição é de outro perfil.", e_ended:"Sessão de edição encerrada. Use /editar de novo.", e_resumed:"Sessão de edição renovada. Já dá para salvar.", e_restored:"Suas alterações não salvas voltaram.", e_saved:"Perfil salvo", e_blocked:"Esse texto não é permitido", e_big:"Grande demais para salvar. Encurte algum texto.", e_saveFail:"Não deu para salvar. Tente de novo.", e_expSoon:"A sessão acaba logo. Salve para mantê-la.", saving:"Salvando…",
     demo:"Estado de demonstração:", d_full:"Perfil completo", d_empty:"Vazio", d_private:"Privado (visitante)", d_loading:"Carregando", d_error:"Não encontrado"
   },
-  de: {
+  de: { bioDefault:"Hört Musik mit YTune. Hier kann eine Bio stehen.",
     skip:"Zum Inhalt springen", card:"Karte", recap:"Rückblick", timeline:"Zeitleiste", since:"Hört seit {d}",
     minutes:"Minuten", plays:"Wiedergaben", artists:"Künstler", streakDays:"Tage am Stück", topTracks:"Top 10 des Monats", topArtists:"Top-Künstler", recent:"Zuletzt gehört",
     plays_one:"{n}-mal", plays_other:"{n}-mal", days_one:"{n} Tag", days_other:"{n} Tage", min:"{n} Min.",
@@ -769,7 +770,7 @@ const STRINGS = {
     e_expired:"Dieser Link ist abgelaufen. Hol dir mit /edit in Discord einen neuen.", e_used:"Dieser Link wurde schon benutzt oder ist ungültig. Hol dir mit /edit in Discord einen neuen.", e_net:"Server nicht erreichbar. Prüfe deine Verbindung und versuch es nochmal.", e_wrong:"Dieser Bearbeitungslink gehört zu einem anderen Profil.", e_ended:"Bearbeitungssitzung beendet. Nutze /edit erneut.", e_resumed:"Bearbeitungssitzung erneuert. Du kannst jetzt speichern.", e_restored:"Deine ungespeicherten Änderungen sind wieder da.", e_saved:"Profil gespeichert", e_blocked:"Dieser Text ist nicht erlaubt", e_big:"Zu groß zum Speichern. Kürze etwas Text.", e_saveFail:"Speichern fehlgeschlagen. Versuch es nochmal.", e_expSoon:"Die Sitzung endet bald. Speichere, um sie zu behalten.", saving:"Speichern…",
     demo:"Demo-Zustand:", d_full:"Volles Profil", d_empty:"Leer", d_private:"Privat (Besucher)", d_loading:"Lädt", d_error:"Nicht gefunden"
   },
-  es: {
+  es: { bioDefault:"Escuchando música en YTune. Aquí va una biografía.",
     skip:"Saltar al contenido", card:"Tarjeta", recap:"Resumen", timeline:"Cronología", since:"Escuchando desde {d}",
     minutes:"minutos", plays:"reproducciones", artists:"artistas", streakDays:"días seguidos", topTracks:"Top 10 del mes", topArtists:"Artistas top", recent:"Escuchado hace poco",
     plays_one:"{n} vez", plays_other:"{n} veces", days_one:"{n} día", days_other:"{n} días", min:"{n} min",
@@ -811,7 +812,7 @@ const STRINGS = {
     e_expired:"Este enlace caducó. Genera otro con /editar en Discord.", e_used:"Este enlace ya se usó o no es válido. Genera otro con /editar en Discord.", e_net:"No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.", e_wrong:"Este enlace de edición es de otro perfil.", e_ended:"La sesión de edición terminó. Usa /editar otra vez.", e_resumed:"Sesión de edición renovada. Ya puedes guardar.", e_restored:"Tus cambios sin guardar han vuelto.", e_saved:"Perfil guardado", e_blocked:"Ese texto no está permitido", e_big:"Demasiado grande para guardar. Acorta algún texto.", e_saveFail:"No se pudo guardar. Inténtalo de nuevo.", e_expSoon:"La sesión termina pronto. Guarda para mantenerla.", saving:"Guardando…",
     demo:"Estado de demostración:", d_full:"Perfil completo", d_empty:"Vacío", d_private:"Privado (visitante)", d_loading:"Cargando", d_error:"No encontrado"
   },
-  fr: {
+  fr: { bioDefault:"J’écoute de la musique sur YTune. Une bio peut aller ici.",
     skip:"Aller au contenu", card:"Carte", recap:"Rétro", timeline:"Chronologie", since:"À l’écoute depuis {d}",
     minutes:"minutes", plays:"écoutes", artists:"artistes", streakDays:"jours d’affilée", topTracks:"Top 10 du mois", topArtists:"Artistes phares", recent:"Écouté récemment",
     plays_one:"{n} écoute", plays_other:"{n} écoutes", days_one:"{n} jour", days_other:"{n} jours", min:"{n} min",
@@ -853,7 +854,7 @@ const STRINGS = {
     e_expired:"Ce lien a expiré. Génères-en un autre avec /edit sur Discord.", e_used:"Ce lien a déjà servi ou n’est pas valide. Génères-en un autre avec /edit sur Discord.", e_net:"Serveur injoignable. Vérifie ta connexion et réessaie.", e_wrong:"Ce lien de modification appartient à un autre profil.", e_ended:"Session de modification terminée. Utilise /edit à nouveau.", e_resumed:"Session de modification renouvelée. Tu peux enregistrer.", e_restored:"Tes modifications non enregistrées sont revenues.", e_saved:"Profil enregistré", e_blocked:"Ce texte n’est pas autorisé", e_big:"Trop lourd pour être enregistré. Raccourcis un texte.", e_saveFail:"Enregistrement impossible. Réessaie.", e_expSoon:"La session se termine bientôt. Enregistre pour la garder.", saving:"Enregistrement…",
     demo:"État de démo :", d_full:"Profil complet", d_empty:"Vide", d_private:"Privé (visiteur)", d_loading:"Chargement", d_error:"Introuvable"
   },
-  it: {
+  it: { bioDefault:"Ascolto musica su YTune. Qui può andare una bio.",
     skip:"Vai al contenuto", card:"Scheda", recap:"Riepilogo", timeline:"Cronologia", since:"In ascolto dal {d}",
     minutes:"minuti", plays:"ascolti", artists:"artisti", streakDays:"giorni di fila", topTracks:"Top 10 del mese", topArtists:"Artisti top", recent:"Ascoltati di recente",
     plays_one:"{n} ascolto", plays_other:"{n} ascolti", days_one:"{n} giorno", days_other:"{n} giorni", min:"{n} min",
@@ -895,7 +896,7 @@ const STRINGS = {
     e_expired:"Questo link è scaduto. Generane un altro con /edit su Discord.", e_used:"Questo link è già stato usato o non è valido. Generane un altro con /edit su Discord.", e_net:"Impossibile raggiungere il server. Controlla la connessione e riprova.", e_wrong:"Questo link di modifica appartiene a un altro profilo.", e_ended:"Sessione di modifica terminata. Usa di nuovo /edit.", e_resumed:"Sessione di modifica rinnovata. Ora puoi salvare.", e_restored:"Le modifiche non salvate sono tornate.", e_saved:"Profilo salvato", e_blocked:"Questo testo non è consentito", e_big:"Troppo grande da salvare. Accorcia qualche testo.", e_saveFail:"Impossibile salvare. Riprova.", e_expSoon:"La sessione sta per scadere. Salva per mantenerla.", saving:"Salvataggio…",
     demo:"Stato demo:", d_full:"Profilo completo", d_empty:"Vuoto", d_private:"Privato (visitatore)", d_loading:"Caricamento", d_error:"Non trovato"
   },
-  ja: {
+  ja: { bioDefault:"YTuneで音楽を聴いています。ここに自己紹介を書けます。",
     skip:"本文へ移動", card:"カード", recap:"ふりかえり", timeline:"タイムライン", since:"{d}から聴いています",
     minutes:"分", plays:"再生", artists:"アーティスト", streakDays:"日連続", topTracks:"今月のトップ10", topArtists:"トップアーティスト", recent:"最近の再生",
     plays_one:"{n}回", plays_other:"{n}回", days_one:"{n}日", days_other:"{n}日", min:"{n}分",
@@ -937,7 +938,7 @@ const STRINGS = {
     e_expired:"このリンクは期限切れです。Discordの/editで新しいリンクを作成してください。", e_used:"このリンクは使用済みか無効です。Discordの/editで新しいリンクを作成してください。", e_net:"サーバーに接続できません。接続を確認してもう一度お試しください。", e_wrong:"この編集リンクは別のプロフィールのものです。", e_ended:"編集セッションが終了しました。もう一度/editを使ってください。", e_resumed:"編集セッションを更新しました。保存できます。", e_restored:"未保存の変更を復元しました。", e_saved:"プロフィールを保存しました", e_blocked:"このテキストは使用できません", e_big:"大きすぎて保存できません。テキストを短くしてください。", e_saveFail:"保存できませんでした。もう一度お試しください。", e_expSoon:"セッションがまもなく終了します。保存すると延長されます。", saving:"保存中…",
     demo:"デモ状態:", d_full:"フルプロフィール", d_empty:"空", d_private:"非公開(訪問者)", d_loading:"読み込み中", d_error:"見つかりません"
   },
-  "zh-CN": {
+  "zh-CN": { bioDefault:"正在用YTune听音乐。这里可以写个人简介。",
     skip:"跳到正文", card:"卡片", recap:"回顾", timeline:"时间线", since:"自{d}起开始听歌",
     minutes:"分钟", plays:"次播放", artists:"位艺人", streakDays:"连续天数", topTracks:"本月前10", topArtists:"热门艺人", recent:"最近播放",
     plays_one:"{n}次", plays_other:"{n}次", days_one:"{n}天", days_other:"{n}天", min:"{n}分钟",
@@ -1346,7 +1347,7 @@ const hue = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
 const initials = s => s.split(/\s+/).filter(w => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map(w => [...w][0].toUpperCase()).join("");
 function cover(track) {
   const c = ["#a44a31","#4f6f58","#8a6420","#3f6670","#7a4a66","#56683a","#8f5a3c","#44557a"][hue(track.title) % 8];
-  const img = !PROFILE.mockCovers && /^[\w-]{11}$/.test(track.v)
+  const img = !(PROFILE.mockCovers && new URLSearchParams(location.search).has("demo")) && /^[\w-]{11}$/.test(track.v)
     ? `<img src="https://i.ytimg.com/vi/${track.v}/mqdefault.jpg" alt="" loading="lazy" decoding="async" width="320" height="180" onload="if(this.naturalWidth<=120)coverPh(this)" onerror="coverPh(this)">` : "";
   return `<span class="cover" style="--c:${c}" aria-hidden="true"><span>${esc(initials(track.title))}</span>${img}</span>`;
 }
@@ -1457,7 +1458,7 @@ function viewCard(d) {
   return `${framed("card", "id", `<article class="card identity">
       <div class="banner">${bannerArt(s.banner, s.bc)}</div>
       <div class="stickers">${s.stickers.map(k => STICKERS[k]).join("")}</div>
-      <div class="idbody">${avatar()}<div class="idtext"><h1>${etext("name")}</h1><p class="since">${sinceText()}</p>${s.bio || editOn() ? `<p class="bio">${etext("bio")}</p>` : ""}</div>
+      <div class="idbody">${avatar()}<div class="idtext"><h1>${etext("name")}</h1><p class="since">${sinceText()}</p>${s.bio || editOn() ? `<p class="bio">${etext("bio")}</p>` : `<p class="bio bio-def">${t("bioDefault")}</p>`}</div>
       <button type="button" class="btn" data-act="share">${t("share")}</button></div>
     </article>`, "id")}
     <div class="cardgrid ${ids.includes("tt") ? "" : "no-tt"}">${body || `<p class="s-st">${t("nothing")}</p>`}</div>${addTray("card")}`;
@@ -1532,7 +1533,7 @@ function viewTimeline(d) {
     heat: () => heatmap(d),
     hist: () => history_(d)
   };
-  return `<div class="timeline">${framed("timeline", "id", `<aside class="card sidebar">${avatar()}<h1>${etext("name")}</h1><p class="since">${sinceText()}</p>${s.bio || editOn() ? `<p class="bio">${etext("bio")}</p>` : ""}
+  return `<div class="timeline">${framed("timeline", "id", `<aside class="card sidebar">${avatar()}<h1>${etext("name")}</h1><p class="since">${sinceText()}</p>${s.bio || editOn() ? `<p class="bio">${etext("bio")}</p>` : `<p class="bio bio-def">${t("bioDefault")}</p>`}
     <p class="hint muted" style="margin-top:14px">${t("thisMonth")}</p><div class="quick" style="margin-top:4px">${[["minutes","minutes"],["plays","plays"],["artists","artists"],["streak","streakDays"]].map(([k, l]) => `<div><b>${nf(d.month[k])}</b><small>${t(l)}</small></div>`).join("")}</div>
     ${last ? `<div class="now"><p class="lbl"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${t("lastPlayed")} · ${ago(last.ts)}</p><ul class="tracks">${row(last)}</ul></div>` : ""}
     ${pin && !s.hidden.includes("pin") ? `<div class="now" style="margin-top:10px"><p class="lbl">${etext("pinCap")}</p><ul class="tracks">${row(pin)}</ul></div>` : ""}</aside>`, "id")}
