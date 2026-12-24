@@ -557,7 +557,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
 
 <footer class="wrap">
   <p><span data-i="sentBy"></span> · <a href="#what-we-store" id="storeLink" data-i="whatStore"></a></p>
-  <label><span data-i="demo"></span>
+  <label id="demoBox"><span data-i="demo"></span>
     <select id="demo">
       <option value="full" data-i="d_full"></option>
       <option value="empty" data-i="d_empty"></option>
@@ -1961,7 +1961,10 @@ async function fetchProfile() {
 }
 $("#demo").addEventListener("change", e => load(e.target.value));
 const wanted = PID ? "live" : new URLSearchParams(location.search).get("state");
-const initial = ["live","empty","private","loading","error"].includes(wanted) ? wanted : "full";
+/* The mock profile only shows with ?demo (development); without an id the page says the profile was not found. */
+const DEMO = new URLSearchParams(location.search).has("demo");
+if (!DEMO) $("#demoBox").style.display = "none";
+const initial = ["live","empty","private","loading","error"].includes(wanted) ? wanted : DEMO ? "full" : "error";
 $("#demo").value = initial;
 load(initial);
 </script>
