@@ -5,7 +5,7 @@ import { ADDED_COLUMNS, SCHEMA } from "./schema";
 import { blockedField } from "./moderation";
 import {
   DAY, EDIT_CODE_RE, dayOf, formatLinkCode, hexToBytes, minuteOf, newEditCode, newLinkCode, newRecoveryCode, normalizeCode,
-  META_TTL, VID_RE, oembedUrl, pack, parseOembed, settingsVids, sha256hex, signSession, signToken, slideExp, toBytes, unpack, verifySession, verifyToken, type Packed,
+  META_TTL, VID_RE, aggregate, longestStreak, mergeAgg, monthKeyOfDay, oembedUrl, parseAgg, validTz, type Agg, pack, parseOembed, settingsVids, sha256hex, signSession, signToken, slideExp, toBytes, unpack, verifySession, verifyToken, type Packed,
 } from "./lib";
 
 export interface Env {
@@ -65,6 +65,7 @@ interface UserRow {
   last_sync: number;
   day: number;
   day_count: number;
+  tz?: string | null;
 }
 
 // ---------------------------------------------------------------- /sync
@@ -117,9 +118,11 @@ async function sync(req: Request, env: Env): Promise<Response> {
   listens.sort((a, b) => a.ts - b.ts);
 
   const db = env.DB;
+  // the owner's time zone (favorite hour), kept when missing or unknown
+  const tz = validTz(body.tz) ? body.tz : user.tz ?? null;
   const finish = db
-    .prepare("UPDATE users SET last_seq = ?, last_sync = ?, day = ?, day_count = ? WHERE id = ? AND last_seq < ?")
-    .bind(body.seq, t, today, count, user.id, body.seq);
+    .prepare("UPDATE users SET last_seq = ?, last_sync = ?, day = ?, day_count = ?, tz = ? WHERE id = ? AND last_seq < ?")
+    .bind(body.seq, t, today, count, tz, user.id, body.seq);
   if (listens.length === 0) {
     await finish.run();
     return json({ ok: true, accepted: 0, backoff_s: BACKOFF_S });
@@ -153,6 +156,10 @@ async function sync(req: Request, env: Env): Promise<Response> {
       "ON CONFLICT(user_id, day) DO UPDATE SET data = CAST(data || excluded.data AS BLOB), n = n + excluded.n",
   );
   const writes = [...perDay].map(([d, items]) => up.bind(user.id, d, pack(items), items.length));
+  // A late batch for a closed month: drop its rollup, the next profile view rebuilds it.
+  const curMonth = monthKeyOfDay(today);
+  const stale = new Set([...perDay.keys()].map(monthKeyOfDay).filter((m) => m < curMonth));
+  for (const m of stale) writes.push(db.prepare("DELETE FROM months WHERE user_id = ? AND month = ?").bind(user.id, m));
   writes.push(finish);
   await db.batch(writes);
   return json({ ok: true, accepted: listens.length, backoff_s: BACKOFF_S });
@@ -270,12 +277,12 @@ type TrackRow = { id: number; vid: string; title: string | null; artist: string 
 
 async function tracksById(db: D1Database, ids: number[]): Promise<Map<number, TrackRow>> {
   const out = new Map<number, TrackRow>();
+  const q: D1PreparedStatement[] = [];
   for (let i = 0; i < ids.length; i += 90) {
     const part = ids.slice(i, i + 90);
-    const r = await db.prepare(`SELECT id, vid, title, artist, dur FROM tracks WHERE id IN (${part.map(() => "?").join(",")})`)
-      .bind(...part).all<TrackRow>();
-    for (const x of r.results) out.set(x.id, x);
+    q.push(db.prepare(`SELECT id, vid, title, artist, dur FROM tracks WHERE id IN (${part.map(() => "?").join(",")})`).bind(...part));
   }
+  if (q.length) for (const r of await db.batch<TrackRow>(q)) for (const x of r.results) out.set(x.id, x);
   return out;
 }
 
@@ -340,10 +347,10 @@ async function recent(env: Env, L: Lang, caller: string, it: any): Promise<Respo
 }
 
 // ---------------------------------------------------------------- public profile (web page)
-// v1 builds the summary from this year's day rows; the precomputed `months` rollup replaces this later.
+// Built from this month's day rows plus one `months` rollup row per closed month of the year.
 
-type ProfileUser = { id: number; discord_id: string; name: string | null; public: number; created: number; ver: number; settings: string | null; avatar: string | null };
-const PROFILE_COLS = "id, discord_id, name, public, created, ver, settings, avatar";
+type ProfileUser = { id: number; discord_id: string; name: string | null; public: number; created: number; ver: number; settings: string | null; avatar: string | null; tz: string | null };
+const PROFILE_COLS = "id, discord_id, name, public, created, ver, settings, avatar, tz";
 /* Discord CDN avatar from the stored hash (animated hashes start with a_). */
 const avatarUrl = (id: string, h: string | null) => h && /^(a_)?[0-9a-f]{32}$/.test(h) ? `https://cdn.discordapp.com/avatars/${id}/${h}.${h.startsWith("a_") ? "gif" : "png"}?size=256` : null;
 const profileKey = (id: string) => new Request(`https://ytune-bot/profile/${id}`);
@@ -360,39 +367,71 @@ function storedSettings(s: string | null): Record<string, unknown> {
 
 async function buildProfile(db: D1Database, u: ProfileUser, isOwner: boolean): Promise<Record<string, unknown>> {
   const id = u.discord_id;
+  const tz = validTz(u.tz) ? u.tz : "UTC";
   const t0 = now(), d = new Date(t0 * 1000), Y = d.getUTCFullYear(), M = d.getUTCMonth();
-  const y0 = dayOf(Date.UTC(Y, 0, 1) / 1000);
-  const rows = await db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? ORDER BY day").bind(u.id, y0)
-    .all<{ day: number; data: unknown }>();
-  const ev: { track: number; ts: number; day: number }[] = [];
-  for (const r of rows.results) for (const p of unpack(toBytes(r.data))) ev.push({ track: p.track, ts: r.day * DAY + p.minute * 60, day: r.day });
-  const byId = await tracksById(db, [...new Set(ev.map((e) => e.track))]);
-  const minutesByDay = Array(366).fill(0), minutesByMonth = Array(12).fill(0);
-  const sum = (list: typeof ev) => {
-    const plays = new Map<number, number>(), art = new Map<string, number>(), hours = Array(24).fill(0);
-    let secs = 0;
-    for (const e of list) {
-      const x = byId.get(e.track), dur = x?.dur ?? 180;
-      secs += dur; plays.set(e.track, (plays.get(e.track) ?? 0) + 1);
-      if (x?.artist) art.set(x.artist, (art.get(x.artist) ?? 0) + dur);
-      hours[new Date(e.ts * 1000).getUTCHours()]++;
-    }
-    const days = [...new Set(list.map((e) => e.day))].sort((a, b) => a - b);
-    let best = 0, run = 0;
-    days.forEach((x, i) => { run = i && x === days[i - 1] + 1 ? run + 1 : 1; best = Math.max(best, run); });
-    const top = [...plays.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)
-      .map(([k, n]) => ({ v: byId.get(k)?.vid ?? "", title: byId.get(k)?.title ?? "", artist: byId.get(k)?.artist ?? "", plays: n }));
-    const topArtists = [...art.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, s]) => ({ name, minutes: Math.round(s / 60) }));
-    return { minutes: Math.round(secs / 60), plays: list.length, artists: art.size, streak: best,
-      favHour: hours.indexOf(Math.max(...hours)), newTracks: plays.size, top, topArtists };
+  const mk = (m: number) => Y * 100 + m + 1;
+  const mStart = (m: number) => dayOf(Date.UTC(Y, m, 1) / 1000);
+  const y0 = mStart(0), cur0 = mStart(M);
+  // Day rows of this month (plus the last week, for the recent list early in a month) and the
+  // rollups of this year's closed months: at most ~38 + 11 rows per uncached view.
+  const from = Math.min(cur0, dayOf(t0) - 6);
+  const [dayRes, monRes] = await db.batch<any>([
+    db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? ORDER BY day").bind(u.id, from),
+    db.prepare("SELECT month, top FROM months WHERE user_id = ? AND month >= ? AND month < ?").bind(u.id, mk(0), mk(M)),
+  ]);
+  type Ev = { track: number; ts: number; day: number; minute: number };
+  const toEv = (rows: { day: number; data: unknown }[]) => {
+    const out: Ev[] = [];
+    for (const r of rows) for (const p of unpack(toBytes(r.data))) out.push({ track: p.track, ts: r.day * DAY + p.minute * 60, day: r.day, minute: p.minute });
+    return out;
   };
-  for (const e of ev) {
-    const m = Math.round((byId.get(e.track)?.dur ?? 180) / 60);
-    minutesByDay[e.day - y0] += m;
-    minutesByMonth[new Date(e.ts * 1000).getUTCMonth()] += m;
+  const ev = toEv(dayRes.results);
+  const stored = new Map<number, Agg>();
+  for (const r of monRes.results as { month: number; top: string | null }[]) {
+    const g = parseAgg(r.top);
+    if (g) stored.set(r.month, g);
   }
-  const monthEv = ev.filter((e) => new Date(e.ts * 1000).getUTCMonth() === M);
-  const year = sum(ev);
+  // Closed months with no rollup yet: built once from their day rows and saved.
+  const missing = Array.from({ length: M }, (_, m) => m).filter((m) => !stored.has(mk(m)));
+  let old: Ev[] = [];
+  if (missing.length) {
+    const lo = mStart(missing[0]), hi = mStart(missing[missing.length - 1] + 1);
+    old = toEv((await db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? AND day < ? ORDER BY day").bind(u.id, lo, hi)
+      .all<{ day: number; data: unknown }>()).results);
+  }
+  const byId = await tracksById(db, [...new Set([...ev, ...old].map((e) => e.track))]);
+  const info = (k: number) => byId.get(k);
+  if (missing.length) {
+    const put = db.prepare("INSERT OR REPLACE INTO months (user_id, month, minutes, plays, top) VALUES (?, ?, ?, ?, ?)");
+    const writes = missing.map((m) => {
+      const g = aggregate(old.filter((e) => e.day >= mStart(m) && e.day < mStart(m + 1)), info, tz);
+      stored.set(mk(m), g);
+      return put.bind(u.id, mk(m), Math.round(g.s / 60), g.n, JSON.stringify(g));
+    });
+    await db.batch(writes);
+  }
+  const cur = aggregate(ev.filter((e) => e.day >= cur0), info, tz);
+  const yearAgg = mergeAgg([...stored.values(), cur]);
+  // Top tracks of closed months may not be among the ids loaded above.
+  const topIds = (g: Agg) => Object.entries(g.p).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, n]) => [Number(k), n] as const);
+  const yTop = topIds(yearAgg), cTop = topIds(cur);
+  const need = [...yTop, ...cTop].map(([k]) => k).filter((k) => !byId.has(k));
+  if (need.length) for (const [k, v] of await tracksById(db, [...new Set(need)])) byId.set(k, v);
+  const summary = (g: Agg, top: (readonly [number, number])[]) => ({
+    minutes: Math.round(g.s / 60), plays: g.n, artists: Object.keys(g.a).length,
+    streak: longestStreak(Object.keys(g.dm).map(Number)),
+    favHour: g.h.indexOf(Math.max(...g.h)), newTracks: Object.keys(g.p).length,
+    top: top.map(([k, n]) => ({ v: byId.get(k)?.vid ?? "", title: byId.get(k)?.title ?? "", artist: byId.get(k)?.artist ?? "", plays: n })),
+    topArtists: Object.entries(g.a).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, s]) => ({ name, minutes: Math.round(s / 60) })),
+  });
+  const minutesByDay = Array(366).fill(0), minutesByMonth = Array(12).fill(0);
+  for (const [k, v] of Object.entries(yearAgg.dm)) {
+    const day = Number(k);
+    if (day < y0 || day - y0 >= 366) continue;
+    minutesByDay[day - y0] += v;
+    minutesByMonth[new Date(day * DAY * 1000).getUTCMonth()] += v;
+  }
+  const year = summary(yearAgg, yTop);
   const top1 = year.top[0]?.v ?? "";
   const recentL = ev.slice(-42).reverse().map((e) => { const x = byId.get(e.track); return { v: x?.vid ?? "", title: x?.title ?? "", artist: x?.artist ?? "", ts: e.ts }; });
   const saved = storedSettings(u.settings);
@@ -409,7 +448,7 @@ async function buildProfile(db: D1Database, u: ProfileUser, isOwner: boolean): P
     // Saved customization (PUT /profile) over the defaults.
     settings: { accent: "#e8b86b", style: "paper", banner: "waves", frame: "tape", bio: "", pinned: top1,
       defaultView: "card", hidden: [], order: [], stickers: [], mixName: "", mix: [], ...saved },
-    month: { key: `${Y}-${String(M + 1).padStart(2, "0")}`, ...sum(monthEv) },
+    month: { key: `${Y}-${String(M + 1).padStart(2, "0")}`, ...summary(cur, cTop) },
     year: { ...year, minutesByMonth, minutesByDay: minutesByDay.slice(0, (Y % 4 ? 365 : 366)) },
     all: year,
     recent: recentL,

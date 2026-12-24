@@ -15,6 +15,7 @@ serde = { version = "1", features = ["derive"] }
 discord-rich-presence = "1.1"
 minisign-verify = "0.2"
 base64 = "0.22"
+iana-time-zone = "0.1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 
 [target.'cfg(windows)'.dependencies]

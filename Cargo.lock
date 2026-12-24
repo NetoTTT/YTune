@@ -8935,6 +8935,7 @@ dependencies = [
  "discord-rich-presence",
  "flate2",
  "hex",
+ "iana-time-zone",
  "image",
  "minisign-verify",
  "serde",

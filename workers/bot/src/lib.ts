@@ -219,3 +219,109 @@ export function settingsVids(s: Record<string, unknown>): string[] {
   add(s.pinned); add(s.spot); add(s.mixImg);
   return [...out];
 }
+
+// ---------------------------------------------------------------- time zones and month rollups
+// The app sends its IANA time zone with each sync; the favorite hour is counted in it. The offset
+// is taken once per (zone, day) at noon, so DST changes land on the right day without a formatter
+// call per listen (the Worker has 10 ms of CPU).
+
+const tzFmt = new Map<string, Intl.DateTimeFormat>();
+function fmtOf(tz: string): Intl.DateTimeFormat | null {
+  let f = tzFmt.get(tz);
+  if (!f) {
+    try {
+      f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+    } catch {
+      return null;
+    }
+    if (tzFmt.size > 64) tzFmt.clear();
+    tzFmt.set(tz, f);
+  }
+  return f;
+}
+
+/** A time zone name the runtime knows (e.g. "America/Sao_Paulo"); anything else is rejected. */
+export const validTz = (tz: unknown): tz is string =>
+  typeof tz === "string" && tz.length > 0 && tz.length <= 64 && /^[A-Za-z0-9_+\-/]+$/.test(tz) && fmtOf(tz) !== null;
+
+/** Minutes east of UTC for `tz` at `unix`. 0 for an unknown zone. */
+export function tzOffsetMin(tz: string, unix: number): number {
+  const f = fmtOf(tz);
+  if (!f) return 0;
+  const p: Record<string, number> = {};
+  for (const x of f.formatToParts(new Date(unix * 1000))) if (x.type !== "literal") p[x.type] = Number(x.value);
+  const local = Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) / 1000;
+  return Math.round((local - Math.floor(unix / 60) * 60) / 60);
+}
+
+/** One month (or any span) of listening, summed. Stored as JSON in months.top. */
+export interface Agg {
+  /** seconds listened */ s: number;
+  /** plays */ n: number;
+  /** plays per track id */ p: Record<string, number>;
+  /** seconds per artist */ a: Record<string, number>;
+  /** plays per local hour */ h: number[];
+  /** minutes per day number */ dm: Record<string, number>;
+}
+
+export const emptyAgg = (): Agg => ({ s: 0, n: 0, p: {}, a: {}, h: Array(24).fill(0), dm: {} });
+
+export type TrackInfo = { dur: number | null; artist: string | null };
+
+/** Sums listens ({track, day, minute of the UTC day}) with the owner's time zone for hours. */
+export function aggregate(ev: { track: number; day: number; minute: number }[], info: (id: number) => TrackInfo | undefined, tz: string): Agg {
+  const g = emptyAgg();
+  const off = new Map<number, number>();
+  for (const e of ev) {
+    const x = info(e.track), dur = x?.dur ?? 180;
+    g.s += dur; g.n++;
+    g.p[e.track] = (g.p[e.track] ?? 0) + 1;
+    if (x?.artist) g.a[x.artist] = (g.a[x.artist] ?? 0) + dur;
+    let o = off.get(e.day);
+    if (o === undefined) { o = tz === "UTC" ? 0 : tzOffsetMin(tz, e.day * DAY + 43200); off.set(e.day, o); }
+    g.h[Math.floor((((e.minute + o) % 1440) + 1440) % 1440 / 60)]++;
+    g.dm[e.day] = (g.dm[e.day] ?? 0) + Math.round(dur / 60);
+  }
+  return g;
+}
+
+export function mergeAgg(list: Agg[]): Agg {
+  const g = emptyAgg();
+  for (const x of list) {
+    g.s += x.s; g.n += x.n;
+    for (const k in x.p) g.p[k] = (g.p[k] ?? 0) + x.p[k];
+    for (const k in x.a) g.a[k] = (g.a[k] ?? 0) + x.a[k];
+    x.h.forEach((v, i) => (g.h[i] += v));
+    for (const k in x.dm) g.dm[k] = (g.dm[k] ?? 0) + x.dm[k];
+  }
+  return g;
+}
+
+const isNumMap = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v) && Object.values(v as object).every((x) => typeof x === "number");
+
+/** A stored rollup, or null when it is missing or malformed (then it is rebuilt). */
+export function parseAgg(s: string | null): Agg | null {
+  if (!s) return null;
+  try {
+    const v = JSON.parse(s);
+    if (typeof v?.s !== "number" || typeof v?.n !== "number" || !isNumMap(v.p) || !isNumMap(v.a) || !isNumMap(v.dm)
+      || !Array.isArray(v.h) || v.h.length !== 24 || !v.h.every((x: unknown) => typeof x === "number")) return null;
+    return v as Agg;
+  } catch {
+    return null;
+  }
+}
+
+/** Month key YYYYMM (UTC) of a day number. */
+export function monthKeyOfDay(day: number): number {
+  const d = new Date(day * DAY * 1000);
+  return d.getUTCFullYear() * 100 + d.getUTCMonth() + 1;
+}
+
+/** Longest run of consecutive days among `days`. */
+export function longestStreak(days: number[]): number {
+  const s = [...new Set(days)].sort((a, b) => a - b);
+  let best = 0, run = 0;
+  s.forEach((x, i) => { run = i && x === s[i - 1] + 1 ? run + 1 : 1; best = Math.max(best, run); });
+  return best;
+}

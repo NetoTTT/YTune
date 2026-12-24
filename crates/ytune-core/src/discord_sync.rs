@@ -192,7 +192,11 @@ fn flush_with(h: &dyn Http, base: &str, path: &Path, force: bool) -> usize {
                 q
             }
         };
-        let body = json!({ "seq": seq, "listens": s.queue[..n] });
+        let mut body = json!({ "seq": seq, "listens": s.queue[..n] });
+        // the time zone name (e.g. "America/Sao_Paulo"): the profile's favorite hour is counted in it
+        if let Ok(tz) = iana_time_zone::get_timezone() {
+            body["tz"] = json!(tz);
+        }
         match h.post_json(&format!("{base}/sync"), &auth, &body) {
             Ok((200, txt)) => {
                 s.seq = seq;
