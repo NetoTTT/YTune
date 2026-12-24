@@ -71,6 +71,9 @@ a { color: inherit; }
 .cta svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .ctas { display: flex; flex-wrap: wrap; gap: 12px; }
 .cta.ghost { background: transparent; color: var(--paper); box-shadow: none; border: 2px solid #f3ead455; }
+.os { display: inline-flex; gap: 4px; margin-top: 14px; padding: 4px; border-radius: 999px; background: #ffffff10; }
+.os button { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 800; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.os button.on { background: var(--paper); color: var(--ink); }
 .cta.ghost:hover { border-color: var(--paper); }
 .small { margin-top: 10px; font-size: 13px; color: var(--muted); }
 .err { max-width: 560px; text-align: center; margin-top: 40px; }
@@ -119,6 +122,9 @@ footer { margin-top: 38px; font-size: 13px; color: var(--muted); text-align: cen
     <div class="ctas">
       <a class="cta" id="dl" href="https://github.com/NetoTTT/YTune/releases"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span id="dlLbl"></span></a>
       <a class="cta ghost" href="../"><span data-i="meet"></span></a>
+    </div>
+    <div class="os" role="group" aria-label="System">
+      <button type="button" data-os="win">Windows</button><button type="button" data-os="linux">Linux</button>
     </div>
     <div class="small" id="dlReq"></div>
   </section>
@@ -172,23 +178,27 @@ const title = clip(q.get("t"), 120), artist = clip(q.get("a"), 80), by = clip(q.
 // Same rule as the home page: newest lite-v* release, link the file for this system only if it exists.
 const ua = navigator.userAgent;
 const os = /Android|iPhone|iPad/i.test(ua) ? "other" : /Linux|X11/i.test(ua) ? "linux" : /Windows/i.test(ua) ? "win" : "other";
-let dlHref = "https://github.com/NetoTTT/YTune/releases";
+const REL = "https://github.com/NetoTTT/YTune/releases";
+const href = { win: REL, linux: REL };
+let pick = os === "linux" ? "linux" : "win";   // phones and others start on Windows, with Linux one click away
 fetch("https://api.github.com/repos/NetoTTT/YTune/releases?per_page=30").then((r) => (r.ok ? r.json() : null)).then((list) => {
-  if (!Array.isArray(list) || os === "other") return;
+  if (!Array.isArray(list)) return;
   const num = (t) => t.slice(7).split(".").map(Number);
   const rel = list.filter((r) => !r.draft && !r.prerelease && /^lite-v\d+(\.\d+)*$/.test(r.tag_name || ""))
     .sort((a, b) => { const x = num(a.tag_name), y = num(b.tag_name); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (y[i] || 0) - (x[i] || 0); return 0; })[0];
   if (!rel) return;
   const ver = rel.tag_name.slice(6);
-  const file = os === "win" ? `ytune-lite_${ver}_x64-setup.exe` : `ytune-lite_${ver}_amd64.deb`;
-  if ((rel.assets || []).some((a) => a.name === file)) { dlHref = `https://github.com/NetoTTT/YTune/releases/download/${rel.tag_name}/${file}`; paint(); }
+  const files = { win: `ytune-lite_${ver}_x64-setup.exe`, linux: `ytune-lite_${ver}_amd64.deb` };
+  for (const k in files) if ((rel.assets || []).some((a) => a.name === files[k])) href[k] = `${REL}/download/${rel.tag_name}/${files[k]}`;
+  paint();
 }).catch(() => {});
 
 function paint() {
   const S = STR[L];
-  document.getElementById("dl").href = dlHref;
-  document.getElementById("dlLbl").textContent = os === "win" ? S.dlWin : os === "linux" ? S.dlLinux : S.dlOther;
-  document.getElementById("dlReq").textContent = os === "win" ? S.reqWin : os === "linux" ? S.reqLinux : S.reqOther;
+  document.getElementById("dl").href = href[pick];
+  document.getElementById("dlLbl").textContent = pick === "win" ? S.dlWin : S.dlLinux;
+  document.getElementById("dlReq").textContent = pick === "win" ? S.reqWin : S.reqLinux;
+  document.querySelectorAll(".os button").forEach((b) => { const on = b.dataset.os === pick; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
   document.documentElement.lang = L === "pt" ? "pt-BR" : "en";
   document.querySelectorAll("[data-i]").forEach((e) => (e.textContent = S[e.dataset.i]));
   document.getElementById("lang").textContent = S.lang;
@@ -227,6 +237,7 @@ if (!ok) {
     setTimeout(() => (s.textContent = STR[L].copy), 1500);
   };
 }
+document.querySelectorAll(".os button").forEach((b) => (b.onclick = () => { pick = b.dataset.os; paint(); }));
 paint();
 </script>
 </body>
