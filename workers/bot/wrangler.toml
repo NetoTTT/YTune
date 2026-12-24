@@ -13,3 +13,15 @@ DISCORD_PUBLIC_KEY = "3f156f9f25af3dd3a36beb6bf1f2c598169fe5fe11dadd1299359e3b7a
 binding = "DB"
 database_name = "ytune-bot"
 database_id = "39362e5c-14b1-466a-8312-b13b4ee72abc"
+
+# Per-IP rate limits (Workers Rate Limiting binding, free). Rejected requests still count as Worker
+# requests but never touch D1. A WAF rule would block earlier, but only works on a custom domain.
+[[ratelimits]]
+name = "LIMIT_SYNC"
+namespace_id = "1003"
+simple = { limit = 20, period = 60 }
+
+[[ratelimits]]
+name = "LIMIT_API"
+namespace_id = "1004"
+simple = { limit = 60, period = 60 }

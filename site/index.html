@@ -800,7 +800,7 @@
       <h2 class="brush">Discord</h2>
       <p class="lead">Your friends see what you're listening to, right on your profile: the cover, the song, how far in you are, and a little heart when it's one of your liked songs.</p>
       <ul class="dpoints">
-        <li><b>Automatic.</b> Open Discord on the same PC and it just shows up. No bots, no tokens, nothing to log into.</li>
+        <li><b>Automatic.</b> Open Discord on the same PC and it just shows up. No tokens, no account access, nothing to log into.</li>
         <li><b>Real cover art.</b> The album cover of whatever is playing, in high quality.</li>
         <li><b>Live progress.</b> Elapsed time and a progress line that follow the song, even when you seek.</li>
         <li><b>Your call.</b> Turn it off any time, or hide the progress line in Settings.</li>
@@ -1510,7 +1510,7 @@ document.querySelectorAll('.pm .term').forEach(t => {
 </script>
 <script>
 // Discord bot section: set the real Discord id of the demo profile here; empty = profile/?demo
-const DEMO_PROFILE_ID = "";
+const DEMO_PROFILE_ID = "929052615273250896";
 (() => {
   if (DEMO_PROFILE_ID) { const a = document.getElementById('botSee'); if (a) a.href = 'profile/?id=' + encodeURIComponent(DEMO_PROFILE_ID); }
   // fake chat: messages appear one by one once, the first time it scrolls into view; static with reduced motion

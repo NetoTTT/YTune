@@ -17,6 +17,8 @@ export interface Env {
   SYNC_KEY: string;
   /** Optional override of the profile page base (e.g. a local dev server while testing /edit). */
   PROFILE_URL?: string;
+  LIMIT_SYNC?: RateLimit;
+  LIMIT_API?: RateLimit;
   /** Test-only override of the oEmbed base (e2e cannot reach YouTube). */
   OEMBED_URL?: string;
 }
@@ -704,11 +706,23 @@ async function admin(path: string, req: Request, env: Env): Promise<Response> {
   return err(404, "not_found");
 }
 
+/** Per-IP limit; fails open if the binding is missing or errors (never blocks on infra trouble). */
+async function allowed(rl: RateLimit | undefined, req: Request): Promise<boolean> {
+  const ip = req.headers.get("CF-Connecting-IP");
+  if (!rl || !ip || ip === "127.0.0.1" || ip === "::1") return true; // local dev and tests are not limited
+  try { return (await rl.limit({ key: ip })).success; } catch { return true; }
+}
+
 export default {
   async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const path = new URL(req.url).pathname;
     if (req.method === "GET" && path === "/") return new Response("ytune-bot ok");
     if (req.method === "OPTIONS") return preflight(req);
+    // Discord interactions are signed and come from Discord's servers: never rate-limit them per IP.
+    if (path !== "/interactions" && !path.startsWith("/admin/")) {
+      const rl = path === "/sync" || path === "/link" ? env.LIMIT_SYNC : env.LIMIT_API;
+      if (!(await allowed(rl, req))) return withCors(req, err(429, "slow_down"));
+    }
     try {
       if (req.method === "GET" && path === "/profile/me") return withCors(req, await profileMe(req, env));
       if (req.method === "PUT" && path === "/profile") return withCors(req, await profileSave(req, env, ctx));
