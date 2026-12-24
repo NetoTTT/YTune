@@ -193,6 +193,15 @@ html[data-stint] .stickers [stroke="#f3ead4"]{stroke:var(--card)}
 .ptabs{display:flex;gap:4px;margin:0 0 8px;position:sticky;top:-8px;z-index:1;background:inherit;padding:2px 0}
 .ptab{flex:1;padding:4px 6px;font-size:12px;border-radius:999px;white-space:nowrap}
 .ptab[aria-selected=true]{background:var(--ink);color:var(--paper,#fff)}
+/* "your covers" quick picks: a small custom menu so each option shows its cover */
+.cfq{position:relative;flex:none}
+.cfq>summary{list-style:none;cursor:pointer;display:grid;place-items:center;width:36px;height:36px;border:2px solid var(--ink);border-radius:10px;background:#fffaf0;font-weight:900}
+.cfq>summary::-webkit-details-marker{display:none}
+.cfmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:250px;max-width:300px;display:grid;gap:2px;padding:6px;background:#fffaf0;border:2px solid var(--ink);border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.cfopt{display:flex;align-items:center;gap:10px;width:100%;padding:6px;border:0;border-radius:8px;background:none;color:inherit;font:700 13px/1.25 var(--body);text-align:left;cursor:pointer}
+.cfopt:hover,.cfopt:focus-visible{background:rgba(201,103,74,.14)}
+.cfopt img{width:34px;height:34px;flex:none;object-fit:cover;border-radius:6px}
+.cfopt span{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .pgrid{display:block}
 .cfstrip:empty{display:none}
 .cfstrip{flex-wrap:wrap}
@@ -1440,10 +1449,10 @@ function coverBlock(s) {
   if (state.cp === undefined) { state.cp = ytId(pref(COVER_KEY)) || null; readCover(state.cp); }
   if (state.cp) return `<div class="cfstrip" id="cfs"><span class="cvth"><img src="https://i.ytimg.com/vi/${esc(state.cp)}/mqdefault.jpg" alt="" width="40" height="40"><button type="button" class="cvx" data-act="cpClear" data-k="cpClear" aria-label="${esc(t("cv_rm"))}" title="${esc(t("cv_rm"))}">${IC.x}</button></span><span class="cfc" data-ps="cfc" aria-live="polite">${coverColors()}</span></div>`;
   const map = trackMap(), nm = v => map.get(v)?.title || v, o = [], seen = new Set();
-  const add = (v, l) => { if (v && !seen.has(v)) { seen.add(v); o.push(`<option value="${esc(v)}">${esc(l)}</option>`); } };
+  const add = (v, l) => { if (v && !seen.has(v)) { seen.add(v); o.push(`<button type="button" role="menuitem" class="cfopt" data-act="cpPick" data-v="${esc(v)}"><img src="https://i.ytimg.com/vi/${esc(v)}/mqdefault.jpg" alt="" width="34" height="34" loading="lazy"><span>${esc(l)}</span></button>`); } };
   add(s.spot, t("cp_spot", { t: s.spotT || nm(s.spot) })); add(s.pinned, t("cp_pin", { t: nm(s.pinned) })); if (s.mixArt === "song") add(s.mixImg, t("cp_mix"));
   return `<div class="cfstrip" id="cfs"><input type="text" id="cpLink" data-k="cpLink" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(state.cpLink ?? "")}" placeholder="${esc(t("cv_ph"))}" aria-label="${esc(t("cv_ph"))}" aria-describedby="cpErr" aria-invalid="${!!state.cpBad}">`
-    + (o.length ? `<select id="cpPick" class="cfq" data-k="cpPick" aria-label="${esc(t("cv_mine"))}" title="${esc(t("cv_mine"))}"><option value="">▾</option>${o.join("")}</select>` : "")
+    + (o.length ? `<details class="cfq"><summary data-k="cpPick" aria-label="${esc(t("cv_mine"))}" title="${esc(t("cv_mine"))}">▾</summary><div class="cfmenu" role="menu" aria-label="${esc(t("cv_mine"))}">${o.join("")}</div></details>` : "")
     + `<p class="ferr" id="cpErr" aria-live="polite">${state.cpBad ? t("mixLinkErr") : ""}</p></div>`;
 }
 /* swap the cover block in place (no full rebuild, so tabs and undo coalescing stay put) */
@@ -1590,6 +1599,7 @@ document.addEventListener("click", e => {
   else if (d.ptab) palTab(d.ptab);
   else if (d.cf) (navigator.clipboard ? navigator.clipboard.writeText(d.cf) : Promise.reject()).then(() => toast(t("cf_copied")), () => toast(t("copyFail")));
   else if (d.act === "cpClear") setCover(null);
+  else if (d.act === "cpPick") setCover(d.v);
   else if (d.gear) state.pop === d.gear ? closePop() : openPop(d.gear);
   else if (d.hide) hideSec(d.hide);
   else if (d.add) addSec(d.add);
