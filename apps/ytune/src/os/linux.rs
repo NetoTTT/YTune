@@ -56,6 +56,34 @@ pub fn set_autostart(on: bool) -> bool {
     std::fs::write(&f, body).is_ok()
 }
 
+/// Points the ytune:// scheme (share page links) at this copy. The .deb declares it in its own
+/// desktop entry; a portable copy (tar.gz or AppImage) writes a user entry and registers it with
+/// xdg-mime, best-effort. Written only when it differs.
+pub fn register_scheme() {
+    let exe = std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok());
+    let Some(exe) = exe else { return };
+    if exe.starts_with("/usr") {
+        return; // packaged: the system desktop entry already handles x-scheme-handler/ytune
+    }
+    // Exec quoting (desktop entry spec), as in set_autostart
+    let exe: String = exe.display().to_string().chars().flat_map(|c| match c {
+        '\\' => vec!['\\'; 4],
+        '"' | '`' | '$' => vec!['\\', '\\', c],
+        c => vec![c],
+    }).collect();
+    let name = format!("{APP_ID}.desktop");
+    let f = xdg("XDG_DATA_HOME", ".local/share").join("applications").join(&name);
+    let body = format!("[Desktop Entry]\nType=Application\nName=YTune\nExec=\"{exe}\" %u\nCategories=Audio;AudioVideo;\nMimeType=x-scheme-handler/ytune;\nNoDisplay=true\n");
+    if std::fs::read_to_string(&f).ok().as_deref() == Some(body.as_str()) {
+        return;
+    }
+    f.parent().map(std::fs::create_dir_all);
+    let ok = std::fs::write(&f, body).is_ok()
+        && std::process::Command::new("xdg-mime").args(["default", &name, "x-scheme-handler/ytune"]).stdin(std::process::Stdio::null())
+            .status().map(|s| s.success()).unwrap_or(false);
+    log("scheme", json!({ "registered": ok }));
+}
+
 /// Copies text to the clipboard through GTK (initialized by the player pump at startup).
 pub fn set_clipboard(text: &str) -> bool {
     if !gtk::is_initialized_main_thread() {

@@ -2,6 +2,7 @@
 // UI crates (Slint today, a terminal UI later) and platform code build on top of it.
 pub mod color;
 pub mod covers;
+pub mod deeplink;
 pub mod discord;
 pub mod discord_sync;
 pub mod drag;

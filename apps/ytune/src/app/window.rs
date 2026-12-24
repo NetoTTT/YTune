@@ -66,6 +66,15 @@ impl App {
         log("window", json!({ "visible": true }));
     }
 
+    /// A ytune://play?v=ID link (at startup or forwarded by a second copy): bring the window up and
+    /// play the video with its radio, the same path a bare id from the test driver takes.
+    pub fn open_link(self: &Rc<Self>, id: String) {
+        log("deep-link", json!({ "videoId": id }));
+        self.close_mini("show");
+        self.show_window();
+        self.start_radio(json!({ "kind": "song", "videoId": id, "title": id }));
+    }
+
     pub fn tray_cmd(self: &Rc<Self>, c: TrayCmd) {
         log("tray", json!({ "cmd": format!("{c:?}") }));
         match c {

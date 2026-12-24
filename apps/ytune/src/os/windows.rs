@@ -64,6 +64,34 @@ pub fn set_autostart(on: bool) -> bool {
     }
 }
 
+const SCHEME_KEY: &str = r"HKCU\Software\Classes\ytune";
+
+/// Points the ytune:// scheme (share page links) at this exe, per user. HKCU wins over HKLM, so this
+/// also takes over from an older YTune build registered machine-wide. Written only when it differs.
+pub fn register_scheme() {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let exe = exe.display().to_string();
+    let cmd = format!("\"{exe}\" \"%1\"");
+    let cmd_key = format!(r"{SCHEME_KEY}\shell\open\command");
+    let current = {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("reg").args(["query", &cmd_key, "/ve"]).creation_flags(0x0800_0000).output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
+    };
+    // reg prints "    (Default)    REG_SZ    <value>" (the label is localized): compare the value only
+    let same = current.lines().any(|l| l.trim_end().ends_with(&cmd) && l.contains("REG_SZ"));
+    let url_protocol = reg(&["query", SCHEME_KEY, "/v", "URL Protocol"]);
+    if same && url_protocol {
+        return;
+    }
+    let icon = format!("\"{exe}\",0");
+    let ok = reg(&["add", SCHEME_KEY, "/ve", "/t", "REG_SZ", "/d", "URL:YTune", "/f"])
+        && reg(&["add", SCHEME_KEY, "/v", "URL Protocol", "/t", "REG_SZ", "/d", "", "/f"])
+        && reg(&["add", &format!(r"{SCHEME_KEY}\DefaultIcon"), "/ve", "/t", "REG_SZ", "/d", &icon, "/f"])
+        && reg(&["add", &cmd_key, "/ve", "/t", "REG_SZ", "/d", &cmd, "/f"]);
+    log("scheme", json!({ "registered": ok }));
+}
+
 pub fn data_dir() -> PathBuf {
     let base = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".into()));
     let dir = base.join(APP_ID);

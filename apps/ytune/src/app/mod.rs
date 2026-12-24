@@ -571,11 +571,18 @@ fn theme_names() -> Vec<String> {
 }
 
 pub fn run() {
-    // one copy per user: a second one shows the first one's window and quits
+    // a ytune://play?v=ID link the system opened us with (validated; anything else is ignored)
+    let link = ytune_core::deeplink::from_args(std::env::args().skip(1));
+    // one copy per user: a second one shows the first one's window (playing its link) and quits
     if std::env::var_os("YTUNE_MULTI").is_none() {
         let ep = instance::endpoint();
-        let show = || {
-            let _ = slint::invoke_from_event_loop(|| with_app(|a| a.tray_cmd(TrayCmd::Show)));
+        let show = |r: instance::Request| {
+            let _ = slint::invoke_from_event_loop(move || {
+                with_app(|a| match r {
+                    instance::Request::Show => a.tray_cmd(TrayCmd::Show),
+                    instance::Request::Play(id) => a.open_link(id),
+                })
+            });
         };
         // a restart (Settings > Extensões) waits for the old copy to let go of the endpoint
         let tries = if std::env::var_os("YTUNE_RESTARTED").is_some() { 60 } else { 1 };
@@ -590,10 +597,12 @@ pub fn run() {
             }
         }
         if !claimed {
-            log("instance", json!({ "running": true, "shown": instance::hand_over(&ep) }));
+            log("instance", json!({ "running": true, "link": link, "shown": instance::hand_over(&ep, link.as_deref()) }));
             return;
         }
     }
+    // the copy that runs keeps the ytune:// scheme pointing at itself (off-thread: reg.exe on Windows)
+    std::thread::spawn(crate::os::register_scheme);
     let ui = AppWindow::new().unwrap();
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).build().into();
     let covers = Covers::new(agent.clone(), 220, 4, |url, px, b| {
@@ -1006,6 +1015,11 @@ pub fn run() {
         let steps: Rc<Vec<String>> = Rc::new(script.split(';').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect());
         let a = app.clone();
         Timer::single_shot(Duration::from_millis(500), move || run_script(a, steps, 0));
+    }
+    if let Some(id) = link {
+        // like the test driver's "playid": a moment after startup, so the saved state loads first
+        let a = app.clone();
+        Timer::single_shot(Duration::from_millis(500), move || a.open_link(id));
     }
     slint::run_event_loop_until_quit().unwrap();
     APP.with(|a| *a.borrow_mut() = None);

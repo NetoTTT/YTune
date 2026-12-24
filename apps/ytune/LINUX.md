@@ -36,6 +36,10 @@ and the icons, and depends on WebKitGTK 4.1 and the GStreamer plugins YouTube's 
 names the Debian package after `product-name` (`y-tune`) and writes no Maintainer, so the release job
 runs `tools/fix-deb.sh <in.deb> <out.deb>`: the package becomes `ytune-lite` with Maintainer and
 Description, and `Replaces/Conflicts/Provides: y-tune` lets it upgrade an old `y-tune` install in place.
+It also makes the desktop entry the handler of `ytune://` links (`MimeType=x-scheme-handler/ytune;`,
+`Exec=... %u`), used by the share page's "Abrir no YTune" button. A portable copy (tar.gz, AppImage)
+registers itself at startup instead: `$XDG_DATA_HOME/applications/io.github.netottt.ytune-lite.desktop`
+plus `xdg-mime default`, best-effort (needs `xdg-mime` from xdg-utils).
 
 The AppImage format downloads linuxdeploy and bundles WebKitGTK; it has not been tried yet.
 

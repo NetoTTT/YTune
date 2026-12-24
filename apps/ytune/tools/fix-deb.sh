@@ -25,5 +25,12 @@ grep -v -E '^(Package|Maintainer|Description|Replaces|Conflicts|Provides|Homepag
   echo " window, with a native interface, tray icon, MPRIS media keys, Discord status"
   echo " and Last.fm scrobbling."
 } > "$ctl"
+# ytune://play?v=ID links (share page): the desktop entry handles the scheme and gets the URL (%u)
+for desk in "$work"/pkg/usr/share/applications/*.desktop; do
+  [ -f "$desk" ] || continue
+  sed -i -E '/^Exec=/{/%[uUfF]/!s/$/ %u/}' "$desk"
+  sed -i '/^MimeType=/d' "$desk"
+  echo "MimeType=x-scheme-handler/ytune;" >> "$desk"
+done
 dpkg-deb --root-owner-group -b "$work/pkg" "$out" >/dev/null
 dpkg-deb -f "$out" Package Version Maintainer Replaces
