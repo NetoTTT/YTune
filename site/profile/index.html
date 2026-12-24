@@ -1822,7 +1822,19 @@ $("#main").addEventListener("drop", e => {
   checkpoint();
   if (move(state.view, id, orderFor(state.view).indexOf(sec.dataset.sec))) changed(); else state.undo.pop();
 });
-$("#main").addEventListener("dragend", () => { dragId = null; clearOver(); });
+$("#main").addEventListener("dragend", () => { dragId = null; clearOver(); stopEdgeScroll(); });
+/* Native drag blocks the mouse wheel in most browsers: scroll the page while the pointer is near the top or
+   bottom edge, faster the closer it gets. */
+let edgeV = 0, edgeRaf = 0;
+function edgeStep() { if (!edgeV) { edgeRaf = 0; return; } scrollBy(0, edgeV); edgeRaf = requestAnimationFrame(edgeStep); }
+function stopEdgeScroll() { edgeV = 0; if (edgeRaf) cancelAnimationFrame(edgeRaf); edgeRaf = 0; }
+addEventListener("dragover", e => {
+  if (!dragId) return;
+  const zone = Math.min(140, innerHeight * .18), top = e.clientY, bot = innerHeight - e.clientY;
+  edgeV = top < zone ? -Math.ceil(22 * (1 - top / zone)) : bot < zone ? Math.ceil(22 * (1 - bot / zone)) : 0;
+  if (edgeV && !edgeRaf) edgeRaf = requestAnimationFrame(edgeStep);
+});
+addEventListener("drop", stopEdgeScroll);
 $("#pop").addEventListener("click", e => { if (e.target.dataset?.palhex) e.target.select(); });
 /* drag a found color onto a role swatch (hovering a tab switches to it) */
 $("#pop").addEventListener("dragstart", e => { const b = e.target.closest?.("[data-cf]"); if (!b) return; e.dataTransfer.setData("text/plain", b.dataset.cf); e.dataTransfer.effectAllowed = "copy"; });
