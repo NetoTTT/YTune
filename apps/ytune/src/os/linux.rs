@@ -63,7 +63,10 @@ pub fn register_scheme() {
     let exe = std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok());
     let Some(exe) = exe else { return };
     if exe.starts_with("/usr") {
-        return; // packaged: the system desktop entry already handles x-scheme-handler/ytune
+        // packaged: the system desktop entry handles x-scheme-handler/ytune; take the link back if
+        // another app (YTune TUI) became the default since
+        reclaim_packaged();
+        return;
     }
     // Exec quoting (desktop entry spec), as in set_autostart
     let exe: String = exe.display().to_string().chars().flat_map(|c| match c {
@@ -82,6 +85,22 @@ pub fn register_scheme() {
         && std::process::Command::new("xdg-mime").args(["default", &name, "x-scheme-handler/ytune"]).stdin(std::process::Stdio::null())
             .status().map(|s| s.success()).unwrap_or(false);
     log("scheme", json!({ "registered": ok }));
+}
+
+fn reclaim_packaged() {
+    use std::process::{Command, Stdio};
+    let Ok(dir) = std::fs::read_dir("/usr/share/applications") else { return };
+    let name = dir.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).find(|n| {
+        n.ends_with(".desktop") && std::fs::read_to_string(format!("/usr/share/applications/{n}")).is_ok_and(|b| b.contains("x-scheme-handler/ytune"))
+    });
+    let Some(name) = name else { return };
+    let cur = Command::new("xdg-mime").args(["query", "default", "x-scheme-handler/ytune"]).stdin(Stdio::null()).stderr(Stdio::null()).output();
+    let Ok(cur) = cur else { return };
+    if String::from_utf8_lossy(&cur.stdout).trim() != name {
+        let ok = Command::new("xdg-mime").args(["default", &name, "x-scheme-handler/ytune"]).stdin(Stdio::null()).stderr(Stdio::null())
+            .status().is_ok_and(|s| s.success());
+        log("scheme", json!({ "reclaimed": ok }));
+    }
 }
 
 /// Copies text to the clipboard through GTK (initialized by the player pump at startup).
