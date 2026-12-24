@@ -195,9 +195,9 @@ html[data-stint] .stickers [stroke="#f3ead4"]{stroke:var(--card)}
 .ptab[aria-selected=true]{background:var(--ink);color:var(--paper,#fff)}
 /* "your covers" quick picks: a small custom menu so each option shows its cover */
 .cfq{position:relative;flex:none}
-.cfq>summary{list-style:none;cursor:pointer;display:grid;place-items:center;width:36px;height:36px;border:2px solid var(--ink);border-radius:10px;background:#fffaf0;font-weight:900}
+.cfq>summary{list-style:none;cursor:pointer;display:grid;place-items:center;width:36px;height:36px;border:2px solid var(--ink);border-radius:10px;background:var(--card-2,#fffaf0);font-weight:900}
 .cfq>summary::-webkit-details-marker{display:none}
-.cfmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:250px;max-width:300px;display:grid;gap:2px;padding:6px;background:#fffaf0;border:2px solid var(--ink);border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.cfmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:250px;max-width:300px;display:grid;gap:2px;padding:6px;background:var(--card-2,#fffaf0);border:2px solid var(--ink);border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.25)}
 .cfopt{display:flex;align-items:center;gap:10px;width:100%;padding:6px;border:0;border-radius:8px;background:none;color:inherit;font:700 13px/1.25 var(--body);text-align:left;cursor:pointer}
 .cfopt:hover,.cfopt:focus-visible{background:rgba(201,103,74,.14)}
 .cfopt img{width:34px;height:34px;flex:none;object-fit:cover;border-radius:6px}
@@ -377,7 +377,8 @@ html{scrollbar-width:thin;scrollbar-color:var(--muted) var(--bg3)}
 
 /* in-place editor */
 /* the popover keeps fixed paper/clay; the edit bar and section chrome follow the palette (--ch* from theme()) */
-.pop{--soft:#555b4c;--line:rgba(27,38,33,.16);--card:#f3ead4;--text:#1b2621;--ch:#c9674a;--ch-fill:#f3ead4;--ch-ink:#9f4830;--ch-on:#fff8e8;--ch-ink-on:#ffffff}
+/* popovers follow the page palette like the edit bar (card surface, card text, palette-aware chrome) */
+.pop{--paper:var(--card);--ink:var(--text)}
 .editbar{--ink:var(--text);--paper:var(--card)}
 dialog{--text:#1b2621}
 @keyframes up{from{transform:translateY(100%)}}
@@ -442,7 +443,7 @@ body.editing .sidebar{position:relative;top:0;max-height:none;overflow:visible}
 .addtray .opt{border-color:var(--muted);color:var(--on-bg)}
 .addtray .opt:hover{border-color:var(--on-bg)}
 .tmain .addtray{margin-top:0}
-.pop{position:absolute;z-index:40;width:350px;max-width:calc(100vw - 16px);max-height:min(72vh,580px);overflow:auto;overscroll-behavior:contain;background:var(--grain),var(--paper);color:var(--ink);border-radius:8px 16px 10px 14px;box-shadow:var(--shadow),0 0 0 2px #c9674a;padding:14px 18px 6px;animation:popin .18s ease-out}
+.pop{position:absolute;z-index:40;width:350px;max-width:calc(100vw - 16px);max-height:min(72vh,580px);overflow:auto;overscroll-behavior:contain;background:var(--grain),var(--card);color:var(--text);border-radius:8px 16px 10px 14px;box-shadow:var(--shadow),0 0 0 2px var(--ch,#c9674a);padding:14px 18px 6px;animation:popin .18s ease-out}
 .pop[hidden]{display:none}
 .phead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .phead h2{font-size:28px}
@@ -463,7 +464,7 @@ input[type=color]{width:40px;height:40px;border:2px dashed var(--ink);border-rad
 .thumbs .bth{display:block}
 .stk .opt{padding:4px}.stk svg{display:block;width:38px;height:38px}
 .stk .opt[aria-pressed="true"]{background:#d8ccac}
-textarea,.pop select,.pop input[type=text]{width:100%;background:#fffaf0;color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:9px 11px}
+textarea,.pop select,.pop input[type=text]{width:100%;background:var(--card-2,#fffaf0);color:var(--ink);border:2px solid color-mix(in srgb,var(--ink) 55%,transparent);border-radius:10px;padding:9px 11px}
 textarea{resize:vertical;min-height:88px}
 .count{text-align:right;font-size:12px}
 .lay{list-style:none;margin:0;padding:0;display:grid;gap:6px}
