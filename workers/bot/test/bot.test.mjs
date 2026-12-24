@@ -1,5 +1,5 @@
 // End-to-end tests against a local `wrangler dev` started by test/run.mjs.
-import { createPrivateKey, sign } from "node:crypto";
+import { createHash, createPrivateKey, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 

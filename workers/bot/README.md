@@ -13,8 +13,10 @@ Discord files or tokens and never calls the Discord API.
 - `days`: one row per user per UTC day, 5 bytes per listen (3-byte track id + 2-byte minute of day).
 - `months`: reserved for monthly rollups (phase 2).
 - `link_codes`: one-time 10-minute codes created by `/vincular`.
+- `edit_links`: SHA-256 hash of the one-time 10-minute profile edit links created by `/editar`.
+- `users.settings`: profile page customization (JSON, max 2 KB), shown on the public profile.
 
-`/apagar` deletes the user row, days and months. Nothing else about the user is kept.
+`/apagar` deletes the user row (with its settings), days, months and edit links. Nothing else about the user is kept.
 
 ## API
 
@@ -24,6 +26,15 @@ Discord files or tokens and never calls the Discord API.
   (409 if that account already has history).
 - `POST /sync` `Authorization: Bearer <token>`, `{seq, listens:[{v,t,a,d,ts}]}` (max 8 KB, 50 listens)
   -> `{ok, accepted, dup?, backoff_s}`.
+- `GET /profile/:id` public profile JSON (403 private, 404 unknown), cached 5 min.
+- `POST /session` `{code}` (from the `/editar` link `#edit=<code>`, single use) -> `{session, exp, discord_id}`
+  (404 unknown/used, 410 expired). The session lasts 2 h, renewed on each call, never past 12 h;
+  `/desvincular` revokes it.
+- `GET /profile/me` `Authorization: Bearer <session>` -> same JSON as `/profile/:id` with `isOwner: true`,
+  also when private. `no-store`; refreshed session in the `x-session` header.
+- `PUT /profile` `Authorization: Bearer <session>`, `{settings: {...}, public?: boolean}` -> `{ok, session, exp}`.
+  413 when settings exceed 2 KB, 422 `{error:"blocked", field}` when text hits the blocklist (`src/moderation.ts`).
+- These three allow CORS from `https://netottt.github.io` and `http://127.0.0.1:*`.
 - `POST /interactions` Discord endpoint (Ed25519-verified).
 - `POST /admin/migrate`, `POST /admin/register-commands` with header `X-Admin-Key`.
 
@@ -44,4 +55,5 @@ Discord files or tokens and never calls the Discord API.
 D1 and a throwaway Ed25519 key written to `.dev.vars` (gitignored), and runs the end-to-end tests.
 `npm run typecheck` runs `tsc`. Node 22.18+ is required (the unit tests import TypeScript directly).
 
-The schema lives in `schema.sql`; `src/schema.ts` holds the same statements for `/admin/migrate`.
+The schema lives in `schema.sql`; `src/schema.ts` holds the same statements for `/admin/migrate`,
+plus `ADDED_COLUMNS`, which migrate adds with `ALTER TABLE` to older databases when missing.

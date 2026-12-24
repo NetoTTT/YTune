@@ -142,3 +142,52 @@ export function newRecoveryCode(): string {
 export const DAY = 86400;
 export const dayOf = (unix: number): number => Math.floor(unix / DAY);
 export const minuteOf = (unix: number): number => Math.floor((unix - dayOf(unix) * DAY) / 60);
+
+// ---------------------------------------------------------------- profile edit sessions
+// Signed over "ed." + body, so a sync token never verifies as a session and vice versa.
+
+export interface SessionPayload {
+  u: number;
+  v: number;
+  k: "ed";
+  exp: number;
+  /** Issue time of the first session in the chain; sliding refresh stops at iat0 + SESSION_MAX. */
+  iat0: number;
+}
+
+export const SESSION_TTL = 2 * 3600;
+export const SESSION_MAX = 12 * 3600;
+
+export async function signSession(key: string, p: Omit<SessionPayload, "k">): Promise<string> {
+  const body = b64urlEncode(enc.encode(JSON.stringify({ u: p.u, v: p.v, k: "ed", exp: p.exp, iat0: p.iat0 })));
+  return body + "." + b64urlEncode(await hmac(key, "ed." + body));
+}
+
+/** Checks shape, signature and expiry; the caller must compare `v` with users.ver. */
+export async function verifySession(key: string, token: string, nowS: number): Promise<SessionPayload | null> {
+  if (typeof token !== "string" || token.length > 300) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const sig = b64urlDecode(parts[1]);
+  if (!sig || !sameBytes(sig, await hmac(key, "ed." + parts[0]))) return null;
+  const raw = b64urlDecode(parts[0]);
+  if (!raw) return null;
+  try {
+    const p = JSON.parse(dec.decode(raw));
+    if (p.k !== "ed" || ![p.u, p.v, p.exp, p.iat0].every(Number.isSafeInteger)) return null;
+    if (p.exp <= nowS || p.exp > p.iat0 + SESSION_MAX) return null;
+    return { u: p.u, v: p.v, k: "ed", exp: p.exp, iat0: p.iat0 };
+  } catch {
+    return null;
+  }
+}
+
+/** Next sliding expiry: now + TTL, capped at iat0 + MAX. */
+export const slideExp = (iat0: number, nowS: number): number => Math.min(nowS + SESSION_TTL, iat0 + SESSION_MAX);
+
+/** One-time /edit link code: 24 random bytes (192 bits), 32 URL-safe chars. */
+export function newEditCode(): string {
+  return b64urlEncode(crypto.getRandomValues(new Uint8Array(24)));
+}
+
+export const EDIT_CODE_RE = /^[A-Za-z0-9_-]{32}$/;

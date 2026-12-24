@@ -1,10 +1,11 @@
 // YTune Discord bot: HTTP interactions endpoint + listen sync API for the app.
 // The app only talks to this Worker; it never touches Discord itself.
 import { CHOICE, CMD, DESC, cmd, langOf, loc, t, type Lang } from "./i18n";
-import { SCHEMA } from "./schema";
+import { ADDED_COLUMNS, SCHEMA } from "./schema";
+import { blockedField } from "./moderation";
 import {
-  DAY, dayOf, formatLinkCode, hexToBytes, minuteOf, newLinkCode, newRecoveryCode, normalizeCode,
-  pack, sha256hex, signToken, toBytes, unpack, verifyToken, type Packed,
+  DAY, EDIT_CODE_RE, dayOf, formatLinkCode, hexToBytes, minuteOf, newEditCode, newLinkCode, newRecoveryCode, normalizeCode,
+  pack, sha256hex, signSession, signToken, slideExp, toBytes, unpack, verifySession, verifyToken, type Packed,
 } from "./lib";
 
 export interface Env {
@@ -14,6 +15,8 @@ export interface Env {
   DISCORD_BOT_TOKEN?: string;
   ADMIN_KEY?: string;
   SYNC_KEY: string;
+  /** Optional override of the profile page base (e.g. a local dev server while testing /edit). */
+  PROFILE_URL?: string;
 }
 
 const MAX_BODY = 8 * 1024;
@@ -22,6 +25,9 @@ const DAILY_CAP = 1500;
 const BACKOFF_S = 3600;
 const LINK_TTL = 600;
 const SLACK_S = 900;
+const EDIT_TTL = 600;
+const MAX_SETTINGS = 2048;
+const PROFILE_URL = "https://netottt.github.io/YTune/profile/";
 
 const now = () => Math.floor(Date.now() / 1000);
 const json = (data: unknown, status = 200) =>
@@ -331,18 +337,23 @@ async function recent(env: Env, L: Lang, caller: string, it: any): Promise<Respo
 
 // ---------------------------------------------------------------- public profile (web page)
 // v1 builds the summary from this year's day rows; the precomputed `months` rollup replaces this later.
-async function profile(env: Env, id: string, ctx?: ExecutionContext): Promise<Response> {
-  const cors = { "access-control-allow-origin": "*", "content-type": "application/json", "cache-control": "public, max-age=300" };
-  if (!/^\d{1,25}$/.test(id)) return new Response('{"error":"bad_id"}', { status: 400, headers: cors });
-  const cache = (caches as any).default as Cache;
-  const key = new Request(`https://ytune-bot/profile/${id}`);
-  const hit = await cache.match(key);
-  if (hit) return hit;
-  const db = env.DB;
-  const u = await db.prepare("SELECT id, name, public, created FROM users WHERE discord_id = ?").bind(id)
-    .first<{ id: number; name: string | null; public: number; created: number }>();
-  if (!u) return new Response('{"error":"not_found"}', { status: 404, headers: cors });
-  if (!u.public) return new Response('{"error":"private"}', { status: 403, headers: cors });
+
+type ProfileUser = { id: number; discord_id: string; name: string | null; public: number; created: number; ver: number; settings: string | null };
+const PROFILE_COLS = "id, discord_id, name, public, created, ver, settings";
+const profileKey = (id: string) => new Request(`https://ytune-bot/profile/${id}`);
+const cacheOf = () => (caches as any).default as Cache;
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+
+function storedSettings(s: string | null): Record<string, unknown> {
+  if (!s) return {};
+  const v = parseJson(s);
+  return isPlainObject(v) ? v : {};
+}
+
+async function buildProfile(db: D1Database, u: ProfileUser, isOwner: boolean): Promise<Record<string, unknown>> {
+  const id = u.discord_id;
   const t0 = now(), d = new Date(t0 * 1000), Y = d.getUTCFullYear(), M = d.getUTCMonth();
   const y0 = dayOf(Date.UTC(Y, 0, 1) / 1000);
   const rows = await db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? ORDER BY day").bind(u.id, y0)
@@ -377,20 +388,133 @@ async function profile(env: Env, id: string, ctx?: ExecutionContext): Promise<Re
   const monthEv = ev.filter((e) => new Date(e.ts * 1000).getUTCMonth() === M);
   const year = sum(ev);
   const top1 = year.top[0]?.v ?? "";
-  const body = {
+  return {
     discordId: id, name: u.name ?? "", avatarUrl: null,
-    since: new Date(u.created * 1000).toISOString().slice(0, 7), isOwner: false, public: true,
+    since: new Date(u.created * 1000).toISOString().slice(0, 7), isOwner, public: !!u.public,
+    // Saved customization (PUT /profile) over the defaults.
     settings: { accent: "#e8b86b", style: "paper", banner: "waves", frame: "tape", bio: "", pinned: top1,
-      defaultView: "card", hidden: [], order: [], stickers: [], mixName: "", mix: [] },
+      defaultView: "card", hidden: [], order: [], stickers: [], mixName: "", mix: [], ...storedSettings(u.settings) },
     month: { key: `${Y}-${String(M + 1).padStart(2, "0")}`, ...sum(monthEv) },
     year: { ...year, minutesByMonth, minutesByDay: minutesByDay.slice(0, (Y % 4 ? 365 : 366)) },
     all: year,
     recent: ev.slice(-42).reverse().map((e) => { const x = byId.get(e.track); return { v: x?.vid ?? "", title: x?.title ?? "", artist: x?.artist ?? "", ts: e.ts }; }),
     now: t0,
   };
-  const res = new Response(JSON.stringify(body), { headers: cors });
+}
+
+async function profile(env: Env, id: string, ctx?: ExecutionContext): Promise<Response> {
+  const cors = { "access-control-allow-origin": "*", "content-type": "application/json", "cache-control": "public, max-age=300" };
+  if (!/^\d{1,25}$/.test(id)) return new Response('{"error":"bad_id"}', { status: 400, headers: cors });
+  const cache = cacheOf();
+  const key = profileKey(id);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const u = await env.DB.prepare(`SELECT ${PROFILE_COLS} FROM users WHERE discord_id = ?`).bind(id).first<ProfileUser>();
+  if (!u) return new Response('{"error":"not_found"}', { status: 404, headers: cors });
+  if (!u.public) return new Response('{"error":"private"}', { status: 403, headers: cors });
+  const res = new Response(JSON.stringify(await buildProfile(env.DB, u, false)), { headers: cors });
   ctx?.waitUntil(cache.put(key, res.clone()));
   return res;
+}
+
+// ---------------------------------------------------------------- profile editing (web page)
+// /edit gives a one-time 10-minute link; POST /session trades it for a signed session (2 h sliding,
+// 12 h max). Every authenticated call returns a refreshed session in `x-session`.
+
+const ALLOWED_ORIGIN = /^(?:https:\/\/netottt\.github\.io|http:\/\/127\.0\.0\.1(?::\d{1,5})?)$/;
+
+function corsFor(req: Request): Record<string, string> | null {
+  const o = req.headers.get("origin");
+  return o && ALLOWED_ORIGIN.test(o) ? { "access-control-allow-origin": o, "access-control-expose-headers": "x-session", vary: "Origin" } : null;
+}
+
+function preflight(req: Request): Response {
+  const c = corsFor(req);
+  if (!c) return new Response(null, { status: 403 });
+  return new Response(null, { status: 204, headers: { ...c,
+    "access-control-allow-methods": "GET, POST, PUT, OPTIONS",
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-max-age": "600" } });
+}
+
+function withCors(req: Request, res: Response): Response {
+  const c = corsFor(req);
+  if (!c) return res;
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(c)) out.headers.set(k, v);
+  return out;
+}
+
+const noStore = (data: unknown, status = 200, session?: string) => {
+  const r = json(data, status);
+  r.headers.set("cache-control", "no-store");
+  if (session) r.headers.set("x-session", session);
+  return r;
+};
+
+async function newSession(env: Env, u: { id: number; ver: number }, iat0: number, t: number): Promise<{ session: string; exp: number }> {
+  const exp = slideExp(iat0, t);
+  return { session: await signSession(env.SYNC_KEY, { u: u.id, v: u.ver, exp, iat0 }), exp };
+}
+
+async function bearerSession(req: Request, env: Env, t: number) {
+  const auth = req.headers.get("authorization") ?? "";
+  return verifySession(env.SYNC_KEY, auth.startsWith("Bearer ") ? auth.slice(7) : "", t);
+}
+
+async function sessionStart(req: Request, env: Env): Promise<Response> {
+  const text = await readLimited(req, 512);
+  if (text === null) return err(413, "too_large");
+  const code = parseJson(text)?.code;
+  if (typeof code !== "string" || !EDIT_CODE_RE.test(code)) return err(400, "bad_code");
+  const t = now();
+  const row = await env.DB.prepare("DELETE FROM edit_links WHERE hash = ? RETURNING user_id, exp").bind(await sha256hex(code))
+    .first<{ user_id: number; exp: number }>();
+  if (!row) return err(404, "unknown_code");
+  if (row.exp < t) return err(410, "expired_code");
+  const u = await env.DB.prepare("SELECT id, ver, discord_id FROM users WHERE id = ?").bind(row.user_id)
+    .first<{ id: number; ver: number; discord_id: string }>();
+  if (!u) return err(404, "unknown_code");
+  const s = await newSession(env, u, t, t);
+  return noStore({ session: s.session, exp: s.exp, discord_id: u.discord_id }, 200, s.session);
+}
+
+async function profileMe(req: Request, env: Env): Promise<Response> {
+  const t = now();
+  const tok = await bearerSession(req, env, t);
+  if (!tok) return err(401, "bad_session");
+  const u = await env.DB.prepare(`SELECT ${PROFILE_COLS} FROM users WHERE id = ?`).bind(tok.u).first<ProfileUser>();
+  if (!u || u.ver !== tok.v) return err(401, "revoked");
+  const s = await newSession(env, u, tok.iat0, t);
+  return noStore(await buildProfile(env.DB, u, true), 200, s.session);
+}
+
+async function profileSave(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+  // Cheap rejects (size, signature, shape, moderation) before touching D1.
+  const text = await readLimited(req, MAX_SETTINGS * 2);
+  if (text === null) return err(413, "too_large");
+  const t = now();
+  const tok = await bearerSession(req, env, t);
+  if (!tok) return err(401, "bad_session");
+  const body = parseJson(text);
+  if (!isPlainObject(body) || !isPlainObject(body.settings)) return err(400, "bad_body");
+  if (body.public !== undefined && typeof body.public !== "boolean") return err(400, "bad_body");
+  const settings = JSON.stringify(body.settings);
+  if (new TextEncoder().encode(settings).length > MAX_SETTINGS) return err(413, "too_large");
+  const field = blockedField(body.settings);
+  if (field) return json({ ok: false, error: "blocked", field }, 422);
+
+  const u = await env.DB.prepare("SELECT id, ver, discord_id FROM users WHERE id = ?").bind(tok.u)
+    .first<{ id: number; ver: number; discord_id: string }>();
+  if (!u || u.ver !== tok.v) return err(401, "revoked");
+  const pub = body.public === undefined ? null : body.public ? 1 : 0;
+  const r = await env.DB.prepare("UPDATE users SET settings = ?, public = COALESCE(?, public) WHERE id = ? AND ver = ?")
+    .bind(settings, pub, u.id, u.ver).run();
+  if (!r.meta.changes) return err(401, "revoked");
+  const purge = cacheOf().delete(profileKey(u.discord_id));
+  if (ctx) ctx.waitUntil(purge); else await purge;
+  const s = await newSession(env, u, tok.iat0, t);
+  return noStore({ ok: true, session: s.session, exp: s.exp }, 200, s.session);
 }
 
 async function command(env: Env, it: any): Promise<Response> {
@@ -412,9 +536,23 @@ async function command(env: Env, it: any): Promise<Response> {
       ]);
       return reply(t(L, "code", formatLinkCode(code)));
     }
+    case "edit": {
+      const u = await db.prepare("SELECT id FROM users WHERE discord_id = ?").bind(id).first<{ id: number }>();
+      if (!u) return notLinked();
+      const code = newEditCode();
+      await db.batch([
+        db.prepare("DELETE FROM edit_links WHERE exp < ? OR user_id = ?").bind(ts, u.id),
+        db.prepare("INSERT INTO edit_links (hash, user_id, exp) VALUES (?, ?, ?)").bind(await sha256hex(code), u.id, ts + EDIT_TTL),
+      ]);
+      return reply(t(L, "editLink", `${env.PROFILE_URL || PROFILE_URL}?id=${id}#edit=${code}`));
+    }
     case "unlink": {
       if (!opt(data, "confirm")) return reply(t(L, "unlinkNo", cmd(L, "unlink"), cmd(L, "confirm")));
-      const r = await db.prepare("UPDATE users SET ver = ver + 1 WHERE discord_id = ?").bind(id).run();
+      // ver bump revokes sync tokens and profile edit sessions.
+      const [r] = await db.batch([
+        db.prepare("UPDATE users SET ver = ver + 1 WHERE discord_id = ?").bind(id),
+        db.prepare("DELETE FROM edit_links WHERE user_id = (SELECT id FROM users WHERE discord_id = ?)").bind(id),
+      ]);
       if (!r.meta.changes) return notLinked();
       return reply(t(L, "unlinkOk", cmd(L, "link"), cmd(L, "delete")));
     }
@@ -438,10 +576,11 @@ async function command(env: Env, it: any): Promise<Response> {
       const res = await db.batch([
         db.prepare(`DELETE FROM days WHERE user_id = ${sub}`).bind(id),
         db.prepare(`DELETE FROM months WHERE user_id = ${sub}`).bind(id),
+        db.prepare(`DELETE FROM edit_links WHERE user_id = ${sub}`).bind(id),
         db.prepare("DELETE FROM users WHERE discord_id = ?").bind(id),
         db.prepare("DELETE FROM link_codes WHERE discord_id = ?").bind(id),
       ]);
-      if (!res[2].meta.changes) return reply(t(L, "nothingStored"));
+      if (!res[3].meta.changes) return reply(t(L, "nothingStored"));
       return reply(t(L, "deleted"));
     }
   }
@@ -481,6 +620,7 @@ export const COMMANDS = [
     ...CTX,
   },
   { ...named("recovery"), ...CTX },
+  { ...named("edit"), ...CTX },
   { ...named("delete"), options: [confirmOpt], ...CTX },
 ];
 
@@ -495,7 +635,15 @@ async function admin(path: string, req: Request, env: Env): Promise<Response> {
   if (!(await adminOk(req, env))) return err(403, "forbidden");
   if (path === "/admin/migrate") {
     await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
-    return json({ ok: true, statements: SCHEMA.length });
+    // Columns added after the first deploy: ALTER only when missing, so migrate stays idempotent.
+    const added: string[] = [];
+    for (const [table, col, def] of ADDED_COLUMNS) {
+      const cols = await env.DB.prepare(`SELECT name FROM pragma_table_info('${table}')`).all<{ name: string }>();
+      if (cols.results.some((c) => c.name === col)) continue;
+      await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`).run();
+      added.push(`${table}.${col}`);
+    }
+    return json({ ok: true, statements: SCHEMA.length, added });
   }
   if (path === "/admin/register-commands") {
     if (!env.DISCORD_BOT_TOKEN) return err(500, "no_bot_token");
@@ -513,6 +661,15 @@ export default {
   async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const path = new URL(req.url).pathname;
     if (req.method === "GET" && path === "/") return new Response("ytune-bot ok");
+    if (req.method === "OPTIONS") return preflight(req);
+    try {
+      if (req.method === "GET" && path === "/profile/me") return withCors(req, await profileMe(req, env));
+      if (req.method === "PUT" && path === "/profile") return withCors(req, await profileSave(req, env, ctx));
+      if (req.method === "POST" && path === "/session") return withCors(req, await sessionStart(req, env));
+    } catch (e) {
+      console.error(e);
+      return withCors(req, err(500, "internal"));
+    }
     if (req.method === "GET" && path.startsWith("/profile/")) return await profile(env, path.slice(9), ctx);
     if (req.method !== "POST") return err(405, "method");
     try {

@@ -46,6 +46,7 @@ export const CMD = {
   recent: { en: "recent", pt: "recentes", de: "zuletzt", es: "recientes", fr: "recents", it: "recenti", ja: "最近", zh: "最近" },
   privacy: { en: "privacy", pt: "privacidade", de: "privatsphaere", es: "privacidad", fr: "confidentialite", it: "privacy", ja: "公開設定", zh: "隐私" },
   recovery: { en: "recovery", pt: "recuperacao", de: "wiederherstellung", es: "recuperacion", fr: "recuperation", it: "recupero", ja: "復旧コード", zh: "恢复码" },
+  edit: { en: "edit", pt: "editar", de: "bearbeiten", es: "editar", fr: "modifier", it: "modifica", ja: "編集", zh: "编辑" },
   delete: { en: "delete", pt: "apagar", de: "loeschen", es: "borrar", fr: "supprimer", it: "elimina", ja: "削除", zh: "删除" },
   // option names
   user: { en: "user", pt: "usuario", de: "nutzer", es: "usuario", fr: "utilisateur", it: "utente", ja: "ユーザー", zh: "用户" },
@@ -134,6 +135,16 @@ export const DESC = {
     it: "Genera un nuovo codice di recupero",
     ja: "新しい復旧コードを発行します",
     zh: "生成新的恢复码",
+  },
+  edit: {
+    en: "Get a private link to edit your YTune profile page",
+    pt: "Gera um link privado para editar sua página de perfil do YTune",
+    de: "Erzeugt einen privaten Link, um deine YTune-Profilseite zu bearbeiten",
+    es: "Genera un enlace privado para editar tu página de perfil de YTune",
+    fr: "Génère un lien privé pour modifier ta page de profil YTune",
+    it: "Genera un link privato per modificare la tua pagina profilo YTune",
+    ja: "YTune プロフィールページを編集する非公開リンクを発行します",
+    zh: "生成用于编辑你的 YTune 资料页的私密链接",
   },
   delete: {
     en: "Delete all your data from the bot",
@@ -304,6 +315,16 @@ const MSG = {
     en: "There was no data of yours stored.", pt: "Não havia dados seus guardados.", de: "Es waren keine Daten von dir gespeichert.",
     es: "No había datos tuyos guardados.", fr: "Aucune donnée te concernant n'était enregistrée.", it: "Non c'erano tuoi dati salvati.",
     ja: "保存されたデータはありませんでした。", zh: "没有保存你的任何数据。",
+  },
+  editLink: {
+    en: "Your profile edit link (valid for 10 minutes, works only once):\n{0}\nDon't share it: anyone with this link can change your profile.",
+    pt: "Seu link para editar o perfil (vale por 10 minutos e só funciona uma vez):\n{0}\nNão compartilhe: quem tiver este link pode alterar seu perfil.",
+    de: "Dein Link zum Bearbeiten des Profils (10 Minuten gültig, nur einmal nutzbar):\n{0}\nNicht teilen: Wer diesen Link hat, kann dein Profil ändern.",
+    es: "Tu enlace para editar el perfil (válido por 10 minutos, solo funciona una vez):\n{0}\nNo lo compartas: cualquiera con este enlace puede cambiar tu perfil.",
+    fr: "Ton lien pour modifier le profil (valable 10 minutes, utilisable une seule fois) :\n{0}\nNe le partage pas : toute personne ayant ce lien peut modifier ton profil.",
+    it: "Il tuo link per modificare il profilo (valido 10 minuti, funziona una sola volta):\n{0}\nNon condividerlo: chiunque abbia questo link può modificare il tuo profilo.",
+    ja: "プロフィール編集リンク（10分間有効、1回のみ使用可）:\n{0}\n共有しないでください。このリンクを持つ人は誰でもプロフィールを変更できます。",
+    zh: "你的资料编辑链接（10 分钟内有效，仅可使用一次）：\n{0}\n请勿分享：任何拿到此链接的人都能修改你的资料。",
   },
   unknownUser: {
     en: "Unknown user.", pt: "Usuário desconhecido.", de: "Unbekannter Nutzer.", es: "Usuario desconocido.",

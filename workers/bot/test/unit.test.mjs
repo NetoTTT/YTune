@@ -1,4 +1,6 @@
 // Unit tests for the pure helpers (Node 22.18+ strips the TS types natively).
+import { signSession, verifySession, slideExp, newEditCode, EDIT_CODE_RE, SESSION_TTL, SESSION_MAX } from "../src/lib.ts";
+import { isBlocked, blockedField } from "../src/moderation.ts";
 import { signToken, verifyToken, pack, unpack, toBytes, newRecoveryCode, newLinkCode, formatLinkCode, normalizeCode, dayOf, minuteOf } from "../src/lib.ts";
 
 let failed = 0;
