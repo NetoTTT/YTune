@@ -47,6 +47,7 @@ export const CMD = {
   privacy: { en: "privacy", pt: "privacidade", de: "privatsphaere", es: "privacidad", fr: "confidentialite", it: "privacy", ja: "公開設定", zh: "隐私" },
   recovery: { en: "recovery", pt: "recuperacao", de: "wiederherstellung", es: "recuperacion", fr: "recuperation", it: "recupero", ja: "復旧コード", zh: "恢复码" },
   edit: { en: "edit", pt: "editar", de: "bearbeiten", es: "editar", fr: "modifier", it: "modifica", ja: "編集", zh: "编辑" },
+  profile: { en: "profile", pt: "perfil", de: "profil", es: "perfil", fr: "profil", it: "profilo", ja: "プロフィール", zh: "资料" },
   delete: { en: "delete", pt: "apagar", de: "loeschen", es: "borrar", fr: "supprimer", it: "elimina", ja: "削除", zh: "删除" },
   // option names
   user: { en: "user", pt: "usuario", de: "nutzer", es: "usuario", fr: "utilisateur", it: "utente", ja: "ユーザー", zh: "用户" },
@@ -75,6 +76,16 @@ export const DESC = {
     it: "Scollega YTune dal tuo account",
     ja: "YTune とアカウントの連携を解除します",
     zh: "解除 YTune 与你账号的绑定",
+  },
+  profile: {
+    en: "Share a link to a YTune profile page",
+    pt: "Compartilha o link de uma página de perfil do YTune",
+    de: "Teilt einen Link zu einer YTune-Profilseite",
+    es: "Comparte el enlace de una página de perfil de YTune",
+    fr: "Partage le lien d'une page de profil YTune",
+    it: "Condivide il link di una pagina profilo di YTune",
+    ja: "YTune のプロフィールページのリンクを共有します",
+    zh: "分享 YTune 个人资料页面的链接",
   },
   recent: {
     en: "Show the latest songs played on YTune",
@@ -196,6 +207,16 @@ const MSG = {
     it: "Questo utente non ha collegato YTune.",
     ja: "このユーザーは YTune を連携していません。",
     zh: "该用户尚未绑定 YTune。",
+  },
+  selfPrivate: {
+    en: "Your profile is private. Make it public with /{0} to share it.",
+    pt: "Seu perfil é privado. Deixe ele público com /{0} para compartilhar.",
+    de: "Dein Profil ist privat. Mach es mit /{0} öffentlich, um es zu teilen.",
+    es: "Tu perfil es privado. Hazlo público con /{0} para compartirlo.",
+    fr: "Ton profil est privé. Rends-le public avec /{0} pour le partager.",
+    it: "Il tuo profilo è privato. Rendilo pubblico con /{0} per condividerlo.",
+    ja: "あなたのプロフィールは非公開です。共有するには /{0} で公開してください。",
+    zh: "你的资料是私密的。使用 /{0} 设为公开后即可分享。",
   },
   private: {
     en: "That profile is private.",

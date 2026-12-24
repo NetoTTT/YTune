@@ -86,14 +86,36 @@ ok(rr.data.embeds?.[0]?.title.includes("Song 6"), "/recentes other user public")
   const evil = await fetch(BASE + "/meta?v=metaOkSong1", { headers: { origin: "https://evil.example" } });
   ok(evil.status === 200 && !evil.headers.get("access-control-allow-origin"), "/meta no CORS for foreign origin (cached hit)");
   ok((await fetch(BASE + "/meta?v=metaNoSong1")).status === 404, "/meta 404 when oEmbed fails");
+  // a listen in a closed month (track 1 at 10:00 UTC, 3 days before this month): rolled up on the first view
+  const d = new Date(), m0 = Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 86400000);
+  const closed = d.getUTCMonth() > 0;
+  if (closed) sql(`INSERT INTO days (user_id, day, data, n) SELECT id, ${m0 - 3}, X'0000010258', 1 FROM users WHERE discord_id = '111'`);
   sql("INSERT OR IGNORE INTO tracks (vid, title, artist) VALUES ('extraSong01', 'Extra Title', 'Extra Artist')");
   sql("UPDATE users SET settings = json_object('mix', json_array('extraSong01', 'metaOkSong1', 'notInDb0001')) WHERE discord_id = '111'");
   const pj = await (await fetch(BASE + "/profile/111")).json();
   const ex = new Map((pj.extra || []).map((x) => [x.v, x]));
+  if (closed) {
+    const prev = d.getUTCMonth(); // last month's index among minutesByMonth
+    ok(pj.year.minutesByMonth[prev - 1] > 0 && pj.year.plays === pj.month.plays + 1, "closed month counted from its rollup");
+    let rows = "";
+    try { rows = execSync(`npx wrangler d1 execute DB --local --persist-to ${process.env.PERSIST} --json --command "SELECT count(*) AS c FROM months"`, { encoding: "utf8" }); } catch {}
+    ok(/"c":\s*([1-9])/.test(rows), "rollup row saved");
+  }
   ok(ex.get("extraSong01")?.title === "Extra Title" && ex.get("extraSong01")?.artist === "Extra Artist", "profile extra from tracks table");
   ok(ex.get("metaOkSong1")?.title === "Fake Song" && !ex.has("notInDb0001"), "profile extra includes /meta catalog song, skips unknown");
 }
 { const pr = await fetch(BASE + "/profile/111"); const pj = pr.ok ? await pr.json() : {}; console.log(pr.status, JSON.stringify(pj).slice(0,300)); ok(pr.status === 200 && pj.month.plays > 0 && pj.recent.length > 0 && pj.year.minutesByDay.length >= 365, "GET /profile public"); ok((await fetch(BASE + "/profile/222")).status !== 200, "GET /profile private or missing"); ok((await fetch(BASE + "/profile/99999999")).status === 404, "GET /profile not found"); }
+{
+  const h = await (await fetch(BASE + "/p/111")).text();
+  ok(h.includes('property="og:title" content="u111 on YTune"') && h.includes("og:image") && h.includes("profile/?id=111"), "/p/<id> share page with og tags");
+  const g = await (await fetch(BASE + "/p/222")).text();
+  ok(g.includes('content="YTune profile"') && !g.includes("u222"), "/p/<id> private shows generic preview");
+  ok((await fetch(BASE + "/p/<script>")).status === 200, "/p/ bad id is harmless");
+  let r = await cmd("111", "profile", undefined, "en-US");
+  ok(r.data.content.endsWith("/p/111") && r.data.flags === 0, "/profile shares a public link");
+  r = await cmd("222", "profile", undefined, "en-US");
+  ok(/private|not linked|link/.test(r.data.content) && r.data.flags !== 0, "/profile private or unlinked is ephemeral");
+}
 rr = await cmd("333", "recent");
 ok(rr.data.content.includes("/vincular"), "/recentes not linked");
 ok((await cmd("333", "recent", undefined, "en-US")).data.content.includes("/link"), "/recent replies in English for en-US");

@@ -32,6 +32,7 @@ const SLACK_S = 900;
 const EDIT_TTL = 600;
 const MAX_SETTINGS = 2048;
 const PROFILE_URL = "https://netottt.github.io/YTune/profile/";
+const SHARE_URL = "https://ytune-bot.foque222.workers.dev/p/";
 
 const now = () => Math.floor(Date.now() / 1000);
 const json = (data: unknown, status = 200) =>
@@ -472,6 +473,43 @@ async function profile(env: Env, id: string, ctx?: ExecutionContext): Promise<Re
   return res;
 }
 
+// ---------------------------------------------------------------- share page (GET /p/<id>)
+// Link previews (Discord, chats) read og: tags and do not run scripts, so the static profile page
+// cannot have one per profile. This tiny page carries them and sends browsers on to the profile.
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+async function share(env: Env, id: string, ctx?: ExecutionContext): Promise<Response> {
+  const ok = /^\d{1,25}$/.test(id);
+  const dest = ok ? `${env.PROFILE_URL || PROFILE_URL}?id=${id}` : env.PROFILE_URL || PROFILE_URL;
+  let title = "YTune profile", desc = "What I'm listening to on YTune.", image = "https://netottt.github.io/YTune/art/ytune-sing-256.png", big = false;
+  if (ok) {
+    const r = await profile(env, id, ctx);
+    if (r.ok) {
+      const p = await r.json<any>();
+      if (p.name) title = `${p.name} on YTune`;
+      const top = p.month?.top?.[0] ?? p.year?.top?.[0];
+      const parts: string[] = [];
+      if (p.month?.minutes) parts.push(`${p.month.minutes} min this month`);
+      if (top?.title) parts.push(`Top song: ${top.title}${top.artist ? ` by ${top.artist}` : ""}`);
+      if (parts.length) desc = parts.join(" · ");
+      const v = top?.v || p.recent?.[0]?.v;
+      if (v && VID_RE.test(v)) { image = `https://i.ytimg.com/vi/${v}/hqdefault.jpg`; big = true; }
+      else if (p.avatarUrl) image = p.avatarUrl;
+    }
+  }
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>${esc(title)}</title>
+<meta property="og:site_name" content="YTune"><meta property="og:type" content="profile">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="${esc(image)}"><meta property="og:url" content="${esc(dest)}">
+<meta name="twitter:card" content="${big ? "summary_large_image" : "summary"}">
+<meta name="theme-color" content="#e8b86b">
+<meta http-equiv="refresh" content="0;url=${esc(dest)}">
+</head><body><a href="${esc(dest)}">${esc(title)}</a></body></html>`;
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+}
+
 // ---------------------------------------------------------------- song metadata (GET /meta?v=)
 // Title/artist for a song added by link: YouTube oEmbed fetched server side, cached 7 days and
 // written into the shared `tracks` catalog. Only the strict id is accepted; no other URL is fetched.
@@ -646,6 +684,15 @@ async function command(env: Env, it: any): Promise<Response> {
     }
     case "recent":
       return recent(env, L, id, it);
+    case "profile": {
+      const target = String(opt(data, "user") ?? id);
+      const self = target === id;
+      const u = await db.prepare("SELECT public FROM users WHERE discord_id = ?").bind(target).first<{ public: number }>();
+      if (!u) return reply(self ? t(L, "notLinked", cmd(L, "link")) : t(L, "otherNotLinked"));
+      if (!u.public) return reply(self ? t(L, "selfPrivate", cmd(L, "privacy")) : t(L, "private"));
+      // public reply: Discord unfurls /p/<id> into a card with the profile's own preview
+      return reply(`${SHARE_URL}${target}`, false);
+    }
     case "privacy": {
       const on = opt(data, "public") === "on";
       const r = await db.prepare("UPDATE users SET public = ? WHERE discord_id = ?").bind(on ? 1 : 0, id).run();
@@ -707,6 +754,7 @@ export const COMMANDS = [
     ] }],
     ...CTX,
   },
+  { ...named("profile"), options: [{ type: 6, ...named("user"), required: false }], ...CTX },
   { ...named("recovery"), ...CTX },
   { ...named("edit"), ...CTX },
   { ...named("delete"), options: [confirmOpt], ...CTX },
@@ -772,6 +820,7 @@ export default {
       return withCors(req, err(500, "internal"));
     }
     if (req.method === "GET" && path.startsWith("/profile/")) return await profile(env, path.slice(9), ctx);
+    if (req.method === "GET" && path.startsWith("/p/")) return await share(env, path.slice(3).replace(/\/$/, ""), ctx);
     if (req.method !== "POST") return err(405, "method");
     try {
       if (path === "/interactions") return await interactions(req, env);
