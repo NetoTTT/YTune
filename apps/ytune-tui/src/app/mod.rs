@@ -484,6 +484,9 @@ pub struct State {
     /// `logged` comes from the service's memory of the last sign-in (its player has not read the
     /// cookies yet): shown as signed in, but no session cookies here until it has.
     pub logged_remembered: bool,
+    /// client mode: when the service's cookies were last asked for (they are re-asked every
+    /// COOKIES_REASK, since Google rotates session cookies and an old copy browses signed out)
+    pub cookies_asked: Instant,
     pub account: String,
     pub player: PlayerState,
     pub width: u16,
@@ -530,6 +533,9 @@ pub struct State {
 pub fn cmd_str(op: &str, extra: &str) -> String {
     if extra.is_empty() { format!("{{op:'{op}'}}") } else { format!("{{op:'{op}',{extra}}}") }
 }
+
+/// Client mode: how often the service's session cookies are fetched again.
+const COOKIES_REASK: Duration = Duration::from_secs(600);
 
 impl State {
     pub fn new(cfg: Config, browse_only: Option<String>) -> (State, Vec<String>) {
@@ -590,6 +596,7 @@ impl State {
             gfx: None,
             logged: false,
             logged_remembered: false,
+            cookies_asked: Instant::now(),
             account: String::new(),
             player: match browse_only {
                 Some(r) => PlayerState::BrowseOnly(r),
@@ -920,6 +927,10 @@ impl State {
 
     fn on_tick(&mut self) -> Vec<Effect> {
         let mut fx = vec![];
+        if self.remote && self.logged && self.cookies_asked.elapsed() >= COOKIES_REASK {
+            self.cookies_asked = Instant::now();
+            fx.extend(self.rc("get_cookies", json!({})));
+        }
         if self.expire_thumbs() {
             self.dirty = true;
         }

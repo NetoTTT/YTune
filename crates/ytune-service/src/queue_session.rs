@@ -155,6 +155,9 @@ pub fn ui_volume(page: f64) -> i64 {
     (page.clamp(0.0, 100.0) * 100.0).sqrt().round() as i64
 }
 
+/// Age after which the session cookies are read from the player again (Google rotates some).
+const COOKIES_FRESH: Duration = Duration::from_secs(300);
+
 /// The settings a front end pushes with `config` (absent keys stay). Persisted next to the data.
 #[derive(Clone, Debug, PartialEq)]
 pub struct QueueCfg {
@@ -401,6 +404,9 @@ pub struct QueueSession {
     login_open: bool,
     /// Signed in, as the last cookie read said (None: not read yet).
     logged: Option<bool>,
+    /// when the cookies were last read from the player: Google rotates session cookies, so a copy
+    /// older than COOKIES_FRESH is read again on the next `get_cookies`
+    cookies_at: Option<Instant>,
     account: String,
     /// the account's profile photo (shared with a v5 room)
     account_photo: String,
@@ -637,6 +643,7 @@ impl QueueSession {
             ui_seen: false,
             login_open: false,
             logged: None,
+            cookies_at: None,
             account: String::new(),
             account_photo: String::new(),
             rated: HashMap::new(),
@@ -1244,6 +1251,9 @@ impl QueueSession {
             } else if self.ready {
                 let _ = self.send(PCmd::Cookies);
             }
+        } else if self.ready && self.player.is_some() && self.cookies_at.is_none_or(|t| t.elapsed() >= COOKIES_FRESH) {
+            // the answer below is this copy; the fresh one comes with the front end's next ask
+            let _ = self.send(PCmd::Cookies);
         }
         let c = self.api.cookies.lock().unwrap().clone();
         let cfg = self.api.cfg.lock().unwrap().clone();
@@ -1812,6 +1822,7 @@ impl QueueSession {
                     let logged = ytune_core::player::is_logged(&c);
                     let was = self.logged;
                     self.logged = Some(logged);
+                    self.cookies_at = Some(Instant::now());
                     *self.api.cookies.lock().unwrap() = if logged { c } else { Default::default() };
                     if !logged {
                         self.account.clear();
