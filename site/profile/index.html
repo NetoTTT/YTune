@@ -24,6 +24,8 @@
   --accent:#e8b86b; --on-accent:#1b2621; --accent-ink:#7a5518; --accent-glow:#e8b86b;
   --card:#f3ead4; --card-2:#e7dcc0; --text:#1b2621; --soft:#555b4c; --line:rgba(27,38,33,.16);
   --bg1:#2f4338; --bg2:#23312a; --bg3:#1b2621; --on-bg:#f3ead4;
+  --bgimg:linear-gradient(180deg,var(--bg1) 0 20%,var(--bg2) 38% 62%,var(--bg3) 80% 100%);
+  --ch:#c9674a; --ch-fill:#f3ead4; --ch-ink:#9f4830; --ch-on:#fff8e8; --ch-ink-on:#ffffff;
   --bn-sky:color-mix(in srgb,var(--bg1) 88%,#fff); --bn-far:color-mix(in srgb,var(--bg1) 55%,#d9e8c8); --bn-near:color-mix(in srgb,var(--bg1) 78%,#b8d4b0); --bn-night:color-mix(in srgb,var(--bg3) 65%,#000);
   --hand:"YTune Brush","Comic Sans MS",cursive;
   --body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -32,7 +34,7 @@
 }
 *,*::before,*::after{box-sizing:border-box}
 /* page background (60%): one gradient over the whole document, scrolling with it */
-html{-webkit-text-size-adjust:100%;scroll-padding-top:20px;min-height:100%;background:var(--grain),linear-gradient(180deg,var(--bg1),var(--bg2) 50%,var(--bg3))}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:20px;min-height:100%;background:var(--grain),var(--bgimg)}
 body{margin:0;min-height:100vh;color:var(--on-bg);font:600 16px/1.5 var(--body);overflow-x:hidden;transition:padding .25s}
 h1,h2,h3{font-family:var(--hand);font-weight:400;line-height:1.05;margin:0;letter-spacing:.01em}
 p{margin:0}
@@ -108,6 +110,12 @@ body[data-frame="polaroid"] .track:hover .cover{transform:rotate(3deg) scale(1.0
 .stickers svg{width:76px;height:76px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35));transform:rotate(-12deg)}
 .stickers svg:nth-child(2){transform:rotate(9deg) translateY(12px)}
 .stickers svg:nth-child(3){transform:rotate(-4deg) translateY(-6px)}
+/* optional palette tint (flag k): outlines take the card text, paper fills the card color, colored parts the accent */
+html[data-stint] .stickers svg{stroke:var(--text)}
+html[data-stint] .stickers [fill]:not([fill="none"]):not([fill="#f3ead4"]){fill:var(--accent)}
+html[data-stint] .stickers [fill="#f3ead4"]{fill:var(--card)}
+html[data-stint] .stickers [stroke="#e8b86b"]{stroke:var(--accent)}
+html[data-stint] .stickers [stroke="#f3ead4"]{stroke:var(--card)}
 
 /* card view */
 .cardgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:26px;grid-auto-flow:dense;align-items:start}
@@ -186,6 +194,15 @@ body[data-frame="polaroid"] .track:hover .cover{transform:rotate(3deg) scale(1.0
 .pop input.phex{width:88px;padding:5px 8px;font:700 13px ui-monospace,Consolas,monospace}
 .pop input.phex[aria-invalid="true"]{border-color:#b3412a}
 .pauto{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:800}
+.prange{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;font-size:12px;margin:10px 0 4px}
+.prange>b{grid-column:1/-1;font-size:14px}
+.prange input{width:100%;accent-color:var(--ink)}
+.gdir{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.gdir .opt{padding:5px 9px;font-size:12px}
+.cpsw{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.cpsw i{width:30px;height:30px;border-radius:48% 52% 45% 55%;box-shadow:0 0 0 2px var(--ink)}
+.cpsw .btn{min-height:32px;padding:3px 14px;margin-left:auto;font-size:13px;background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.cpmsg{font-size:13px;margin-top:8px}
 .cbadge{font:800 11px/1.4 var(--body);padding:2px 7px;border-radius:8px;background:#3f6b4b;color:#fff8e8;white-space:nowrap}
 .cbadge.mid{background:#8a6420}.cbadge.low{background:#b3412a}
 .pwarn{flex-basis:100%;color:#b3412a;font-size:12px;font-weight:800;margin:0}
@@ -300,13 +317,17 @@ html{scrollbar-width:thin;scrollbar-color:var(--muted) var(--bg3)}
 :is(.pop,.sidebar,.heatscroll,.lay,dialog,textarea)::-webkit-scrollbar-thumb:hover{background:#9f4830}
 
 /* in-place editor */
-.pop,.editbar{--soft:#555b4c;--line:rgba(27,38,33,.16);--card:#f3ead4;--text:#1b2621}
+/* the popover keeps fixed paper/clay; the edit bar and section chrome follow the palette (--ch* from theme()) */
+.pop{--soft:#555b4c;--line:rgba(27,38,33,.16);--card:#f3ead4;--text:#1b2621;--ch:#c9674a;--ch-fill:#f3ead4;--ch-ink:#9f4830;--ch-on:#fff8e8;--ch-ink-on:#ffffff}
+.editbar{--ink:var(--text);--paper:var(--card)}
 dialog{--text:#1b2621}
 @keyframes up{from{transform:translateY(100%)}}
 @keyframes popin{from{opacity:0;transform:translateY(-6px)}}
-.editbar{position:sticky;top:0;z-index:25;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 14px;margin-bottom:26px;background:var(--grain),var(--paper);color:var(--ink);border-radius:4px 12px 6px 14px;box-shadow:var(--shadow),inset 0 -3px 0 #c9674a}
+.editbar{position:sticky;top:0;z-index:25;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 14px;margin-bottom:26px;background:var(--grain),var(--card);color:var(--text);border-radius:4px 12px 6px 14px;box-shadow:var(--shadow),inset 0 -3px 0 var(--ch)}
 .editbar[hidden]{display:none}
-.editbar .lbl{font:400 26px/1.1 var(--hand);margin-right:auto;color:#9f4830}
+.editbar .lbl{font:400 26px/1.1 var(--hand);margin-right:auto;color:var(--ch-ink)}
+.editbar .btn.primary{background:var(--ch-ink);color:var(--ch-ink-on);border:2px solid var(--ch-ink);box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.editbar .btn.primary:disabled{background:transparent;color:var(--soft);border-style:dashed;border-color:var(--soft);box-shadow:none;opacity:.8;text-decoration:line-through}
 .editbar .btn{min-height:34px;padding:4px 14px;font-size:13px}
 .editbar .size{font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
 .editbar .size.big{color:#b3412a;font-weight:800}
@@ -316,20 +337,20 @@ dialog{--text:#1b2621}
 .dvopts .opt{text-align:left}
 .eact{display:flex;gap:8px}
 [data-sec]:not(.card){position:relative}
-.eframe{position:absolute;inset:-9px;pointer-events:none;z-index:3}
+.eframe{position:absolute;inset:-9px;pointer-events:none;z-index:3;color:var(--ch)}
 .eframe svg{position:absolute;width:26px;height:26px;overflow:visible}
 .eframe .c1{top:0;left:0}.eframe .c2{top:0;right:0;transform:scaleX(-1) rotate(2deg)}.eframe .c3{bottom:0;left:0;transform:scaleY(-1) rotate(-1deg)}.eframe .c4{bottom:0;right:0;transform:scale(-1,-1)}
 [data-sec].over>.eframe{inset:-13px}
 [data-sec].over>.eframe svg path{stroke-width:4}
-[data-sec].over{outline:3px dashed #c9674a;outline-offset:6px}
+[data-sec].over{outline:3px dashed var(--ch);outline-offset:6px}
 /* Section toolbar: a folder-tab strip on the top edge of its own frame (name + grip/arrows left, gear/X right). */
 .etools{position:absolute;z-index:4;top:-17px;left:14px;right:14px;display:flex;align-items:center;gap:4px;pointer-events:none}
 .etools>*{pointer-events:auto}
 .etools .gap{flex:1;pointer-events:none}
-.ename{max-width:none;white-space:nowrap;margin-left:4px;padding:3px 10px;font:800 12px/1.3 var(--body);color:#9f4830;background:#f3ead4;border:2px solid #c9674a;border-radius:10px 10px 4px 4px;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:background .15s,color .15s}
+.ename{max-width:none;white-space:nowrap;margin-left:4px;padding:3px 10px;font:800 12px/1.3 var(--body);color:var(--ch-ink);background:var(--ch-fill);border:2px solid var(--ch);border-radius:10px 10px 4px 4px;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:background .15s,color .15s}
 .tile>.eframe{inset:3px}.tile>.etools{top:8px;left:10px;right:8px}
-[data-sec]:is(:hover,:focus-within)>.eframe svg path{stroke:#9f4830;stroke-width:4}
-[data-sec]:is(:hover,:focus-within)>.etools .ename{background:#c9674a;color:#fff8e8}
+[data-sec]:is(:hover,:focus-within)>.eframe svg path{stroke-width:4}
+[data-sec]:is(:hover,:focus-within)>.etools .ename{background:var(--ch);color:var(--ch-on)}
 body.editing .cardgrid{row-gap:58px;margin-top:8px}
 body.editing .identity{margin-bottom:52px}
 body.editing .recap{row-gap:34px}
@@ -338,23 +359,23 @@ body.editing .tile{padding-top:52px}
 body.editing .s-st{padding-top:26px}
 body.editing .mlabel{margin-bottom:4px}
 body.editing .sidebar{position:relative;top:0;max-height:none;overflow:visible}
-.ebtn{width:32px;height:32px;display:grid;place-items:center;flex:none;border:2px solid #c9674a;border-radius:50% 46% 52% 48%;background:#f3ead4;color:#c9674a;padding:0;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .15s}
+.ebtn{width:32px;height:32px;display:grid;place-items:center;flex:none;border:2px solid var(--ch);border-radius:50% 46% 52% 48%;background:var(--ch-fill);color:var(--ch-ink);padding:0;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .15s}
 .ebtn:hover{transform:rotate(-8deg) scale(1.06)}
 .ebtn:disabled{opacity:.35;cursor:default;transform:none}
 .ebtn svg{width:17px;height:17px}
-.ebtn.x{background:#c9674a;color:#fff8e8}
+.ebtn.x{background:var(--ch);color:var(--ch-on)}
 .ebtn.grip{cursor:grab}
-.ebtn:focus-visible,.pencil:focus-visible{outline:3px solid #c9674a;outline-offset:3px}
-.pencil{display:inline-grid;place-items:center;width:30px;height:30px;margin-left:4px;vertical-align:middle;border:0;background:none;color:#c9674a;padding:0;cursor:pointer;border-radius:8px;transition:transform .15s}
+.ebtn:focus-visible,.pencil:focus-visible{outline:3px solid var(--ch);outline-offset:3px}
+.pencil{display:inline-grid;place-items:center;width:30px;height:30px;margin-left:4px;vertical-align:middle;border:0;background:none;color:var(--ch-ink);padding:0;cursor:pointer;border-radius:8px;transition:transform .15s}
 .pencil:hover{transform:rotate(-12deg)}
 .pencil svg{width:21px;height:21px}
-.etx{cursor:text;text-decoration:underline dashed rgba(201,103,74,.7) 2px;text-underline-offset:5px}
+.etx{cursor:text;text-decoration:underline dashed color-mix(in srgb,var(--ch-ink) 70%,transparent) 2px;text-underline-offset:5px}
 .etx.eph{opacity:.6;font-style:italic}
 .inl{display:inline-flex;flex-direction:column;gap:2px;width:min(100%,34ch);vertical-align:middle}
 .sidebar .inl{width:100%}
-.inl input,.inl textarea{font:inherit;color:var(--ink);background:#fffaf0;border:2px solid #c9674a;border-radius:10px 6px 12px 8px;padding:2px 8px;width:100%;min-width:0}
+.inl input,.inl textarea{font:inherit;color:var(--ink);background:#fffaf0;border:2px solid var(--ch-ink);border-radius:10px 6px 12px 8px;padding:2px 8px;width:100%;min-width:0}
 .inl textarea{font:600 16px/1.5 var(--body);min-height:84px;resize:vertical}
-.icount{font:800 11px var(--body);color:#c9674a;text-align:right}
+.icount{font:800 11px var(--body);color:var(--ch-ink);text-align:right}
 .mixname{font:400 24px var(--hand);margin:-8px 0 10px}
 .addtray{grid-column:1/-1;margin-top:26px;border:3px dashed var(--muted);border-radius:8px 16px 10px 14px;padding:16px 20px;color:var(--on-bg);background:color-mix(in srgb,var(--on-bg) 6%,transparent)}
 .addtray h2{font-size:28px;margin-bottom:8px}
@@ -573,6 +594,8 @@ const STRINGS = {
     colors:"Colors", editColors:"Edit colors", pal_card:"Card colors", pal_recap:"Recap colors", pal_timeline:"Timeline colors", pal_all:"Colors for every view", palUnify:"Use these colors in every view", palUniOn:"One palette for Card, Recap and Timeline.", palUniOff:"Each view keeps its own colors. A view you never colored uses the shared ones.",
     presets:"Ready-made", p_forest:"Forest", p_paper:"Paper", p_sunset:"Sunset", p_night:"Night", p_sage:"Sage", p_lavender:"Lavender",
     g_bg:"Background (60%)", g_surf:"Cards (30%)", g_acc:"Accent (10%)", g_txt:"Text", r_top:"Top", r_mid:"Middle", r_end:"Bottom", r_one:"Color", r_solid:"Single color", r_surf:"Cards", r_acc:"Accent", r_txt:"Text on cards", r_txtBg:"Text on background", autoC:"Auto", hexOf:"{r}: hex code",
+    g_shape:"Gradient", d_v:"Top to bottom", d_d:"Diagonal", d_h:"Side to side", d_o:"Spotlight", blend:"Softness", blendHard:"Hard bands", blendSoft:"Very soft", midPos:"Middle color position", midUp:"Higher", midDown:"Lower", stTint:"Tint stickers with the palette", stTintH:"Off keeps the hand-drawn colors.",
+    cp_t:"Colors from a cover", cp_h:"Pick a song cover and get a full palette built from its colors.", cp_pick:"Cover", cp_none:"Choose a cover", cp_spot:"Cover spotlight: {t}", cp_pin:"Pinned song: {t}", cp_mix:"Mixtape cover", cp_hist:"From your history", cp_link:"Or paste a YouTube or YouTube Music link", cp_load:"Reading the cover…", cp_err:"Couldn’t read this cover’s colors (the image server didn’t allow it). Try another cover.", cp_sw:"{n} colors found", cp_apply:"Apply", cp_done:"Cover colors applied",
     c_ok:"AA {n}:1", c_mid:"Large text only {n}:1", c_low:"Low {n}:1", c_lbl:"Contrast {n} to 1", lowWarn:"Hard to read. Try Auto or a lighter or darker color.",
     frame:"Cover frame", f_tape:"Square", f_vinyl:"Vinyl", f_polaroid:"Polaroid", stickers:"Stickers", stickersHint:"Pick up to 3 for your banner.", stickersFull:"{n} / 3", dname:"Display name", photo:"Profile photo", av_d:"Discord avatar", av_i:"Initials", avNone:"No Discord avatar found, so initials are used.", pinCap:"Pinned song caption", mixCover:"Mixtape cover", mc_cas:"Cassette", mc_song:"Song cover", mixLink:"YouTube or YouTube Music link", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"That link doesn’t look like a YouTube song. Paste a watch, youtu.be or shorts link, or an 11 character video ID.", mixCoverAlt:"Mixtape cover: {n}", stickerName:"Sticker: {n}",
     bio:"Bio", bioPh:"A few words about your ears…", pinned:"Pinned song", none:"None", mixName:"Mixtape name", mixHint:"Choose up to 5 songs from your history. They play in the order you pick them.",
@@ -612,6 +635,8 @@ const STRINGS = {
     colors:"Cores", editColors:"Editar cores", pal_card:"Cores do Cartão", pal_recap:"Cores do Retrô", pal_timeline:"Cores da Linha do tempo", pal_all:"Cores de todas as visões", palUnify:"Usar estas cores em todas as visões", palUniOn:"Uma paleta só para Cartão, Retrô e Linha do tempo.", palUniOff:"Cada visão guarda as próprias cores. Uma visão que você nunca coloriu usa as compartilhadas.",
     presets:"Prontas", p_forest:"Floresta", p_paper:"Papel", p_sunset:"Pôr do sol", p_night:"Noite", p_sage:"Sálvia", p_lavender:"Lavanda",
     g_bg:"Fundo (60%)", g_surf:"Cartões (30%)", g_acc:"Destaque (10%)", g_txt:"Textos", r_top:"Topo", r_mid:"Meio", r_end:"Fim", r_one:"Cor", r_solid:"Cor única", r_surf:"Cartões", r_acc:"Destaque", r_txt:"Texto nos cartões", r_txtBg:"Texto no fundo", autoC:"Auto", hexOf:"{r}: código hex",
+    g_shape:"Degradê", d_v:"De cima para baixo", d_d:"Diagonal", d_h:"De lado a lado", d_o:"Holofote", blend:"Suavidade", blendHard:"Faixas marcadas", blendSoft:"Bem suave", midPos:"Posição da cor do meio", midUp:"Mais alto", midDown:"Mais baixo", stTint:"Colorir adesivos com a paleta", stTintH:"Desligado mantém as cores originais dos desenhos.",
+    cp_t:"Cores da capa", cp_h:"Escolha a capa de uma música e montamos uma paleta inteira com as cores dela.", cp_pick:"Capa", cp_none:"Escolha uma capa", cp_spot:"Capa em destaque: {t}", cp_pin:"Música fixada: {t}", cp_mix:"Capa da mixtape", cp_hist:"Do seu histórico", cp_link:"Ou cole um link do YouTube ou YouTube Music", cp_load:"Lendo a capa…", cp_err:"Não deu para ler as cores dessa capa (o servidor da imagem não permitiu). Tente outra capa.", cp_sw:"{n} cores encontradas", cp_apply:"Aplicar", cp_done:"Cores da capa aplicadas",
     c_ok:"AA {n}:1", c_mid:"Só texto grande {n}:1", c_low:"Baixo {n}:1", c_lbl:"Contraste {n} para 1", lowWarn:"Difícil de ler. Tente Auto ou uma cor mais clara ou mais escura.",
     frame:"Moldura das capas", f_tape:"Quadrada", f_vinyl:"Vinil", f_polaroid:"Polaroid", stickers:"Adesivos", stickersHint:"Escolha até 3 para a sua capa.", stickersFull:"{n} / 3", dname:"Nome de exibição", photo:"Foto do perfil", av_d:"Avatar do Discord", av_i:"Iniciais", avNone:"Nenhum avatar do Discord encontrado, então usamos as iniciais.", pinCap:"Legenda da música fixada", mixCover:"Capa da mixtape", mc_cas:"Fita cassete", mc_song:"Capa de música", mixLink:"Link do YouTube ou YouTube Music", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"Esse link não parece ser de uma música do YouTube. Cole um link watch, youtu.be ou shorts, ou um ID de vídeo de 11 caracteres.", mixCoverAlt:"Capa da mixtape: {n}", stickerName:"Adesivo: {n}",
     bio:"Bio", bioPh:"Umas palavras sobre os seus ouvidos…", pinned:"Música fixada", none:"Nenhuma", mixName:"Nome da mixtape", mixHint:"Escolha até 5 músicas do histórico. Elas tocam na ordem em que você marcar.",
@@ -646,11 +671,13 @@ const DEFAULTS = { pal:{}, accent:"#e8b86b", style:"paper", banner:"hills", fram
 /* ============ PALETTES (60-30-10) ============
    A palette is 7 hex colors without "#" in a fixed order, then optional flags:
    top, mid, end (page background, 60%) · surf (cards, 30%) · acc (accent, 10%) · txt (text on cards) · txtBg (text on the page)
-   flags: s = single background color, a = auto text on cards, b = auto text on background.
+   flags: s = single background color, a = auto text on cards, b = auto text on background,
+   d / h / o = diagonal / side-to-side / spotlight gradient (none = top to bottom), k = tint stickers with the palette,
+   w0-w9 = blend softness (default w5), m1-m9 = middle color position (default m5). Older strings (only s/a/b) still parse.
    settings.pal = { u:1 when one palette is shared, a: shared palette, c/r/t: card/recap/timeline }. Everything is optional;
    with no palette the legacy accent + style keys map onto the Forest preset. */
 const PAL_ROLES = ["top","mid","end","surf","acc","txt","txtBg"];
-const PAL_RE = /^[0-9a-f]{42}[sab]{0,3}$/;
+const PAL_RE = /^[0-9a-f]{42}(?:[sabdhok]|[wm]\d)*$/;
 const PAL_SLOT = { card:"c", recap:"r", timeline:"t" };
 const INK = "#1b2621", PAPER = "#f3ead4";
 const PRESETS = {
@@ -660,10 +687,23 @@ const PRESETS = {
 };
 function decodePal(str) {
   const p = {}; PAL_ROLES.forEach((r, i) => p[r] = "#" + str.slice(i * 6, i * 6 + 6));
-  const f = str.slice(42); p.solid = f.includes("s"); p.autoT = f.includes("a"); p.autoB = f.includes("b");
+  const f = str.slice(42).replace(/[wm]\d/g, ""), num = (k, d, lo, hi) => { const m = str.slice(42).match(new RegExp(k + "(\\d)")); return m ? Math.min(hi, Math.max(lo, +m[1])) : d; };
+  p.solid = f.includes("s"); p.autoT = f.includes("a"); p.autoB = f.includes("b");
+  p.dir = (f.match(/[dho]/) || ["v"])[0]; p.stk = f.includes("k"); p.blend = num("w", 5, 0, 9); p.midP = num("m", 5, 1, 9);
   return p;
 }
-const encodePal = p => PAL_ROLES.map(r => p[r].slice(1).toLowerCase()).join("") + (p.solid ? "s" : "") + (p.autoT ? "a" : "") + (p.autoB ? "b" : "");
+const encodePal = p => PAL_ROLES.map(r => p[r].slice(1).toLowerCase()).join("") + (p.solid ? "s" : "") + (p.autoT ? "a" : "") + (p.autoB ? "b" : "")
+  + (["d","h","o"].includes(p.dir) ? p.dir : "") + (p.stk ? "k" : "") + (p.blend != null && p.blend !== 5 ? "w" + p.blend : "") + (p.midP != null && p.midP !== 5 ? "m" + p.midP : "");
+/* Page background: each color owns a solid zone (top 0-20%, mid ~38-62%, end 80-100% at the default softness);
+   softness widens/narrows the blends between zones, midP slides the middle zone. Percentages are of the whole
+   document (the gradient is an <html> background sized to the full page). */
+function bgImage(p) {
+  if (p.solid) return `linear-gradient(${p.top},${p.top})`;
+  const T = .02 + (p.blend ?? 5) / 9 * .288, m = .5 + ((p.midP ?? 5) - 5) * .04, c1 = m - .21, c2 = m + .21;
+  const pc = x => +(Math.max(0, Math.min(1, x)) * 100).toFixed(1) + "%";
+  const stops = `${p.top} 0 ${pc(c1 - T / 2)},${p.mid} ${pc(c1 + T / 2)} ${pc(c2 - T / 2)},${p.end} ${pc(c2 + T / 2)} 100%`;
+  return p.dir === "o" ? `radial-gradient(160% 100% at 50% 0,${stops})` : `linear-gradient(${{ d:"135deg", h:"90deg" }[p.dir] || "180deg"},${stops})`;
+}
 function basePal(s) {
   const p = decodePal(PRESETS.forest);
   if (/^#[0-9a-f]{6}$/i.test(s.accent || "")) p.acc = s.accent.toLowerCase();
@@ -714,9 +754,77 @@ function theme(p) {
     "--bg1": hexOf(bgs[0]), "--bg2": hexOf(bgs[1] || bgs[0]), "--bg3": hexOf(bgs[2] || bgs[0]),
     "--card": p.surf, "--card-2": hexOf(surf2), "--text": hexOf(txt), "--soft": hexOf(readableOn(mixC(txt, surf, .3), [surf])), "--line": `rgba(${txt},.16)`,
     "--on-bg": hexOf(txtBg), "--muted": hexOf(readableOn(mixC(txtBg, bgs[1] || bgs[0], .28), bgs)),
-    "--accent": hexOf(fill), "--on-accent": on, "--accent-ink": hexOf(readableOn(a, [surf])), "--accent-glow": hexOf(readableOn(a, bgs))
+    "--accent": hexOf(fill), "--on-accent": on, "--accent-ink": hexOf(readableOn(a, [surf])), "--accent-glow": hexOf(readableOn(a, bgs)),
+    "--bgimg": bgImage(p), ...chromeVars(a, bgs, surf)
   };
   return { vars, txt: hexOf(txt), txtBg: hexOf(txtBg), cT: ratio(txt, surf), cB: minRatio(txtBg, bgs) };
+}
+
+/* Edit chrome (frames, toolbars, pencils, edit bar): --ch (frame lines, borders) is the accent when it keeps 3:1
+   against every page background color, else the nearest darker/lighter shade of it, else of clay. Buttons are
+   filled with the card color, and anything drawn on cards (icons, pencils, labels, the Save fill) uses --ch-ink,
+   the accent pushed to 4.5:1 on the card color. */
+function chromeVars(a, bgs, surf) {
+  const all = bgs, clay = rgb("#c9674a"), cands = [];
+  /* nearest shades first: the accent itself, then darker/lighter steps of it, then the same for clay */
+  for (const base of [a, clay]) for (let k = 0; k <= 1.001; k += .05) cands.push(mixC(base, [0,0,0], k), mixC(base, [255,255,255], k));
+  const ch = cands.find(c => minRatio(c, all) >= 3) || cands.reduce((x, y) => minRatio(y, all) > minRatio(x, all) ? y : x);
+  const on = ratio(ch, [255,255,255]) >= ratio(ch, rgb(INK)) ? "#ffffff" : INK;
+  const ink = readableOn(ch, [surf]), inkOn = ratio(ink, [255,255,255]) >= ratio(ink, rgb(INK)) ? "#ffffff" : INK;
+  return { "--ch": hexOf(ch), "--ch-fill": hexOf(surf), "--ch-ink": hexOf(ink), "--ch-on": on, "--ch-ink-on": inkOn };
+}
+
+/* ---- Colors from a cover: k-means over the cover's pixels, then a role mapping ---- */
+const sat = c => { const mx = Math.max(...c), mn = Math.min(...c); return mx ? (mx - mn) / mx : 0; };
+function extractColors(px, k = 5) {
+  const pts = [];
+  for (let i = 0; i < px.length; i += 4) { if (px[i + 3] < 128 || Math.max(px[i], px[i + 1], px[i + 2]) < 22) continue; pts.push([px[i], px[i + 1], px[i + 2]]); }
+  if (!pts.length) return [];
+  const byL = [...pts].sort((x, y) => lum(x) - lum(y));
+  const d2 = (p, q) => (p[0]-q[0])**2 + (p[1]-q[1])**2 + (p[2]-q[2])**2;
+  /* deterministic farthest-point seeding (median luminance first), so small but distinct colors get a center */
+  let cs = [byL[byL.length >> 1].slice()];
+  while (cs.length < k) { let far = null, fd = 0; for (let i = 0; i < pts.length; i += 3) { const dd = Math.min(...cs.map(c => d2(pts[i], c))); if (dd > fd) { fd = dd; far = pts[i]; } } if (!far || fd < 400) break; cs.push(far.slice()); }
+  let lab = new Array(pts.length).fill(0);
+  for (let it = 0; it < 10; it++) {
+    pts.forEach((q, i) => { let best = 0, bd = Infinity; cs.forEach((c, j) => { const dd = d2(q, c); if (dd < bd) { bd = dd; best = j; } }); lab[i] = best; });
+    const sum = cs.map(() => [0, 0, 0, 0]); pts.forEach((q, i) => { const s = sum[lab[i]]; s[0] += q[0]; s[1] += q[1]; s[2] += q[2]; s[3]++; });
+    cs = cs.map((c, j) => sum[j][3] ? sum[j].slice(0, 3).map(v => v / sum[j][3]) : c);
+  }
+  const out = [];
+  cs.forEach((c, j) => { const n = lab.filter(x => x === j).length / pts.length, twin = out.find(o => d2(o.c, c) < 600);
+    if (twin) { twin.c = twin.c.map((v, i) => (v * twin.n + c[i] * n) / (twin.n + n)); twin.n += n; } else if (n) out.push({ c, n }); });
+  return out.map(x => ({ c: x.c.map(Math.round), n: x.n })).filter(x => x.n >= .03).sort((x, y) => y.n - x.n);
+}
+function coverPalette(cl, base = {}) {
+  if (!cl.length) return null;
+  const acc = cl.reduce((x, y) => sat(y.c) + y.n * .15 > sat(x.c) + x.n * .15 ? y : x);
+  const rest = cl.filter(x => x !== acc), pool = rest.length ? rest : [acc];
+  const light = pool.reduce((x, y) => lum(y.c) > lum(x.c) ? y : x);
+  let bg = pool.filter(x => x !== light || pool.length === 1).sort((x, y) => lum(y.c) - lum(x.c)).slice(-3).map(x => x.c);
+  if (bg.length === 1) bg = [bg[0], mixC(bg[0], [0,0,0], .25), mixC(bg[0], [0,0,0], .45)];
+  if (bg.length === 2) bg = [bg[0], mixC(bg[0], bg[1], .5), bg[1]];
+  const sl = lum(light.c), surf = mixC(light.c, rgb(PAPER), sl > .5 ? .25 : .75);
+  const p = { ...decodePal(PRESETS.forest), ...base, top: hexOf(bg[0]), mid: hexOf(bg[1]), end: hexOf(bg[2]), surf: hexOf(surf), acc: hexOf(acc.c), solid: false, autoT: true, autoB: true };
+  const th = theme(p); p.txt = th.txt; p.txtBg = th.txtBg;
+  return p;
+}
+const COVERS = new Map(); /* id -> { st:"load"|"ok"|"err", cl } */
+function readCover(id) {
+  if (!id || COVERS.has(id)) return;
+  COVERS.set(id, { st:"load" });
+  const img = new Image(); img.crossOrigin = "anonymous";
+  const done = v => { COVERS.set(id, v); if (state.pop === "pal") syncPal(); };
+  img.onload = () => {
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 64;
+      const g = c.getContext("2d"); g.drawImage(img, 0, 0, 64, 64);
+      const cl = extractColors(g.getImageData(0, 0, 64, 64).data);
+      done(cl.length ? { st:"ok", cl } : { st:"err" });
+    } catch { done({ st:"err" }); }
+  };
+  img.onerror = () => done({ st:"err" });
+  img.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 }
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -1059,7 +1167,9 @@ function applyTheme() {
   const s = cfg(), root = document.documentElement;
   document.body.dataset.frame = s.frame;
   /* the palette lives on <html> so the page gradient (an <html> background) can read it */
-  Object.entries(theme(decodePal(palStr(s, state.view))).vars).forEach(([k, v]) => root.style.setProperty(k, v));
+  const p = decodePal(palStr(s, state.view));
+  Object.entries(theme(p).vars).forEach(([k, v]) => root.style.setProperty(k, v));
+  p.stk ? root.dataset.stint = "" : delete root.dataset.stint;
 }
 
 function renderChrome() {
@@ -1108,7 +1218,7 @@ const IC = {
   up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19.5V5M6 11l6-6.2 6 6.2"/></svg>',
   down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5V19M6 13l6 6.2 6-6.2"/></svg>'
 };
-const CORNER = '<path d="M2.6 24.2C2.1 16.4 2.5 8.7 3.1 3.3 9.2 2.5 16.3 2.9 24.1 2.4" fill="none" stroke="#c9674a" stroke-width="2.6" stroke-linecap="round"/>';
+const CORNER = '<path d="M2.6 24.2C2.1 16.4 2.5 8.7 3.1 3.3 9.2 2.5 16.3 2.9 24.1 2.4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>';
 const FIELDS = { name:{ max:32 }, bio:{ max:160, area:true }, pinCap:{ max:40 }, mixName:{ max:32 }, side:{ max:16 }, spotT:{ max:40 }, spotC:{ max:140, area:true } };
 const GEARS = { pin:"pin", mix:"mix", spot:"spot" };
 
@@ -1228,17 +1338,21 @@ function popBody(kind) {
       const val = role === "txt" && p.autoT ? th.txt : role === "txtBg" && p.autoB ? th.txtBg : p[role];
       return `<div class="prow"><label for="pc-${role}">${label}</label><input type="color" id="pc-${role}" data-pal="${role}" data-k="pc-${role}" data-ps="pc-${role}" value="${val}"><input type="text" class="phex" data-palhex="${role}" data-k="ph-${role}" data-ps="ph-${role}" value="${val}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="${esc(t("hexOf", { r:label }))}">${extra}</div>`;
     };
+    const range = (k, lo, hi, label, a, b) => `<label class="prange"><b>${label}</b><span aria-hidden="true">${a}</span><input type="range" min="${lo}" max="${hi}" step="1" data-palrange="${k}" data-k="pr-${k}" data-ps="pr-${k}" value="${p[k]}" aria-valuetext="${esc(p[k] + " / " + hi)}"><span aria-hidden="true">${b}</span></label>`;
     const auto = f => `<label class="pauto"><input type="checkbox" data-palauto="${f}" data-k="pa-${f}" data-ps="pa-${f}" ${p[f] ? "checked" : ""}>${t("autoC")}</label>`;
     const badge = (r, id) => { const c = r >= 4.5 ? "ok" : r >= 3 ? "mid" : "low", n = nf1(r);
       return `<span class="cbadge ${c}" data-ps="cb-${id}" role="img" aria-label="${esc(t("c_lbl", { n }))}">${t("c_" + c, { n })}</span><p class="pwarn" data-ps="cw-${id}" aria-live="polite">${r < 3 ? t("lowWarn") : ""}</p>`; };
-    const bar = `<i style="flex:6;background:${p.solid ? p.top : `linear-gradient(90deg,${p.top},${p.mid},${p.end})`}"></i><i style="flex:3;background:${p.surf}"></i><i style="flex:1;background:${p.acc}"></i>`;
+    const bar = `<i style="flex:6;background:${p.solid ? p.top : bgImage({ ...p, dir:"h" })}"></i><i style="flex:3;background:${p.surf}"></i><i style="flex:1;background:${p.acc}"></i>`;
     return [t(uni ? "pal_all" : "pal_" + v), `<div class="pal631" data-ps="bar" aria-hidden="true">${bar}</div>`
       + `<label class="switch"><input type="checkbox" role="switch" id="palU" data-k="palU" ${uni ? "checked" : ""}>${t("palUnify")}</label><p class="hint" style="margin:8px 0 18px">${t(uni ? "palUniOn" : "palUniOff")}</p>`
       + field(t("presets"), `<div class="presets" data-ps="presets">${Object.keys(PRESETS).map(k => `<button type="button" class="opt preset" data-preset="${k}" data-k="pr-${k}" aria-pressed="${cur.slice(0, 42) === PRESETS[k].slice(0, 42)}">${palStrip(PRESETS[k])}${t("p_" + k)}</button>`).join("")}</div>`)
-      + field(t("g_bg"), (p.solid ? row("top", t("r_one")) : row("top", t("r_top")) + row("mid", t("r_mid")) + row("end", t("r_end")))
-        + `<label class="pauto"><input type="checkbox" id="palSolid" data-k="palSolid" ${p.solid ? "checked" : ""}>${t("r_solid")}</label>`)
+      + coverField(s, field)
+      + field(t("g_bg"), `<div class="gdir" role="group" aria-label="${esc(t("g_shape"))}">${["v","d","h","o","s"].map(x => `<button type="button" class="opt" data-paldir="${x}" data-k="gd-${x}" aria-pressed="${x === "s" ? p.solid : !p.solid && p.dir === x}">${t(x === "s" ? "r_solid" : "d_" + x)}</button>`).join("")}</div>`
+        + (p.solid ? row("top", t("r_one")) : row("top", t("r_top")) + row("mid", t("r_mid")) + row("end", t("r_end"))
+          + range("blend", 0, 9, t("blend"), t("blendHard"), t("blendSoft")) + range("midP", 1, 9, t("midPos"), t("midUp"), t("midDown"))))
       + field(t("g_surf"), row("surf", t("r_surf")))
       + field(t("g_acc"), row("acc", t("r_acc")))
+      + field(t("stickers"), `<label class="pauto"><input type="checkbox" id="palStk" data-k="palStk" data-ps="palStk" ${p.stk ? "checked" : ""}>${t("stTint")}</label>`, t("stTintH"))
       + field(t("g_txt"), row("txt", t("r_txt"), auto("autoT") + badge(th.cT, "t")) + row("txtBg", t("r_txtBg"), auto("autoB") + badge(th.cB, "b")))];
   }
   if (kind === "dv") return [t("defaultView"), `<div class="field"><p class="hint">${t("startPageHint")}</p><div class="dvopts" role="group" aria-label="${esc(t("defaultView"))}">${VIEWS.map(v => pick("defaultView", v, "", t(v))).join("")}</div></div>`];
@@ -1250,6 +1364,19 @@ function popBody(kind) {
     + (tracks.length ? field(t("spotHist"), `<select id="spotPick" data-k="spotPick" aria-label="${esc(t("spotHist"))}"><option value="">${t("none")}</option>${tracks.map(x => `<option value="${esc(x.v)}" ${s.spot === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("")}</select>`) : "")];
   const pub = state.draft.public;
   return [t("t_privacy"), `<label class="switch"><input type="checkbox" role="switch" id="public" data-k="public" aria-describedby="pexp" ${pub ? "checked" : ""}>${t(pub ? "public" : "privateL")}</label><p id="pexp" style="margin-top:12px">${t(pub ? "pubExp" : "privExp")}</p>`];
+}
+/* "Colors from a cover" block of the palette popover */
+function coverField(s, field) {
+  const map = trackMap(), nm = v => map.get(v)?.title || v, opts = [], seen = new Set();
+  const add = (v, label) => { if (v && !seen.has(v)) { seen.add(v); opts.push(`<option value="${esc(v)}" ${state.cp === v ? "selected" : ""}>${esc(label)}</option>`); } };
+  add(s.spot, t("cp_spot", { t: s.spotT || nm(s.spot) })); add(s.pinned, t("cp_pin", { t: nm(s.pinned) })); if (s.mixArt === "song") add(s.mixImg, t("cp_mix"));
+  const hist = [...map.values()].filter(x => !seen.has(x.v)).map(x => `<option value="${esc(x.v)}" ${state.cp === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("");
+  const r = state.cp ? COVERS.get(state.cp) : null;
+  const body = !r ? "" : r.st === "load" ? `<p class="cpmsg">${t("cp_load")}</p>` : r.st === "err" ? `<p class="cpmsg ferr">${t("cp_err")}</p>`
+    : `<div class="cpsw"><span class="sr">${t("cp_sw", { n: r.cl.length })}</span>${r.cl.map(x => `<i style="background:${hexOf(x.c)}" title="${hexOf(x.c)}"></i>`).join("")}<button type="button" class="btn" data-act="cpApply" data-k="cpApply">${t("cp_apply")}</button></div>`;
+  return field(t("cp_t"), `<select id="cpPick" data-k="cpPick" aria-label="${esc(t("cp_pick"))}"><option value="">${t("cp_none")}</option>${opts.join("")}${hist ? `<optgroup label="${esc(t("cp_hist"))}">${hist}</optgroup>` : ""}</select>`
+    + `<input type="text" id="cpLink" data-k="cpLink" inputmode="url" autocomplete="off" spellcheck="false" style="margin-top:8px" value="${esc(state.cpLink ?? "")}" placeholder="${t("mixLinkPh")}" aria-label="${esc(t("cp_link"))}" aria-describedby="cpErr" aria-invalid="${!!state.cpBad}"><p class="ferr" id="cpErr" aria-live="polite">${state.cpBad ? t("mixLinkErr") : ""}</p>`
+    + `<div data-ps="cpsw" aria-live="polite">${body}</div>`, t("cp_h"));
 }
 function renderPop() {
   const pop = $("#pop");
@@ -1383,7 +1510,9 @@ document.addEventListener("click", e => {
     const el = $(`[data-k="${d.k}"]`); if (!el || el.disabled) $(`[data-k="grip-${d.id}"]`)?.focus();
   }
   else if (d.set) { if (state.draft.settings[d.set] === d.val) return; checkpoint(); state.draft.settings[d.set] = d.val; changed(); }
-  else if (d.preset) { checkpoint(); setPal(p => Object.assign(p, decodePal(PRESETS[d.preset]))); changed(); }
+  else if (d.preset) { checkpoint(); setPal(p => { const keep = { solid:p.solid, dir:p.dir, blend:p.blend, midP:p.midP, stk:p.stk }; Object.assign(p, decodePal(PRESETS[d.preset]), keep); }); changed(); }
+  else if (d.paldir) { checkpoint(); setPal(p => { p.solid = d.paldir === "s"; if (!p.solid) p.dir = d.paldir; }); changed(); }
+  else if (d.act === "cpApply") { const r = COVERS.get(state.cp); if (r?.st !== "ok") return; checkpoint(); setPal(p => Object.assign(p, coverPalette(r.cl, { dir:p.dir, blend:p.blend, midP:p.midP, stk:p.stk }))); changed(); toast(t("cp_done")); }
   else if (d.av) { checkpoint(); const s = state.draft.settings; s.av = d.av === (hasAvatar() ? "d" : "i") ? "" : d.av; changed(); }
   else if (d.sticker) {
     const s = state.draft.settings, i = s.stickers.indexOf(d.sticker);
@@ -1445,6 +1574,12 @@ $("#pop").addEventListener("input", e => {
     const sel = $("#spotPick"); if (sel) sel.value = [...sel.options].some(o => o.value === s.spot) ? s.spot : "";
     changed(false);
   }
+  else if (el.dataset.palrange) { const k = el.dataset.palrange; checkpoint("rng-" + k); setPal(p => p[k] = +el.value); el.setAttribute("aria-valuetext", el.value + " / " + el.max); changed(false); syncPal(); }
+  else if (el.id === "cpLink") {
+    const id = ytId(el.value), bad = !!el.value.trim() && !id;
+    state.cpLink = el.value; state.cpBad = bad; el.setAttribute("aria-invalid", bad); $("#cpErr").textContent = bad ? t("mixLinkErr") : "";
+    if (id) { state.cp = id; const sel = $("#cpPick"); if (sel) sel.value = [...sel.options].some(o => o.value === id) ? id : ""; readCover(id); syncPal(); }
+  }
   else if (el.dataset.pal) { checkpoint("pal-" + el.dataset.pal); setRole(el.dataset.pal, el.value.toLowerCase()); changed(false); syncPal(); }
   else if (el.dataset.palhex) {
     const v = "#" + el.value.trim().replace(/^#/, "").toLowerCase(), ok = /^#[0-9a-f]{6}$/.test(v);
@@ -1454,13 +1589,14 @@ $("#pop").addEventListener("input", e => {
 });
 $("#pop").addEventListener("change", e => {
   const s = state.draft.settings, el = e.target;
-  if (el.dataset.pal || el.dataset.palhex) state.ckKey = null; /* picker closed: the next drag is a new undo step */
+  if (el.dataset.pal || el.dataset.palhex || el.dataset.palrange) state.ckKey = null; /* picker closed: the next drag is a new undo step */
   else if (el.id === "palU") {
     checkpoint(); const P = { ...s.pal }, cur = palStr(s, state.view);
     if (el.checked) { P.u = 1; P.a = cur; } else { delete P.u; P[PAL_SLOT[state.view]] = cur; }
     s.pal = P; changed();
   }
-  else if (el.id === "palSolid") { checkpoint(); setPal(p => p.solid = el.checked); changed(); }
+  else if (el.id === "palStk") { checkpoint(); setPal(p => p.stk = el.checked); changed(); }
+  else if (el.id === "cpPick") { state.cp = el.value || null; state.cpLink = null; state.cpBad = false; readCover(state.cp); renderPop(); }
   else if (el.dataset.palauto) { checkpoint(); const f = el.dataset.palauto; setPal(p => { if (!el.checked) { const th = theme(p); f === "autoT" ? p.txt = th.txt : p.txtBg = th.txtBg; } p[f] = el.checked; }); changed(); }
   else if (el.id === "pinned") { checkpoint(); s.pinned = el.value || null; changed(); }
   else if (el.id === "spotPick") { checkpoint(); s.spot = el.value; state.spotLink = null; state.spotLinkBad = false; changed(); }
