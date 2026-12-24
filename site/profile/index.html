@@ -1391,10 +1391,14 @@ function positionPop() {
   const pop = $("#pop"); if (pop.hidden) return;
   const a = $(`[data-gear="${state.pop}"]`), sheet = innerWidth < 640 || !a;
   pop.classList.toggle("sheet", sheet);
-  if (sheet) { pop.style.left = pop.style.top = ""; return; }
+  if (sheet) { pop.style.left = pop.style.top = pop.style.position = pop.style.maxHeight = ""; return; }
   const r = a.getBoundingClientRect(), w = pop.offsetWidth;
-  pop.style.left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.right - w)) + scrollX + "px";
-  pop.style.top = r.bottom + 8 + scrollY + "px";
+  /* popovers opened from the sticky edit bar (colors, privacy, start page) stay pinned under it while the page scrolls */
+  const fixed = ["pal", "priv", "dv"].includes(state.pop);
+  pop.style.position = fixed ? "fixed" : "";
+  pop.style.maxHeight = fixed ? `${Math.max(240, innerHeight - r.bottom - 20)}px` : "";
+  pop.style.left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.right - w)) + (fixed ? 0 : scrollX) + "px";
+  pop.style.top = r.bottom + 8 + (fixed ? 0 : scrollY) + "px";
 }
 /* Color drags must not rebuild the popover (it would close the native picker): refresh only the parts marked data-ps. */
 function syncPal() {
@@ -1629,6 +1633,7 @@ $("#main").addEventListener("drop", e => {
 });
 $("#main").addEventListener("dragend", () => { dragId = null; clearOver(); });
 addEventListener("resize", () => positionPop());
+addEventListener("scroll", () => { if (["pal", "priv", "dv"].includes(state.pop)) positionPop(); }, { passive:true });
 
 /* keyboard: tabs, editor, heatmap */
 function arrowTabs(e, items) {
