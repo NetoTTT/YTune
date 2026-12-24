@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy and terms · YTune</title>
+<meta name="description" content="What the YTune Discord bot and web profiles store, for how long, and how to delete it.">
+<link rel="icon" type="image/svg+xml" href="../art/logo-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+@font-face { font-family: "YTune Brush"; src: url("../YTuneBrush.woff2?v=3") format("woff2"); font-display: swap; }
+:root { --bg:#23312a; --paper:#f3ead4; --ink:#1b2621; --muted:#5a6157; --amber:#e8b86b; --clay:#c9674a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 Nunito, system-ui, sans-serif; padding: 28px 16px 48px; }
+a { color: #9f4830; }
+.top { max-width: 820px; margin: 0 auto 18px; display: flex; justify-content: space-between; align-items: center; }
+.brand { color: var(--paper); text-decoration: none; font: 400 30px/1 "YTune Brush", cursive; }
+.lang { background: #ffffff14; color: var(--paper); border: 0; border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 800; cursor: pointer; }
+main { max-width: 820px; margin: 0 auto; background: var(--paper); border-radius: 18px; padding: 28px clamp(18px, 4vw, 40px); box-shadow: 0 18px 50px #0007; }
+h1, h2 { font-family: "YTune Brush", cursive; font-weight: 400; line-height: 1.1; }
+h1 { font-size: clamp(32px, 5vw, 44px); margin: 0 0 6px; }
+h2 { font-size: 26px; margin: 28px 0 6px; }
+.upd { color: var(--muted); font-size: 14px; margin: 0 0 10px; }
+ul { padding-left: 20px; }
+li { margin: 4px 0; }
+code { background: #1b26210f; border-radius: 6px; padding: 1px 6px; }
+footer { max-width: 820px; margin: 18px auto 0; color: #b9b39f; font-size: 13px; text-align: center; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../">YTune</a>
+  <button class="lang" id="lang" type="button">PT</button>
+</header>
+
+<main id="en" lang="en">
+  <h1>Privacy and terms</h1>
+  <p class="upd">YTune Discord bot and web profiles · last updated December 2026</p>
+  <p>YTune is a free, open-source project made by one person. The Discord bot and the web profiles are optional: nothing is collected unless you link YTune to your Discord account yourself.</p>
+
+  <h2>What we store</h2>
+  <ul>
+    <li>Your Discord user id, display name and avatar link.</li>
+    <li>What you listen to in YTune after linking: the YouTube video id, title, artist and the time you listened. The YTune app sends this in small batches.</li>
+    <li>Your profile page settings (colors, texts, layout) and whether your profile is public.</li>
+    <li>A fingerprint (hash) of your recovery code, never the code itself.</li>
+  </ul>
+  <p>We never receive your Google or YouTube cookies, your Discord token or messages, and no images are uploaded. The YTune app only talks to our server, never to Discord on your behalf.</p>
+
+  <h2>Who can see it</h2>
+  <ul>
+    <li>Profiles start <b>private</b>. Only you see your data until you run <code>/privacy</code> and make it public.</li>
+    <li>A public profile can be seen by anyone with its link and through bot commands like <code>/recent</code>.</li>
+  </ul>
+
+  <h2>How long we keep it</h2>
+  <ul>
+    <li>Detailed listening history is kept for about 13 months. Older days may be archived in compressed form so yearly recaps keep working.</li>
+    <li>Everything is kept until you delete it or stop using the service.</li>
+  </ul>
+
+  <h2>Your controls</h2>
+  <ul>
+    <li><code>/unlink</code> disconnects YTune and ends any open editing session. Your history stays until you delete it.</li>
+    <li><code>/delete</code> removes your account data from the bot right away (history, settings, links).</li>
+    <li><code>/privacy</code> switches your profile between public and private at any time.</li>
+  </ul>
+
+  <h2>Where it lives</h2>
+  <p>Data is stored on Cloudflare (Workers and D1). Backups may be kept in a private repository. We do not sell, rent or share your data, and there are no ads or trackers on these pages.</p>
+
+  <h2>Terms</h2>
+  <ul>
+    <li>The service is provided as is, for free, without guarantees, and may change or stop at any time.</li>
+    <li>Do not use profile texts for hate speech, harassment or illegal content. Texts are filtered, and profiles that break this rule may be removed.</li>
+    <li>YTune is not affiliated with YouTube, Google or Discord. Music links open in their own services under their terms.</li>
+  </ul>
+
+  <h2>Contact</h2>
+  <p>Questions or deletion requests: open an issue on <a href="https://github.com/NetoTTT/YTune/issues">GitHub</a>.</p>
+</main>
+
+<main id="pt" lang="pt-BR" hidden>
+  <h1>Privacidade e termos</h1>
+  <p class="upd">Bot do YTune para Discord e perfis na web · atualizado em dezembro de 2026</p>
+  <p>O YTune é um projeto gratuito e open source feito por uma pessoa. O bot do Discord e os perfis na web são opcionais: nada é coletado se você não vincular o YTune à sua conta do Discord.</p>
+
+  <h2>O que guardamos</h2>
+  <ul>
+    <li>Seu id de usuário do Discord, nome de exibição e link do avatar.</li>
+    <li>O que você ouve no YTune depois de vincular: o id do vídeo do YouTube, título, artista e o horário em que ouviu. O app do YTune envia isso em pequenos lotes.</li>
+    <li>As configurações da sua página de perfil (cores, textos, layout) e se o perfil é público.</li>
+    <li>Um resumo (hash) do seu código de recuperação, nunca o código em si.</li>
+  </ul>
+  <p>Nunca recebemos seus cookies do Google ou do YouTube, seu token ou suas mensagens do Discord, e nenhuma imagem é enviada. O app do YTune conversa só com o nosso servidor, nunca com o Discord em seu nome.</p>
+
+  <h2>Quem pode ver</h2>
+  <ul>
+    <li>Os perfis começam <b>privados</b>. Só você vê os seus dados até usar <code>/privacidade</code> e deixar o perfil público.</li>
+    <li>Um perfil público pode ser visto por qualquer pessoa com o link e por comandos do bot como <code>/recentes</code>.</li>
+  </ul>
+
+  <h2>Por quanto tempo</h2>
+  <ul>
+    <li>O histórico detalhado fica guardado por cerca de 13 meses. Dias mais antigos podem ser arquivados de forma compactada para os recaps anuais continuarem funcionando.</li>
+    <li>Tudo fica guardado até você apagar ou deixar de usar o serviço.</li>
+  </ul>
+
+  <h2>Seus controles</h2>
+  <ul>
+    <li><code>/desvincular</code> desconecta o YTune e encerra qualquer sessão de edição aberta. O histórico continua até você apagar.</li>
+    <li><code>/apagar</code> remove na hora os seus dados do bot (histórico, configurações, vínculos).</li>
+    <li><code>/privacidade</code> alterna o seu perfil entre público e privado a qualquer momento.</li>
+  </ul>
+
+  <h2>Onde fica</h2>
+  <p>Os dados ficam na Cloudflare (Workers e D1). Cópias de segurança podem ser guardadas num repositório privado. Não vendemos, alugamos nem compartilhamos seus dados, e não há anúncios nem rastreadores nestas páginas.</p>
+
+  <h2>Termos</h2>
+  <ul>
+    <li>O serviço é oferecido como está, de graça, sem garantias, e pode mudar ou parar a qualquer momento.</li>
+    <li>Não use os textos do perfil para discurso de ódio, assédio ou conteúdo ilegal. Os textos passam por filtro, e perfis que quebrarem essa regra podem ser removidos.</li>
+    <li>O YTune não é afiliado ao YouTube, ao Google nem ao Discord. Os links de música abrem nos próprios serviços, sob os termos deles.</li>
+  </ul>
+
+  <h2>Contato</h2>
+  <p>Dúvidas ou pedidos de exclusão: abra uma issue no <a href="https://github.com/NetoTTT/YTune/issues">GitHub</a>.</p>
+</main>
+
+<footer>YTune is not affiliated with YouTube, Google or Discord</footer>
+<script>
+const q = new URLSearchParams(location.search);
+let pt = (q.get("lang") || localStorage.getItem("ytune-lang") || navigator.language || "en").toLowerCase().startsWith("pt");
+const b = document.getElementById("lang");
+function show() {
+  document.getElementById("en").hidden = pt; document.getElementById("pt").hidden = !pt;
+  document.documentElement.lang = pt ? "pt-BR" : "en"; b.textContent = pt ? "EN" : "PT";
+}
+b.onclick = () => { pt = !pt; show(); };
+show();
+</script>
+</body>
+</html>
