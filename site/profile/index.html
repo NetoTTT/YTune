@@ -143,7 +143,7 @@ html[data-stint] .stickers [stroke="#f3ead4"]{stroke:var(--card)}
 .bars{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .bars .lab{display:flex;justify-content:space-between;gap:8px;font-size:14px}
 .bars .lab small{color:var(--soft);white-space:nowrap}
-.bar{height:12px;border-radius:8px;background:var(--line);overflow:hidden;margin-top:3px}
+.bar{height:12px;border-radius:8px;background:var(--bar-track,var(--line));overflow:hidden;margin-top:3px}
 .bar i{display:block;height:100%;width:var(--w);border-radius:8px;background:repeating-linear-gradient(-55deg,var(--accent) 0 7px,color-mix(in srgb,var(--accent) 80%,#000) 7px 10px);animation:grow .8s cubic-bezier(.2,.8,.2,1)}
 @keyframes grow{from{width:0}}
 
@@ -295,7 +295,7 @@ html[data-stint] .stickers [stroke="#f3ead4"]{stroke:var(--card)}
 .s-rch{grid-column:span 12;min-height:0}
 .chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(3px,1.2vw,14px);height:220px;list-style:none;margin:0;padding:0}
 .chart li{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;min-width:0}
-.chart i{display:block;width:100%;height:var(--h);min-height:3px;border-radius:9px 7px 2px 2px;background:color-mix(in srgb,var(--accent) 45%,var(--card-2));border:2px solid var(--text);transform-origin:bottom;animation:rise .7s backwards cubic-bezier(.2,.8,.2,1)}
+.chart i{display:block;width:100%;height:var(--h);min-height:3px;border-radius:9px 7px 2px 2px;background:var(--bar-track,color-mix(in srgb,var(--accent) 45%,var(--card-2)));border:2px solid var(--text);transform-origin:bottom;animation:rise .7s backwards cubic-bezier(.2,.8,.2,1)}
 .chart li.on i{background:var(--accent)}
 @keyframes rise{from{transform:scaleY(0)}}
 .chart small{font-size:11px;font-weight:800;text-transform:capitalize}
@@ -460,6 +460,7 @@ input[type=color]{width:40px;height:40px;border:2px dashed var(--ink);border-rad
 .thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .thumbs .opt{padding:3px;font-size:12px}
 .thumbs .opt svg{display:block;width:100%;height:42px;border-radius:8px}
+.thumbs .bth{display:block}
 .stk .opt{padding:4px}.stk svg{display:block;width:38px;height:38px}
 .stk .opt[aria-pressed="true"]{background:#d8ccac}
 textarea,.pop select,.pop input[type=text]{width:100%;background:#fffaf0;color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:9px 11px}
@@ -652,7 +653,7 @@ const STRINGS = {
     accent:"Accent color", custom:"Custom color", style:"Card style", paper:"Paper", forest:"Forest", banner:"Banner", b_hills:"Hills", b_waves:"Waves", b_vinyl:"Grooves", b_sunset:"Sunset", b_quilt:"Quilt", b_stars:"Night",
     colors:"Colors", editColors:"Edit colors", pal_card:"Card colors", pal_recap:"Recap colors", pal_timeline:"Timeline colors", pal_all:"Colors for every view", palUnify:"Use these colors in every view", palUniOn:"One palette for Card, Recap and Timeline.", palUniOff:"Each view keeps its own colors. A view you never colored uses the shared ones.",
     presets:"Ready-made", cf_copied:"Color copied", cv_ph:"Paste a song link", cv_mine:"Your covers", cv_rm:"Remove cover", cf_lbl:"{h}: copy, or drag it onto a color", ptabs:"Color sections", pt_ready:"Ready-made", pt_bg:"Background", pt_cards:"Cards", pt_txt:"Text", p_forest:"Forest", p_paper:"Paper", p_sunset:"Sunset", p_night:"Night", p_sage:"Sage", p_lavender:"Lavender",
-    g_bg:"Background (60%)", g_surf:"Cards (30%)", g_acc:"Accent (10%)", g_txt:"Text", r_top:"Top", r_mid:"Middle", r_end:"Bottom", r_one:"Color", r_solid:"Single color", r_surf:"Cards", r_acc:"Accent", r_txt:"Text on cards", r_txtBg:"Text on background", autoC:"Auto", hexOf:"{r}: hex code", scBtn:"Colors for {s}", scTitle:"Card colors: {s}", scOwn:"Custom colors for this card", scOnH:"This card uses its own colors. Turn off to follow the page colors again.", scOffH:"This card follows the page colors.", scCard:"Card", scText:"Text", scDrop:"Drag a cover color onto a swatch.",
+    g_bg:"Background (60%)", g_surf:"Cards (30%)", g_acc:"Accent (10%)", g_txt:"Text", r_top:"Top", r_mid:"Middle", r_end:"Bottom", r_one:"Color", r_solid:"Single color", r_surf:"Cards", r_acc:"Accent", r_txt:"Text on cards", r_txtBg:"Text on background", autoC:"Auto", hexOf:"{r}: hex code", scBtn:"Colors for {s}", scTitle:"Card colors: {s}", scOwn:"Custom colors for this card", scOnH:"This card uses its own colors. Turn off to follow the page colors again.", scOffH:"This card follows the page colors.", scCard:"Card", scText:"Text", scAcc:"Accent", scTrack:"Bar track", bcOwn:"Custom banner colors", bcOnH:"The banner uses its own colors.", bcOffH:"The banner keeps its original colors.", bc_0:"Sky", bc_1:"Land", bc_2:"Detail", scDrop:"Drag a cover color onto a swatch.",
     g_shape:"Gradient", d_v:"Top to bottom", d_d:"Diagonal", d_h:"Side to side", d_o:"Spotlight", blend:"Softness", blendHard:"Hard bands", blendSoft:"Very soft", midPos:"Middle color position", midUp:"Higher", midDown:"Lower", stTint:"Tint stickers with the palette", stTintH:"Off keeps the hand-drawn colors.",
     cp_t:"Colors from a cover", cp_h:"Pick a song cover and get a full palette built from its colors.", cp_pick:"Cover", cp_none:"Choose a cover", cp_spot:"Cover spotlight: {t}", cp_pin:"Pinned song: {t}", cp_mix:"Mixtape cover", cp_hist:"From your history", cp_link:"Or paste a YouTube or YouTube Music link", cp_load:"Reading the cover…", cp_err:"Couldn’t read this cover’s colors (the image server didn’t allow it). Try another cover.", cp_sw:"{n} colors found", cp_apply:"Apply all", cp_done:"Cover colors applied",
     c_ok:"AA {n}:1", c_mid:"Large text only {n}:1", c_low:"Low {n}:1", c_lbl:"Contrast {n} to 1", lowWarn:"Hard to read. Try Auto or a lighter or darker color.",
@@ -693,7 +694,7 @@ const STRINGS = {
     accent:"Cor de destaque", custom:"Cor personalizada", style:"Estilo dos cartões", paper:"Papel", forest:"Floresta", banner:"Capa", b_hills:"Morros", b_waves:"Ondas", b_vinyl:"Sulcos", b_sunset:"Poente", b_quilt:"Retalhos", b_stars:"Noite",
     colors:"Cores", editColors:"Editar cores", pal_card:"Cores do Cartão", pal_recap:"Cores do Retrô", pal_timeline:"Cores da Linha do tempo", pal_all:"Cores de todas as visões", palUnify:"Usar estas cores em todas as visões", palUniOn:"Uma paleta só para Cartão, Retrô e Linha do tempo.", palUniOff:"Cada visão guarda as próprias cores. Uma visão que você nunca coloriu usa as compartilhadas.",
     presets:"Prontas", cf_copied:"Cor copiada", cv_ph:"Cole o link de uma música", cv_mine:"Suas capas", cv_rm:"Remover capa", cf_lbl:"{h}: copiar, ou arraste até uma cor", ptabs:"Seções de cores", pt_ready:"Prontas", pt_bg:"Fundo", pt_cards:"Cartões", pt_txt:"Textos", p_forest:"Floresta", p_paper:"Papel", p_sunset:"Pôr do sol", p_night:"Noite", p_sage:"Sálvia", p_lavender:"Lavanda",
-    g_bg:"Fundo (60%)", g_surf:"Cartões (30%)", g_acc:"Destaque (10%)", g_txt:"Textos", r_top:"Topo", r_mid:"Meio", r_end:"Fim", r_one:"Cor", r_solid:"Cor única", r_surf:"Cartões", r_acc:"Destaque", r_txt:"Texto nos cartões", r_txtBg:"Texto no fundo", autoC:"Auto", hexOf:"{r}: código hex", scBtn:"Cores de {s}", scTitle:"Cor deste cartão: {s}", scOwn:"Cores próprias neste cartão", scOnH:"Este cartão usa cores próprias. Desligue para voltar às cores da página.", scOffH:"Este cartão segue as cores da página.", scCard:"Cartão", scText:"Texto", scDrop:"Arraste uma cor da capa até uma amostra.",
+    g_bg:"Fundo (60%)", g_surf:"Cartões (30%)", g_acc:"Destaque (10%)", g_txt:"Textos", r_top:"Topo", r_mid:"Meio", r_end:"Fim", r_one:"Cor", r_solid:"Cor única", r_surf:"Cartões", r_acc:"Destaque", r_txt:"Texto nos cartões", r_txtBg:"Texto no fundo", autoC:"Auto", hexOf:"{r}: código hex", scBtn:"Cores de {s}", scTitle:"Cor deste cartão: {s}", scOwn:"Cores próprias neste cartão", scOnH:"Este cartão usa cores próprias. Desligue para voltar às cores da página.", scOffH:"Este cartão segue as cores da página.", scCard:"Cartão", scText:"Texto", scAcc:"Destaque", scTrack:"Trilho das barras", bcOwn:"Cores próprias no banner", bcOnH:"O banner usa cores próprias.", bcOffH:"O banner mantém as cores originais.", bc_0:"Céu", bc_1:"Relevo", bc_2:"Detalhe", scDrop:"Arraste uma cor da capa até uma amostra.",
     g_shape:"Degradê", d_v:"De cima para baixo", d_d:"Diagonal", d_h:"De lado a lado", d_o:"Holofote", blend:"Suavidade", blendHard:"Faixas marcadas", blendSoft:"Bem suave", midPos:"Posição da cor do meio", midUp:"Mais alto", midDown:"Mais baixo", stTint:"Colorir adesivos com a paleta", stTintH:"Desligado mantém as cores originais dos desenhos.",
     cp_t:"Cores da capa", cp_h:"Escolha a capa de uma música e montamos uma paleta inteira com as cores dela.", cp_pick:"Capa", cp_none:"Escolha uma capa", cp_spot:"Capa em destaque: {t}", cp_pin:"Música fixada: {t}", cp_mix:"Capa da mixtape", cp_hist:"Do seu histórico", cp_link:"Ou cole um link do YouTube ou YouTube Music", cp_load:"Lendo a capa…", cp_err:"Não deu para ler as cores dessa capa (o servidor da imagem não permitiu). Tente outra capa.", cp_sw:"{n} cores encontradas", cp_apply:"Aplicar tudo", cp_done:"Cores da capa aplicadas",
     c_ok:"AA {n}:1", c_mid:"Só texto grande {n}:1", c_low:"Baixo {n}:1", c_lbl:"Contraste {n} para 1", lowWarn:"Difícil de ler. Tente Auto ou uma cor mais clara ou mais escura.",
@@ -726,7 +727,7 @@ const ALL_IDS = Object.values(SECTIONS).flat();
 const SC_IDS = ["id", ...ALL_IDS];
 const BANNERS = ["hills","waves","vinyl","sunset","quilt","stars"];
 const FRAMES = ["tape","vinyl","polaroid"];
-const DEFAULTS = { pal:{}, accent:"#e8b86b", style:"paper", banner:"hills", frame:"tape", bio:"", pinned:null, defaultView:"card", hidden:[], order:[], stickers:[], mix:[], mixName:"", name:"", av:"", pinCap:"", mixArt:"", mixImg:"", side:"", spot:"", spotT:"", spotC:"" };
+const DEFAULTS = { pal:{}, accent:"#e8b86b", style:"paper", banner:"hills", frame:"tape", bio:"", pinned:null, defaultView:"card", hidden:[], order:[], stickers:[], mix:[], mixName:"", name:"", av:"", pinCap:"", mixArt:"", mixImg:"", side:"", spot:"", spotT:"", spotC:"", bc:"" };
 
 /* ============ PALETTES (60-30-10) ============
    A palette is 7 hex colors without "#" in a fixed order, then optional flags:
@@ -799,10 +800,8 @@ function readableOn(base, bgs, min = 4.5) {
 }
 /* Auto text: ink or paper, whichever reads better, tinted further if it still misses AA */
 const autoText = bgs => { const ink = rgb(INK), pap = rgb(PAPER); return readableOn(minRatio(ink, bgs) >= minRatio(pap, bgs) ? ink : pap, bgs); };
-function theme(p) {
-  const bgs = (p.solid ? [p.top] : [p.top, p.mid, p.end]).map(rgb), surf = rgb(p.surf), a = rgb(p.acc);
-  const txt = p.autoT ? autoText([surf]) : rgb(p.txt), txtBg = p.autoB ? autoText(bgs) : rgb(p.txtBg);
-  const surf2 = mixC(surf, lum(surf) > .4 ? [0,0,0] : [255,255,255], .08);
+/* accent as a fill (buttons, bars): ink or white text on it must reach AA */
+function accFill(a) {
   const ink = rgb(INK), white = [255,255,255];
   let fill = a, on = INK;
   if (ratio(a, ink) < 4.5) {
@@ -810,6 +809,13 @@ function theme(p) {
     /* mid-tone colors: lighten the fill until ink text on it reaches AA */
     else for (let k = .05; ratio(fill, ink) < 4.5 && k <= 1; k += .05) fill = a.map(v => Math.round(v + (255 - v) * k));
   }
+  return { fill, on };
+}
+function theme(p) {
+  const bgs = (p.solid ? [p.top] : [p.top, p.mid, p.end]).map(rgb), surf = rgb(p.surf), a = rgb(p.acc);
+  const txt = p.autoT ? autoText([surf]) : rgb(p.txt), txtBg = p.autoB ? autoText(bgs) : rgb(p.txtBg);
+  const surf2 = mixC(surf, lum(surf) > .4 ? [0,0,0] : [255,255,255], .08);
+  const { fill, on } = accFill(a);
   const vars = {
     "--bg1": hexOf(bgs[0]), "--bg2": hexOf(bgs[1] || bgs[0]), "--bg3": hexOf(bgs[2] || bgs[0]),
     "--card": p.surf, "--card-2": hexOf(surf2), "--text": hexOf(txt), "--soft": hexOf(readableOn(mixC(txt, surf, .3), [surf])), "--line": `rgba(${txt},.16)`,
@@ -904,6 +910,7 @@ function normalize(raw = {}) {
   for (const k of ["a","c","r","t"]) { const v = String(P[k] ?? "").toLowerCase(); if (PAL_RE.test(v)) s.pal[k] = encodePal(decodePal(v)); }
   s.pal = packPal(s) || {};
   if (!BANNERS.includes(s.banner)) s.banner = "hills";
+  s.bc = String(s.bc || "").toLowerCase(); if (!bcParse(s.bc)) s.bc = "";
   if (!FRAMES.includes(s.frame)) s.frame = "tape";
   if (!VIEWS.includes(s.defaultView)) s.defaultView = "card";
   s.bio = [...String(s.bio || "")].slice(0, 160).join("");
@@ -925,7 +932,7 @@ function normalize(raw = {}) {
   s.order = list(s.order, x => ALL_IDS.includes(x), 99);
   const SC = s.sc && typeof s.sc === "object" && !Array.isArray(s.sc) ? s.sc : {};
   s.sc = {};
-  for (const k of SC_IDS) { const v = String(SC[k] ?? "").toLowerCase(); if (Object.hasOwn(SC, k) && /^([0-9a-f]{6}){1,2}$/.test(v)) s.sc[k] = v; }
+  for (const k of SC_IDS) { const v = String(SC[k] ?? "").toLowerCase(); if (Object.hasOwn(SC, k) && SC_RE.test(v)) s.sc[k] = v; }
   s.stickers = list(s.stickers, x => Object.hasOwn(STICKERS, x), 3);
   s.mix = list(s.mix, x => typeof x === "string", 5);
   return s;
@@ -962,17 +969,35 @@ const STICKERS = {
   tea: sticker('<path d="M10 28h36v12c0 24-36 24-36 0Z" fill="#8fb3b8"/><path d="M46 32c16-2 14 18-3 15M22 20c-6-7 6-8 0-15M34 20c-6-7 6-8 0-15" fill="none" stroke-width="3.500"/>')
 };
 
-function bannerArt(kind) {
-  const A = "var(--accent)", P = "#f3ead4";
-  const wrap = (bg, body) => `<svg viewBox="0 0 800 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="800" height="170" style="fill:${bg}"/>${body}</svg>`;
+/* Banners keep their own hand-made colors; the page palette never touches them.
+   settings.bc = "rrggbbrrggbbrrggbb" (Sky, Land, Detail) recolors the chosen banner; the other tones derive from those three. */
+const BN_FOREST = rgb("#2f4338"), BN_DEEP = rgb("#1b2621");
+const BN_ORIG = {
+  hills:  { sky:hexOf(mixC(BN_FOREST, [255,255,255], .12)), land:"#23312a", det:"#e8b86b", far:hexOf(mixC(BN_FOREST, rgb("#d9e8c8"), .45)), near:hexOf(mixC(BN_FOREST, rgb("#b8d4b0"), .22)), dark:"#1b2621" },
+  waves:  { sky:"#23312a", land:"#f3ead4", det:"#e8b86b" },
+  vinyl:  { sky:"#e8b86b", land:"#1b2621", det:"#f3ead4" },
+  sunset: { sky:"#8f4634", land:"#23312a", det:"#e8b86b", sea:"#c9674a" },
+  quilt:  { sky:"#f3ead4", land:"#23312a", det:"#e8b86b", far:hexOf(mixC(BN_FOREST, rgb("#d9e8c8"), .45)), clay:"#c9674a", dark:"#1b2621" },
+  stars:  { sky:hexOf(mixC(BN_DEEP, [0,0,0], .35)), land:"#23312a", det:"#e8b86b", star:"#f3ead4" }
+};
+const bcParse = v => /^([0-9a-f]{6}){3}$/.test(v || "") ? [0, 6, 12].map(i => "#" + v.slice(i, i + 6)) : null;
+const bcOrig = kind => { const o = BN_ORIG[kind] || BN_ORIG.hills; return [o.sky, o.land, o.det]; };
+function bannerCols(kind, bc) {
+  const L = bcParse(bc); if (!L) return BN_ORIG[kind] || BN_ORIG.hills;
+  const [sky, land, det] = L, m = (a, b, k) => hexOf(mixC(rgb(a), rgb(b), k));
+  return { sky, land, det, far:m(land, sky, .55), near:m(land, sky, .3), dark:m(land, "#000000", .3), sea:m(sky, det, .45), clay:m(det, land, .35), star:m(det, "#ffffff", .7) };
+}
+function bannerArt(kind, bc) {
+  const C = bannerCols(kind, bc), P = C.land;
+  const wrap = (bg, body) => `<svg viewBox="0 0 800 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="800" height="170" fill="${bg}"/>${body}</svg>`;
   const rep = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
   switch (kind) {
-    case "waves": return wrap("var(--bg2)", rep(7, i => `<path d="M-20 ${20+i*24}q55 -34 110 0t110 0t110 0t110 0t110 0t110 0t110 0t110 0" fill="none" stroke-width="7" stroke-linecap="round" style="stroke:${i%2?P:A}" opacity="${.25+i*.1}"/>`));
-    case "vinyl": return wrap(A, rep(12, i => `<circle cx="620" cy="190" r="${30+i*22}" fill="none" stroke="#1b2621" stroke-width="${i%3?3:8}" opacity=".45"/>`) + rep(5, i => `<circle cx="90" cy="-20" r="${30+i*20}" fill="none" stroke="#f3ead4" stroke-width="4" opacity=".55"/>`));
-    case "sunset": return wrap("#8f4634", `<rect y="55" width="800" height="115" fill="#c9674a"/><circle cx="560" cy="118" r="76" style="fill:${A}"/>` + rep(5, i => `<rect y="${112+i*12}" width="800" height="${3+i*1.5}" fill="#8f4634"/>`) + `<path d="M0 170v-35q90-45 190 0t220 5q70-20 100 30Z" style="fill:var(--bg2)"/>`);
-    case "quilt": return wrap(P, rep(60, i => { const x = (i%15)*57, y = Math.floor(i/15)*57, c = [A,"var(--bn-far)","#c9674a",P,"var(--bg2)"][(i*7+Math.floor(i/15))%5]; return `<rect x="${x}" y="${y}" width="57" height="57" style="fill:${c}"/>` + (i%3 === 0 ? `<circle cx="${x+28}" cy="${y+28}" r="17" fill="${P}" opacity=".6"/>` : i%3 === 1 ? `<path d="M${x} ${y+57}L${x+57} ${y}v57Z" fill="#1b2621" opacity=".18"/>` : ""); }));
-    case "stars": return wrap("var(--bn-night)", rep(55, i => `<circle cx="${(i*137)%800}" cy="${(i*71)%150}" r="${1+(i%3)}" fill="${P}" opacity="${.4+(i%4)*.15}"/>`) + `<circle cx="150" cy="60" r="32" style="fill:${A}"/><circle cx="164" cy="50" r="28" style="fill:var(--bn-night)"/><path d="M0 170v-30l60-28 40 24 90-40 110 60 100-30 90 30 110-54 100 50 100-20v38Z" style="fill:var(--bg2)"/>`);
-    default: return wrap("var(--bn-sky)", `<circle cx="640" cy="52" r="34" style="fill:${A}"/><path d="M0 100q120-65 260-10t300-15q130-40 240 10v85H0Z" style="fill:var(--bn-far)"/><path d="M0 130q160-55 330 0t470-25v65H0Z" style="fill:var(--bn-near)"/><path d="M0 155q200-45 420-5t380-15v35H0Z" style="fill:var(--bg2)"/>` + rep(9, i => `<path d="M${40+i*88} ${138+(i%3)*8}l9-24 9 24Z" style="fill:var(--bg3)"/>`));
+    case "waves": return wrap(C.sky, rep(7, i => `<path d="M-20 ${20+i*24}q55 -34 110 0t110 0t110 0t110 0t110 0t110 0t110 0t110 0" fill="none" stroke-width="7" stroke-linecap="round" stroke="${i%2?C.land:C.det}" opacity="${.25+i*.1}"/>`));
+    case "vinyl": return wrap(C.sky, rep(12, i => `<circle cx="620" cy="190" r="${30+i*22}" fill="none" stroke="${C.land}" stroke-width="${i%3?3:8}" opacity=".45"/>`) + rep(5, i => `<circle cx="90" cy="-20" r="${30+i*20}" fill="none" stroke="${C.det}" stroke-width="4" opacity=".55"/>`));
+    case "sunset": return wrap(C.sky, `<rect y="55" width="800" height="115" fill="${C.sea}"/><circle cx="560" cy="118" r="76" fill="${C.det}"/>` + rep(5, i => `<rect y="${112+i*12}" width="800" height="${3+i*1.5}" fill="${C.sky}"/>`) + `<path d="M0 170v-35q90-45 190 0t220 5q70-20 100 30Z" fill="${C.land}"/>`);
+    case "quilt": return wrap(C.sky, rep(60, i => { const x = (i%15)*57, y = Math.floor(i/15)*57, c = [C.det,C.far,C.clay,C.sky,C.land][(i*7+Math.floor(i/15))%5]; return `<rect x="${x}" y="${y}" width="57" height="57" fill="${c}"/>` + (i%3 === 0 ? `<circle cx="${x+28}" cy="${y+28}" r="17" fill="${C.sky}" opacity=".6"/>` : i%3 === 1 ? `<path d="M${x} ${y+57}L${x+57} ${y}v57Z" fill="${C.dark}" opacity=".18"/>` : ""); }));
+    case "stars": return wrap(C.sky, rep(55, i => `<circle cx="${(i*137)%800}" cy="${(i*71)%150}" r="${1+(i%3)}" fill="${C.star}" opacity="${.4+(i%4)*.15}"/>`) + `<circle cx="150" cy="60" r="32" fill="${C.det}"/><circle cx="164" cy="50" r="28" fill="${C.sky}"/><path d="M0 170v-30l60-28 40 24 90-40 110 60 100-30 90 30 110-54 100 50 100-20v38Z" fill="${C.land}"/>`);
+    default: return wrap(C.sky, `<circle cx="640" cy="52" r="34" fill="${C.det}"/><path d="M0 100q120-65 260-10t300-15q130-40 240 10v85H0Z" fill="${C.far}"/><path d="M0 130q160-55 330 0t470-25v65H0Z" fill="${C.near}"/><path d="M0 155q200-45 420-5t380-15v35H0Z" fill="${C.land}"/>` + rep(9, i => `<path d="M${40+i*88} ${138+(i%3)*8}l9-24 9 24Z" fill="${C.dark}"/>`));
   }
 }
 
@@ -1123,7 +1148,7 @@ function viewCard(d) {
   const s = cfg(), ids = visibleSections("card");
   const body = ids.map(id => framed("card", id, CARD[id](d), GEARS[id])).join("");
   return `${framed("card", "id", `<article class="card identity">
-      <div class="banner">${bannerArt(s.banner)}</div>
+      <div class="banner">${bannerArt(s.banner, s.bc)}</div>
       <div class="stickers">${s.stickers.map(k => STICKERS[k]).join("")}</div>
       <div class="idbody">${avatar()}<div class="idtext"><h1>${etext("name")}</h1><p class="since">${sinceText()}</p>${s.bio || editOn() ? `<p class="bio">${etext("bio")}</p>` : ""}</div>
       <button type="button" class="btn" data-act="share">${t("share")}</button></div>
@@ -1309,24 +1334,34 @@ function framed(view, id, html, gear) {
   if (ed) open = open.replace(/^<(\w+)/, `<$1 data-sec="${id}"`);
   return html.slice(0, m.index) + open + (ed ? chrome(view, id, gear) : "") + html.slice(m.index + m[0].length);
 }
-/* Per-card colors (opt-in): settings.sc[id] = "rrggbb" (card, auto text) or "rrggbbtttttt" (card + manual text).
+/* Per-card colors (opt-in): settings.sc[id] = card "rrggbb", then optional parts:
+   "tttttt" manual text (else auto), "x" + "aaaaaa" manual accent (else the page accent pushed to contrast),
+   "y" + "kkkkkk" manual bar track (else derived from card + text). Old "rrggbb" / "rrggbbtttttt" stay valid.
    Set as CSS vars on the section, so its tiles inherit them; the page palette stays for everything else. */
-const scParse = v => ({ c:"#" + v.slice(0, 6), t: v.length === 12 ? "#" + v.slice(6) : null });
+const SC_RE = /^[0-9a-f]{6}([0-9a-f]{6})?(x[0-9a-f]{6})?(y[0-9a-f]{6})?$/;
+const BAR_IDS = ["ta", "rch"];
+const scParse = v => { const m = v.match(SC_RE) || []; return { c:"#" + v.slice(0, 6), t: m[1] ? "#" + m[1] : null, a: m[2] ? "#" + m[2].slice(1) : null, k: m[3] ? "#" + m[3].slice(1) : null }; };
+const scPack = o => o.c.slice(1) + (o.t ? o.t.slice(1) : "") + (o.a ? "x" + o.a.slice(1) : "") + (o.k ? "y" + o.k.slice(1) : "");
 function scVars(v, acc) {
   const o = scParse(v), surf = rgb(o.c), txt = o.t ? rgb(o.t) : autoText([surf]);
-  const surf2 = mixC(surf, lum(surf) > .4 ? [0,0,0] : [255,255,255], .08), ai = hexOf(readableOn(rgb(acc), [surf]));
-  return { "--card":o.c, "--card-2":hexOf(surf2), "--text":hexOf(txt), "--soft":hexOf(readableOn(mixC(txt, surf, .3), [surf])), "--line":`rgba(${txt},.16)`,
-    "--accent-ink":ai, "--ch-fill":o.c, "--ch-ink":ai, "--ch-ink-on": ratio(rgb(ai), [255,255,255]) >= ratio(rgb(ai), rgb(INK)) ? "#ffffff" : INK, txt:hexOf(txt), cT:ratio(txt, surf) };
+  const surf2 = mixC(surf, lum(surf) > .4 ? [0,0,0] : [255,255,255], .08), ai = hexOf(readableOn(rgb(o.a || acc), [surf]));
+  const track = o.k || hexOf(mixC(surf, txt, .16));
+  const out = { "--card":o.c, "--card-2":hexOf(surf2), "--text":hexOf(txt), "--soft":hexOf(readableOn(mixC(txt, surf, .3), [surf])), "--line":`rgba(${txt},.16)`,
+    "--accent-ink":ai, "--ch-fill":o.c, "--ch-ink":ai, "--ch-ink-on": ratio(rgb(ai), [255,255,255]) >= ratio(rgb(ai), rgb(INK)) ? "#ffffff" : INK };
+  /* manual accent: fills (bars, chart, heatmap, tape, primary buttons) use it as is, made AA-safe like the page accent */
+  if (o.a) { const f = accFill(rgb(o.a)); out["--accent"] = hexOf(f.fill); out["--on-accent"] = f.on; }
+  if (o.k) out["--bar-track"] = o.k;
+  return { ...out, txt:hexOf(txt), cT:ratio(txt, surf), acc: o.a || ai, track };
 }
 function secStyle(id) {
   const s = cfg(), v = s.sc?.[id]; if (!v) return "";
-  const { txt, cT, ...vars } = scVars(v, decodePal(palStr(s, state.view)).acc);
+  const { txt, cT, acc, track, ...vars } = scVars(v, decodePal(palStr(s, state.view)).acc);
   return Object.entries(vars).map(([k, x]) => `${k}:${x}`).join(";") + ";";
 }
 function setSc(id, mut) {
   const s = state.draft.settings, cur = s.sc?.[id];
-  const o = cur ? scParse(cur) : { c: decodePal(palStr(s, state.view)).surf, t: null }; mut(o);
-  s.sc = { ...s.sc, [id]: o.c.slice(1) + (o.t ? o.t.slice(1) : "") };
+  const o = cur ? scParse(cur) : { c: decodePal(palStr(s, state.view)).surf, t: null, a: null, k: null }; mut(o);
+  s.sc = { ...s.sc, [id]: scPack(o) };
 }
 function addTray(view) {
   if (!editOn()) return "";
@@ -1420,7 +1455,9 @@ function popBody(kind) {
   const tracks = [...trackMap().values()];
   if (kind === "id") {
     const effAv = s.av || (hasAvatar() ? "d" : "i");
-    return [t("s_id"), field(t("banner"), `<div class="thumbs">${BANNERS.map(b => pick("banner", b, "", bannerArt(b) + t("b_" + b))).join("")}</div>`)
+    return [t("s_id"), field(t("banner"), `<div class="thumbs">${BANNERS.map(b => pick("banner", b, "", `<span class="bth" data-ps="bt-${b}">${bannerArt(b, s.bc)}</span>` + t("b_" + b))).join("")}</div>`
+        + `<label class="switch" style="margin-top:10px"><input type="checkbox" role="switch" id="bcOn" data-k="bcOn" aria-describedby="bcH" ${s.bc ? "checked" : ""}>${t("bcOwn")}</label><p class="hint" id="bcH">${t(s.bc ? "bcOnH" : "bcOffH")}</p>`
+        + (s.bc ? bcParse(s.bc).map((v, i) => `<div class="prow"><label for="bc-${i}">${t("bc_" + i)}</label><input type="color" id="bc-${i}" data-bc="${i}" data-k="bc-${i}" data-ps="bc-${i}" value="${v}"><input type="text" class="phex" data-bchex="${i}" data-k="bch-${i}" data-ps="bch-${i}" value="${v}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="${esc(t("hexOf", { r:t("bc_" + i) }))}"></div>`).join("") : ""))
       + field(t("colors"), `<button type="button" class="opt preset" data-gear="pal" data-k="id-pal" aria-haspopup="dialog" aria-controls="pop" style="width:100%">${palStrip(palStr(s, state.view))}${t("editColors")}</button>`)
       + field(t("frame"), `<div class="opts">${FRAMES.map(f => pick("frame", f, "", t("f_" + f))).join("")}</div>`)
       + field(t("photo"), `<div class="opts">${["d","i"].map(v => `<button type="button" class="opt" data-av="${v}" data-k="av-${v}" aria-pressed="${effAv === v}" ${v === "d" && !hasAvatar() ? "disabled" : ""}>${t("av_" + v)}</button>`).join("")}</div>`, hasAvatar() ? "" : t("avNone"))
@@ -1455,13 +1492,14 @@ function popBody(kind) {
   }
   if (kind.startsWith("sc:")) {
     const id = kind.slice(3), v = s.sc?.[id], on = !!v, g = decodePal(palStr(s, state.view));
-    const o = v ? scParse(v) : { c:g.surf, t:null }, sv = scVars(o.c.slice(1) + (o.t ? o.t.slice(1) : ""), g.acc);
+    const o = v ? scParse(v) : { c:g.surf, t:null, a:null, k:null }, sv = scVars(scPack(o), g.acc);
+    const autoBox = (f, man) => `<label class="pauto"><input type="checkbox" data-scauto="${f}" data-k="sca-${f}" data-ps="sca-${f}" ${man ? "" : "checked"}>${t("autoC")}</label>`;
     const nf1 = n => new Intl.NumberFormat(state.lang, { maximumFractionDigits:1 }).format(Math.floor(n * 10) / 10);
     const r = sv.cT, c = r >= 4.5 ? "ok" : r >= 3 ? "mid" : "low";
     const row = (role, label, val, extra = "") => `<div class="prow"><label for="sc-${role}">${label}</label><input type="color" id="sc-${role}" data-sc="${role}" data-k="sc-${role}" data-ps="sc-${role}" value="${val}"><input type="text" class="phex" data-schex="${role}" data-k="sch-${role}" data-ps="sch-${role}" value="${val}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="${esc(t("hexOf", { r:label }))}">${extra ? `<div class="psub">${extra}</div>` : ""}</div>`;
     const cr = state.cp ? COVERS.get(state.cp) : null, cf = cr?.st === "ok" ? `<p class="hint">${t("scDrop")}</p><span class="cfrow">${cfBtns([...new Set(cr.cl.map(x => hexOf(x.c)))])}</span>` : "";
     return [t("scTitle", { s:t("s_" + id) }), `<label class="switch"><input type="checkbox" role="switch" id="scOn" data-k="scOn" ${on ? "checked" : ""}>${t("scOwn")}</label><p class="hint">${t(on ? "scOnH" : "scOffH")}</p>`
-      + (on ? `<div class="field">${row("c", t("scCard"), o.c)}${row("t", t("scText"), sv.txt, `<label class="pauto"><input type="checkbox" data-scauto="1" data-k="sca" data-ps="sca" ${o.t ? "" : "checked"}>${t("autoC")}</label><span class="cbadge ${c}" data-ps="scb" role="img" aria-label="${esc(t("c_lbl", { n:nf1(r) }))}">${t("c_" + c, { n:nf1(r) })}</span><p class="pwarn" data-ps="scw" aria-live="polite">${r < 3 ? t("lowWarn") : ""}</p>`)}${cf}</div>` : "")];
+      + (on ? `<div class="field">${row("c", t("scCard"), o.c)}${row("t", t("scText"), sv.txt, `${autoBox("t", o.t)}<span class="cbadge ${c}" data-ps="scb" role="img" aria-label="${esc(t("c_lbl", { n:nf1(r) }))}">${t("c_" + c, { n:nf1(r) })}</span><p class="pwarn" data-ps="scw" aria-live="polite">${r < 3 ? t("lowWarn") : ""}</p>`)}${row("a", t("scAcc"), sv.acc, autoBox("a", o.a))}${BAR_IDS.includes(id) ? row("k", t("scTrack"), sv.track, autoBox("k", o.k)) : ""}${cf}</div>` : "")];
   }
   if (kind === "dv") return [t("defaultView"), `<div class="field"><p class="hint">${t("startPageHint")}</p><div class="dvopts" role="group" aria-label="${esc(t("defaultView"))}">${VIEWS.map(v => pick("defaultView", v, "", t(v))).join("")}</div></div>`];
   if (kind === "pin") return [t("s_pin"), `<div class="field"><select id="pinned" data-k="pinned" aria-label="${esc(t("pinned"))}"><option value="">${t("none")}</option>${tracks.map(x => `<option value="${esc(x.v)}" ${s.pinned === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("")}</select></div>`];
@@ -1529,7 +1567,7 @@ function positionPop() {
 }
 /* Color drags must not rebuild the popover (it would close the native picker): refresh only the parts marked data-ps. */
 function syncPal() {
-  const pop = $("#pop"); if (!(state.pop === "pal" || state.pop?.startsWith("sc:")) || pop.hidden) return;
+  const pop = $("#pop"); if (!(state.pop === "pal" || state.pop === "id" || state.pop?.startsWith("sc:")) || pop.hidden) return;
   const tmp = document.createElement("div"), pb = popBody(state.pop); tmp.innerHTML = (pb[2] || "") + pb[1];
   $$("[data-ps]", pop).forEach(el => {
     const n = $(`[data-ps="${el.dataset.ps}"]`, tmp); if (!n || el.contains(document.activeElement)) return;
@@ -1721,6 +1759,11 @@ $("#pop").addEventListener("input", e => {
     el.setAttribute("aria-invalid", !ok); if (!ok) return;
     checkpoint("schex-" + id + r); setSc(id, o => o[r] = v); changed(false); syncPal();
   }
+  else if ((el.dataset.bc || el.dataset.bchex) && state.pop === "id" && s.bc) {
+    const i = +(el.dataset.bc ?? el.dataset.bchex), v = "#" + el.value.trim().replace(/^#/, "").toLowerCase(), ok = /^#[0-9a-f]{6}$/.test(v);
+    if (el.dataset.bchex) { el.setAttribute("aria-invalid", !ok); if (!ok) return; }
+    checkpoint("bc-" + i); const L = bcParse(s.bc); L[i] = v; s.bc = L.map(x => x.slice(1)).join(""); changed(false); syncPal();
+  }
   else if (el.dataset.pal) { checkpoint("pal-" + el.dataset.pal); setRole(el.dataset.pal, el.value.toLowerCase()); changed(false); syncPal(); }
   else if (el.dataset.palhex) {
     const v = "#" + el.value.trim().replace(/^#/, "").toLowerCase(), ok = /^#[0-9a-f]{6}$/.test(v);
@@ -1730,7 +1773,8 @@ $("#pop").addEventListener("input", e => {
 });
 $("#pop").addEventListener("change", e => {
   const s = state.draft.settings, el = e.target;
-  if (el.dataset.pal || el.dataset.palhex || el.dataset.palrange || el.dataset.sc || el.dataset.schex) state.ckKey = null;
+  if (el.dataset.pal || el.dataset.palhex || el.dataset.palrange || el.dataset.sc || el.dataset.schex || el.dataset.bc || el.dataset.bchex) state.ckKey = null;
+  else if (el.id === "bcOn" && state.pop === "id") { checkpoint(); s.bc = el.checked ? bcOrig(s.banner).map(x => x.slice(1)).join("") : ""; changed(); }
   else if (el.id === "scOn" && state.pop?.startsWith("sc:")) {
     const id = state.pop.slice(3); checkpoint();
     if (el.checked) setSc(id, () => {}); else s.sc = Object.fromEntries(Object.entries(s.sc || {}).filter(([k]) => k !== id));
@@ -1738,7 +1782,8 @@ $("#pop").addEventListener("change", e => {
   }
   else if (el.dataset.scauto && state.pop?.startsWith("sc:")) {
     const id = state.pop.slice(3); checkpoint();
-    setSc(id, o => { o.t = el.checked ? null : scVars(o.c.slice(1), "#000000").txt; }); changed();
+    const f = el.dataset.scauto, g = decodePal(palStr(s, state.view));
+    setSc(id, o => { const sv = scVars(scPack(o), g.acc); o[f] = el.checked ? null : f === "t" ? sv.txt : f === "a" ? sv.acc : sv.track; }); changed();
   } /* picker closed: the next drag is a new undo step */
   else if (el.id === "palU") {
     checkpoint(); const P = { ...s.pal }, cur = palStr(s, state.view);
