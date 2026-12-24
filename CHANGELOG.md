@@ -1,5 +1,16 @@
 # Changelog
 
+## YTune Lite 0.3.4 / YTune TUI 0.3.4
+
+### New
+- YTune TUI: `ytune://` links ("Open in YTune" on the share page) play in the TUI through the background service (`ytune open <link>`). The link is registered by `--install` on Windows and on every start, so whichever YTune app you opened last owns it.
+- Recovery code in Configurações › Integrações: kept by the app, with show, copy and "New code". When linking a new Discord account, paste the code to bring your history along. In the TUI, `ytune discord status` shows it.
+- Discord bot: `/profile` shares a link to a profile with its own preview card (name, minutes this month, top song and cover).
+
+### Improved
+- Web profiles load faster: closed months are summarized once instead of re-reading every day of the year.
+- The favorite hour is now counted in your own time zone (the app sends its time zone name with each sync).
+- Privacy and Terms buttons at the top of the privacy page, and links in the site and profile footers.
 ## YTune Lite 0.3.3 / YTune TUI 0.3.3
 
 ### New
