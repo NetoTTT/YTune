@@ -2289,33 +2289,6 @@ $("#pop").addEventListener("click", e => {
   useCf(r.dataset.pal || r.dataset.palhex, hex, r.dataset.k);
 }, true);
 addEventListener("keydown", e => { if (e.key === "Escape" && state.cfArm) armCf(null); }, true);
-/* where a color shows: pointing at (or focusing) a color row blinks that role on the page for a moment */
-let blinkT = 0, blinkRole = null;
-const invHex = h => "#" + (0xffffff ^ parseInt(h.slice(1), 16)).toString(16).padStart(6, "0");
-function blink(role) {
-  if (blinkRole === role || !/^(top|mid|end|surf|acc|txt|txtBg)$/.test(role)) return;
-  clearInterval(blinkT); blinkRole = role;
-  const base = decodePal(palStr(cfg(), state.view)), root = document.documentElement;
-  const roles = ["top", "mid", "end"].includes(role) && base.solid ? ["top"] : [role];
-  const alt = { ...base }; roles.forEach(k => alt[k] = invHex(base[k]));
-  if (role === "txt") alt.autoT = false; if (role === "txtBg") alt.autoB = false;
-  if (role === "txt" && base.autoT) alt.txt = invHex(theme(base).txt); if (role === "txtBg" && base.autoB) alt.txtBg = invHex(theme(base).txtBg);
-  let n = 0;
-  const step = () => { const on = n === 0; Object.entries(theme(on ? alt : base).vars).forEach(([k, v]) => root.style.setProperty(k, v));
-    if (++n > 2) { clearInterval(blinkT); applyTheme(); } };
-  step(); blinkT = setInterval(step, 450);
-}
-const rowRole = el => { const i = el?.closest?.(".prow")?.querySelector("[data-pal]"); return state.pop === "pal" ? i?.dataset.pal : null; };
-/* one blink after resting ~0.5 s on a row; again only after leaving it */
-let dwellT = 0, dwellRole = null;
-$("#pop").addEventListener("pointerover", e => {
-  const r = rowRole(e.target);
-  if (r === dwellRole) return;
-  clearTimeout(dwellT); dwellRole = r; if (!r) { blinkRole = null; return; }
-  blinkRole = null; dwellT = setTimeout(() => blink(r), 500);
-});
-$("#pop").addEventListener("pointerleave", () => { clearTimeout(dwellT); dwellRole = blinkRole = null; });
-$("#pop").addEventListener("focusin", e => { const r = rowRole(e.target); if (r && e.target.matches?.("input[type=text]")) blink(r); });
 /* drag a found color onto a role swatch (hovering a tab switches to it) */
 $("#pop").addEventListener("dragstart", e => { const b = e.target.closest?.("[data-cf]"); if (!b) return; e.dataTransfer.setData("text/plain", b.dataset.cf); e.dataTransfer.effectAllowed = "copy"; });
 $("#pop").addEventListener("dragover", e => {
