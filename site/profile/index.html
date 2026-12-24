@@ -156,16 +156,17 @@ body[data-frame="polaroid"] .track:hover .cover{transform:rotate(3deg) scale(1.0
 .mlabel{grid-column:1/-1;margin:0 0 -6px 6px;font:400 26px/1 var(--hand);color:var(--on-bg);transform:rotate(-1.5deg);transform-origin:left}
 /* cover spotlight: the cover is the hero, the card takes its color */
 .s-spot{grid-column:span 12}
-.spot{display:grid;grid-template-columns:minmax(0,min(45%,380px)) minmax(0,1fr);gap:clamp(20px,3.5vw,40px);align-items:center;padding:28px 32px;--tilt:.3deg;background:var(--grain),color-mix(in srgb,var(--mixbg,var(--card)) 40%,var(--card));transition:background .4s}
-.spotfig{margin:0;min-width:0}
+/* MP3-player style: one big square cover, the text centered right under it */
+.spot{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:22px;padding:34px 24px 30px;--tilt:.3deg;background:var(--grain),color-mix(in srgb,var(--mixbg,var(--card)) 40%,var(--card));transition:background .4s}
+.spotfig{margin:0;min-width:0;width:min(100%,520px)}
 .spotcover{position:relative;width:100%;aspect-ratio:1;padding:14px;border-radius:6px;background:var(--mixbg,#f3ead4);box-shadow:0 6px 18px rgba(0,0,0,.24);transform:rotate(-1deg);transition:background .4s}
 .spotcover img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:4px}
 .spotcover::before{content:"";position:absolute;z-index:1;top:-12px;right:18%;width:104px;height:26px;background:var(--accent);opacity:.75;transform:rotate(4deg);clip-path:polygon(3% 0,100% 6%,96% 48%,100% 100%,2% 94%,6% 52%)}
-.spottext{min-width:0;display:grid;justify-items:start;align-content:center;gap:0}
+.spottext{min-width:0;width:min(100%,560px);display:grid;justify-items:center;text-align:center;gap:0}
 .spottext .listen{margin-top:18px}
-.spotk{font:400 22px/1 var(--hand);color:var(--soft);margin:0 0 10px;transform:rotate(-1.5deg);transform-origin:left}
-.spott{font:400 clamp(28px,3.6vw,44px)/1 var(--hand);color:var(--accent-ink);overflow-wrap:anywhere}
-.spotc{font-size:17px;margin:12px 0 0;max-width:46ch;overflow-wrap:anywhere}
+.spotk{font:400 20px/1 var(--hand);color:var(--soft);margin:0 0 8px;transform:rotate(-1.5deg)}
+.spott{font:400 clamp(30px,4.4vw,52px)/1.05 var(--hand);color:var(--accent-ink);overflow-wrap:anywhere}
+.spotc{font-size:17px;margin:12px auto 0;max-width:46ch;overflow-wrap:anywhere}
 .spotempty{display:grid;justify-items:center;gap:12px;text-align:center;border:3px dashed var(--line)}
 .pal631{display:flex;height:14px;border-radius:7px;overflow:hidden;border:2px solid var(--ink);margin:0 0 14px}
 .pal631 i{display:block;min-width:0}
