@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>YTune · Listening profile</title>
+<meta name="description" content="A cozy listening profile, made with YTune.">
+<meta name="theme-color" content="#1b2621">
+<!-- Open Graph placeholders: replace at deploy time. Crawlers don't run JS, so per-user previews need pre-rendered HTML. -->
+<meta property="og:type" content="profile">
+<meta property="og:title" content="{{DISPLAY_NAME}} on YTune">
+<meta property="og:description" content="{{MINUTES}} minutes of music this month.">
+<meta property="og:image" content="{{OG_IMAGE_URL}}">
+<meta property="og:url" content="{{PAGE_URL}}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"YTune Brush";src:url("../YTuneBrush.woff2?v=3") format("woff2");font-display:swap}
+:root{
+  --forest:#23312a; --forest-d:#1b2621; --paper:#f3ead4; --ink:#1b2621; --muted:#b9b39f;
+  --amber:#e8b86b; --clay:#c9674a; --clay-d:#9f4830; --sage:#7f9c86;
+  --accent:#e8b86b; --on-accent:#1b2621; --accent-ink:#7a5518; --accent-glow:#e8b86b;
+  --card:#f3ead4; --card-2:#e7dcc0; --text:#1b2621; --soft:#555b4c; --line:rgba(27,38,33,.16);
+  --hand:"YTune Brush","Comic Sans MS",cursive;
+  --body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --shadow:0 2px 0 rgba(0,0,0,.18),0 14px 30px -12px rgba(0,0,0,.55);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .4 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+body[data-style="forest"]{--card:#2e4036;--card-2:#3a4e42;--text:#f3ead4;--soft:#c5bfab;--line:rgba(243,234,212,.15)}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:20px}
+body{margin:0;min-height:100vh;background:var(--grain),radial-gradient(ellipse 90% 60% at 50% -10%,#2f4338,transparent 70%),var(--forest-d);color:var(--paper);font:600 16px/1.5 var(--body);overflow-x:hidden;transition:padding .25s}
+h1,h2,h3{font-family:var(--hand);font-weight:400;line-height:1.05;margin:0;letter-spacing:.01em}
+p{margin:0}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent-glow);outline-offset:3px;border-radius:6px}
+.card :focus-visible,.editor :focus-visible,dialog :focus-visible{outline-color:var(--text)}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:12px;top:-60px;background:var(--paper);color:var(--ink);padding:8px 14px;border-radius:8px;z-index:100}
+.skip:focus{top:8px}
+.wrap{width:min(1120px,100% - 32px);margin-inline:auto}
+
+/* top bar */
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 0}
+.logo{font:400 34px/1 var(--hand);display:flex;align-items:center;gap:8px;text-decoration:none}
+.logo svg{width:32px;height:32px;transition:transform .6s}
+.logo:hover svg{transform:rotate(180deg)}
+.tabs{display:flex;gap:6px;background:rgba(0,0,0,.22);padding:6px;border-radius:40px}
+.tabs a{display:flex;align-items:center;gap:8px;padding:7px 20px;border-radius:30px;text-decoration:none;font-weight:800;color:var(--muted);transition:background .2s,color .2s,transform .2s}
+.tabs a:hover{color:var(--paper);transform:rotate(-2deg)}
+.tabs a[aria-selected="true"]{background:var(--paper);color:var(--ink);transform:rotate(-1.5deg)}
+.tabs svg{width:18px;height:18px}
+.lang{display:flex;gap:2px;font-size:13px}
+.lang button{background:none;border:0;color:var(--muted);padding:6px 8px;border-radius:8px;font-weight:800}
+.lang button[aria-pressed="true"]{color:var(--paper);text-decoration:underline wavy var(--accent-glow);text-underline-offset:5px}
+
+.ownerbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;margin-bottom:20px}
+.ownerbar .note{margin-right:auto;color:var(--muted);font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:7px 18px;border-radius:14px 10px 15px 9px;border:2px solid currentColor;background:transparent;font-weight:800;font-size:14px;text-decoration:none;transition:transform .15s,box-shadow .15s,background .2s}
+.btn:hover{transform:translateY(-2px) rotate(-1deg);box-shadow:0 5px 0 -1px rgba(0,0,0,.2)}
+.btn:active{transform:translateY(0)}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn[aria-pressed="true"]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.privnote{width:100%;border:2px dashed var(--accent-glow);border-radius:14px;padding:10px 16px;font-size:14px}
+
+/* paper cards */
+.card{position:relative;background:var(--grain),var(--card);color:var(--text);border-radius:6px 14px 8px 16px;padding:24px;box-shadow:var(--shadow);min-width:0;transform:rotate(var(--tilt,0deg))}
+.card.tape::before{content:"";position:absolute;top:-11px;left:calc(50% - 46px);width:92px;height:24px;background:var(--accent);opacity:.75;transform:rotate(-3deg);clip-path:polygon(3% 0,100% 6%,96% 48%,100% 100%,2% 94%,6% 52%)}
+.card h2{font-size:30px;margin-bottom:14px}
+.muted{color:var(--soft)}
+.ell{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* covers */
+.cover{position:relative;display:grid;place-items:center;flex:none;width:var(--sz,48px);aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--c);color:#fff8e8;font:400 calc(var(--sz,48px)*.42)/1 var(--hand);container-type:inline-size}
+.cover::after{content:"";position:absolute;width:90%;aspect-ratio:1;border-radius:50%;border:2px solid rgba(255,248,232,.18);right:-40%;bottom:-40%;box-shadow:0 0 0 7px rgba(255,248,232,.08)}
+.cover span{font-size:42cqw;text-shadow:0 2px 0 rgba(0,0,0,.2)}
+.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+body[data-frame="vinyl"] .cover{border-radius:50%;box-shadow:0 0 0 3px #111813,0 0 0 4px rgba(255,255,255,.18);transition:transform .8s}
+body[data-frame="vinyl"] .cover::before{content:"";position:absolute;width:16%;aspect-ratio:1;border-radius:50%;background:var(--card);z-index:2;box-shadow:0 0 0 2px #111813}
+body[data-frame="vinyl"] .cover span{transform:translateY(-75%);font-size:30cqw}
+body[data-frame="vinyl"] .track:hover .cover{transform:rotate(200deg)}
+body[data-frame="polaroid"] .cover{border-radius:2px;border:solid #fffaf0;border-width:3px 3px 9px;transform:rotate(-3deg);box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .25s}
+body[data-frame="polaroid"] .track:hover .cover{transform:rotate(3deg) scale(1.06)}
+
+/* avatar */
+.avatar{width:var(--sz,96px);height:var(--sz,96px);flex:none;border-radius:48% 52% 46% 54%/53% 47% 53% 47%;border:4px solid var(--card);background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:400 calc(var(--sz,96px)*.44)/1 var(--hand);overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.avatar img{width:100%;height:100%;object-fit:cover}
+
+/* identity */
+.identity{padding:0;margin-bottom:28px}
+.banner{height:170px;border-radius:6px 14px 0 0;overflow:hidden;background:var(--forest)}
+.banner svg{display:block;width:100%;height:100%}
+.idbody{display:flex;gap:20px;padding:0 26px 22px;align-items:flex-start;flex-wrap:wrap}
+.idbody .avatar{margin-top:-46px;position:relative;--sz:112px}
+.idtext{flex:1;min-width:200px;padding-top:12px}
+.idtext h1{font-size:clamp(38px,6vw,56px);overflow-wrap:anywhere}
+.since{font-size:14px;color:var(--soft)}
+.bio{margin-top:8px;max-width:60ch;overflow-wrap:anywhere}
+.idbody>.btn{margin-top:16px}
+.stickers{position:absolute;right:20px;top:110px;display:flex;gap:4px;pointer-events:none}
+.stickers svg{width:76px;height:76px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35));transform:rotate(-12deg)}
+.stickers svg:nth-child(2){transform:rotate(9deg) translateY(12px)}
+.stickers svg:nth-child(3){transform:rotate(-4deg) translateY(-6px)}
+
+/* card view */
+.cardgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:26px;grid-auto-flow:dense;align-items:start}
+.s-st,.s-pin,.s-mix{grid-column:span 12}
+.s-tt{grid-column:span 7;grid-row:span 2;--tilt:-.4deg}
+.s-ta{grid-column:span 5;--tilt:.7deg}
+.s-rc{grid-column:span 5;--tilt:-.6deg}
+.cardgrid.no-tt .s-ta,.cardgrid.no-tt .s-rc{grid-column:span 6}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.stat{padding:16px 18px;text-align:center;transition:transform .2s}
+.stat:nth-child(odd){--tilt:-1.4deg}.stat:nth-child(even){--tilt:1.2deg}
+.stat:hover{transform:rotate(0) translateY(-4px)}
+.stat b{display:block;font:400 clamp(36px,4.6vw,52px)/1.05 var(--hand);color:var(--accent-ink)}
+.stat span{font-size:13px;color:var(--soft);font-weight:800}
+.tracks{list-style:none;margin:0;padding:0}
+.track{display:flex;align-items:center;gap:12px;padding:7px 8px;margin-inline:-8px;border-radius:10px;transition:background .15s,transform .15s}
+.track:hover{background:var(--line);transform:translateX(3px)}
+.track .meta{flex:1;min-width:0;line-height:1.3}
+.track .meta b{font-weight:800}
+.track .meta small{font-size:13px;color:var(--soft)}
+.track .num{font:400 22px/1 var(--hand);width:22px;text-align:center;color:var(--accent-ink);flex:none}
+.track .side{font-size:12px;color:var(--soft);white-space:nowrap;text-align:right}
+.track a.t{text-decoration:none}.track a.t:hover{text-decoration:underline}
+.bars{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.bars .lab{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.bars .lab small{color:var(--soft);white-space:nowrap}
+.bar{height:12px;border-radius:8px;background:var(--line);overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;width:var(--w);border-radius:8px;background:repeating-linear-gradient(-55deg,var(--accent) 0 7px,color-mix(in srgb,var(--accent) 80%,#000) 7px 10px);animation:grow .8s cubic-bezier(.2,.8,.2,1)}
+@keyframes grow{from{width:0}}
+
+/* pinned */
+.pinned{display:flex;align-items:center;gap:26px;--tilt:.5deg}
+.pinned .cover{--sz:112px}
+.pinned h2{color:var(--accent-ink);margin:0 0 4px}
+.pinned>div:nth-child(2){flex:1;min-width:0}
+.pinned .title{font-size:22px;font-weight:900;overflow-wrap:anywhere}
+
+/* mixtape */
+.mix{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:center;--tilt:-.3deg}
+.cassette{width:100%;height:auto}
+.cassette .reel{transform-box:fill-box;transform-origin:center}
+.mix:hover .reel,.mix:focus-within .reel{animation:spin 2.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* recap */
+.recaphead{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;margin-bottom:26px}
+.recaphead h1{font-size:clamp(40px,6.5vw,68px);transform:rotate(-1.2deg);overflow-wrap:anywhere}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:5px;border-radius:30px;background:rgba(0,0,0,.25)}
+.seg button{border:0;background:none;padding:6px 16px;border-radius:20px;font-weight:800;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.recap{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;grid-auto-flow:dense}
+.tile{grid-column:span 4;min-height:220px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;overflow:hidden;animation:pop .5s backwards;animation-delay:calc(var(--i)*60ms)}
+@keyframes pop{from{opacity:0;transform:translateY(18px) rotate(var(--tilt,0deg))}}
+.tile .k{font:400 25px/1.1 var(--hand)}
+.tile .big{font:400 clamp(44px,5.4vw,68px)/.95 var(--hand);overflow-wrap:anywhere}
+.tile .sub{font-size:14px;font-weight:800}
+.s-rmin{grid-column:span 8;grid-row:span 2;background:var(--grain),var(--accent);color:var(--on-accent);--tilt:-.7deg;padding:32px}
+.s-rmin .hero{font:400 clamp(80px,15vw,190px)/.82 var(--hand);position:relative;z-index:1}
+.s-rmin .k{font-size:36px}
+.s-rmin .deco{position:absolute;right:-90px;top:-90px;width:340px;opacity:.16}
+.s-rtr{--tilt:1deg}.s-rtr .cover{--sz:84px}
+.s-rar{background:var(--grain),var(--clay-d);color:#fff6e2;--tilt:-.8deg}
+.s-rhr{background:var(--grain),#111b16;color:var(--paper);--tilt:.6deg}
+.s-rnw{background:var(--grain),#8fae96;color:var(--ink);--tilt:-.9deg}
+.s-rsk{--tilt:.9deg}.s-rsk .big{color:var(--accent-ink)}
+.s-rch{grid-column:span 12;min-height:0}
+.chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(3px,1.2vw,14px);height:220px;list-style:none;margin:0;padding:0}
+.chart li{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;min-width:0}
+.chart i{display:block;width:100%;height:var(--h);min-height:3px;border-radius:9px 7px 2px 2px;background:color-mix(in srgb,var(--accent) 45%,var(--card-2));border:2px solid var(--text);transform-origin:bottom;animation:rise .7s backwards cubic-bezier(.2,.8,.2,1)}
+.chart li.on i{background:var(--accent)}
+@keyframes rise{from{transform:scaleY(0)}}
+.chart small{font-size:11px;font-weight:800;text-transform:capitalize}
+.chart .v{color:var(--soft)}
+.sign{margin-top:24px;text-align:center;font:400 24px var(--hand);color:var(--muted)}
+
+/* timeline */
+.timeline{display:grid;grid-template-columns:270px minmax(0,1fr);gap:30px;align-items:start}
+.sidebar{position:sticky;top:20px;text-align:center;max-height:calc(100vh - 40px);overflow:auto}
+.sidebar .avatar{margin:0 auto 10px;--sz:104px}
+.sidebar h1{font-size:38px;overflow-wrap:anywhere}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}
+.quick div{background:var(--line);border-radius:10px;padding:8px}
+.quick b{display:block;font:400 28px/1.1 var(--hand)}
+.quick small{font-size:12px;color:var(--soft)}
+.now{border-top:2px dashed var(--line);padding-top:14px;text-align:left}
+.now .lbl{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:900;color:var(--accent-ink);margin-bottom:6px}
+.eq{display:inline-flex;align-items:flex-end;gap:2px;height:14px}
+.eq i{width:3px;height:100%;background:currentColor;border-radius:2px;transform-origin:bottom;animation:eq 1s ease-in-out infinite alternate}
+.eq i:nth-child(2){animation-duration:.6s}.eq i:nth-child(3){animation-duration:.8s;animation-delay:-.4s}.eq i:nth-child(4){animation-duration:.7s;animation-delay:-.2s}
+@keyframes eq{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+.tmain{display:grid;gap:30px;min-width:0}
+.covergrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;list-style:none;margin:0;padding:0}
+.covergrid a{display:block;text-decoration:none;transition:transform .2s}
+.covergrid li:nth-child(odd) a{transform:rotate(-2deg)}.covergrid li:nth-child(even) a{transform:rotate(1.8deg)}
+.covergrid li a:hover{transform:rotate(0) scale(1.05)}
+.covergrid .cover{--sz:100%;margin-bottom:8px}
+.covergrid b,.covergrid small{font-size:13px}
+.heatscroll{overflow-x:auto;padding:3px 3px 8px}
+.heatinner{min-width:660px}
+.months,.heat{display:grid;grid-template-columns:repeat(53,minmax(0,1fr));gap:3px}
+.months{font-size:11px;color:var(--soft);margin-bottom:4px;text-transform:capitalize}
+.months span{grid-row:1;white-space:nowrap}
+.heat{grid-template-rows:repeat(7,auto);grid-auto-flow:column;border-radius:4px}
+.heat i{aspect-ratio:1;border-radius:3px;background:var(--line)}
+.l1{background:color-mix(in srgb,var(--accent) 30%,var(--card-2))!important}
+.l2{background:color-mix(in srgb,var(--accent) 65%,var(--card-2))!important}
+.l3{background:var(--accent)!important}
+.l4{background:color-mix(in srgb,var(--accent) 60%,var(--text))!important}
+.heat i.future{opacity:.35}
+.heat i.sel,.heat i:not(.pad):hover{box-shadow:0 0 0 2px var(--text)}
+.heat i.pad{visibility:hidden}
+.heatfoot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px;margin-top:8px}
+.legend{display:flex;align-items:center;gap:4px;color:var(--soft)}
+.legend i{width:11px;height:11px;border-radius:3px;background:var(--line)}
+.day h3{font-size:25px;margin:20px 0 6px;padding-bottom:4px;border-bottom:2px dashed var(--line);text-transform:capitalize;display:flex;justify-content:space-between;align-items:baseline}
+.day h3 small{font:700 12px var(--body);color:var(--soft);text-transform:none}
+.day time{font-size:12px;width:58px;flex:none;color:var(--soft)}
+.listen{font-size:13px;font-weight:900;text-decoration:none;border:2px solid var(--line);border-radius:20px;padding:3px 12px;white-space:nowrap;transition:background .2s,color .2s}
+.listen:hover{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+/* states */
+.state{max-width:560px;margin:30px auto;text-align:center;padding:40px 28px;--tilt:-.8deg}
+.state svg{width:150px;height:auto;margin-bottom:8px}
+.state h1{font-size:44px;margin-bottom:10px}
+.state ol{text-align:left;display:inline-block;margin:20px 0 0;padding-left:22px}
+.state .btn{margin-top:20px}
+.sk{background:linear-gradient(100deg,var(--line) 30%,transparent 50%,var(--line) 70%) 0 0/250% 100%,var(--line);animation:shimmer 1.3s linear infinite;border-radius:10px;height:18px;margin:10px 0}
+@keyframes shimmer{to{background-position:-250% 0,0 0}}
+
+footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:40px 0 28px;font-size:13px;color:var(--muted)}
+footer select{background:var(--forest-d);border:1px solid var(--muted);border-radius:8px;padding:4px}
+dialog{background:var(--grain),var(--paper);color:var(--ink);border:0;border-radius:8px 16px;padding:28px;width:min(480px,100% - 32px);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(10,16,13,.7)}
+dialog h2{font-size:34px}
+dialog li{margin-bottom:6px}
+
+/* editor */
+.editor{position:fixed;z-index:30;top:0;right:0;bottom:0;width:380px;display:flex;flex-direction:column;background:var(--grain),var(--paper);color:var(--ink);box-shadow:-12px 0 40px rgba(0,0,0,.4);animation:slide .3s cubic-bezier(.2,.8,.2,1);--soft:#555b4c;--line:rgba(27,38,33,.16);--card:#f3ead4;--text:#1b2621}
+.editor[hidden]{display:none}
+dialog{--text:#1b2621}
+@keyframes slide{from{transform:translateX(100%)}}
+@keyframes up{from{transform:translateY(100%)}}
+body.editing{padding-right:380px}
+.ehead{padding:16px 20px 0}
+.ehead h2{font-size:34px}
+.etabs{display:flex;gap:4px;margin-top:8px;border-bottom:2px solid var(--ink)}
+.etabs button{flex:1;border:0;background:none;padding:6px 2px;font-weight:800;font-size:13px;border-radius:10px 12px 0 0}
+.etabs button[aria-selected="true"]{background:var(--ink);color:var(--paper)}
+.ebody{flex:1;overflow:auto;padding:18px 20px;overscroll-behavior:contain}
+.field{border:0;padding:0;margin:0 0 24px;min-width:0}
+.field>legend,.field>label.h{display:block;font:400 24px var(--hand);margin-bottom:8px;padding:0}
+.hint{font-size:13px;color:var(--soft);margin:0 0 8px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.sw{width:40px;height:40px;border-radius:48% 52% 45% 55%;border:3px solid transparent;background:var(--c);padding:0}
+.sw[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 3px var(--paper)}
+input[type=color]{width:40px;height:40px;border:2px dashed var(--ink);border-radius:10px;padding:2px;background:none;cursor:pointer}
+.opt{border:2px solid var(--line);background:none;border-radius:12px;padding:8px 12px;font-weight:800;font-size:13px;transition:transform .15s}
+.opt:hover{transform:rotate(-2deg)}
+.opt[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.thumbs .opt{padding:3px;font-size:12px}
+.thumbs .opt svg{display:block;width:100%;height:42px;border-radius:8px}
+.stk .opt{padding:4px}.stk svg{display:block;width:38px;height:38px}
+.stk .opt[aria-pressed="true"]{background:#d8ccac}
+textarea,.editor select,.editor input[type=text]{width:100%;background:#fffaf0;color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:9px 11px}
+textarea{resize:vertical;min-height:88px}
+.count{text-align:right;font-size:12px}
+.lay{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.lay li{display:flex;align-items:center;gap:8px;background:#fffaf0;border:2px solid var(--line);border-radius:10px;padding:4px 6px 4px 10px;font-size:14px}
+.lay li.over{border-color:var(--ink);border-style:dashed}
+.lay .grip{cursor:grab;color:var(--soft);user-select:none}
+.lay label{flex:1;display:flex;gap:8px;align-items:center;min-width:0}
+.lay button{width:32px;height:32px;border:0;background:var(--line);border-radius:8px}
+.lay button:disabled{opacity:.3}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
+.switch{display:flex;gap:12px;align-items:center;font-weight:900}
+.switch input{appearance:none;width:54px;height:30px;border-radius:30px;background:#8a8a78;position:relative;cursor:pointer;margin:0;transition:background .2s}
+.switch input::after{content:"";position:absolute;width:22px;height:22px;top:4px;left:4px;border-radius:50%;background:var(--paper);transition:transform .2s}
+.switch input:checked{background:#3f6b4b}
+.switch input:checked::after{transform:translateX(24px)}
+.efoot{padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:2px dashed var(--line);display:flex;gap:10px;align-items:center}
+.efoot .size{margin-right:auto;font-size:12px;color:var(--soft);line-height:1.3}
+.efoot .primary{border-color:var(--ink)}
+.toast{position:fixed;z-index:50;left:50%;bottom:90px;transform:translate(-50%,20px) rotate(-1.5deg);background:var(--paper);color:var(--ink);padding:10px 20px;border-radius:10px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.25s;width:max-content;max-width:calc(100% - 32px)}
+.toast.show{opacity:1;transform:translate(-50%,0) rotate(-1.5deg)}
+.tip{position:fixed;z-index:40;pointer-events:none;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:3px 10px;font-size:12px;white-space:nowrap}
+
+@media (max-width:1280px){
+  body.editing .timeline{grid-template-columns:1fr}
+  body.editing .sidebar{position:relative;top:0;max-height:none}
+  body.editing .covergrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  body.editing .cardgrid>*{grid-column:span 12;grid-row:auto}
+  body.editing .stats{grid-template-columns:1fr 1fr}
+  body.editing .tile{grid-column:span 6;grid-row:auto}
+  body.editing .s-rmin,body.editing .s-rch{grid-column:span 12}
+}
+@media (max-width:900px){
+  .s-tt,.s-ta,.s-rc,.cardgrid.no-tt .s-ta,.cardgrid.no-tt .s-rc{grid-column:span 12;grid-row:auto}
+  .tile{grid-column:span 6}
+  .s-rmin,.s-rch{grid-column:span 12}
+  .timeline{grid-template-columns:minmax(0,1fr)}
+  .sidebar{position:relative;top:0;max-height:none}
+  .quick{grid-template-columns:repeat(4,1fr)}
+  .covergrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .mix{grid-template-columns:minmax(0,1fr)}
+  .cassette{max-width:320px;margin-inline:auto}
+}
+@media (max-width:760px){
+  body{padding-bottom:84px}
+  .tabs{position:fixed;z-index:20;left:0;right:0;bottom:0;border-radius:18px 22px 0 0;background:#111a15;justify-content:space-around;padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.35)}
+  .tabs a{flex:1;flex-direction:column;gap:2px;font-size:12px;padding:6px}
+  body.editing{padding-right:0;padding-bottom:66vh}
+  .editor{top:auto;left:0;width:auto;height:64vh;height:64dvh;border-radius:22px 26px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.5);animation-name:up}
+  .ehead h2{font-size:26px}
+  body.editing .stats{grid-template-columns:1fr 1fr}
+}
+@media (max-width:560px){
+  .wrap{width:calc(100% - 24px)}
+  .card{padding:18px}
+  .identity{padding:0}
+  .banner{height:128px}
+  .idbody{padding:0 16px 18px;gap:8px}
+  .idbody .avatar{--sz:92px}
+  .idtext{flex-basis:100%;padding-top:0}
+  .stickers{top:100px;right:8px}
+  .stickers svg{width:46px;height:46px}
+  .stats{grid-template-columns:1fr 1fr;gap:14px}
+  .stat{padding:12px 6px}
+  .pinned{gap:14px;flex-wrap:wrap}
+  .pinned .cover{--sz:84px}
+  .pinned .listen{margin-left:auto}
+  .tile,.s-rmin{grid-column:span 12;grid-row:auto}
+  .s-rmin{padding:24px;min-height:300px}
+  .chart .v{display:none}
+  .chart small{font-size:10px}
+  .covergrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .quick{grid-template-columns:1fr 1fr}
+  .day .track{gap:8px}
+  .day time{width:44px;font-size:11px}
+  .day .listen{padding:3px 8px}
+  .day .listen span{display:none}
+  body.editing .tile{grid-column:span 12}
+  body.editing .covergrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body data-style="paper" data-frame="tape">
+<a class="skip" href="#main" id="skip" data-i="skip"></a>
+
+<header class="wrap top">
+  <a class="logo" href="#card" aria-label="YTune">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#f3ead4"/><circle cx="20" cy="20" r="12" fill="none" stroke="#1b2621" stroke-width="1.5" stroke-dasharray="20 6"/><circle cx="20" cy="20" r="6" style="fill:var(--accent)"/><circle cx="20" cy="20" r="1.8" fill="#1b2621"/></svg>
+    ytune
+  </a>
+  <nav class="tabs" role="tablist" id="tabs">
+    <a role="tab" id="tab-card" href="#card" aria-controls="main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M6 16c1.5-3 4.5-3 6 0M15 9h3M15 13h3"/></svg><span data-i="card"></span></a>
+    <a role="tab" id="tab-recap" href="#recap" aria-controls="main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.6 5.6 6 .7-4.5 4.2 1.2 6L12 16.5 6.7 19.500l1.2-6L3.400 9.300l6-.7z"/></svg><span data-i="recap"></span></a>
+    <a role="tab" id="tab-timeline" href="#timeline" aria-controls="main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 4v16M10 6h10M10 12h7M10 18h10"/></svg><span data-i="timeline"></span></a>
+  </nav>
+  <div class="lang" role="group" aria-label="Language / Idioma">
+    <button type="button" data-lang="en" lang="en">EN</button>
+    <button type="button" data-lang="pt-BR" lang="pt-BR">PT</button>
+  </div>
+</header>
+
+<div class="wrap ownerbar" id="ownerbar"></div>
+<main class="wrap" id="main" role="tabpanel" tabindex="-1"></main>
+
+<footer class="wrap">
+  <p><span data-i="sentBy"></span> · <a href="#what-we-store" id="storeLink" data-i="whatStore"></a></p>
+  <label><span data-i="demo"></span>
+    <select id="demo">
+      <option value="full" data-i="d_full"></option>
+      <option value="empty" data-i="d_empty"></option>
+      <option value="private" data-i="d_private"></option>
+      <option value="loading" data-i="d_loading"></option>
+      <option value="error" data-i="d_error"></option>
+    </select>
+  </label>
+</footer>
+
+<aside class="editor" id="editor" hidden aria-labelledby="etitle"></aside>
+<dialog id="store" aria-labelledby="storeTitle"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="tip" id="tip" hidden aria-hidden="true"></div>
+
+<script>
+"use strict";
+/* ============ MOCK DATA ============
+   In production, replace with the one JSON object for /profile/<discord_id>.
+   Extra fields beyond the base shape: `all` and `year.*` period stats (same shape as `month`),
+   plus `now` and `mockCovers`, which exist only for the mock. */
+const PROFILE = (() => {
+  let seed = 42;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const T = [
+    ["Lantern Weather","The Paper Lanterns"],["Slow Orbit, Kitchen Floor","Mira Voss"],["Rio de Vidro","Cedro Azul"],
+    ["3 A.M. Frequencies","Nightjar Radio"],["Varanda","Tomás Quintela"],["Plum Season","Velvet Orchard"],
+    ["Saltwater Apology","Low Tide Social"],["Moth & Porchlight","Juniper and the Static"],["Cartografia","Marmalade Atlas"],
+    ["Chuva de Domingo","Lua de Papel"],["Borrowed Sweater","Mira Voss"],["Fern Radio","The Paper Lanterns"],
+    ["Meia-Noite em Maré","Cedro Azul"],["Soft Machinery","Nightjar Radio"],["Orchard Gate","Velvet Orchard"],["Postcard Static","Juniper and the Static"]
+  ].map(([title, artist], i) => ({ v: ("mock" + (i + 10) + "xQzKwPa").slice(0, 11), title, artist }));
+
+  const YEAR = 2026, todayIdx = 351; // Dec 18
+  const days = Array.from({ length: 365 }, (_, i) => {
+    if (i > todayIdx || i < 11) return 0;
+    const weekend = [0, 6].includes(new Date(Date.UTC(YEAR, 0, 1 + i)).getUTCDay());
+    const forced = (i >= 196 && i <= 226) || i >= 340;
+    if (!forced && rnd() < .16) return 0;
+    return Math.round(8 + rnd() * rnd() * 150 + (weekend ? 35 : 0) + (i > 180 ? 18 : 0));
+  });
+  const minutesByMonth = Array(12).fill(0);
+  days.forEach((m, i) => minutesByMonth[new Date(Date.UTC(YEAR, 0, 1 + i)).getUTCMonth()] += m);
+  const streak = (a) => { let best = 0, run = 0; a.forEach(m => { run = m ? run + 1 : 0; best = Math.max(best, run); }); return best; };
+  const tops = (order, first) => order.map((k, i) => ({ ...T[k], plays: Math.round(first * Math.pow(.89, i)) }));
+  const artists = (names, total) => names.map((name, i) => ({ name, minutes: Math.round(total * [.19,.14,.11,.08,.06][i]) }));
+  const yearMin = days.reduce((a, b) => a + b, 0), monthMin = minutesByMonth[11];
+
+  const now = new Date(YEAR, 11, 18, 21, 40).getTime() / 1000;
+  let ts = now - 140;
+  const recent = Array.from({ length: 42 }, (_, i) => {
+    const item = { ...T[i < 5 ? [0,3,2,9,5][i] : Math.floor(rnd() * T.length)], ts: Math.round(ts) };
+    ts -= i % 7 === 6 ? 60000 + rnd() * 30000 : 200 + rnd() * 900;
+    return item;
+  });
+
+  return {
+    discordId: "318004512367890432", name: "Bia Fernwood", avatarUrl: null, since: "2026-01",
+    isOwner: true, public: true,
+    settings: { accent: "#e8b86b", style: "paper", banner: "hills", frame: "tape",
+      bio: "Making tea, losing umbrellas, replaying the same four songs until the neighbours learn them.",
+      pinned: T[3].v, defaultView: "card", hidden: [], order: [],
+      stickers: ["note", "leaf"], mixName: "rainy bus rides", mix: [T[9].v, T[4].v, T[7].v, T[12].v] },
+    month: { key: "2026-12", minutes: monthMin, plays: Math.round(monthMin / 3.3), artists: 38,
+      streak: streak(days.slice(334)), favHour: 22, newTracks: 47,
+      top: tops([0,3,2,9,5,4,1,7,6,8], 41), topArtists: artists(["The Paper Lanterns","Nightjar Radio","Cedro Azul","Lua de Papel","Velvet Orchard"], monthMin) },
+    year: { minutesByMonth, minutesByDay: days, minutes: yearMin, plays: Math.round(yearMin / 3.3), artists: 214,
+      streak: streak(days), favHour: 23, newTracks: 612,
+      top: tops([3,0,9,1,2,12,7,5,4,8], 268), topArtists: artists(["Nightjar Radio","The Paper Lanterns","Mira Voss","Cedro Azul","Lua de Papel"], yearMin) },
+    all: { minutes: yearMin, plays: Math.round(yearMin / 3.3), artists: 214, streak: streak(days), favHour: 23, newTracks: 628,
+      top: tops([3,0,9,1,2,12,7,5,4,8], 268), topArtists: artists(["Nightjar Radio","The Paper Lanterns","Mira Voss","Cedro Azul","Lua de Papel"], yearMin) },
+    recent, now, mockCovers: true
+  };
+})();
+
+/* ============ STRINGS ============ */
+const STRINGS = {
+  en: {
+    skip:"Skip to content", card:"Card", recap:"Recap", timeline:"Timeline", since:"Listening since {d}",
+    minutes:"minutes", plays:"plays", artists:"artists", streakDays:"day streak", topTracks:"Top 10 this month", topArtists:"Top artists", recent:"Recently played",
+    plays_one:"{n} play", plays_other:"{n} plays", days_one:"{n} day", days_other:"{n} days", min:"{n} min",
+    obsessed:"Now obsessed with…", listen:"listen", listenTo:"Listen to {t} on YouTube Music", mixtape:"Mixtape", mixDefault:"side A", sideA:"Side A · {n}",
+    month:"Month", yearP:"Year", all:"All time", period:"Period", recapMine:"Your {p}, in songs", recapTheirs:"{name}’s {p}, in songs", allTime:"whole story",
+    minListened:"minutes of music", heroSub:"That’s about {h} hours with headphones on.", trackOf:"Song on repeat", artistOf:"Your companion", artistOfV:"Top artist", favHour:"Favorite hour",
+    night:"A certified night owl.", morning:"Early bird with good taste.", afternoon:"Afternoons have a soundtrack.", evening:"Golden hour, volume up.",
+    newTracks:"New discoveries", newSub:"songs heard for the first time", longest:"Longest streak", longestSub:"in a row without a quiet day", perMonth:"Minutes per month, {y}",
+    lastPlayed:"Last played", thisMonth:"This month", top5:"On heavy rotation", heat:"A year of listening, {y}", less:"less", more:"more", noMusic:"no music",
+    heatHelp:"Use arrow keys to browse days", history:"History",
+    editProfile:"Edit profile", closeEditor:"Editing…", asVisitor:"View as visitor", backOwner:"Back to owner view", yourPage:"This is your page.", visiting:"You’re seeing what visitors see.", share:"Copy link", copied:"Link copied!", copyFail:"Couldn’t copy. Use the address bar.",
+    privateOwner:"Your profile is private. Only you can see this page.",
+    edit:"Decorate", t_look:"Look", t_about:"About", t_layout:"Layout", t_privacy:"Privacy",
+    accent:"Accent color", custom:"Custom color", style:"Card style", paper:"Paper", forest:"Forest", banner:"Banner", b_hills:"Hills", b_waves:"Waves", b_vinyl:"Grooves", b_sunset:"Sunset", b_quilt:"Quilt", b_stars:"Night",
+    frame:"Cover frame", f_tape:"Square", f_vinyl:"Vinyl", f_polaroid:"Polaroid", stickers:"Stickers", stickersHint:"Pick up to 3 for your banner.", stickerName:"Sticker: {n}",
+    bio:"Bio", bioPh:"A few words about your ears…", pinned:"Pinned song", none:"None", mixName:"Mixtape name", mixHint:"Choose up to 5 songs from your history. They play in the order you pick them.",
+    defaultView:"Page opens on", sections:"Sections", sectionsHint:"Untick to hide. Drag or use the arrows to reorder.", up:"Move {s} up", down:"Move {s} down", show:"Show {s}",
+    s_st:"Month stats", s_pin:"Pinned song", s_tt:"Top 10 tracks", s_ta:"Top artists", s_rc:"Recently played", s_mix:"Mixtape", s_rmin:"Minutes", s_rtr:"Top song", s_rar:"Top artist", s_rhr:"Favorite hour", s_rnw:"Discoveries", s_rsk:"Streak", s_rch:"Monthly chart", s_grid:"Cover grid", s_heat:"Year heatmap", s_hist:"History",
+    public:"Public profile", privateL:"Private profile", pubExp:"Anyone with the link can see your stats, top songs and listening history.", privExp:"Only you can see this page. Visitors get a “this profile is private” note, and your Discord bot card should stay hidden too.",
+    save:"Save", cancel:"Cancel", saved:"Saved! {b} bytes", cancelled:"Changes discarded", unsaved:"Unsaved changes. Save or Cancel first.", size:"{b} / 1024 bytes", tooBig:"Too long to save: shorten your bio.",
+    nothing:"Every section here is tucked away.",
+    privTitle:"This profile is private", privText:"The owner keeps their listening to themselves. Fair enough, some songs are personal.",
+    emptyTitle:"No songs yet", emptyText:"{name} just linked up. The first listens will show here.", step1:"Open the YTune app", step2:"Check that your Discord account is linked", step3:"Play something you love",
+    errTitle:"Profile not found", errText:"We looked under every cushion. Check the link, or the account may not be linked to YTune yet.", retry:"Try again",
+    loading:"Loading profile…",
+    sentBy:"Data sent by the YTune app", whatStore:"What we store", store1:"Your Discord ID, display name and avatar link.", store2:"What you listen to in YTune: video ID, title, artist and time.", store3:"Your page settings (under 1 KB) and whether the page is public.", store4:"No images are uploaded and no genres are guessed.", close:"Close",
+    k_note:"music note", k_leaf:"leaf", k_star:"star", k_heart:"heart", k_sun:"sun", k_moon:"moon", k_cat:"cat", k_tea:"tea cup",
+    demo:"Demo state:", d_full:"Full profile", d_empty:"Empty", d_private:"Private (visitor)", d_loading:"Loading", d_error:"Not found"
+  },
+  "pt-BR": {
+    skip:"Pular para o conteúdo", card:"Cartão", recap:"Retrô", timeline:"Linha do tempo", since:"Ouvindo desde {d}",
+    minutes:"minutos", plays:"reproduções", artists:"artistas", streakDays:"dias seguidos", topTracks:"Top 10 do mês", topArtists:"Artistas do topo", recent:"Tocadas há pouco",
+    plays_one:"{n} vez", plays_other:"{n} vezes", days_one:"{n} dia", days_other:"{n} dias", min:"{n} min",
+    obsessed:"Viciado agora em…", listen:"ouvir", listenTo:"Ouvir {t} no YouTube Music", mixtape:"Mixtape", mixDefault:"lado A", sideA:"Lado A · {n}",
+    month:"Mês", yearP:"Ano", all:"Sempre", period:"Período", recapMine:"{p} em músicas", recapTheirs:"{p} de {name}", allTime:"A história toda",
+    minListened:"minutos de música", heroSub:"São umas {h} horas de fone no ouvido.", trackOf:"Música no repeat", artistOf:"Sua companhia", artistOfV:"Artista do topo", favHour:"Hora favorita",
+    night:"Coruja de carteirinha.", morning:"Acorda cedo e com bom gosto.", afternoon:"Tarde boa tem trilha sonora.", evening:"Fim de tarde, volume alto.",
+    newTracks:"Descobertas", newSub:"músicas ouvidas pela primeira vez", longest:"Maior sequência", longestSub:"sem um dia de silêncio", perMonth:"Minutos por mês, {y}",
+    lastPlayed:"Última tocada", thisMonth:"Este mês", top5:"Sem sair do repeat", heat:"Um ano de música, {y}", less:"menos", more:"mais", noMusic:"sem música",
+    heatHelp:"Use as setas para navegar pelos dias", history:"Histórico",
+    editProfile:"Editar perfil", closeEditor:"Editando…", asVisitor:"Ver como visitante", backOwner:"Voltar à visão do dono", yourPage:"Esta é a sua página.", visiting:"Você está vendo o que os visitantes veem.", share:"Copiar link", copied:"Link copiado!", copyFail:"Não deu para copiar. Use a barra de endereço.",
+    privateOwner:"Seu perfil é privado. Só você vê esta página.",
+    edit:"Decorar", t_look:"Visual", t_about:"Sobre", t_layout:"Layout", t_privacy:"Privacidade",
+    accent:"Cor de destaque", custom:"Cor personalizada", style:"Estilo dos cartões", paper:"Papel", forest:"Floresta", banner:"Capa", b_hills:"Morros", b_waves:"Ondas", b_vinyl:"Sulcos", b_sunset:"Poente", b_quilt:"Retalhos", b_stars:"Noite",
+    frame:"Moldura das capas", f_tape:"Quadrada", f_vinyl:"Vinil", f_polaroid:"Polaroid", stickers:"Adesivos", stickersHint:"Escolha até 3 para a sua capa.", stickerName:"Adesivo: {n}",
+    bio:"Bio", bioPh:"Umas palavras sobre os seus ouvidos…", pinned:"Música fixada", none:"Nenhuma", mixName:"Nome da mixtape", mixHint:"Escolha até 5 músicas do histórico. Elas tocam na ordem em que você marcar.",
+    defaultView:"A página abre em", sections:"Seções", sectionsHint:"Desmarque para esconder. Arraste ou use as setas para reordenar.", up:"Subir {s}", down:"Descer {s}", show:"Mostrar {s}",
+    s_st:"Números do mês", s_pin:"Música fixada", s_tt:"Top 10 músicas", s_ta:"Artistas do topo", s_rc:"Tocadas há pouco", s_mix:"Mixtape", s_rmin:"Minutos", s_rtr:"Música do topo", s_rar:"Artista do topo", s_rhr:"Hora favorita", s_rnw:"Descobertas", s_rsk:"Sequência", s_rch:"Gráfico mensal", s_grid:"Grade de capas", s_heat:"Mapa do ano", s_hist:"Histórico",
+    public:"Perfil público", privateL:"Perfil privado", pubExp:"Qualquer pessoa com o link vê seus números, músicas do topo e histórico.", privExp:"Só você vê esta página. Visitantes recebem um aviso de “perfil privado”, e o cartão do bot no Discord também deve ficar oculto.",
+    save:"Salvar", cancel:"Cancelar", saved:"Salvo! {b} bytes", cancelled:"Alterações descartadas", unsaved:"Há alterações não salvas. Salve ou cancele.", size:"{b} / 1024 bytes", tooBig:"Grande demais para salvar: encurte a bio.",
+    nothing:"Todas as seções daqui estão guardadas.",
+    privTitle:"Este perfil é privado", privText:"A pessoa prefere guardar o que ouve para si. Justo, tem música que é pessoal.",
+    emptyTitle:"Nenhuma música ainda", emptyText:"{name} acabou de chegar. As primeiras músicas vão aparecer aqui.", step1:"Abra o app YTune", step2:"Confira se o Discord está vinculado", step3:"Toque algo que você ama",
+    errTitle:"Perfil não encontrado", errText:"Procuramos até debaixo das almofadas. Confira o link, ou a conta ainda não foi vinculada ao YTune.", retry:"Tentar de novo",
+    loading:"Carregando perfil…",
+    sentBy:"Dados enviados pelo app YTune", whatStore:"O que guardamos", store1:"Seu ID do Discord, nome e link do avatar.", store2:"O que você ouve no YTune: ID do vídeo, título, artista e horário.", store3:"As configurações da página (menos de 1 KB) e se ela é pública.", store4:"Nenhuma imagem é enviada e nenhum gênero é adivinhado.", close:"Fechar",
+    k_note:"nota musical", k_leaf:"folha", k_star:"estrela", k_heart:"coração", k_sun:"sol", k_moon:"lua", k_cat:"gato", k_tea:"xícara de chá",
+    demo:"Estado de demonstração:", d_full:"Perfil completo", d_empty:"Vazio", d_private:"Privado (visitante)", d_loading:"Carregando", d_error:"Não encontrado"
+  }
+};
+
+/* ============ CONSTANTS & STATE ============ */
+const VIEWS = ["card","recap","timeline"];
+const SECTIONS = { card:["st","pin","tt","ta","rc","mix"], recap:["rmin","rtr","rar","rhr","rnw","rsk","rch"], timeline:["grid","heat","hist"] };
+const ALL_IDS = Object.values(SECTIONS).flat();
+const ACCENTS = ["#e8b86b","#c9674a","#7f9c86","#d99a8b","#8fb3b8","#b5c46a"];
+const BANNERS = ["hills","waves","vinyl","sunset","quilt","stars"];
+const FRAMES = ["tape","vinyl","polaroid"];
+const DEFAULTS = { accent:"#e8b86b", style:"paper", banner:"hills", frame:"tape", bio:"", pinned:null, defaultView:"card", hidden:[], order:[], stickers:[], mix:[], mixName:"" };
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const pref = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+
+/* Settings come from a database: validate everything before it reaches the DOM. */
+function normalize(raw = {}) {
+  const s = { ...DEFAULTS, ...raw };
+  if (!/^#[0-9a-f]{6}$/i.test(s.accent)) s.accent = DEFAULTS.accent;
+  if (!["paper","forest"].includes(s.style)) s.style = "paper";
+  if (!BANNERS.includes(s.banner)) s.banner = "hills";
+  if (!FRAMES.includes(s.frame)) s.frame = "tape";
+  if (!VIEWS.includes(s.defaultView)) s.defaultView = "card";
+  s.bio = [...String(s.bio || "")].slice(0, 160).join("");
+  s.mixName = [...String(s.mixName || "")].slice(0, 30).join("");
+  const list = (a, ok, max) => [...new Set(Array.isArray(a) ? a : [])].filter(ok).slice(0, max);
+  s.hidden = list(s.hidden, x => ALL_IDS.includes(x), 99);
+  s.order = list(s.order, x => ALL_IDS.includes(x), 99);
+  s.stickers = list(s.stickers, x => Object.hasOwn(STICKERS, x), 3);
+  s.mix = list(s.mix, x => typeof x === "string", 5);
+  return s;
+}
+/* Compact form for the single DB field: empty values are omitted. */
+const serialize = s => JSON.stringify(Object.fromEntries(Object.entries(s).filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && !v.length))));
+const bytes = s => new TextEncoder().encode(s).length;
+
+/* ============ ART: stickers, banners ============ */
+const sticker = inner => `<svg viewBox="0 0 64 64" aria-hidden="true" stroke="#1b2621" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`;
+const STICKERS = {
+  note: sticker('<circle cx="32" cy="32" r="29" fill="#f3ead4"/><path d="M26 44V18l20-5v26" fill="none"/><ellipse cx="20" cy="45" rx="7" ry="5.500" fill="#c9674a"/><ellipse cx="40" cy="40" rx="7" ry="5.500" fill="#c9674a"/>'),
+  leaf: sticker('<path d="M10 54C6 24 26 8 56 8c2 30-16 50-46 46Z" fill="#8fae96"/><path d="M10 54 42 22M24 40l2-12M32 32h11" fill="none"/>'),
+  star: sticker('<path d="m32 4 8 18 20 2-15 14 4 21-17-11-17 11 4-21L4 24l20-2Z" fill="#e8b86b"/><path d="M26 33v1M38 33v1M27 40q5 4 10 0" fill="none"/>'),
+  heart: sticker('<path d="M32 56C10 42 4 30 7 20c4-12 19-12 25 0 6-12 21-12 25 0 3 10-3 22-25 36Z" fill="#c9674a"/><path d="M15 22q2-6 8-5" fill="none" stroke="#f3ead4"/>'),
+  sun: sticker('<path d="M32 3v8M32 53v8M3 32h8M53 32h8M12 12l6 6M46 46l6 6M52 12l-6 6M18 46l-6 6" fill="none" stroke="#e8b86b" stroke-width="6"/><circle cx="32" cy="32" r="16" fill="#e8b86b"/><path d="M26 29v1M38 29v1M25 37q7 6 14 0" fill="none"/>'),
+  moon: sticker('<path d="M40 5C18 6 6 24 10 40s26 26 46 10C36 52 24 40 24 28c0-12 7-20 16-23Z" fill="#f3ead4"/><path d="m47 17 3 6 6 2-6 3-3 6-2-6-6-3 6-2Z" fill="#e8b86b"/>'),
+  cat: sticker('<path d="M10 56V10l14 11h16l14-11v30c0 22-44 28-44 16Z" fill="#d99a8b"/><path d="M22 34v2M42 34v2M29 43l3 2 3-2M6 42l12 2M46 44l12-2" fill="none"/>'),
+  tea: sticker('<path d="M10 28h36v12c0 24-36 24-36 0Z" fill="#8fb3b8"/><path d="M46 32c16-2 14 18-3 15M22 20c-6-7 6-8 0-15M34 20c-6-7 6-8 0-15" fill="none" stroke-width="3.500"/>')
+};
+
+function bannerArt(kind) {
+  const A = "var(--accent)", P = "#f3ead4";
+  const wrap = (bg, body) => `<svg viewBox="0 0 800 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="800" height="170" style="fill:${bg}"/>${body}</svg>`;
+  const rep = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
+  switch (kind) {
+    case "waves": return wrap("#1f3a37", rep(7, i => `<path d="M-20 ${20+i*24}q55 -34 110 0t110 0t110 0t110 0t110 0t110 0t110 0t110 0" fill="none" stroke-width="7" stroke-linecap="round" style="stroke:${i%2?P:A}" opacity="${.25+i*.1}"/>`));
+    case "vinyl": return wrap(A, rep(12, i => `<circle cx="620" cy="190" r="${30+i*22}" fill="none" stroke="#1b2621" stroke-width="${i%3?3:8}" opacity=".45"/>`) + rep(5, i => `<circle cx="90" cy="-20" r="${30+i*20}" fill="none" stroke="#f3ead4" stroke-width="4" opacity=".55"/>`));
+    case "sunset": return wrap("#8f4634", `<rect y="55" width="800" height="115" fill="#c9674a"/><circle cx="560" cy="118" r="76" style="fill:${A}"/>` + rep(5, i => `<rect y="${112+i*12}" width="800" height="${3+i*1.5}" fill="#8f4634"/>`) + `<path d="M0 170v-35q90-45 190 0t220 5q70-20 100 30Z" fill="#23312a"/>`);
+    case "quilt": return wrap(P, rep(60, i => { const x = (i%15)*57, y = Math.floor(i/15)*57, c = [A,"#7f9c86","#c9674a",P,"#2e4036"][(i*7+Math.floor(i/15))%5]; return `<rect x="${x}" y="${y}" width="57" height="57" style="fill:${c}"/>` + (i%3 === 0 ? `<circle cx="${x+28}" cy="${y+28}" r="17" fill="${P}" opacity=".6"/>` : i%3 === 1 ? `<path d="M${x} ${y+57}L${x+57} ${y}v57Z" fill="#1b2621" opacity=".18"/>` : ""); }));
+    case "stars": return wrap("#111b16", rep(55, i => `<circle cx="${(i*137)%800}" cy="${(i*71)%150}" r="${1+(i%3)}" fill="${P}" opacity="${.4+(i%4)*.15}"/>`) + `<circle cx="150" cy="60" r="32" style="fill:${A}"/><circle cx="164" cy="50" r="28" fill="#111b16"/><path d="M0 170v-30l60-28 40 24 90-40 110 60 100-30 90 30 110-54 100 50 100-20v38Z" fill="#23312a"/>`);
+    default: return wrap("#3d5a4b", `<circle cx="640" cy="52" r="34" style="fill:${A}"/><path d="M0 100q120-65 260-10t300-15q130-40 240 10v85H0Z" fill="#7f9c86"/><path d="M0 130q160-55 330 0t470-25v65H0Z" fill="#4f6f58"/><path d="M0 155q200-45 420-5t380-15v35H0Z" fill="#23312a"/>` + rep(9, i => `<path d="M${40+i*88} ${138+(i%3)*8}l9-24 9 24Z" fill="#1b2621"/>`));
+  }
+}
+
+/* ============ STATE ============ */
+const state = {
+  status:"loading", demo:"full", visitor:false, editing:false, draft:null, etab:"look", period:"month", view:"card",
+  lang: pref("ytune-lang") || (/^pt/i.test(navigator.language) ? "pt-BR" : "en"),
+  settings: null, public: PROFILE.public
+};
+state.settings = normalize(PROFILE.settings);
+if (!STRINGS[state.lang]) state.lang = "en";
+
+const t = (k, vars = {}) => (STRINGS[state.lang][k] ?? k).replace(/\{(\w+)\}/g, (_, n) => vars[n] ?? "");
+const nf = n => new Intl.NumberFormat(state.lang).format(n);
+const plural = (k, n) => t(`${k}_${new Intl.PluralRules(state.lang).select(n) === "one" ? "one" : "other"}`, { n: nf(n) });
+const df = (date, opts) => new Intl.DateTimeFormat(state.lang, opts).format(date);
+const nowSec = () => PROFILE.now ?? Date.now() / 1000;
+function ago(ts) {
+  const d = ts - nowSec(), r = new Intl.RelativeTimeFormat(state.lang, { numeric:"auto", style:"short" });
+  if (Math.abs(d) < 3600) return r.format(Math.min(-1, Math.round(d / 60)), "minute");
+  if (Math.abs(d) < 86400) return r.format(Math.round(d / 3600), "hour");
+  return r.format(Math.round(d / 86400), "day");
+}
+const cfg = () => state.editing ? state.draft.settings : state.settings;
+const isPublic = () => state.editing ? state.draft.public : state.public;
+const asOwner = () => PROFILE.isOwner && !state.visitor && state.demo !== "private";
+const year = () => +PROFILE.month.key.slice(0, 4);
+const monthDate = key => { const [y, m] = key.split("-").map(Number); return new Date(y, m - 1, 1); };
+
+function data() {
+  if (state.demo !== "empty") return PROFILE;
+  const zero = { ...PROFILE.month, minutes:0, plays:0, artists:0, streak:0, newTracks:0, top:[], topArtists:[] };
+  return { ...PROFILE, month:zero, year:{ ...zero, minutesByMonth:Array(12).fill(0), minutesByDay:Array(365).fill(0) }, all:zero, recent:[] };
+}
+function trackMap() {
+  const d = data(), m = new Map();
+  [...d.recent, ...d.month.top, ...(d.year.top || []), ...(d.all?.top || [])].forEach(x => m.has(x.v) || m.set(x.v, x));
+  return m;
+}
+
+/* ============ COMPONENTS ============ */
+const hue = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
+const initials = s => s.split(/\s+/).filter(w => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map(w => [...w][0].toUpperCase()).join("");
+function cover(track) {
+  const c = ["#a44a31","#4f6f58","#8a6420","#3f6670","#7a4a66","#56683a","#8f5a3c","#44557a"][hue(track.title) % 8];
+  const img = !PROFILE.mockCovers && /^[\w-]{11}$/.test(track.v)
+    ? `<img src="https://i.ytimg.com/vi/${track.v}/mqdefault.jpg" alt="" loading="lazy" decoding="async" width="320" height="180" onerror="this.remove()">` : "";
+  return `<span class="cover" style="--c:${c}" aria-hidden="true"><span>${esc(initials(track.title))}</span>${img}</span>`;
+}
+const link = v => "https://music.youtube.com/watch?v=" + encodeURIComponent(v);
+const ext = (track, cls, inner) => `<a class="${cls}" href="${link(track.v)}" target="_blank" rel="noopener" aria-label="${esc(t("listenTo", { t: track.title }))}">${inner}</a>`;
+const listenBtn = track => ext(track, "listen", `▶ <span>${t("listen")}</span>`);
+const avatar = () => `<div class="avatar" aria-hidden="true">${/^https:\/\//.test(PROFILE.avatarUrl || "") ? `<img src="${esc(PROFILE.avatarUrl)}" alt="">` : esc(initials(PROFILE.name))}</div>`;
+const sinceText = () => t("since", { d: df(monthDate(PROFILE.since), { month:"long", year:"numeric" }) });
+const row = (x, { num, side, after = "" } = {}) => `<li class="track">${num ? `<span class="num">${num}</span>` : ""}${cover(x)}
+  <span class="meta"><a class="t ell" href="${link(x.v)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small class="ell">${esc(x.artist)}</small></span>${side ? `<span class="side">${side}</span>` : ""}${after}</li>`;
+const lastSide = x => ago(x.ts);
+
+function visibleSections(view) {
+  const s = cfg();
+  return orderFor(view).filter(id => !s.hidden.includes(id));
+}
+function orderFor(view) {
+  const mine = cfg().order.filter(id => SECTIONS[view].includes(id));
+  return [...mine, ...SECTIONS[view].filter(id => !mine.includes(id))];
+}
+
+/* ---- Card view ---- */
+const CARD = {
+  st: d => `<section class="s-st stats" aria-label="${t("s_st")}">${[["minutes","minutes"],["plays","plays"],["artists","artists"],["streak","streakDays"]]
+    .map(([k, l]) => `<div class="card stat"><b>${nf(d.month[k])}</b><span>${t(l)}</span></div>`).join("")}</section>`,
+  pin: () => {
+    const x = trackMap().get(cfg().pinned); if (!x) return "";
+    return `<section class="s-pin card pinned tape">${cover(x)}<div><h2>${t("obsessed")}</h2><p class="title">${esc(x.title)}</p><p class="muted">${esc(x.artist)}</p></div>${listenBtn(x)}</section>`;
+  },
+  tt: d => d.month.top.length ? `<section class="s-tt card tape"><h2>${t("topTracks")}</h2><ol class="tracks">${d.month.top.slice(0, 10).map((x, i) => row(x, { num:i + 1, side:plural("plays", x.plays) })).join("")}</ol></section>` : "",
+  ta: d => {
+    const a = d.month.topArtists.slice(0, 5); if (!a.length) return "";
+    const max = Math.max(...a.map(x => x.minutes), 1);
+    return `<section class="s-ta card"><h2>${t("topArtists")}</h2><ol class="bars">${a.map(x => `<li><div class="lab"><b class="ell">${esc(x.name)}</b><small>${t("min", { n: nf(x.minutes) })}</small></div><div class="bar" aria-hidden="true"><i style="--w:${x.minutes / max * 100}%"></i></div></li>`).join("")}</ol></section>`;
+  },
+  rc: d => d.recent.length ? `<section class="s-rc card"><h2>${t("recent")}</h2><ul class="tracks">${d.recent.slice(0, 5).map(x => row(x, { side:lastSide(x) })).join("")}</ul></section>` : "",
+  mix: () => {
+    const map = trackMap(), list = cfg().mix.map(v => map.get(v)).filter(Boolean); if (!list.length) return "";
+    const name = cfg().mixName || t("mixDefault");
+    const reel = x => `<g class="reel"><circle cx="${x}" cy="98" r="21" fill="#f3ead4" stroke="#1b2621" stroke-width="4"/><path d="M${x} 79v10M${x} 107v10M${x-19} 98h10M${x+9} 98h10M${x-13} 85l7 7M${x+6} 104l7 7M${x+13} 85l-7 7M${x-6} 104l-7 7" stroke="#1b2621" stroke-width="3"/></g>`;
+    return `<section class="s-mix card mix"><svg class="cassette" viewBox="0 0 300 190" role="img" aria-label="${esc(t("mixtape") + ": " + name)}">
+      <rect x="4" y="4" width="292" height="182" rx="16" fill="#1b2621" stroke="#b9b39f" stroke-width="2"/><rect x="20" y="18" width="260" height="126" rx="8" fill="#f3ead4"/><rect x="20" y="52" width="260" height="14" style="fill:var(--accent)"/><rect x="20" y="132" width="260" height="12" fill="#c9674a"/>
+      <text x="150" y="45" text-anchor="middle" fill="#1b2621" font-family="YTune Brush, cursive" font-size="${name.length > 20 ? 19 : 25}">${esc(name)}</text>
+      <rect x="66" y="72" width="168" height="52" rx="26" fill="#2e4036"/>${reel(98)}${reel(202)}<path d="M62 186l14-32h148l14 32" fill="#2e4036"/><circle cx="96" cy="170" r="6" fill="#f3ead4"/><circle cx="204" cy="170" r="6" fill="#f3ead4"/></svg>
+      <div><h2>${t("mixtape")} <small class="muted">${t("sideA", { n: list.length })}</small></h2><ol class="tracks">${list.map((x, i) => row(x, { num:i + 1, after:listenBtn(x) })).join("")}</ol></div></section>`;
+  }
+};
+function viewCard(d) {
+  const s = cfg(), ids = visibleSections("card");
+  const body = ids.map(id => CARD[id](d)).join("");
+  return `<article class="card identity">
+      <div class="banner">${bannerArt(s.banner)}</div>
+      <div class="stickers">${s.stickers.map(k => STICKERS[k]).join("")}</div>
+      <div class="idbody">${avatar()}<div class="idtext"><h1>${esc(PROFILE.name)}</h1><p class="since">${sinceText()}</p>${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : ""}</div>
+      <button type="button" class="btn" data-act="share">${t("share")}</button></div>
+    </article>
+    <div class="cardgrid ${ids.includes("tt") ? "" : "no-tt"}">${body || `<p class="s-st">${t("nothing")}</p>`}</div>`;
+}
+
+/* ---- Recap view ---- */
+function viewRecap(d) {
+  const p = state.period, st = p === "month" ? d.month : p === "year" ? d.year : (d.all || d.year);
+  const minutes = st.minutes ?? d.year.minutesByMonth.reduce((a, b) => a + b, 0);
+  const label = p === "month" ? df(monthDate(d.month.key), { month:"long" }) : p === "year" ? String(year()) : t("allTime");
+  const pretty = state.lang === "pt-BR" && p !== "all" ? label.charAt(0).toUpperCase() + label.slice(1) : label;
+  const title = t(asOwner() ? "recapMine" : "recapTheirs", { p: pretty, name: PROFILE.name.split(" ")[0] });
+  const top = st.top?.[0], art = st.topArtists?.[0];
+  const hour = st.favHour ?? 0;
+  const mood = hour >= 21 || hour < 5 ? "night" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+  const max = Math.max(...d.year.minutesByMonth, 1), curM = +d.month.key.slice(5) - 1;
+  const ang = hour / 24 * Math.PI * 2;
+  const tile = (id, i, inner, extra = "") => `<section class="card tile s-${id} ${extra}" style="--i:${i}">${inner}</section>`;
+  const R = {
+    rmin: i => tile("rmin", i, `<svg class="deco" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="currentColor">${[48,40,32,24].map(r => `<circle cx="50" cy="50" r="${r}" stroke-width="3"/>`).join("")}<circle cx="50" cy="50" r="12" fill="currentColor"/></svg>
+      <p class="k">${esc(pretty)}</p><div><p class="hero" style="${nf(minutes).length > 5 ? "font-size:clamp(68px,12vw,160px)" : ""}">${nf(minutes)}</p><p class="k">${t("minListened")}</p></div><p class="sub">${t("heroSub", { h: nf(Math.round(minutes / 60)) })}</p>`),
+    rtr: i => top ? tile("rtr", i, `<p class="k">${t("trackOf")}</p><div class="track">${cover(top)}<span class="meta"><a class="t" href="${link(top.v)}" target="_blank" rel="noopener"><b>${esc(top.title)}</b></a><br><small>${esc(top.artist)}</small></span></div><p class="sub">${plural("plays", top.plays)}</p>`) : "",
+    rar: i => art ? tile("rar", i, `<p class="k">${t(asOwner() ? "artistOf" : "artistOfV")}</p><p class="big">${esc(art.name)}</p><p class="sub">${t("min", { n: nf(art.minutes) })}</p>`) : "",
+    rhr: i => tile("rhr", i, `<p class="k">${t("favHour")}</p><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><p class="big">${df(new Date(2026, 0, 1, hour), { hour:"numeric", minute: state.lang === "pt-BR" ? "2-digit" : undefined })}</p>
+      <svg viewBox="0 0 80 80" width="80" height="80" aria-hidden="true"><circle cx="40" cy="40" r="34" fill="none" stroke="#f3ead4" stroke-width="7" stroke-dasharray="2 6.9"/><path d="M40 40L${40 + Math.sin(ang) * 26} ${40 - Math.cos(ang) * 26}" style="stroke:var(--accent)" stroke-width="6" stroke-linecap="round"/><circle cx="40" cy="40" r="5" fill="#f3ead4"/></svg></div><p class="sub">${t(mood)}</p>`),
+    rnw: i => tile("rnw", i, `<p class="k">${t("newTracks")}</p><p class="big">+${nf(st.newTracks)}</p><p class="sub">${t("newSub")}</p>`),
+    rsk: i => tile("rsk", i, `<p class="k">${t("longest")}</p><p class="big">${plural("days", st.streak)}</p><p class="sub">${t("longestSub")}</p>`),
+    rch: i => tile("rch", i, `<h2 class="k">${t("perMonth", { y: year() })}</h2><ol class="chart">${d.year.minutesByMonth.map((m, k) => {
+      const date = new Date(year(), k, 1), full = `${df(date, { month:"long" })}: ${t("min", { n: nf(m) })}`;
+      return `<li class="${p !== "month" || k === curM ? "on" : ""}" title="${full}"><span class="sr">${full}</span><small class="v" aria-hidden="true">${m ? new Intl.NumberFormat(state.lang, { notation:"compact", maximumFractionDigits:1 }).format(m) : ""}</small><i aria-hidden="true" style="--h:${m / max * 160}px;animation-delay:${k * 40}ms"></i><small aria-hidden="true">${df(date, { month:"short" }).replace(".", "")}</small></li>`;
+    }).join("")}</ol>`)
+  };
+  return `<div class="recaphead"><h1>${esc(title)}</h1><div class="seg" role="group" aria-label="${t("period")}">${[["month","month"],["year","yearP"],["all","all"]]
+    .map(([k, l]) => `<button type="button" data-period="${k}" data-k="p-${k}" aria-pressed="${p === k}">${t(l)}</button>`).join("")}</div></div>
+    <div class="recap">${visibleSections("recap").map((id, i) => R[id](i)).join("") || `<p>${t("nothing")}</p>`}</div>
+    <p class="sign">ytune · ${esc(PROFILE.name)} ♪</p>`;
+}
+
+/* ---- Timeline view ---- */
+const level = m => !m ? 0 : m < 30 ? 1 : m < 70 ? 2 : m < 130 ? 3 : 4;
+const dayDate = i => new Date(Date.UTC(year(), 0, 1 + i));
+const todayIndex = () => { const n = new Date(nowSec() * 1000); return Math.floor((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(year(), 0, 1)) / 864e5); };
+const dayText = i => `${df(dayDate(i), { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" })} · ${data().year.minutesByDay[i] ? t("min", { n: nf(data().year.minutesByDay[i]) }) : t("noMusic")}`;
+
+function heatmap(d) {
+  const off = dayDate(0).getUTCDay(), today = todayIndex();
+  const cells = "<i class='pad'></i>".repeat(off) + d.year.minutesByDay.map((m, i) => `<i data-d="${i}" class="l${level(m)}${i > today ? " future" : ""}"></i>`).join("");
+  const months = Array.from({ length:12 }, (_, m) => {
+    const col = Math.floor(((Date.UTC(year(), m, 1) - dayDate(0)) / 864e5 + off) / 7) + 1;
+    return `<span style="grid-column:${col} / span 4">${df(new Date(year(), m, 1), { month:"short" }).replace(".", "")}</span>`;
+  }).join("");
+  return `<section class="card"><h2>${t("heat", { y: year() })}</h2><div class="heatscroll"><div class="heatinner"><div class="months" aria-hidden="true">${months}</div>
+    <div class="heat" tabindex="0" role="application" aria-label="${t("heat", { y: year() })}. ${t("heatHelp")}">${cells}</div></div></div>
+    <div class="heatfoot"><span id="heatcap" aria-live="polite">${dayText(Math.max(0, Math.min(364, today)))}</span><span class="legend" aria-hidden="true">${t("less")} <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> ${t("more")}</span></div></section>`;
+}
+function history_(d) {
+  if (!d.recent.length) return "";
+  const groups = new Map();
+  d.recent.forEach(x => { const k = new Date(x.ts * 1000).toDateString(); (groups.get(k) || groups.set(k, []).get(k)).push(x); });
+  const midnight = ts => new Date(ts * 1000).setHours(0, 0, 0, 0);
+  const rel = new Intl.RelativeTimeFormat(state.lang, { numeric:"auto" });
+  return `<section class="card"><h2>${t("history")}</h2>${[...groups.values()].map(list => {
+    const diff = Math.round((midnight(list[0].ts) - midnight(nowSec())) / 864e5);
+    const head = diff >= -1 ? rel.format(diff, "day") : df(list[0].ts * 1000, { weekday:"long", day:"numeric", month:"long" });
+    return `<div class="day"><h3>${head}<small>${plural("plays", list.length)}</small></h3><ul class="tracks">${list.map(x => `<li class="track"><time datetime="${new Date(x.ts * 1000).toISOString()}">${df(x.ts * 1000, { hour:"numeric", minute:"2-digit" })}</time>${cover(x)}<span class="meta"><b class="ell">${esc(x.title)}</b><small class="ell">${esc(x.artist)}</small></span>${listenBtn(x)}</li>`).join("")}</ul></div>`;
+  }).join("")}</section>`;
+}
+function viewTimeline(d) {
+  const s = cfg(), last = d.recent[0], pin = trackMap().get(s.pinned);
+  const T = {
+    grid: () => d.month.top.length ? `<section class="card tape"><h2>${t("top5")}</h2><ol class="covergrid">${d.month.top.slice(0, 5).map(x => `<li>${ext(x, "", `${cover(x)}<b class="ell">${esc(x.title)}</b><small class="ell muted">${esc(x.artist)} · ${plural("plays", x.plays)}</small>`)}</li>`).join("")}</ol></section>` : "",
+    heat: () => heatmap(d),
+    hist: () => history_(d)
+  };
+  return `<div class="timeline"><aside class="card sidebar">${avatar()}<h1>${esc(PROFILE.name)}</h1><p class="since">${sinceText()}</p>${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : ""}
+    <p class="hint muted" style="margin-top:14px">${t("thisMonth")}</p><div class="quick" style="margin-top:4px">${[["minutes","minutes"],["plays","plays"],["artists","artists"],["streak","streakDays"]].map(([k, l]) => `<div><b>${nf(d.month[k])}</b><small>${t(l)}</small></div>`).join("")}</div>
+    ${last ? `<div class="now"><p class="lbl"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${t("lastPlayed")} · ${ago(last.ts)}</p><ul class="tracks">${row(last)}</ul></div>` : ""}
+    ${pin && !s.hidden.includes("pin") ? `<div class="now" style="margin-top:10px"><p class="lbl">${t("obsessed")}</p><ul class="tracks">${row(pin)}</ul></div>` : ""}</aside>
+    <div class="tmain">${visibleSections("timeline").map(id => T[id]()).join("") || `<p>${t("nothing")}</p>`}</div></div>`;
+}
+
+/* ---- States ---- */
+const art = face => `<svg viewBox="0 0 160 110" aria-hidden="true" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="14" width="140" height="88" rx="12" style="fill:var(--accent)" fill-opacity=".45"/><rect x="28" y="30" width="104" height="44" rx="22" style="fill:var(--card)"/>${face}<path d="M44 102l8-18h56l8 18"/></svg>`;
+function viewState(kind) {
+  const F = {
+    private: art('<path d="M45 52q7 7 14 0M101 52q7 7 14 0M73 62h14"/>'),
+    empty: art('<circle cx="53" cy="52" r="9"/><circle cx="107" cy="52" r="9"/><path d="M72 58q8 8 16 0"/>'),
+    error: art('<path d="m46 45 14 14m0-14L46 59M100 45l14 14m0-14-14 14M70 63q10-8 20 0"/>')
+  };
+  if (kind === "private") return `<section class="card state tape">${F.private}<h1>${t("privTitle")}</h1><p>${t("privText")}</p></section>`;
+  if (kind === "error") return `<section class="card state tape">${F.error}<h1>${t("errTitle")}</h1><p>${t("errText")}</p><button type="button" class="btn" data-act="retry">${t("retry")}</button></section>`;
+  return `<section class="card state tape">${F.empty}<h1>${t("emptyTitle")}</h1><p>${t("emptyText", { name: esc(PROFILE.name) })}</p>${asOwner() ? `<ol><li>${t("step1")}</li><li>${t("step2")}</li><li>${t("step3")}</li></ol>` : ""}</section>`;
+}
+function skeleton() {
+  const bars = n => Array.from({ length:n }, (_, i) => `<div class="sk" style="width:${95 - (i * 17) % 40}%"></div>`).join("");
+  return `<p class="sr" role="status">${t("loading")}</p><div aria-hidden="true"><div class="card identity"><div class="banner sk" style="margin:0;height:150px"></div><div style="padding:20px;max-width:420px">${bars(3)}</div></div>
+    <div class="cardgrid"><div class="s-st stats">${`<div class="card stat">${bars(2)}</div>`.repeat(4)}</div><div class="card s-tt">${bars(12)}</div><div class="card s-ta">${bars(5)}</div><div class="card s-rc">${bars(5)}</div></div></div>`;
+}
+
+/* ============ RENDER ============ */
+function applyTheme() {
+  const s = cfg(), root = document.body;
+  root.dataset.style = s.style; root.dataset.frame = s.frame;
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const lum = c => c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126,.7152,.0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+  const readable = (base, bg) => {
+    const target = lum(bg) > .3 ? [0,0,0] : [255,255,255];
+    let c = base;
+    for (let k = 0; k <= 1 && ratio(c, bg) < 4.5; k += .05) c = base.map((v, i) => Math.round(v + (target[i] - v) * k));
+    return `rgb(${c})`;
+  };
+  const a = rgb(s.accent), ink = rgb("#1b2621"), white = [255,255,255];
+  let fill = a, on = "#1b2621";
+  if (ratio(a, ink) < 4.5) {
+    if (ratio(a, white) >= 4.5) on = "#ffffff";
+    /* mid-tone colors: lighten the fill until ink text on it reaches AA */
+    else for (let k = .05; ratio(fill, ink) < 4.5 && k <= 1; k += .05) fill = a.map(v => Math.round(v + (255 - v) * k));
+  }
+  const set = (k, v) => root.style.setProperty(k, v);
+  set("--accent", `rgb(${fill})`); set("--on-accent", on);
+  set("--accent-ink", readable(a, rgb(s.style === "paper" ? "#f3ead4" : "#2e4036")));
+  set("--accent-glow", readable(a, ink));
+}
+
+function renderChrome() {
+  document.documentElement.lang = state.lang;
+  $$("[data-i]").forEach(el => el.textContent = t(el.dataset.i));
+  $$("[data-lang]").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === state.lang));
+  $("#tabs").setAttribute("aria-label", `${t("card")} / ${t("recap")} / ${t("timeline")}`);
+  VIEWS.forEach(v => { const a = $("#tab-" + v); a.setAttribute("aria-selected", v === state.view); a.tabIndex = v === state.view ? 0 : -1; });
+  $("#main").setAttribute("aria-labelledby", "tab-" + state.view);
+  document.title = state.status === "ready" && state.demo !== "error" && !(state.demo === "private") ? `${PROFILE.name} · YTune` : "YTune";
+
+  const bar = $("#ownerbar"), show = PROFILE.isOwner && state.status === "ready" && !["private","error"].includes(state.demo);
+  const focused = bar.contains(document.activeElement) ? document.activeElement.dataset.act : null;
+  bar.hidden = !show; bar.style.display = show ? "" : "none";
+  bar.innerHTML = !show ? "" : `<span class="note">${t(state.visitor ? "visiting" : "yourPage")}</span>
+    <button type="button" class="btn" data-act="visitor" aria-pressed="${state.visitor}">${t(state.visitor ? "backOwner" : "asVisitor")}</button>
+    ${state.visitor ? "" : `<button type="button" class="btn primary" data-act="edit" aria-expanded="${state.editing}" aria-controls="editor">✎ ${t(state.editing ? "closeEditor" : "editProfile")}</button>`}
+    ${!isPublic() && !state.visitor ? `<p class="privnote">🔒 ${t("privateOwner")}</p>` : ""}`;
+  if (focused) $(`[data-act="${focused}"]`, bar)?.focus();
+}
+
+function renderMain() {
+  const main = $("#main"), key = main.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  $("#tip").hidden = true;
+  main.setAttribute("aria-busy", state.status === "loading");
+  if (state.status === "loading") main.innerHTML = skeleton();
+  else if (state.demo === "error") main.innerHTML = viewState("error");
+  else if (state.demo === "private" || (!isPublic() && !asOwner())) main.innerHTML = viewState("private");
+  else {
+    const d = data();
+    if (!d.recent.length && !d.month.plays) main.innerHTML = viewState("empty");
+    else main.innerHTML = { card:viewCard, recap:viewRecap, timeline:viewTimeline }[state.view](d);
+    const hs = $(".heatscroll", main);
+    if (hs) hs.scrollLeft = hs.scrollWidth * todayIndex() / 365 - hs.clientWidth + 40;
+  }
+  if (key) $(`[data-k="${key}"]`, main)?.focus();
+}
+function render() { applyTheme(); renderChrome(); renderMain(); if (state.editing) renderEditor(); }
+
+/* ============ EDITOR ============ */
+function renderEditor() {
+  const ed = $("#editor"), s = state.draft.settings;
+  const key = ed.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  const scroll = $(".ebody", ed)?.scrollTop || 0;
+  const pick = (prop, val, label, inner, cls = "opt") => `<button type="button" class="${cls}" data-set="${prop}" data-val="${val}" data-k="${prop}-${val}" aria-pressed="${s[prop] === val}" ${label ? `aria-label="${label}" title="${label}"` : ""}>${inner}</button>`;
+  const field = (title, body, hint) => `<fieldset class="field"><legend>${title}</legend>${hint ? `<p class="hint">${hint}</p>` : ""}${body}</fieldset>`;
+  const tracks = [...trackMap().values()];
+  let body = "";
+  if (state.etab === "look") {
+    body = field(t("accent"), `<div class="opts">${ACCENTS.map(c => `<button type="button" class="sw" style="--c:${c}" data-set="accent" data-val="${c}" data-k="ac-${c}" aria-pressed="${s.accent === c}" aria-label="${c}"></button>`).join("")}<input type="color" id="custom" data-k="custom" value="${s.accent}" aria-label="${t("custom")}" title="${t("custom")}"></div>`)
+      + field(t("style"), `<div class="opts">${["paper","forest"].map(v => pick("style", v, "", t(v))).join("")}</div>`)
+      + field(t("banner"), `<div class="thumbs">${BANNERS.map(b => pick("banner", b, "", bannerArt(b) + t("b_" + b))).join("")}</div>`)
+      + field(t("frame"), `<div class="opts">${FRAMES.map(f => pick("frame", f, "", t("f_" + f))).join("")}</div>`)
+      + field(t("stickers"), `<div class="opts stk">${Object.keys(STICKERS).map(k => `<button type="button" class="opt" data-sticker="${k}" data-k="st-${k}" aria-pressed="${s.stickers.includes(k)}" aria-label="${t("stickerName", { n:t("k_" + k) })}" ${s.stickers.length >= 3 && !s.stickers.includes(k) ? "disabled style='opacity:.35'" : ""}>${STICKERS[k]}</button>`).join("")}</div>`, t("stickersHint"));
+  } else if (state.etab === "about") {
+    body = `<div class="field"><label class="h" for="bio">${t("bio")}</label><textarea id="bio" data-k="bio" placeholder="${t("bioPh")}" aria-describedby="count">${esc(s.bio)}</textarea><p class="count" id="count">${[...s.bio].length} / 160</p></div>
+      <div class="field"><label class="h" for="pinned">${t("pinned")}</label><select id="pinned" data-k="pinned"><option value="">${t("none")}</option>${tracks.map(x => `<option value="${esc(x.v)}" ${s.pinned === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("")}</select></div>
+      <div class="field"><label class="h" for="mixName">${t("mixName")}</label><input type="text" id="mixName" data-k="mixName" maxlength="30" value="${esc(s.mixName)}" placeholder="${t("mixDefault")}"></div>`
+      + field(`${t("mixtape")} (${s.mix.length}/5)`, `<ul class="lay">${tracks.map(x => { const n = s.mix.indexOf(x.v); return `<li><label><input type="checkbox" data-mix="${esc(x.v)}" data-k="mx-${esc(x.v)}" ${n >= 0 ? "checked" : ""} ${n < 0 && s.mix.length >= 5 ? "disabled" : ""}><span class="ell">${n >= 0 ? `<b>${n + 1}.</b> ` : ""}${esc(x.title)}</span></label></li>`; }).join("")}</ul>`, t("mixHint"));
+  } else if (state.etab === "layout") {
+    body = field(t("defaultView"), `<div class="opts">${VIEWS.map(v => pick("defaultView", v, "", t(v))).join("")}</div>`)
+      + `<p class="hint">${t("sectionsHint")}</p>` + VIEWS.map(v => { const list = orderFor(v); return field(`${t("sections")}: ${t(v)}`, `<ul class="lay" data-view="${v}">${list.map((id, i) => `<li draggable="true" data-id="${id}"><span class="grip" aria-hidden="true">⠿</span><label><input type="checkbox" data-show="${id}" data-k="sh-${id}" aria-label="${t("show", { s:t("s_" + id) })}" ${s.hidden.includes(id) ? "" : "checked"}><span class="ell">${t("s_" + id)}</span></label>
+        <button type="button" data-move="-1" data-id="${id}" data-k="up-${id}" aria-label="${t("up", { s:t("s_" + id) })}" ${i ? "" : "disabled"}>↑</button><button type="button" data-move="1" data-id="${id}" data-k="dn-${id}" aria-label="${t("down", { s:t("s_" + id) })}" ${i < list.length - 1 ? "" : "disabled"}>↓</button></li>`).join("")}</ul>`); }).join("");
+  } else {
+    const pub = state.draft.public;
+    body = field(t("t_privacy"), `<label class="switch"><input type="checkbox" role="switch" id="public" data-k="public" aria-describedby="pexp" ${pub ? "checked" : ""}>${t(pub ? "public" : "privateL")}</label><p id="pexp" style="margin-top:12px">${t(pub ? "pubExp" : "privExp")}</p>`);
+  }
+  ed.innerHTML = `<div class="ehead"><h2 id="etitle">${t("edit")}</h2><div class="etabs" role="tablist">${["look","about","layout","privacy"].map(k => `<button type="button" role="tab" data-etab="${k}" data-k="et-${k}" aria-selected="${state.etab === k}" aria-controls="ebody" tabindex="${state.etab === k ? 0 : -1}">${t("t_" + k)}</button>`).join("")}</div></div>
+    <div class="ebody" id="ebody" role="tabpanel">${body}</div>
+    <div class="efoot"><span class="size" id="size"></span><button type="button" class="btn" data-act="cancel" data-k="cancel">${t("cancel")}</button><button type="button" class="btn primary" data-act="save" data-k="save">${t("save")}</button></div>`;
+  $(".ebody", ed).scrollTop = scroll;
+  updateSize();
+  if (key) { const el = $(`[data-k="${key}"]`, ed); (el && !el.disabled ? el : $(`[data-k="et-${state.etab}"]`, ed)).focus({ preventScroll:true }); }
+}
+function updateSize() {
+  const n = bytes(serialize(state.draft.settings)), big = n >= 1024;
+  $("#size").textContent = big ? t("tooBig") : t("size", { b:n });
+  $('#editor [data-act="save"]').disabled = big;
+}
+/* live preview after a draft change */
+function changed(redrawEditor = true) {
+  applyTheme(); renderChrome(); renderMain();
+  redrawEditor ? renderEditor() : updateSize();
+}
+function openEditor() {
+  state.draft = { settings: clone(state.settings), public: state.public };
+  state.editing = true; state.etab = "look";
+  document.body.classList.add("editing"); $("#editor").hidden = false;
+  render(); $('[data-etab="look"]').focus({ preventScroll:true });
+}
+function closeEditor(save) {
+  if (save) {
+    state.settings = state.draft.settings; state.public = state.draft.public;
+    const json = serialize(state.settings);
+    /* Production: send `settings` and `public` to your API here. */
+    console.log("settings", json, `(${bytes(json)} bytes)`);
+    console.log("public", state.public);
+  }
+  const msg = save ? t("saved", { b: bytes(serialize(state.settings)) }) : t("cancelled");
+  state.editing = false; state.draft = null;
+  document.body.classList.remove("editing"); $("#editor").hidden = true; $("#editor").innerHTML = "";
+  render(); toast(msg); $('[data-act="edit"]')?.focus();
+}
+let toastTimer;
+function toast(msg) {
+  const el = $("#toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function move(view, id, to) {
+  const list = orderFor(view), from = list.indexOf(id);
+  if (from < 0 || to < 0 || to >= list.length) return;
+  list.splice(to, 0, list.splice(from, 1)[0]);
+  const s = state.draft.settings;
+  const next = VIEWS.flatMap(v => v === view ? list : orderFor(v));
+  s.order = next.join() === ALL_IDS.join() ? [] : next;
+  changed();
+}
+
+/* ============ EVENTS ============ */
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.lang) { state.lang = d.lang; pref("ytune-lang", d.lang); render(); }
+  else if (d.period) { state.period = d.period; renderMain(); }
+  else if (d.etab) { state.etab = d.etab; renderEditor(); $(".ebody").scrollTop = 0; }
+  else if (d.set) { state.draft.settings[d.set] = d.val; if (d.set === "defaultView") location.hash = d.val; changed(); }
+  else if (d.sticker) {
+    const s = state.draft.settings, i = s.stickers.indexOf(d.sticker);
+    i >= 0 ? s.stickers.splice(i, 1) : s.stickers.length < 3 && s.stickers.push(d.sticker);
+    if (state.view !== "card") location.hash = "card";
+    changed();
+  }
+  else if (d.move) { const view = b.closest("[data-view]").dataset.view; if (state.view !== view) { state.view = view; history.replaceState(null, "", "#" + view); } move(view, d.id, orderFor(view).indexOf(d.id) + +d.move); }
+  else if (d.act === "visitor") { if (state.editing) { if (isDirty()) return toast(t("unsaved")); closeEditor(false); } state.visitor = !state.visitor; render(); $('[data-act="visitor"]')?.focus(); }
+  else if (d.act === "edit") { state.editing ? $("#editor [data-etab]").focus() : openEditor(); }
+  else if (d.act === "save") closeEditor(true);
+  else if (d.act === "cancel") closeEditor(false);
+  else if (d.act === "retry") { $("#demo").value = "full"; load("full"); }
+  else if (d.act === "share") {
+    (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => toast(t("copied")), () => toast(t("copyFail")));
+  }
+  else if (d.act === "closeStore") $("#store").close();
+});
+const isDirty = () => serialize(state.draft.settings) !== serialize(state.settings) || state.draft.public !== state.public;
+
+$("#editor").addEventListener("input", e => {
+  const s = state.draft.settings, el = e.target;
+  if (el.id === "bio") {
+    const chars = [...el.value.replace(/\n+/g, " ")];
+    if (chars.length > 160) el.value = chars.slice(0, 160).join("");
+    s.bio = chars.slice(0, 160).join("");
+    $("#count").textContent = `${[...s.bio].length} / 160`; changed(false);
+  } else if (el.id === "mixName") { s.mixName = [...el.value].slice(0, 30).join(""); changed(false); }
+  else if (el.id === "custom") { s.accent = el.value; $$('[data-set="accent"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.val === s.accent)); changed(false); }
+});
+$("#editor").addEventListener("change", e => {
+  const s = state.draft.settings, el = e.target;
+  if (el.id === "pinned") { s.pinned = el.value || null; changed(); }
+  else if (el.id === "public") { state.draft.public = el.checked; changed(); }
+  else if (el.dataset.mix) {
+    el.checked ? s.mix.length < 5 && s.mix.push(el.dataset.mix) : s.mix = s.mix.filter(v => v !== el.dataset.mix);
+    changed();
+  } else if (el.dataset.show) {
+    s.hidden = el.checked ? s.hidden.filter(x => x !== el.dataset.show) : [...s.hidden, el.dataset.show];
+    const view = el.closest("[data-view]").dataset.view;
+    if (state.view !== view) { state.view = view; history.replaceState(null, "", "#" + view); }
+    changed();
+  }
+});
+let dragId = null;
+$("#editor").addEventListener("dragstart", e => { const li = e.target.closest("li[data-id]"); if (li) { dragId = li.dataset.id; e.dataTransfer.setData("text/plain", dragId); e.dataTransfer.effectAllowed = "move"; } });
+$("#editor").addEventListener("dragover", e => {
+  const li = e.target.closest("li[data-id]");
+  $$(".lay .over").forEach(x => x.classList.remove("over"));
+  if (li && dragId && SECTIONS[li.parentElement.dataset.view].includes(dragId)) { e.preventDefault(); li.classList.add("over"); }
+});
+$("#editor").addEventListener("drop", e => {
+  const li = e.target.closest("li[data-id]"); if (!li || !dragId) return;
+  e.preventDefault();
+  const view = li.parentElement.dataset.view;
+  move(view, dragId, orderFor(view).indexOf(li.dataset.id)); dragId = null;
+});
+$("#editor").addEventListener("dragend", () => { dragId = null; $$(".lay .over").forEach(x => x.classList.remove("over")); });
+
+/* keyboard: tabs, editor, heatmap */
+function arrowTabs(e, items) {
+  const i = items.indexOf(e.target); if (i < 0) return;
+  const n = { ArrowRight:i + 1, ArrowLeft:i - 1, Home:0, End:items.length - 1 }[e.key];
+  if (n === undefined) return;
+  e.preventDefault();
+  const el = items[(n + items.length) % items.length]; el.focus(); el.click();
+  if (el.dataset.etab) $(`[data-etab="${el.dataset.etab}"]`).focus();
+}
+let sel = null;
+function selectDay(i, showTip) {
+  sel = Math.max(0, Math.min(364, i));
+  const cell = $(`.heat [data-d="${sel}"]`);
+  $(".heat .sel")?.classList.remove("sel"); cell.classList.add("sel");
+  $("#heatcap").textContent = dayText(sel);
+  if (showTip) cell.scrollIntoView({ block:"nearest", inline:"nearest" });
+}
+document.addEventListener("keydown", e => {
+  if (e.target.matches("#tabs a")) { if (e.key === " ") { e.preventDefault(); e.target.click(); } arrowTabs(e, $$("#tabs a")); }
+  else if (e.target.matches("[data-etab]")) arrowTabs(e, $$("[data-etab]"));
+  else if (e.target.matches(".heat")) {
+    const step = { ArrowUp:-1, ArrowDown:1, ArrowLeft:-7, ArrowRight:7 }[e.key];
+    if (step) { e.preventDefault(); selectDay((sel ?? Math.min(364, todayIndex())) + step, true); }
+  }
+  if (e.key === "Escape" && state.editing && !$("#store").open) isDirty() ? toast(t("unsaved")) : closeEditor(false);
+});
+/* one delegated listener for all 365 cells */
+$("#main").addEventListener("pointerover", e => {
+  const c = e.target.closest(".heat [data-d]"), tip = $("#tip");
+  if (!c) { tip.hidden = true; return; }
+  tip.textContent = dayText(+c.dataset.d); tip.hidden = false;
+  const r = c.getBoundingClientRect(), w = tip.offsetWidth;
+  tip.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + "px";
+  tip.style.top = r.top - 32 + "px";
+});
+$("#main").addEventListener("pointerleave", () => $("#tip").hidden = true);
+$("#main").addEventListener("click", e => { const c = e.target.closest(".heat [data-d]"); if (c) selectDay(+c.dataset.d); });
+addEventListener("scroll", () => $("#tip").hidden = true, { passive:true, capture:true });
+
+$("#skip").addEventListener("click", e => { e.preventDefault(); $("#main").focus(); });
+$("#storeLink").addEventListener("click", e => {
+  e.preventDefault();
+  $("#store").innerHTML = `<h2 id="storeTitle">${t("whatStore")}</h2><ul>${[1,2,3,4].map(i => `<li>${t("store" + i)}</li>`).join("")}</ul><button type="button" class="btn" data-act="closeStore">${t("close")}</button>`;
+  $("#store").showModal();
+});
+addEventListener("hashchange", () => {
+  const v = location.hash.slice(1);
+  const next = VIEWS.includes(v) ? v : v === "" ? cfg().defaultView : null;
+  if (!next || next === state.view) return;
+  state.view = next; renderChrome(); renderMain(); scrollTo({ top:0 });
+});
+
+/* ============ LOAD ============ */
+let loadTimer;
+function load(demo) {
+  if (state.editing) closeEditor(false);
+  state.demo = demo; state.status = "loading"; state.visitor = false;
+  const hash = location.hash.slice(1);
+  state.view = VIEWS.includes(hash) ? hash : state.settings.defaultView;
+  render();
+  clearTimeout(loadTimer);
+  if (demo === "live") { fetchProfile(); return; }
+  if (demo !== "loading") loadTimer = setTimeout(() => { state.status = "ready"; render(); }, 450);
+}
+/* Live data: /profile/?id=<discord_id> (later /profile/<discord_id> via 404.html) reads the bot Worker.
+   The Worker answers 404 (not linked) or 403 (private); anything else falls back to the error state. */
+const API = new URLSearchParams(location.search).get("api") || "https://ytune-bot.foque222.workers.dev";
+const PID = new URLSearchParams(location.search).get("id") || (location.pathname.match(/\/profile\/(\d{5,25})\/?$/) || [])[1];
+async function fetchProfile() {
+  try {
+    const r = await fetch(`${API}/profile/${encodeURIComponent(PID)}`);
+    if (r.status === 403) { state.demo = "private"; state.visitor = true; }
+    else if (!r.ok) state.demo = "error";
+    else { Object.assign(PROFILE, await r.json()); state.demo = "full"; }
+  } catch { state.demo = "error"; }
+  state.status = "ready"; render();
+}
+$("#demo").addEventListener("change", e => load(e.target.value));
+const wanted = PID ? "live" : new URLSearchParams(location.search).get("state");
+const initial = ["live","empty","private","loading","error"].includes(wanted) ? wanted : "full";
+$("#demo").value = initial;
+load(initial);
+</script>
+</body>
+</html>

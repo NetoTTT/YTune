@@ -329,6 +329,70 @@ async function recent(env: Env, L: Lang, caller: string, it: any): Promise<Respo
   return reply("", hidden, [embed]);
 }
 
+// ---------------------------------------------------------------- public profile (web page)
+// v1 builds the summary from this year's day rows; the precomputed `months` rollup replaces this later.
+async function profile(env: Env, id: string, ctx?: ExecutionContext): Promise<Response> {
+  const cors = { "access-control-allow-origin": "*", "content-type": "application/json", "cache-control": "public, max-age=300" };
+  if (!/^\d{1,25}$/.test(id)) return new Response('{"error":"bad_id"}', { status: 400, headers: cors });
+  const cache = (caches as any).default as Cache;
+  const key = new Request(`https://ytune-bot/profile/${id}`);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const db = env.DB;
+  const u = await db.prepare("SELECT id, name, public, created FROM users WHERE discord_id = ?").bind(id)
+    .first<{ id: number; name: string | null; public: number; created: number }>();
+  if (!u) return new Response('{"error":"not_found"}', { status: 404, headers: cors });
+  if (!u.public) return new Response('{"error":"private"}', { status: 403, headers: cors });
+  const t0 = now(), d = new Date(t0 * 1000), Y = d.getUTCFullYear(), M = d.getUTCMonth();
+  const y0 = dayOf(Date.UTC(Y, 0, 1) / 1000);
+  const rows = await db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? ORDER BY day").bind(u.id, y0)
+    .all<{ day: number; data: unknown }>();
+  const ev: { track: number; ts: number; day: number }[] = [];
+  for (const r of rows.results) for (const p of unpack(toBytes(r.data))) ev.push({ track: p.track, ts: r.day * DAY + p.minute * 60, day: r.day });
+  const byId = await tracksById(db, [...new Set(ev.map((e) => e.track))]);
+  const minutesByDay = Array(366).fill(0), minutesByMonth = Array(12).fill(0);
+  const sum = (list: typeof ev) => {
+    const plays = new Map<number, number>(), art = new Map<string, number>(), hours = Array(24).fill(0);
+    let secs = 0;
+    for (const e of list) {
+      const x = byId.get(e.track), dur = x?.dur ?? 180;
+      secs += dur; plays.set(e.track, (plays.get(e.track) ?? 0) + 1);
+      if (x?.artist) art.set(x.artist, (art.get(x.artist) ?? 0) + dur);
+      hours[new Date(e.ts * 1000).getUTCHours()]++;
+    }
+    const days = [...new Set(list.map((e) => e.day))].sort((a, b) => a - b);
+    let best = 0, run = 0;
+    days.forEach((x, i) => { run = i && x === days[i - 1] + 1 ? run + 1 : 1; best = Math.max(best, run); });
+    const top = [...plays.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)
+      .map(([k, n]) => ({ v: byId.get(k)?.vid ?? "", title: byId.get(k)?.title ?? "", artist: byId.get(k)?.artist ?? "", plays: n }));
+    const topArtists = [...art.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, s]) => ({ name, minutes: Math.round(s / 60) }));
+    return { minutes: Math.round(secs / 60), plays: list.length, artists: art.size, streak: best,
+      favHour: hours.indexOf(Math.max(...hours)), newTracks: plays.size, top, topArtists };
+  };
+  for (const e of ev) {
+    const m = Math.round((byId.get(e.track)?.dur ?? 180) / 60);
+    minutesByDay[e.day - y0] += m;
+    minutesByMonth[new Date(e.ts * 1000).getUTCMonth()] += m;
+  }
+  const monthEv = ev.filter((e) => new Date(e.ts * 1000).getUTCMonth() === M);
+  const year = sum(ev);
+  const top1 = year.top[0]?.v ?? "";
+  const body = {
+    discordId: id, name: u.name ?? "", avatarUrl: null,
+    since: new Date(u.created * 1000).toISOString().slice(0, 7), isOwner: false, public: true,
+    settings: { accent: "#e8b86b", style: "paper", banner: "hills", frame: "tape", bio: "", pinned: top1,
+      defaultView: "card", hidden: [], order: [], stickers: [], mixName: "", mix: [] },
+    month: { key: `${Y}-${String(M + 1).padStart(2, "0")}`, ...sum(monthEv) },
+    year: { ...year, minutesByMonth, minutesByDay: minutesByDay.slice(0, (Y % 4 ? 365 : 366)) },
+    all: year,
+    recent: ev.slice(-42).reverse().map((e) => { const x = byId.get(e.track); return { v: x?.vid ?? "", title: x?.title ?? "", artist: x?.artist ?? "", ts: e.ts }; }),
+    now: t0,
+  };
+  const res = new Response(JSON.stringify(body), { headers: cors });
+  ctx?.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 async function command(env: Env, it: any): Promise<Response> {
   const L = langOf(it.locale);
   const user = it.member?.user ?? it.user;
@@ -446,9 +510,10 @@ async function admin(path: string, req: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const path = new URL(req.url).pathname;
     if (req.method === "GET" && path === "/") return new Response("ytune-bot ok");
+    if (req.method === "GET" && path.startsWith("/profile/")) return await profile(env, path.slice(9), ctx);
     if (req.method !== "POST") return err(405, "method");
     try {
       if (path === "/interactions") return await interactions(req, env);

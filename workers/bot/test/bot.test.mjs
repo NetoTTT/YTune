@@ -72,6 +72,7 @@ ok(rr.data.content.includes("privado") && !rr.data.embeds, "/recentes other user
 await cmd("111", "privacy", [{ name: "public", value: "on" }]);
 rr = await cmd("222", "recent", [{ name: "user", value: "111" }]);
 ok(rr.data.embeds?.[0]?.title.includes("Song 6"), "/recentes other user public");
+{ const pr = await fetch(BASE + "/profile/111"); const pj = pr.ok ? await pr.json() : {}; console.log(pr.status, JSON.stringify(pj).slice(0,300)); ok(pr.status === 200 && pj.month.plays > 0 && pj.recent.length > 0 && pj.year.minutesByDay.length >= 365, "GET /profile public"); ok((await fetch(BASE + "/profile/222")).status !== 200, "GET /profile private or missing"); ok((await fetch(BASE + "/profile/99999999")).status === 404, "GET /profile not found"); }
 rr = await cmd("333", "recent");
 ok(rr.data.content.includes("/vincular"), "/recentes not linked");
 ok((await cmd("333", "recent", undefined, "en-US")).data.content.includes("/link"), "/recent replies in English for en-US");
