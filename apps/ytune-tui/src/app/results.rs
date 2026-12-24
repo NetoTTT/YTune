@@ -222,6 +222,21 @@ impl State {
                     }
                 }
             }
+            Req::Local { .. } => match r {
+                Ok(v) => {
+                    self.local_songs = Some(v.as_array().cloned().unwrap_or_default());
+                    if self.on_local_tab() {
+                        self.library.loaded_for = None;
+                        fx.extend(self.load_library());
+                    }
+                }
+                Err(e) if self.on_local_tab() => {
+                    self.library.list.loading = false;
+                    self.library.loaded_for = None;
+                    self.library.list.msg = e;
+                }
+                Err(_) => {}
+            },
             Req::Library { tab } => {
                 if tab != self.library.tab {
                     return fx;
@@ -394,14 +409,35 @@ impl State {
     /// Library: shows `library.all` through the Playlists tab's search (other tabs unfiltered).
     pub fn lib_refilter(&mut self) {
         let lib = &mut self.library;
+        if lib.tab == crate::model::LIB_LOCAL {
+            let mut found: Vec<_> = self.local_songs.iter().flatten().filter_map(|x| Some((crate::local::rank(x, &lib.filter.text)?, x))).collect();
+            found.sort_by_key(|(inside, _)| *inside);
+            let songs: Vec<Value> = found.into_iter().map(|(_, x)| x.clone()).collect();
+            lib.list.set(vec![json!({ "items": songs })]);
+            lib.list.msg = if lib.list.is_empty() { tr("Nada encontrado") } else { String::new() };
+            return;
+        }
         let q = if lib.tab == 0 { lib.filter.text.as_str() } else { "" };
         lib.list.set(crate::app::save::filter_shelves(&lib.all, q));
         lib.list.msg = if lib.list.is_empty() && !q.trim().is_empty() { tr("Nenhuma playlist com esse nome") } else { String::new() };
     }
 
     pub fn load_library(&mut self) -> Vec<Effect> {
+        if self.on_local_tab() {
+            if self.library.loaded_for == Some(self.library.tab) {
+                return vec![];
+            }
+            self.library.loaded_for = Some(self.library.tab);
+            if self.local_songs.is_some() {
+                self.lib_refilter();
+                return vec![];
+            }
+            self.library.list = ListView { loading: true, msg: tr("Carregando…"), ..Default::default() };
+            return vec![Effect::Fetch(Req::Local { dir: self.cfg.local_dir.clone() })];
+        }
         if !self.logged {
             self.library.list = ListView::default();
+            self.library.loaded_for = None;
             return vec![];
         }
         if self.library.loaded_for == Some(self.library.tab) {

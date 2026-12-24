@@ -1340,3 +1340,15 @@ msgstr "Se creó un nuevo código de recuperación. El anterior ya no sirve"
 
 msgid "Código de recuperação (guarde num lugar seguro): {}"
 msgstr "Código de recuperación (guárdalo en un lugar seguro): {}"
+
+msgid "Locais"
+msgstr "Locales"
+
+msgid "Músicas locais não têm letra."
+msgstr "Las canciones locales no tienen letra."
+
+msgid "Saia da sala para tocar músicas locais"
+msgstr "Sal de la sala para reproducir canciones locales"
+
+msgid "Só funciona com músicas do YouTube Music"
+msgstr "Solo funciona con canciones de YouTube Music"

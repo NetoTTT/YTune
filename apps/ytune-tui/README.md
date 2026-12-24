@@ -27,6 +27,19 @@ commands are its clients.
 
 Exit codes: 0 ok, 1 error, 2 usage, 3 service not running.
 
+## Local songs
+
+Set `local_dir = "~/Music"` in `tui.toml` and Library gets a **Local** tab with the mp3, m4a, flac,
+ogg (Vorbis), wav and aac files in that folder and its subfolders. Ctrl+F searches title, artist and
+album; Enter plays the list as shown. No account is needed.
+
+- Local songs have their own queue. YouTube Music pauses while they play and comes back, paused, when
+  the local queue ends; playing something from it stops the local songs.
+- They play in the terminal UI, not in the service: they stop when it closes, and `ytune` commands and
+  media keys still control YouTube Music.
+- No likes, lyrics, radio or listen together. The folder is read once per run; `:reload` on the tab
+  reads it again.
+
 ## Service
 
 - Windows: named pipe `\\.\pipe\ytune-<user>`. Linux: `$XDG_RUNTIME_DIR/ytune.sock` (else in
@@ -57,7 +70,7 @@ sign-in made in either one is shared). It runs in its own GTK thread inside the 
 off-screen window that is never shown.
 
 **Runtime dependencies** (Debian / Ubuntu / Mint names):
-`libwebkit2gtk-4.1-0 libgtk-3-0 gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav`
+`libwebkit2gtk-4.1-0 libgtk-3-0 gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav libasound2`
 
 **Install**
 
@@ -67,7 +80,7 @@ off-screen window that is never shown.
   `ytune` and `yt` to it; `yt` is skipped when another command has that name), or copy
   `ytune-tui` anywhere on your `PATH`.
 
-**Build from source**: `sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev`, then
+**Build from source**: `sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev`, then
 `cargo build --release -p ytune-tui`.
 
 **Use**: `ytune on` starts the service, `ytune off` stops it; `ytune` opens the terminal UI. The

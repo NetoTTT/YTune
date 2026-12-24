@@ -3,7 +3,7 @@ use super::*;
 use crate::input::commands::{self, Command, PlayTarget, Rel};
 use crate::input::keymap::{Key, Lookup};
 use crate::input::Edit;
-use crate::model::{LIB_TABS, SEARCH_FILTERS};
+use crate::model::SEARCH_FILTERS;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 
 fn inside(r: &Rect, x: u16, y: u16) -> bool {
@@ -267,9 +267,9 @@ impl State {
         }
     }
 
-    /// The Library > Playlists search field applies (that tab on screen, nothing on top of it).
+    /// The Library > Playlists / Local search field applies (that tab on screen, nothing on top of it).
     pub fn lib_filter_on(&self) -> bool {
-        self.screen == Screen::Library && self.library.tab == 0 && self.pages.is_empty() && self.focus == Focus::Main && self.logged
+        self.screen == Screen::Library && self.pages.is_empty() && self.focus == Focus::Main && (self.on_local_tab() || (self.library.tab == 0 && self.logged))
     }
 
     /// Library > Playlists search: Ctrl+F opens it, typing filters the grid live, Enter opens the
@@ -482,9 +482,8 @@ impl State {
             }
             Action::FilterNext | Action::FilterPrev => {
                 if self.pages.is_empty() && self.screen == Screen::Library {
-                    let n = LIB_TABS.len();
-                    self.library.tab = if a == Action::FilterNext { (self.library.tab + 1) % n } else { (self.library.tab + n - 1) % n };
-                    return self.load_library();
+                    let n = self.lib_tabs().len();
+                    return self.go_lib_tab(if a == Action::FilterNext { (self.library.tab + 1) % n } else { (self.library.tab + n - 1) % n });
                 }
                 let n = SEARCH_FILTERS.len();
                 self.search.filter = if a == Action::FilterNext { (self.search.filter + 1) % n } else { (self.search.filter + n - 1) % n };
@@ -550,6 +549,7 @@ impl State {
             }
             Action::Dislike => self.rate("dislike"),
             Action::Radio => match self.selection() {
+                Some(x) if crate::local::is_local(&x) => self.youtube_only(),
                 Some(x) if x["kind"] == "song" => self.start_radio(x),
                 Some(x) if x["kind"] != "action" => self.play_list(x),
                 _ => vec![],
@@ -586,7 +586,7 @@ impl State {
             Action::Redraw => vec![Effect::Clear],
             Action::Quit => {
                 // client mode: the service keeps playing after the terminal closes
-                if self.now.playing && !self.remote {
+                if self.now.playing && !self.service_plays() {
                     self.overlay = Overlay::ConfirmQuit;
                 } else {
                     self.quit = true;
@@ -689,6 +689,14 @@ impl State {
                 return self.top_action(a, x["target"].clone());
             }
             return self.page_action(&act);
+        }
+        if crate::local::is_local(&x) {
+            // the list as shown (searched or whole) becomes the local queue
+            let at = self.current_list().and_then(|l| Some((l.shelf_items(l.selected_pos()?.0), l.selected_pos()?.1)));
+            return match at.filter(|(songs, i)| songs.get(*i) == Some(&x)) {
+                Some((songs, i)) => self.play_local(songs, i),
+                None => self.play_local(vec![x], 0),
+            };
         }
         if x["kind"] == "song" {
             let from_list = if let Some(p) = self.pages.last() {
@@ -1026,8 +1034,7 @@ impl State {
                     return if self.search.query.is_empty() { vec![] } else { self.do_search() };
                 }
                 if let Some((_, t)) = hits.lib_tabs.iter().find(|(r, _)| inside(r, x, y)) {
-                    self.library.tab = *t;
-                    return self.load_library();
+                    return self.go_lib_tab(*t);
                 }
                 if hits.lib_filter.map(|r| inside(&r, x, y)).unwrap_or(false) {
                     self.focus = Focus::Main;
