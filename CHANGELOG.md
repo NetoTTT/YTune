@@ -2,6 +2,10 @@
 
 ## YTune Lite 0.3.4 / YTune TUI 0.3.4
 
+### Fixed
+- YTune TUI: after a few hours open, the account name disappeared and Liked songs and playlists showed no tracks until the TUI was reopened. Google rotates some session cookies and the TUI kept browsing with the copy it took at start; it now asks the background service for fresh ones every 10 minutes, and the service reads them again from the player when its copy is over 5 minutes old.
+- YTune TUI: `--install` no longer fails with "Access denied" when an older process still holds the previous copy.
+
 ### New
 - YTune TUI: `ytune://` links ("Open in YTune" on the share page) play in the TUI through the background service (`ytune open <link>`). The link is registered by `--install` on Windows and on every start, so whichever YTune app you opened last owns it.
 - Recovery code in Configurações › Integrações: kept by the app, with show, copy and "New code". When linking a new Discord account, paste the code to bring your history along. In the TUI, `ytune discord status` shows it.
