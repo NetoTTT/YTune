@@ -195,21 +195,23 @@ html[data-stint] .stickers [stroke="#f3ead4"]{stroke:var(--card)}
 .ptab[aria-selected=true]{background:var(--ink);color:var(--paper,#fff)}
 .pgrid{display:block}
 .cfstrip:empty{display:none}
-.cfclr{margin-left:auto;border:0;background:none;color:inherit;font:inherit;font-size:11px;text-decoration:underline;cursor:pointer;padding:2px 4px}
-.cfmenu p i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:5px;box-shadow:0 0 0 1px var(--ink)}
+.cfstrip{flex-wrap:wrap}
+.cfstrip #cpLink{flex:1;min-width:0;padding:4px 8px;font-size:13px}
+.cfq{flex:none;width:auto;padding:4px 6px;font-size:12px}
+.cfstrip .ferr{flex-basis:100%;margin:0;font-size:12px}.cfstrip .ferr:empty{display:none}
+.cvth{position:relative;flex:none;width:40px;height:40px}
+.cvth img{width:40px;height:40px;object-fit:cover;border-radius:6px;display:block;box-shadow:0 0 0 1.5px var(--ink)}
+.cvx{position:absolute;top:-6px;right:-6px;display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:var(--ink);color:var(--paper);cursor:pointer}
+.cvx svg{width:10px;height:10px}
+.cfc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1;min-width:0}
+.cfc .cpmsg{font-size:12px;margin:0}
+.cfall{margin-left:auto;border:0;border-radius:6px;padding:3px 8px;background:var(--ink);color:var(--paper);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .cfstrip{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:4px 6px;border-radius:8px;background:rgba(27,38,33,.06)}
 .cft{font-size:11px;font-weight:700;white-space:nowrap}
 .cfrow{display:flex;flex-wrap:wrap;gap:4px}
 .cfb{display:grid;justify-items:center;gap:1px;padding:2px;border:0;background:none;color:inherit;cursor:grab;border-radius:6px;font:inherit}
 .cfb i{display:block;width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 1.5px var(--ink)}
-.cfb small{font-size:9px;line-height:1;font-family:ui-monospace,monospace}
 .cfb:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
-.cfmenu{position:absolute;z-index:5;width:220px;padding:6px;border-radius:10px;background:var(--grain),var(--paper);color:var(--ink);box-shadow:var(--shadow),0 0 0 2px var(--ink)}
-.cfmenu button{display:flex;align-items:center;gap:6px;width:100%;padding:4px 6px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer}
-.cfmenu button:hover,.cfmenu button:focus-visible{background:rgba(27,38,33,.1)}
-.cfmenu button i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 1px var(--ink)}
-.cfmenu p{margin:4px 6px 2px;font-size:11px;font-weight:700}
-.cfuse{display:grid;grid-template-columns:1fr 1fr;gap:2px}
 .cfover{outline:3px dashed var(--ink);outline-offset:2px}
 .pgrid .psec{margin:0 0 10px}
 .pgrid .psec>legend{font-size:18px;margin-bottom:4px}
@@ -232,7 +234,7 @@ html[data-stint] .stickers [stroke="#f3ead4"]{stroke:var(--card)}
 .pgrid .pswitch input:checked::after{transform:translateX(18px)}
 .pgrid .phint{margin:4px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pgrid .cpsw{margin-top:6px}.pgrid .cpsw i{width:24px;height:24px}
-.pgrid select,.pgrid #cpLink{padding-top:4px;padding-bottom:4px;font-size:13px}
+.pgrid select{padding-top:4px;padding-bottom:4px;font-size:13px}
 .preset{display:grid;gap:4px;padding:6px;font-size:12px;text-align:center}
 .strip{display:flex;height:18px;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px rgba(27,38,33,.25)}
 .strip i{flex:1}
@@ -640,10 +642,10 @@ const STRINGS = {
     edit:"Decorate", t_look:"Look", t_about:"About", t_layout:"Layout", t_privacy:"Privacy",
     accent:"Accent color", custom:"Custom color", style:"Card style", paper:"Paper", forest:"Forest", banner:"Banner", b_hills:"Hills", b_waves:"Waves", b_vinyl:"Grooves", b_sunset:"Sunset", b_quilt:"Quilt", b_stars:"Night",
     colors:"Colors", editColors:"Edit colors", pal_card:"Card colors", pal_recap:"Recap colors", pal_timeline:"Timeline colors", pal_all:"Colors for every view", palUnify:"Use these colors in every view", palUniOn:"One palette for Card, Recap and Timeline.", palUniOff:"Each view keeps its own colors. A view you never colored uses the shared ones.",
-    presets:"Ready-made", cf_t:"Found colors", cf_copy:"Copy {h}", cf_use:"Use in:", cf_copied:"Color copied {h}", cf_clear:"Clear", cf_clearL:"Clear found colors", cf_menu:"Color {h}", cf_lbl:"{h}: options, or drag it onto a color", ptabs:"Color sections", pt_ready:"Ready-made", pt_bg:"Background", pt_cards:"Cards", pt_txt:"Text", p_forest:"Forest", p_paper:"Paper", p_sunset:"Sunset", p_night:"Night", p_sage:"Sage", p_lavender:"Lavender",
+    presets:"Ready-made", cf_copied:"Color copied", cv_ph:"Paste a song link", cv_mine:"Your covers", cv_rm:"Remove cover", cf_lbl:"{h}: copy, or drag it onto a color", ptabs:"Color sections", pt_ready:"Ready-made", pt_bg:"Background", pt_cards:"Cards", pt_txt:"Text", p_forest:"Forest", p_paper:"Paper", p_sunset:"Sunset", p_night:"Night", p_sage:"Sage", p_lavender:"Lavender",
     g_bg:"Background (60%)", g_surf:"Cards (30%)", g_acc:"Accent (10%)", g_txt:"Text", r_top:"Top", r_mid:"Middle", r_end:"Bottom", r_one:"Color", r_solid:"Single color", r_surf:"Cards", r_acc:"Accent", r_txt:"Text on cards", r_txtBg:"Text on background", autoC:"Auto", hexOf:"{r}: hex code",
     g_shape:"Gradient", d_v:"Top to bottom", d_d:"Diagonal", d_h:"Side to side", d_o:"Spotlight", blend:"Softness", blendHard:"Hard bands", blendSoft:"Very soft", midPos:"Middle color position", midUp:"Higher", midDown:"Lower", stTint:"Tint stickers with the palette", stTintH:"Off keeps the hand-drawn colors.",
-    cp_t:"Colors from a cover", cp_h:"Pick a song cover and get a full palette built from its colors.", cp_pick:"Cover", cp_none:"Choose a cover", cp_spot:"Cover spotlight: {t}", cp_pin:"Pinned song: {t}", cp_mix:"Mixtape cover", cp_hist:"From your history", cp_link:"Or paste a YouTube or YouTube Music link", cp_load:"Reading the cover…", cp_err:"Couldn’t read this cover’s colors (the image server didn’t allow it). Try another cover.", cp_sw:"{n} colors found", cp_apply:"Apply", cp_done:"Cover colors applied",
+    cp_t:"Colors from a cover", cp_h:"Pick a song cover and get a full palette built from its colors.", cp_pick:"Cover", cp_none:"Choose a cover", cp_spot:"Cover spotlight: {t}", cp_pin:"Pinned song: {t}", cp_mix:"Mixtape cover", cp_hist:"From your history", cp_link:"Or paste a YouTube or YouTube Music link", cp_load:"Reading the cover…", cp_err:"Couldn’t read this cover’s colors (the image server didn’t allow it). Try another cover.", cp_sw:"{n} colors found", cp_apply:"Apply all", cp_done:"Cover colors applied",
     c_ok:"AA {n}:1", c_mid:"Large text only {n}:1", c_low:"Low {n}:1", c_lbl:"Contrast {n} to 1", lowWarn:"Hard to read. Try Auto or a lighter or darker color.",
     frame:"Cover frame", f_tape:"Square", f_vinyl:"Vinyl", f_polaroid:"Polaroid", stickers:"Stickers", stickersHint:"Pick up to 3 for your banner.", stickersFull:"{n} / 3", dname:"Display name", photo:"Profile photo", av_d:"Discord avatar", av_i:"Initials", avNone:"No Discord avatar found, so initials are used.", pinCap:"Pinned song caption", mixCover:"Mixtape cover", mc_cas:"Cassette", mc_song:"Song cover", mixLink:"YouTube or YouTube Music link", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"That link doesn’t look like a YouTube song. Paste a watch, youtu.be or shorts link, or an 11 character video ID.", mixCoverAlt:"Mixtape cover: {n}", stickerName:"Sticker: {n}",
     bio:"Bio", bioPh:"A few words about your ears…", pinned:"Pinned song", none:"None", mixName:"Mixtape name", mixHint:"Choose up to 5 songs from your history. They play in the order you pick them.",
@@ -681,10 +683,10 @@ const STRINGS = {
     edit:"Decorar", t_look:"Visual", t_about:"Sobre", t_layout:"Layout", t_privacy:"Privacidade",
     accent:"Cor de destaque", custom:"Cor personalizada", style:"Estilo dos cartões", paper:"Papel", forest:"Floresta", banner:"Capa", b_hills:"Morros", b_waves:"Ondas", b_vinyl:"Sulcos", b_sunset:"Poente", b_quilt:"Retalhos", b_stars:"Noite",
     colors:"Cores", editColors:"Editar cores", pal_card:"Cores do Cartão", pal_recap:"Cores do Retrô", pal_timeline:"Cores da Linha do tempo", pal_all:"Cores de todas as visões", palUnify:"Usar estas cores em todas as visões", palUniOn:"Uma paleta só para Cartão, Retrô e Linha do tempo.", palUniOff:"Cada visão guarda as próprias cores. Uma visão que você nunca coloriu usa as compartilhadas.",
-    presets:"Prontas", cf_t:"Cores encontradas", cf_copy:"Copiar {h}", cf_use:"Usar em:", cf_copied:"Cor copiada {h}", cf_clear:"Limpar", cf_clearL:"Limpar cores encontradas", cf_menu:"Cor {h}", cf_lbl:"{h}: opções, ou arraste até uma cor", ptabs:"Seções de cores", pt_ready:"Prontas", pt_bg:"Fundo", pt_cards:"Cartões", pt_txt:"Textos", p_forest:"Floresta", p_paper:"Papel", p_sunset:"Pôr do sol", p_night:"Noite", p_sage:"Sálvia", p_lavender:"Lavanda",
+    presets:"Prontas", cf_copied:"Cor copiada", cv_ph:"Cole o link de uma música", cv_mine:"Suas capas", cv_rm:"Remover capa", cf_lbl:"{h}: copiar, ou arraste até uma cor", ptabs:"Seções de cores", pt_ready:"Prontas", pt_bg:"Fundo", pt_cards:"Cartões", pt_txt:"Textos", p_forest:"Floresta", p_paper:"Papel", p_sunset:"Pôr do sol", p_night:"Noite", p_sage:"Sálvia", p_lavender:"Lavanda",
     g_bg:"Fundo (60%)", g_surf:"Cartões (30%)", g_acc:"Destaque (10%)", g_txt:"Textos", r_top:"Topo", r_mid:"Meio", r_end:"Fim", r_one:"Cor", r_solid:"Cor única", r_surf:"Cartões", r_acc:"Destaque", r_txt:"Texto nos cartões", r_txtBg:"Texto no fundo", autoC:"Auto", hexOf:"{r}: código hex",
     g_shape:"Degradê", d_v:"De cima para baixo", d_d:"Diagonal", d_h:"De lado a lado", d_o:"Holofote", blend:"Suavidade", blendHard:"Faixas marcadas", blendSoft:"Bem suave", midPos:"Posição da cor do meio", midUp:"Mais alto", midDown:"Mais baixo", stTint:"Colorir adesivos com a paleta", stTintH:"Desligado mantém as cores originais dos desenhos.",
-    cp_t:"Cores da capa", cp_h:"Escolha a capa de uma música e montamos uma paleta inteira com as cores dela.", cp_pick:"Capa", cp_none:"Escolha uma capa", cp_spot:"Capa em destaque: {t}", cp_pin:"Música fixada: {t}", cp_mix:"Capa da mixtape", cp_hist:"Do seu histórico", cp_link:"Ou cole um link do YouTube ou YouTube Music", cp_load:"Lendo a capa…", cp_err:"Não deu para ler as cores dessa capa (o servidor da imagem não permitiu). Tente outra capa.", cp_sw:"{n} cores encontradas", cp_apply:"Aplicar", cp_done:"Cores da capa aplicadas",
+    cp_t:"Cores da capa", cp_h:"Escolha a capa de uma música e montamos uma paleta inteira com as cores dela.", cp_pick:"Capa", cp_none:"Escolha uma capa", cp_spot:"Capa em destaque: {t}", cp_pin:"Música fixada: {t}", cp_mix:"Capa da mixtape", cp_hist:"Do seu histórico", cp_link:"Ou cole um link do YouTube ou YouTube Music", cp_load:"Lendo a capa…", cp_err:"Não deu para ler as cores dessa capa (o servidor da imagem não permitiu). Tente outra capa.", cp_sw:"{n} cores encontradas", cp_apply:"Aplicar tudo", cp_done:"Cores da capa aplicadas",
     c_ok:"AA {n}:1", c_mid:"Só texto grande {n}:1", c_low:"Baixo {n}:1", c_lbl:"Contraste {n} para 1", lowWarn:"Difícil de ler. Tente Auto ou uma cor mais clara ou mais escura.",
     frame:"Moldura das capas", f_tape:"Quadrada", f_vinyl:"Vinil", f_polaroid:"Polaroid", stickers:"Adesivos", stickersHint:"Escolha até 3 para a sua capa.", stickersFull:"{n} / 3", dname:"Nome de exibição", photo:"Foto do perfil", av_d:"Avatar do Discord", av_i:"Iniciais", avNone:"Nenhum avatar do Discord encontrado, então usamos as iniciais.", pinCap:"Legenda da música fixada", mixCover:"Capa da mixtape", mc_cas:"Fita cassete", mc_song:"Capa de música", mixLink:"Link do YouTube ou YouTube Music", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"Esse link não parece ser de uma música do YouTube. Cole um link watch, youtu.be ou shorts, ou um ID de vídeo de 11 caracteres.", mixCoverAlt:"Capa da mixtape: {n}", stickerName:"Adesivo: {n}",
     bio:"Bio", bioPh:"Umas palavras sobre os seus ouvidos…", pinned:"Música fixada", none:"Nenhuma", mixName:"Nome da mixtape", mixHint:"Escolha até 5 músicas do histórico. Elas tocam na ordem em que você marcar.",
@@ -1404,9 +1406,8 @@ function popBody(kind) {
     const sec = (title, body, hint) => `<fieldset class="field psec"><legend>${title}</legend>${hint ? `<p class="hint">${hint}</p>` : ""}${body}</fieldset>`;
     const cur_t = PTABS.includes(state.palTab) ? state.palTab : "ready";
     const panel = (k, body) => `<div class="ppan" role="tabpanel" id="ppan-${k}" aria-labelledby="ptab-${k}" ${k === cur_t ? "" : "hidden"}>${body}</div>`;
-    return [t(uni ? "pal_all" : "pal_" + v), foundStrip() + `<div class="ptabs" role="tablist" aria-label="${esc(t("ptabs"))}">${PTABS.map(k => `<button type="button" class="opt ptab" role="tab" id="ptab-${k}" data-ptab="${k}" data-k="ptab-${k}" aria-controls="ppan-${k}" aria-selected="${k === cur_t}" tabindex="${k === cur_t ? 0 : -1}">${t("pt_" + k)}</button>`).join("")}</div><div class="pgrid">`
+    return [t(uni ? "pal_all" : "pal_" + v), coverBlock(s) + `<div class="ptabs" role="tablist" aria-label="${esc(t("ptabs"))}">${PTABS.map(k => `<button type="button" class="opt ptab" role="tab" id="ptab-${k}" data-ptab="${k}" data-k="ptab-${k}" aria-controls="ppan-${k}" aria-selected="${k === cur_t}" tabindex="${k === cur_t ? 0 : -1}">${t("pt_" + k)}</button>`).join("")}</div><div class="pgrid">`
       + panel("ready", sec(t("presets"), `<div class="presets" data-ps="presets">${Object.keys(PRESETS).map(k => `<button type="button" class="opt preset" data-preset="${k}" data-k="pr-${k}" aria-pressed="${cur.slice(0, 42) === PRESETS[k].slice(0, 42)}">${palStrip(PRESETS[k])}${t("p_" + k)}</button>`).join("")}</div>`)
-        + coverField(s, sec)
         + `<label class="switch pswitch" title="${esc(t(uni ? "palUniOn" : "palUniOff"))}"><input type="checkbox" role="switch" id="palU" data-k="palU" aria-describedby="palUh" ${uni ? "checked" : ""}>${t("palUnify")}</label><p class="hint phint" id="palUh">${t(uni ? "palUniOn" : "palUniOff")}</p>`)
       + panel("bg", sec(t("g_bg"), `<div class="gdir" role="group" aria-label="${esc(t("g_shape"))}">${["v","d","h","o","s"].map(x => `<button type="button" class="opt" data-paldir="${x}" data-k="gd-${x}" aria-pressed="${x === "s" ? p.solid : !p.solid && p.dir === x}">${t(x === "s" ? "r_solid" : "d_" + x)}</button>`).join("")}</div>`
         + (p.solid ? row("top", t("r_one")) : row("top", t("r_top")) + row("mid", t("r_mid")) + row("end", t("r_end"))
@@ -1426,57 +1427,35 @@ function popBody(kind) {
   const pub = state.draft.public;
   return [t("t_privacy"), `<label class="switch"><input type="checkbox" role="switch" id="public" data-k="public" aria-describedby="pexp" ${pub ? "checked" : ""}>${t(pub ? "public" : "privateL")}</label><p id="pexp" style="margin-top:12px">${t(pub ? "pubExp" : "privExp")}</p>`];
 }
-/* found cover colors as buttons: click opens a small menu (copy / use in a role), drag drops onto a role swatch */
-const CF_ROLES = [["top","r_top"],["mid","r_mid"],["end","r_end"],["surf","r_surf"],["acc","r_acc"],["txt","r_txt"],["txtBg","r_txtBg"]];
-/* found colors persist locally (newest first, max 8); never part of the saved profile */
-const FOUND_KEY = "ytune.profile.found";
-function foundList() {
-  let L; try { L = JSON.parse(pref(FOUND_KEY) || "[]"); } catch { L = []; }
-  L = Array.isArray(L) ? L.filter(h => /^#[0-9a-f]{6}$/.test(h)) : [];
+/* cover colors as buttons: click copies the hex, drag drops it onto a role swatch */
+/* one cover at a time; its id survives reload locally, never part of the saved profile */
+const COVER_KEY = "ytune.profile.cover";
+const cfBtns = L => L.map((h, i) => `<button type="button" class="cfb" data-cf="${h}" data-k="cf-${i}" draggable="true" title="${h}" aria-label="${esc(t("cf_lbl", { h }))}"><i style="background:${h}"></i></button>`).join("");
+function coverColors() {
   const r = state.cp ? COVERS.get(state.cp) : null;
-  if (r?.st === "ok" && state.cfMerged !== state.cp) {
-    state.cfMerged = state.cp;
-    L = [...new Set([...r.cl.map(x => hexOf(x.c)), ...L])].slice(0, 8); pref(FOUND_KEY, JSON.stringify(L));
-  }
-  return L.slice(0, 8);
+  return !r || r.st === "load" ? `<span class="cpmsg">${t("cp_load")}</span>` : r.st === "err" ? `<span class="cpmsg ferr">${t("cp_err")}</span>`
+    : `<span class="cfrow">${cfBtns([...new Set(r.cl.map(x => hexOf(x.c)))])}</span><button type="button" class="cfall" data-act="cpApply" data-k="cpApply">${t("cp_apply")}</button>`;
 }
-const cfBtns = L => L.map((h, i) => `<button type="button" class="cfb" data-cf="${h}" data-k="cf-${i}" draggable="true" title="${h}" aria-haspopup="true" aria-label="${esc(t("cf_lbl", { h }))}"><i style="background:${h}"></i><small aria-hidden="true">${h}</small></button>`).join("");
-function foundStrip() {
-  const L = foundList();
-  return `<div class="cfstrip" data-ps="cfs">${L.length ? `<span class="cft">${t("cf_t")}</span><span class="cfrow">${cfBtns(L)}</span><button type="button" class="cfclr" data-act="cfClear" data-k="cfClear" aria-label="${esc(t("cf_clearL"))}" title="${esc(t("cf_clearL"))}">${t("cf_clear")}</button>` : ""}</div>`;
+function coverBlock(s) {
+  if (state.cp === undefined) { state.cp = ytId(pref(COVER_KEY)) || null; readCover(state.cp); }
+  if (state.cp) return `<div class="cfstrip" id="cfs"><span class="cvth"><img src="https://i.ytimg.com/vi/${esc(state.cp)}/mqdefault.jpg" alt="" width="40" height="40"><button type="button" class="cvx" data-act="cpClear" data-k="cpClear" aria-label="${esc(t("cv_rm"))}" title="${esc(t("cv_rm"))}">${IC.x}</button></span><span class="cfc" data-ps="cfc" aria-live="polite">${coverColors()}</span></div>`;
+  const map = trackMap(), nm = v => map.get(v)?.title || v, o = [], seen = new Set();
+  const add = (v, l) => { if (v && !seen.has(v)) { seen.add(v); o.push(`<option value="${esc(v)}">${esc(l)}</option>`); } };
+  add(s.spot, t("cp_spot", { t: s.spotT || nm(s.spot) })); add(s.pinned, t("cp_pin", { t: nm(s.pinned) })); if (s.mixArt === "song") add(s.mixImg, t("cp_mix"));
+  return `<div class="cfstrip" id="cfs"><input type="text" id="cpLink" data-k="cpLink" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(state.cpLink ?? "")}" placeholder="${esc(t("cv_ph"))}" aria-label="${esc(t("cv_ph"))}" aria-describedby="cpErr" aria-invalid="${!!state.cpBad}">`
+    + (o.length ? `<select id="cpPick" class="cfq" data-k="cpPick" aria-label="${esc(t("cv_mine"))}" title="${esc(t("cv_mine"))}"><option value="">▾</option>${o.join("")}</select>` : "")
+    + `<p class="ferr" id="cpErr" aria-live="polite">${state.cpBad ? t("mixLinkErr") : ""}</p></div>`;
 }
-function closeCf(focusBack) {
-  const m = $("#cfmenu"); if (!m) return; const k = m.dataset.from; m.remove();
-  if (focusBack) $(`#pop [data-k="${k}"]`)?.focus({ preventScroll:true });
-}
-function openCf(btn) {
-  const pop = $("#pop"), h = btn.dataset.cf; closeCf(false);
-  const m = document.createElement("div"); m.id = "cfmenu"; m.className = "cfmenu"; m.dataset.from = btn.dataset.k;
-  m.setAttribute("role", "group"); m.setAttribute("aria-label", t("cf_menu", { h }));
-  m.innerHTML = `<p><i style="background:${h}"></i>${t("cf_use")}</p><div class="cfuse">${CF_ROLES.map(([r, l]) => `<button type="button" data-cfuse="${r}" data-hex="${h}">${t(l)}</button>`).join("")}</div>`;
-  pop.appendChild(m);
-  const a = btn.getBoundingClientRect(), b = pop.getBoundingClientRect();
-  m.style.top = a.bottom - b.top + pop.scrollTop + 4 + "px";
-  m.style.left = Math.max(6, Math.min(pop.clientWidth - m.offsetWidth - 6, a.left - b.left)) + "px";
-  $("button", m).focus({ preventScroll:true });
+/* swap the cover block in place (no full rebuild, so tabs and undo coalescing stay put) */
+function setCover(id) {
+  state.cp = id || null; state.cpLink = null; state.cpBad = false; pref(COVER_KEY, state.cp || ""); readCover(state.cp);
+  const el = $("#cfs"); if (el) el.outerHTML = coverBlock(state.draft.settings);
+  $(`#pop [data-k="${state.cp ? "cpClear" : "cpLink"}"]`)?.focus({ preventScroll:true });
 }
 function useCf(role, hex, backK) {
   if (!/^#[0-9a-f]{6}$/.test(hex)) return;
-  closeCf(false); state.ckKey = null; checkpoint(); setRole(role, hex); changed();
+  state.ckKey = null; checkpoint(); setRole(role, hex); changed();
   if (backK) $(`#pop [data-k="${backK}"]`)?.focus({ preventScroll:true });
-}
-/* "Colors from a cover" block of the palette popover */
-function coverField(s, field) {
-  const map = trackMap(), nm = v => map.get(v)?.title || v, opts = [], seen = new Set();
-  const add = (v, label) => { if (v && !seen.has(v)) { seen.add(v); opts.push(`<option value="${esc(v)}" ${state.cp === v ? "selected" : ""}>${esc(label)}</option>`); } };
-  add(s.spot, t("cp_spot", { t: s.spotT || nm(s.spot) })); add(s.pinned, t("cp_pin", { t: nm(s.pinned) })); if (s.mixArt === "song") add(s.mixImg, t("cp_mix"));
-  const hist = [...map.values()].filter(x => !seen.has(x.v)).map(x => `<option value="${esc(x.v)}" ${state.cp === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("");
-  const r = state.cp ? COVERS.get(state.cp) : null;
-  const body = !r ? "" : r.st === "load" ? `<p class="cpmsg">${t("cp_load")}</p>` : r.st === "err" ? `<p class="cpmsg ferr">${t("cp_err")}</p>`
-    : `<div class="cpsw"><span class="sr">${t("cp_sw", { n: r.cl.length })}</span><button type="button" class="btn" data-act="cpApply" data-k="cpApply">${t("cp_apply")}</button></div>`;
-  return field(t("cp_t"), `<select id="cpPick" data-k="cpPick" aria-label="${esc(t("cp_pick"))}"><option value="">${t("cp_none")}</option>${opts.join("")}${hist ? `<optgroup label="${esc(t("cp_hist"))}">${hist}</optgroup>` : ""}</select>`
-    + `<input type="text" id="cpLink" data-k="cpLink" inputmode="url" autocomplete="off" spellcheck="false" style="margin-top:8px" value="${esc(state.cpLink ?? "")}" placeholder="${t("mixLinkPh")}" aria-label="${esc(t("cp_link"))}" aria-describedby="cpErr" aria-invalid="${!!state.cpBad}"><p class="ferr" id="cpErr" aria-live="polite">${state.cpBad ? t("mixLinkErr") : ""}</p>`
-    + `<div data-ps="cpsw" aria-live="polite">${body}</div>`, t("cp_h"));
 }
 function renderPop() {
   const pop = $("#pop");
@@ -1602,7 +1581,6 @@ function addSec(id) {
 /* ============ EVENTS ============ */
 document.addEventListener("click", e => {
   if (state.pop && e.target.isConnected && !$("#pop").contains(e.target) && !e.target.closest("[data-gear]")) closePop(false);
-  if ($("#cfmenu") && !e.target.closest("#cfmenu, [data-cf]")) closeCf(false);
   const pen = e.target.closest("[data-pencil]");
   if (pen && editOn()) { if (state.inline !== pen.dataset.pencil) startInline(pen.dataset.pencil); return; }
   const b = e.target.closest("button"); if (!b) return;
@@ -1610,10 +1588,8 @@ document.addEventListener("click", e => {
   if (d.lang) { state.lang = d.lang; pref("ytune-lang", d.lang); render(); }
   else if (d.period) { state.period = d.period; renderMain(); }
   else if (d.ptab) palTab(d.ptab);
-  else if (d.cf) { if ($("#cfmenu")?.dataset.from === d.k) return closeCf(true);
-    (navigator.clipboard ? navigator.clipboard.writeText(d.cf) : Promise.reject()).then(() => toast(t("cf_copied", { h:d.cf })), () => toast(t("copyFail"))); openCf(b); }
-  else if (d.act === "cfClear") { pref(FOUND_KEY, "[]"); state.cfMerged = state.cp; closeCf(false); const fs = $('#pop [data-ps="cfs"]'); if (fs) fs.outerHTML = foundStrip(); $('#pop [data-k="ptab-' + (state.palTab || "ready") + '"]')?.focus({ preventScroll:true }); }
-  else if (d.cfuse) useCf(d.cfuse, d.hex, $("#cfmenu")?.dataset.from);
+  else if (d.cf) (navigator.clipboard ? navigator.clipboard.writeText(d.cf) : Promise.reject()).then(() => toast(t("cf_copied")), () => toast(t("copyFail")));
+  else if (d.act === "cpClear") setCover(null);
   else if (d.gear) state.pop === d.gear ? closePop() : openPop(d.gear);
   else if (d.hide) hideSec(d.hide);
   else if (d.add) addSec(d.add);
@@ -1690,7 +1666,7 @@ $("#pop").addEventListener("input", e => {
   else if (el.id === "cpLink") {
     const id = ytId(el.value), bad = !!el.value.trim() && !id;
     state.cpLink = el.value; state.cpBad = bad; el.setAttribute("aria-invalid", bad); $("#cpErr").textContent = bad ? t("mixLinkErr") : "";
-    if (id) { state.cp = id; const sel = $("#cpPick"); if (sel) sel.value = [...sel.options].some(o => o.value === id) ? id : ""; readCover(id); syncPal(); }
+    if (id) setCover(id);
   }
   else if (el.dataset.pal) { checkpoint("pal-" + el.dataset.pal); setRole(el.dataset.pal, el.value.toLowerCase()); changed(false); syncPal(); }
   else if (el.dataset.palhex) {
@@ -1708,7 +1684,7 @@ $("#pop").addEventListener("change", e => {
     s.pal = P; changed();
   }
   else if (el.id === "palStk") { checkpoint(); setPal(p => p.stk = el.checked); changed(); }
-  else if (el.id === "cpPick") { state.cp = el.value || null; state.cpLink = null; state.cpBad = false; readCover(state.cp); renderPop(); }
+  else if (el.id === "cpPick") { if (el.value) setCover(el.value); }
   else if (el.dataset.palauto) { checkpoint(); const f = el.dataset.palauto; setPal(p => { if (!el.checked) { const th = theme(p); f === "autoT" ? p.txt = th.txt : p.txtBg = th.txtBg; } p[f] = el.checked; }); changed(); }
   else if (el.id === "pinned") { checkpoint(); s.pinned = el.value || null; changed(); }
   else if (el.id === "spotPick") { checkpoint(); s.spot = el.value; state.spotLink = null; state.spotLinkBad = false; changed(); }
@@ -1742,7 +1718,7 @@ $("#main").addEventListener("drop", e => {
 $("#main").addEventListener("dragend", () => { dragId = null; clearOver(); });
 $("#pop").addEventListener("click", e => { if (e.target.dataset?.palhex) e.target.select(); });
 /* drag a found color onto a role swatch (hovering a tab switches to it) */
-$("#pop").addEventListener("dragstart", e => { const b = e.target.closest?.("[data-cf]"); if (!b) return; closeCf(false); e.dataTransfer.setData("text/plain", b.dataset.cf); e.dataTransfer.effectAllowed = "copy"; });
+$("#pop").addEventListener("dragstart", e => { const b = e.target.closest?.("[data-cf]"); if (!b) return; e.dataTransfer.setData("text/plain", b.dataset.cf); e.dataTransfer.effectAllowed = "copy"; });
 $("#pop").addEventListener("dragover", e => {
   const tab = e.target.closest?.("[data-ptab]"); if (tab && state.palTab !== tab.dataset.ptab) palTab(tab.dataset.ptab);
   const r = e.target.closest?.("[data-pal], [data-palhex]"); $$("#pop .cfover").forEach(x => x !== r && x.classList.remove("cfover"));
@@ -1791,7 +1767,6 @@ document.addEventListener("keydown", e => {
     const step = { ArrowUp:-1, ArrowDown:1, ArrowLeft:-7, ArrowRight:7 }[e.key];
     if (step) { e.preventDefault(); selectDay((sel ?? Math.min(364, todayIndex())) + step, true); }
   }
-  if (e.key === "Escape" && $("#cfmenu")) { e.preventDefault(); closeCf(true); return; }
   if (e.key === "Escape" && !$("#store").open) {
     if (state.pop) closePop();
     else if (state.editing) isDirty() ? toast(t("unsaved")) : closeEditor(false);
