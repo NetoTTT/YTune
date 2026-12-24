@@ -1399,3 +1399,39 @@ msgstr "La version {} vient de sortir ; le téléchargement n’est pas encore d
 
 msgid "Link inválido"
 msgstr "Lien invalide"
+
+msgid "Ocultar"
+msgstr "Masquer"
+
+msgid "Mostrar"
+msgstr "Afficher"
+
+msgid "Novo código"
+msgstr "Nouveau code"
+
+msgid "Gerar código"
+msgstr "Créer un code"
+
+msgid "Código de recuperação (opcional)"
+msgstr "Code de récupération (facultatif)"
+
+msgid "Guarde num lugar seguro: ele recupera seu histórico se você perder a conta do Discord"
+msgstr "Garde-le en lieu sûr : il récupère ton historique si tu perds ton compte Discord"
+
+msgid "Gere um código para recuperar seu histórico se perder a conta do Discord"
+msgstr "Crée un code pour récupérer ton historique si tu perds ton compte Discord"
+
+msgid "Perdeu a conta do Discord? Cole o código aqui antes de vincular a conta nova"
+msgstr "Compte Discord perdu ? Colle le code ici avant de lier le nouveau"
+
+msgid "Novo código de recuperação criado. O anterior não vale mais"
+msgstr "Nouveau code de récupération créé. L'ancien ne fonctionne plus"
+
+msgid "Código de recuperação (guarde num lugar seguro): {}"
+msgstr "Code de récupération (garde-le en lieu sûr) : {}"
+
+msgid "Código copiado"
+msgstr "Code copié"
+
+msgid "Não deu para copiar o código"
+msgstr "Impossible de copier le code"

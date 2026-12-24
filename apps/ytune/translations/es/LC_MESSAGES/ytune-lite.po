@@ -1310,3 +1310,33 @@ msgstr "No vinculado. Usa /vincular en el bot y luego: ytune discord vincular <c
 
 msgid "{} músicas na fila"
 msgstr "{} canciones en cola"
+
+msgid "Ocultar"
+msgstr "Ocultar"
+
+msgid "Mostrar"
+msgstr "Mostrar"
+
+msgid "Novo código"
+msgstr "Código nuevo"
+
+msgid "Gerar código"
+msgstr "Crear código"
+
+msgid "Código de recuperação (opcional)"
+msgstr "Código de recuperación (opcional)"
+
+msgid "Guarde num lugar seguro: ele recupera seu histórico se você perder a conta do Discord"
+msgstr "Guárdalo en un lugar seguro: recupera tu historial si pierdes tu cuenta de Discord"
+
+msgid "Gere um código para recuperar seu histórico se perder a conta do Discord"
+msgstr "Crea un código para recuperar tu historial si pierdes tu cuenta de Discord"
+
+msgid "Perdeu a conta do Discord? Cole o código aqui antes de vincular a conta nova"
+msgstr "¿Perdiste tu cuenta de Discord? Pega el código aquí antes de vincular la nueva"
+
+msgid "Novo código de recuperação criado. O anterior não vale mais"
+msgstr "Se creó un nuevo código de recuperación. El anterior ya no sirve"
+
+msgid "Código de recuperação (guarde num lugar seguro): {}"
+msgstr "Código de recuperación (guárdalo en un lugar seguro): {}"

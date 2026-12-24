@@ -1399,3 +1399,39 @@ msgstr "版本 {} 刚刚发布，暂时还无法下载。请几分钟后再试�
 
 msgid "Link inválido"
 msgstr "无效链接"
+
+msgid "Ocultar"
+msgstr "隐藏"
+
+msgid "Mostrar"
+msgstr "显示"
+
+msgid "Novo código"
+msgstr "新代码"
+
+msgid "Gerar código"
+msgstr "生成代码"
+
+msgid "Código de recuperação (opcional)"
+msgstr "恢复码(可选)"
+
+msgid "Guarde num lugar seguro: ele recupera seu histórico se você perder a conta do Discord"
+msgstr "请妥善保存:如果丢失 Discord 账号,可用它恢复你的历史记录"
+
+msgid "Gere um código para recuperar seu histórico se perder a conta do Discord"
+msgstr "生成一个代码,以便在丢失 Discord 账号时恢复历史记录"
+
+msgid "Perdeu a conta do Discord? Cole o código aqui antes de vincular a conta nova"
+msgstr "丢失了 Discord 账号?在绑定新账号前把代码粘贴到这里"
+
+msgid "Novo código de recuperação criado. O anterior não vale mais"
+msgstr "已生成新的恢复码。旧的已失效"
+
+msgid "Código de recuperação (guarde num lugar seguro): {}"
+msgstr "恢复码(请妥善保存):{}"
+
+msgid "Código copiado"
+msgstr "代码已复制"
+
+msgid "Não deu para copiar o código"
+msgstr "无法复制代码"

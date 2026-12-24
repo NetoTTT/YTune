@@ -1399,3 +1399,39 @@ msgstr "Version {} was just released; the download is not available yet. Try aga
 
 msgid "Link inválido"
 msgstr "Invalid link"
+
+msgid "Ocultar"
+msgstr "Hide"
+
+msgid "Mostrar"
+msgstr "Show"
+
+msgid "Novo código"
+msgstr "New code"
+
+msgid "Gerar código"
+msgstr "Create code"
+
+msgid "Código de recuperação (opcional)"
+msgstr "Recovery code (optional)"
+
+msgid "Guarde num lugar seguro: ele recupera seu histórico se você perder a conta do Discord"
+msgstr "Keep it somewhere safe: it recovers your history if you lose your Discord account"
+
+msgid "Gere um código para recuperar seu histórico se perder a conta do Discord"
+msgstr "Create a code to recover your history if you lose your Discord account"
+
+msgid "Perdeu a conta do Discord? Cole o código aqui antes de vincular a conta nova"
+msgstr "Lost your Discord account? Paste the code here before linking the new one"
+
+msgid "Novo código de recuperação criado. O anterior não vale mais"
+msgstr "New recovery code created. The old one no longer works"
+
+msgid "Código de recuperação (guarde num lugar seguro): {}"
+msgstr "Recovery code (keep it somewhere safe): {}"
+
+msgid "Código copiado"
+msgstr "Code copied"
+
+msgid "Não deu para copiar o código"
+msgstr "Couldn't copy the code"

@@ -49,6 +49,10 @@ pub struct Store {
     pub next_at: i64,
     #[serde(default)]
     pub queue: Vec<Item>,
+    /// The recovery code (kept like the token, shown in Settings): moves this history to another
+    /// Discord account if this one is lost.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -56,6 +60,7 @@ pub struct Status {
     pub linked: bool,
     pub name: String,
     pub pending: usize,
+    pub recovery: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -115,7 +120,7 @@ pub fn status() -> Status {
 
 fn status_at(path: &Path) -> Status {
     let s = Store::load(path);
-    Status { linked: s.token.is_some(), name: s.name, pending: s.queue.len() }
+    Status { linked: s.token.is_some(), name: s.name, pending: s.queue.len(), recovery: s.recovery }
 }
 
 /// Queues one listen; no-op unless linked.
@@ -229,10 +234,36 @@ fn flush_with(h: &dyn Http, base: &str, path: &Path, force: bool) -> usize {
 
 /// Links this app with the code from /vincular. Sends the old token (account transfer) when one exists.
 pub fn link(code: &str) -> Result<Linked, LinkError> {
-    link_with(&http::agent(), &base_url(), &store_path(), code)
+    link_with(&http::agent(), &base_url(), &store_path(), code, None)
 }
 
-fn link_with(h: &dyn Http, base: &str, path: &Path, code: &str) -> Result<Linked, LinkError> {
+/// Like [link], plus a recovery code: brings the history of a lost Discord account along.
+pub fn link_recover(code: &str, recovery: &str) -> Result<Linked, LinkError> {
+    let r = recovery.trim();
+    link_with(&http::agent(), &base_url(), &store_path(), code, (!r.is_empty()).then_some(r))
+}
+
+/// Asks the Worker for a new recovery code (the old one stops working) and keeps it.
+pub fn new_recovery() -> Result<String, LinkError> {
+    new_recovery_with(&http::agent(), &base_url(), &store_path())
+}
+
+fn new_recovery_with(h: &dyn Http, base: &str, path: &Path) -> Result<String, LinkError> {
+    let Some(tok) = Store::load(path).token else { return Err(LinkError::Other) };
+    let auth = [("Authorization", format!("Bearer {tok}"))];
+    let code = match h.post_json(&format!("{base}/recovery"), &auth, &json!({})) {
+        Ok((200, txt)) => serde_json::from_str::<Value>(&txt).ok().and_then(|v| v["recovery_code"].as_str().filter(|c| !c.is_empty()).map(String::from)).ok_or(LinkError::Other)?,
+        Ok(_) => return Err(LinkError::Other),
+        Err(_) => return Err(LinkError::Network),
+    };
+    let Some(_l) = lock(path) else { return Err(LinkError::Other) };
+    let mut s = Store::load(path);
+    s.recovery = Some(code.clone());
+    s.save(path);
+    Ok(code)
+}
+
+fn link_with(h: &dyn Http, base: &str, path: &Path, code: &str, recovery: Option<&str>) -> Result<Linked, LinkError> {
     let code: String = code.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_uppercase();
     if code.len() != 6 {
         return Err(LinkError::BadCode);
@@ -241,6 +272,9 @@ fn link_with(h: &dyn Http, base: &str, path: &Path, code: &str) -> Result<Linked
     let mut body = json!({ "code": code });
     if let Some(t) = old {
         body["old_token"] = json!(t);
+    }
+    if let Some(r) = recovery {
+        body["recovery"] = json!(r);
     }
     let r = match h.post_json(&format!("{base}/link"), &[], &body) {
         Ok((200, txt)) => serde_json::from_str::<Value>(&txt).map_err(|_| LinkError::Other)?,
@@ -261,6 +295,10 @@ fn link_with(h: &dyn Http, base: &str, path: &Path, code: &str) -> Result<Linked
     s.name = l.name.clone();
     s.discord_id = l.discord_id.clone();
     s.next_at = 0;
+    // a new account comes with its code; a re-link keeps the one already saved
+    if l.recovery_code.is_some() {
+        s.recovery = l.recovery_code.clone();
+    }
     s.save(path);
     Ok(l)
 }
@@ -366,14 +404,37 @@ mod tests {
         let dir = tests_dir("dsync-link");
         let p = linked(&dir);
         let f = Fake::new(vec![Ok((200, r#"{"token":"new","discord_id":"9","name":"ann","recovery_code":"AAAA-BBBB-CCCC"}"#.into())), Ok((404, String::new()))]);
-        let l = link_with(&f, "http://x", &p, "k7p-29q").unwrap();
+        let l = link_with(&f, "http://x", &p, "k7p-29q", None).unwrap();
         assert_eq!(l.recovery_code.as_deref(), Some("AAAA-BBBB-CCCC"));
         let b = f.bodies.lock().unwrap()[0].clone();
         assert_eq!((b["code"].as_str(), b["old_token"].as_str()), (Some("K7P29Q"), Some("tok")));
         assert_eq!(Store::load(&p).token.as_deref(), Some("new"));
-        assert_eq!(link_with(&f, "http://x", &p, "ZZZZZZ"), Err(LinkError::BadCode));
-        assert_eq!(link_with(&f, "http://x", &p, "abc"), Err(LinkError::BadCode));
+        assert_eq!(link_with(&f, "http://x", &p, "ZZZZZZ", None), Err(LinkError::BadCode));
+        assert_eq!(link_with(&f, "http://x", &p, "abc", None), Err(LinkError::BadCode));
         unlink_at(&p);
         assert!(!status_at(&p).linked);
+    }
+
+    #[test]
+    fn recovery_code_kept_sent_and_renewed() {
+        let dir = tests_dir("dsync-recovery");
+        let p = linked(&dir);
+        // a new account: its code is kept and shown by status
+        let f = Fake::new(vec![Ok((200, r#"{"token":"new","discord_id":"9","name":"ann","recovery_code":"AAAA-BBBB-CCCC"}"#.into()))]);
+        link_with(&f, "http://x", &p, "k7p29q", None).unwrap();
+        assert_eq!(status_at(&p).recovery.as_deref(), Some("AAAA-BBBB-CCCC"));
+        // a re-link without a code keeps it; the recovery code goes in the body
+        let f = Fake::new(vec![Ok((200, r#"{"token":"t2","discord_id":"9","name":"ann"}"#.into()))]);
+        link_with(&f, "http://x", &p, "k7p29q", Some("DDDD-EEEE-FFFF")).unwrap();
+        assert_eq!(f.bodies.lock().unwrap()[0]["recovery"].as_str(), Some("DDDD-EEEE-FFFF"));
+        assert_eq!(status_at(&p).recovery.as_deref(), Some("AAAA-BBBB-CCCC"));
+        // renewed with the sync token
+        let f = Fake::new(vec![Ok((200, r#"{"recovery_code":"GGGG-HHHH-JJJJ"}"#.into()))]);
+        assert_eq!(new_recovery_with(&f, "http://x", &p).as_deref(), Ok("GGGG-HHHH-JJJJ"));
+        assert_eq!(status_at(&p).recovery.as_deref(), Some("GGGG-HHHH-JJJJ"));
+        let f = Fake::new(vec![]);
+        assert_eq!(new_recovery_with(&f, "http://x", &p), Err(LinkError::Network));
+        unlink_at(&p);
+        assert_eq!(new_recovery_with(&f, "http://x", &p), Err(LinkError::Other));
     }
 }

@@ -1310,3 +1310,33 @@ msgstr "Nicht verknüpft. Nutze /verknuepfen im Bot, dann: ytune discord verknue
 
 msgid "{} músicas na fila"
 msgstr "{} Titel in der Warteschlange"
+
+msgid "Ocultar"
+msgstr "Ausblenden"
+
+msgid "Mostrar"
+msgstr "Anzeigen"
+
+msgid "Novo código"
+msgstr "Neuer Code"
+
+msgid "Gerar código"
+msgstr "Code erstellen"
+
+msgid "Código de recuperação (opcional)"
+msgstr "Wiederherstellungscode (optional)"
+
+msgid "Guarde num lugar seguro: ele recupera seu histórico se você perder a conta do Discord"
+msgstr "Bewahre ihn sicher auf: Er stellt deinen Verlauf wieder her, falls du dein Discord-Konto verlierst"
+
+msgid "Gere um código para recuperar seu histórico se perder a conta do Discord"
+msgstr "Erstelle einen Code, um deinen Verlauf wiederherzustellen, falls du dein Discord-Konto verlierst"
+
+msgid "Perdeu a conta do Discord? Cole o código aqui antes de vincular a conta nova"
+msgstr "Discord-Konto verloren? Füge den Code hier ein, bevor du das neue verknüpfst"
+
+msgid "Novo código de recuperação criado. O anterior não vale mais"
+msgstr "Neuer Wiederherstellungscode erstellt. Der alte gilt nicht mehr"
+
+msgid "Código de recuperação (guarde num lugar seguro): {}"
+msgstr "Wiederherstellungscode (sicher aufbewahren): {}"

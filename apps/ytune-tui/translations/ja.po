@@ -1399,3 +1399,39 @@ msgstr "バージョン {} は公開されたばかりで、まだダウンロ�
 
 msgid "Link inválido"
 msgstr "無効なリンク"
+
+msgid "Ocultar"
+msgstr "隠す"
+
+msgid "Mostrar"
+msgstr "表示"
+
+msgid "Novo código"
+msgstr "新しいコード"
+
+msgid "Gerar código"
+msgstr "コードを作成"
+
+msgid "Código de recuperação (opcional)"
+msgstr "復旧コード(任意)"
+
+msgid "Guarde num lugar seguro: ele recupera seu histórico se você perder a conta do Discord"
+msgstr "安全な場所に保管してください。Discord アカウントを失っても履歴を復旧できます"
+
+msgid "Gere um código para recuperar seu histórico se perder a conta do Discord"
+msgstr "Discord アカウントを失ったときに履歴を復旧するためのコードを作成します"
+
+msgid "Perdeu a conta do Discord? Cole o código aqui antes de vincular a conta nova"
+msgstr "Discord アカウントを失いましたか?新しいアカウントを連携する前にここにコードを貼り付けてください"
+
+msgid "Novo código de recuperação criado. O anterior não vale mais"
+msgstr "新しい復旧コードを作成しました。以前のコードは無効です"
+
+msgid "Código de recuperação (guarde num lugar seguro): {}"
+msgstr "復旧コード(安全な場所に保管してください): {}"
+
+msgid "Código copiado"
+msgstr "コードをコピーしました"
+
+msgid "Não deu para copiar o código"
+msgstr "コードをコピーできませんでした"

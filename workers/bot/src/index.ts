@@ -230,6 +230,20 @@ async function link(req: Request, env: Env): Promise<Response> {
   return json({ token, recovery_code: recovery, discord_id: row.discord_id, name: row.name });
 }
 
+// ---------------------------------------------------------------- POST /recovery (app Settings)
+// A new recovery code for the account behind the sync token; the old code stops working.
+
+async function recoveryNew(req: Request, env: Env): Promise<Response> {
+  const auth = req.headers.get("authorization") ?? "";
+  const tok = await verifyToken(env.SYNC_KEY, auth.startsWith("Bearer ") ? auth.slice(7) : "");
+  if (!tok) return err(401, "bad_token");
+  const code = newRecoveryCode();
+  const r = await env.DB.prepare("UPDATE users SET recovery_hash = ? WHERE id = ? AND ver = ?")
+    .bind(await sha256hex(normalizeCode(code)), tok.u, tok.v).run();
+  if (!r.meta.changes) return err(401, "revoked");
+  return json({ ok: true, recovery_code: code });
+}
+
 // ---------------------------------------------------------------- Discord
 
 async function verifyDiscord(req: Request, env: Env, body: string): Promise<boolean> {
@@ -807,7 +821,7 @@ export default {
     if (req.method === "OPTIONS") return preflight(req);
     // Discord interactions are signed and come from Discord's servers: never rate-limit them per IP.
     if (path !== "/interactions" && !path.startsWith("/admin/")) {
-      const rl = path === "/sync" || path === "/link" ? env.LIMIT_SYNC : env.LIMIT_API;
+      const rl = path === "/sync" || path === "/link" || path === "/recovery" ? env.LIMIT_SYNC : env.LIMIT_API;
       if (!(await allowed(rl, req))) return withCors(req, err(429, "slow_down"));
     }
     try {
@@ -826,6 +840,7 @@ export default {
       if (path === "/interactions") return await interactions(req, env);
       if (path === "/sync") return await sync(req, env);
       if (path === "/link") return await link(req, env);
+      if (path === "/recovery") return await recoveryNew(req, env);
       if (path.startsWith("/admin/")) return await admin(path, req, env);
     } catch (e) {
       console.error(e);

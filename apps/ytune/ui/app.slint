@@ -106,8 +106,11 @@ export component AppWindow inherits Window {
     in property <string> bot-name;
     in property <bool> bot-busy;
     in-out property <string> bot-code;
-    // recovery code shown once after a new link ("" = hidden)
+    // the saved recovery code ("" = none yet); masked until "Mostrar"
     in property <string> bot-recovery;
+    in-out property <bool> bot-recovery-shown;
+    // optional recovery code typed before linking (brings a lost account's history along)
+    in-out property <string> bot-recover-in;
     in property <string> scrobble-info;     // pending count / last error
     in property <int> discord-bar;          // 0 full, 1 elapsed, 2 none
     // liked badge on the Discord card: style (heart, star) and color (0 = follow the music, 1.. gradients)
@@ -282,7 +285,8 @@ export component AppWindow inherits Window {
     callback lb-open-site();
     callback bot-link(string);
     callback bot-unlink();
-    callback bot-recovery-done();
+    callback bot-recovery-new();
+    callback bot-recovery-copy();
     callback set-autostart(bool);
     callback set-hotkeys(bool);
     callback hk-edit(int);
@@ -757,16 +761,33 @@ export component AppWindow inherits Window {
                                                 clicked => { root.bot-link(root.bot-code); } }
                                         }
                                     }
-                                    if root.bot-recovery != "": SettingRow { label: @tr("Código de recuperação"); soon: false;
-                                        hint: @tr("Guarde: ele recupera seu histórico se você perder a conta do Discord. Só aparece agora");
+                                    if root.bot-linked: SettingRow { label: @tr("Código de recuperação"); soon: false;
+                                        hint: root.bot-recovery != "" ? @tr("Guarde num lugar seguro: ele recupera seu histórico se você perder a conta do Discord") : @tr("Gere um código para recuperar seu histórico se perder a conta do Discord");
+                                        HorizontalLayout {
+                                            spacing: 8px; padding-top: 13px; padding-bottom: 13px;
+                                            if root.bot-recovery != "": Rectangle {
+                                                width: 160px; border-radius: 17px; background: Theme.paper; border-width: 2px; border-color: Theme.edge; clip: true;
+                                                TextInput { x: 12px; width: parent.width - 24px; height: 100%; text: root.bot-recovery-shown ? root.bot-recovery : "••••-••••-••••"; read-only: true;
+                                                    color: Theme.ink; font-size: 13px; font-weight: 700; vertical-alignment: center; single-line: true; selection-background-color: Theme.a2; }
+                                            }
+                                            if root.bot-recovery != "": Btn { label: root.bot-recovery-shown ? @tr("Ocultar") : @tr("Mostrar"); clicked => { root.bot-recovery-shown = !root.bot-recovery-shown; } }
+                                            if root.bot-recovery != "": Btn { label: @tr("Copiar"); clicked => { root.bot-recovery-copy(); } }
+                                            Btn { label: root.bot-recovery != "" ? @tr("Novo código") : @tr("Gerar código"); enabled: !root.bot-busy; clicked => { root.bot-recovery-new(); } }
+                                        }
+                                    }
+                                    if !root.bot-linked: SettingRow { label: @tr("Código de recuperação (opcional)"); soon: false;
+                                        hint: @tr("Perdeu a conta do Discord? Cole o código aqui antes de vincular a conta nova");
                                         HorizontalLayout {
                                             spacing: 8px; padding-top: 13px; padding-bottom: 13px;
                                             Rectangle {
                                                 width: 160px; border-radius: 17px; background: Theme.paper; border-width: 2px; border-color: Theme.edge; clip: true;
-                                                TextInput { x: 12px; width: parent.width - 24px; height: 100%; text: root.bot-recovery; read-only: true;
-                                                    color: Theme.ink; font-size: 13px; font-weight: 700; vertical-alignment: center; single-line: true; selection-background-color: Theme.a2; }
+                                                TextInput {
+                                                    x: 12px; width: parent.width - 24px; height: 100%;
+                                                    text <=> root.bot-recover-in; color: Theme.ink; font-size: 13px; selection-background-color: Theme.a2;
+                                                    vertical-alignment: center; single-line: true; enabled: !root.bot-busy;
+                                                }
+                                                if root.bot-recover-in == "": Text { x: 12px; text: "XXXX-XXXX-XXXX"; color: Theme.inkmute; font-size: 13px; vertical-alignment: center; }
                                             }
-                                            Btn { label: @tr("Já guardei"); clicked => { root.bot-recovery-done(); } }
                                         }
                                     }
                                     if root.client-mode: SettingRow { label: @tr("Mostrar minhas curtidas na sala"); soon: false;

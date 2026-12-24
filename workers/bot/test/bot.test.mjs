@@ -115,6 +115,10 @@ ok(rr.data.embeds?.[0]?.title.includes("Song 6"), "/recentes other user public")
   ok(r.data.content.endsWith("/p/111") && r.data.flags === 0, "/profile shares a public link");
   r = await cmd("222", "profile", undefined, "en-US");
   ok(/private|not linked|link/.test(r.data.content) && r.data.flags !== 0, "/profile private or unlinked is ephemeral");
+  // POST /recovery: new code from the app's token; the old one stops transferring
+  ok((await post("/recovery", {})).status === 401, "/recovery needs the sync token");
+  const rc = await (await post("/recovery", {}, auth(a.token))).json();
+  ok(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(rc.recovery_code ?? ""), "/recovery returns a new code");
 }
 rr = await cmd("333", "recent");
 ok(rr.data.content.includes("/vincular"), "/recentes not linked");

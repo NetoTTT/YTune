@@ -827,7 +827,8 @@ pub fn run() {
     cb!(on_lb_open_site, |a| a.lb_open_site());
     cb!(on_bot_link, |a, c: SharedString| a.bot_link(c.to_string()));
     cb!(on_bot_unlink, |a| a.bot_unlink());
-    cb!(on_bot_recovery_done, |a| a.ui.set_bot_recovery("".into()));
+    cb!(on_bot_recovery_new, |a| a.bot_recovery_new());
+    cb!(on_bot_recovery_copy, |a| a.bot_recovery_copy());
     cb!(on_set_autostart, |a, v: bool| a.set_autostart(v));
     cb!(on_set_hotkeys, |a, v: bool| a.set_hotkeys(v));
     cb!(on_hk_edit, |a, i: i32| a.hk_edit(i));

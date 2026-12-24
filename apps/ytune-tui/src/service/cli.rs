@@ -245,7 +245,7 @@ fn run_discord(d: DiscordCmd) -> (i32, String) {
                 let mut out = if l.name.is_empty() { tr("Discord vinculado") } else { trf("Discord vinculado: {}", &[&l.name]) };
                 if let Some(rc) = l.recovery_code {
                     out.push('\n');
-                    out.push_str(&trf("Código de recuperação (guarde, só aparece agora): {}", &[&rc]));
+                    out.push_str(&trf("Código de recuperação (guarde num lugar seguro): {}", &[&rc]));
                 }
                 (0, out)
             }
@@ -265,7 +265,13 @@ fn run_discord(d: DiscordCmd) -> (i32, String) {
                 return (0, tr("Não vinculado. Use /vincular no bot e depois: ytune discord vincular <código>"));
             }
             let who = if s.name.is_empty() { tr("Vinculado") } else { trf("Vinculado: {}", &[&s.name]) };
-            (0, format!("{who} • {}", trf("{} músicas na fila", &[&s.pending.to_string()])))
+            let mut out = format!("{who} • {}", trf("{} músicas na fila", &[&s.pending.to_string()]));
+            if let Some(rc) = s.recovery {
+                out.push('
+');
+                out.push_str(&trf("Código de recuperação (guarde num lugar seguro): {}", &[&rc]));
+            }
+            (0, out)
         }
         DiscordCmd::Unlink => {
             discord_sync::unlink();
