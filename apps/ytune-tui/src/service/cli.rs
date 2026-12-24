@@ -267,8 +267,7 @@ fn run_discord(d: DiscordCmd) -> (i32, String) {
             let who = if s.name.is_empty() { tr("Vinculado") } else { trf("Vinculado: {}", &[&s.name]) };
             let mut out = format!("{who} • {}", trf("{} músicas na fila", &[&s.pending.to_string()]));
             if let Some(rc) = s.recovery {
-                out.push('
-');
+                out.push('\n');
                 out.push_str(&trf("Código de recuperação (guarde num lugar seguro): {}", &[&rc]));
             }
             (0, out)

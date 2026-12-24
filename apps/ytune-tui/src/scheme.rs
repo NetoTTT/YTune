@@ -53,8 +53,8 @@ pub fn unregister(exe: &std::path::Path) {
 fn exec_quote(exe: &str) -> String {
     exe.chars()
         .flat_map(|c| match c {
-            '\' => vec!['\'; 4],
-            '"' | '`' | '$' => vec!['\', '\', c],
+            '\\' => vec!['\\'; 4],
+            '"' | '`' | '$' => vec!['\\', '\\', c],
             c => vec![c],
         })
         .collect()
@@ -113,7 +113,7 @@ mod tests {
     fn commands() {
         assert_eq!(win_command(r"C:\U\YTune TUI\ytune.exe"), r#""C:\U\YTune TUI\ytune.exe" open "%1""#);
         let d = desktop_entry("/home/a b/$x/ytune");
-        assert!(d.contains("Exec=\"/home/a b/\\$x/ytune\" open %u\n"), "{d}");
+        assert!(d.contains("Exec=\"/home/a b/\\\\$x/ytune\" open %u\n"), "{d}");
         assert!(d.contains("MimeType=x-scheme-handler/ytune;"));
         assert!(d.contains("Terminal=false"));
     }
