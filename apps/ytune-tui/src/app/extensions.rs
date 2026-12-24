@@ -38,10 +38,6 @@ impl Default for ExtState {
 }
 
 impl ExtState {
-    pub fn restart_needed(&self) -> bool {
-        self.supported && self.status() == Status::Restart
-    }
-
     /// Restart needed / not running / already in use / unknown.
     pub fn status(&self) -> Status {
         crate::service::ext_cli::status(&self.player, self.master, &self.reg)

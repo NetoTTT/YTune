@@ -16,6 +16,9 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 Nunit
 a { color: #9f4830; }
 .top { max-width: 820px; margin: 0 auto 18px; display: flex; justify-content: space-between; align-items: center; }
 .brand { color: var(--paper); text-decoration: none; font: 400 30px/1 "YTune Brush", cursive; }
+.nav { display:flex; gap:8px; align-items:center; }
+.nav a { background:#ffffff14; color:var(--paper); text-decoration:none; border-radius:999px; padding:6px 14px; font-weight:800; }
+.nav a:hover { background:#ffffff26; }
 .lang { background: #ffffff14; color: var(--paper); border: 0; border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 800; cursor: pointer; }
 main { max-width: 820px; margin: 0 auto; background: var(--paper); border-radius: 18px; padding: 28px clamp(18px, 4vw, 40px); box-shadow: 0 18px 50px #0007; }
 h1, h2 { font-family: "YTune Brush", cursive; font-weight: 400; line-height: 1.1; }
@@ -32,7 +35,11 @@ footer { max-width: 820px; margin: 18px auto 0; color: #b9b39f; font-size: 13px;
 <body>
 <header class="top">
   <a class="brand" href="../">YTune</a>
-  <button class="lang" id="lang" type="button">PT</button>
+  <nav class="nav">
+    <a href="#privacy" data-en="Privacy" data-pt="Privacidade">Privacy</a>
+    <a href="#terms" data-en="Terms" data-pt="Termos">Terms</a>
+    <button class="lang" id="lang" type="button">PT</button>
+  </nav>
 </header>
 
 <main id="en" lang="en">
@@ -139,12 +146,18 @@ const b = document.getElementById("lang");
 function show() {
   document.getElementById("en").hidden = pt; document.getElementById("pt").hidden = !pt;
   document.documentElement.lang = pt ? "pt-BR" : "en"; b.textContent = pt ? "EN" : "PT";
+  document.querySelectorAll(".nav a").forEach(a => a.textContent = pt ? a.dataset.pt : a.dataset.en);
 }
 b.onclick = () => { pt = !pt; show(); };
 show();
 // /privacy/#terms (the Terms of Service link) jumps to the Terms section of the visible language
-function toTerms() { if (location.hash === "#terms") document.querySelector(`#${pt ? "pt" : "en"} [data-terms]`)?.scrollIntoView(); }
+function toTerms() {
+  const m = document.getElementById(pt ? "pt" : "en");
+  if (location.hash === "#terms") m.querySelector("[data-terms]")?.scrollIntoView();
+  else if (location.hash === "#privacy") m.scrollIntoView();
+}
 addEventListener("hashchange", toTerms); toTerms();
+document.querySelectorAll('a[href^="#"]').forEach(a => a.onclick = e => { e.preventDefault(); history.replaceState(null, "", a.hash); toTerms(); });
 </script>
 </body>
 </html>

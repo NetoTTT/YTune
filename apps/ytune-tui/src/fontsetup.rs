@@ -966,6 +966,7 @@ pub fn check_report(images: Option<&str>) -> (String, bool) {
         out += &format!("{}this window's font: {f}
 ", mark(face_has_font(f)));
     }
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut advice: Vec<String> = vec![];
     #[cfg(windows)]
     {

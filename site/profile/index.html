@@ -588,7 +588,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
 <main class="wrap" id="main" role="tabpanel" tabindex="-1"></main>
 
 <footer class="wrap">
-  <p><span data-i="sentBy"></span> · <a href="#what-we-store" id="storeLink" data-i="whatStore"></a></p>
+  <p><span data-i="sentBy"></span> · <a href="#what-we-store" id="storeLink" data-i="whatStore"></a> · <a href="../privacy/" data-i="privacyL"></a> · <a href="../privacy/#terms" data-i="termsL"></a></p>
   <label id="demoBox"><span data-i="demo"></span>
     <select id="demo">
       <option value="full" data-i="d_full"></option>
@@ -700,7 +700,7 @@ const STRINGS = {
     emptyTitle:"No songs yet", emptyText:"{name} just linked up. The first listens will show here.", step1:"Open the YTune app", step2:"Check that your Discord account is linked", step3:"Play something you love",
     errTitle:"Profile not found", errText:"We looked under every cushion. Check the link, or the account may not be linked to YTune yet.", retry:"Try again",
     loading:"Loading profile…",
-    sentBy:"Data sent by the YTune app", whatStore:"What we store", store1:"Your Discord ID, display name and avatar link.", store2:"What you listen to in YTune: video ID, title, artist and time.", store3:"Your page settings and whether the page is public.", store4:"No images are uploaded.", close:"Close",
+    privacyL:"Privacy", termsL:"Terms", sentBy:"Data sent by the YTune app", whatStore:"What we store", store1:"Your Discord ID, display name and avatar link.", store2:"What you listen to in YTune: video ID, title, artist and time.", store3:"Your page settings and whether the page is public.", store4:"No images are uploaded.", close:"Close",
     k_note:"music note", k_leaf:"leaf", k_star:"star", k_heart:"heart", k_sun:"sun", k_moon:"moon", k_cat:"cat", k_tea:"tea cup",
     editingBar:"Editing your profile", undo:"Undo", editField:"Edit {s}", f_name:"name", f_bio:"bio", f_pinCap:"caption", f_mixName:"mixtape name", f_side:"tape side",
     hideSec:"Hide section {s}", secOptions:"{s} options", dragSec:"Reorder {s}: drag, or use the arrow keys", addSection:"+ Add section", allShown:"Every section is showing. Hide one with its X.",
@@ -742,7 +742,7 @@ const STRINGS = {
     emptyTitle:"Nenhuma música ainda", emptyText:"{name} acabou de chegar. As primeiras músicas vão aparecer aqui.", step1:"Abra o app YTune", step2:"Confira se o Discord está vinculado", step3:"Toque algo que você ama",
     errTitle:"Perfil não encontrado", errText:"Procuramos até debaixo das almofadas. Confira o link, ou a conta ainda não foi vinculada ao YTune.", retry:"Tentar de novo",
     loading:"Carregando perfil…",
-    sentBy:"Dados enviados pelo app YTune", whatStore:"O que guardamos", store1:"Seu ID do Discord, nome e link do avatar.", store2:"O que você ouve no YTune: ID do vídeo, título, artista e horário.", store3:"As configurações da página e se ela é pública.", store4:"Nenhuma imagem é enviada.", close:"Fechar",
+    privacyL:"Privacidade", termsL:"Termos", sentBy:"Dados enviados pelo app YTune", whatStore:"O que guardamos", store1:"Seu ID do Discord, nome e link do avatar.", store2:"O que você ouve no YTune: ID do vídeo, título, artista e horário.", store3:"As configurações da página e se ela é pública.", store4:"Nenhuma imagem é enviada.", close:"Fechar",
     k_note:"nota musical", k_leaf:"folha", k_star:"estrela", k_heart:"coração", k_sun:"sol", k_moon:"lua", k_cat:"gato", k_tea:"xícara de chá",
     editingBar:"Editando seu perfil", undo:"Desfazer", editField:"Editar {s}", f_name:"nome", f_bio:"bio", f_pinCap:"legenda", f_mixName:"nome da mixtape", f_side:"lado da fita",
     hideSec:"Ocultar seção {s}", secOptions:"Opções de {s}", dragSec:"Reordenar {s}: arraste ou use as setas", addSection:"+ Adicionar seção", allShown:"Todas as seções estão à mostra. Oculte uma pelo X.",
@@ -784,7 +784,7 @@ const STRINGS = {
     emptyTitle:"Noch keine Songs", emptyText:"{name} ist gerade erst dabei. Die ersten Songs erscheinen hier.", step1:"Öffne die YTune-App", step2:"Prüfe, ob dein Discord-Konto verknüpft ist", step3:"Spiel etwas, das du liebst",
     errTitle:"Profil nicht gefunden", errText:"Wir haben unter jedem Kissen gesucht. Prüfe den Link, vielleicht ist das Konto noch nicht mit YTune verknüpft.", retry:"Nochmal versuchen",
     loading:"Profil wird geladen…",
-    sentBy:"Daten von der YTune-App gesendet", whatStore:"Was wir speichern", store1:"Deine Discord-ID, deinen Anzeigenamen und den Link zum Avatar.", store2:"Was du in YTune hörst: Video-ID, Titel, Künstler und Uhrzeit.", store3:"Deine Seiteneinstellungen und ob die Seite öffentlich ist.", store4:"Es werden keine Bilder hochgeladen.", close:"Schließen",
+    privacyL:"Datenschutz", termsL:"Nutzungsbedingungen", sentBy:"Daten von der YTune-App gesendet", whatStore:"Was wir speichern", store1:"Deine Discord-ID, deinen Anzeigenamen und den Link zum Avatar.", store2:"Was du in YTune hörst: Video-ID, Titel, Künstler und Uhrzeit.", store3:"Deine Seiteneinstellungen und ob die Seite öffentlich ist.", store4:"Es werden keine Bilder hochgeladen.", close:"Schließen",
     k_note:"Musiknote", k_leaf:"Blatt", k_star:"Stern", k_heart:"Herz", k_sun:"Sonne", k_moon:"Mond", k_cat:"Katze", k_tea:"Teetasse",
     editingBar:"Du bearbeitest dein Profil", undo:"Rückgängig", editField:"{s} bearbeiten", f_name:"Name", f_bio:"Bio", f_pinCap:"Bildunterschrift", f_mixName:"Name des Mixtapes", f_side:"Kassettenseite",
     hideSec:"Bereich {s} ausblenden", secOptions:"Optionen für {s}", dragSec:"{s} umsortieren: ziehen oder Pfeiltasten nutzen", addSection:"+ Bereich hinzufügen", allShown:"Alle Bereiche sind sichtbar. Blende einen mit seinem X aus.",
@@ -826,7 +826,7 @@ const STRINGS = {
     emptyTitle:"Aún no hay canciones", emptyText:"{name} acaba de llegar. Las primeras canciones aparecerán aquí.", step1:"Abre la app YTune", step2:"Comprueba que tu cuenta de Discord está vinculada", step3:"Pon algo que te encante",
     errTitle:"Perfil no encontrado", errText:"Buscamos hasta debajo de los cojines. Revisa el enlace, o puede que la cuenta aún no esté vinculada a YTune.", retry:"Reintentar",
     loading:"Cargando perfil…",
-    sentBy:"Datos enviados por la app YTune", whatStore:"Qué guardamos", store1:"Tu ID de Discord, nombre visible y enlace del avatar.", store2:"Lo que escuchas en YTune: ID del video, título, artista y hora.", store3:"La configuración de tu página y si es pública.", store4:"No se sube ninguna imagen.", close:"Cerrar",
+    privacyL:"Privacidad", termsL:"Términos", sentBy:"Datos enviados por la app YTune", whatStore:"Qué guardamos", store1:"Tu ID de Discord, nombre visible y enlace del avatar.", store2:"Lo que escuchas en YTune: ID del video, título, artista y hora.", store3:"La configuración de tu página y si es pública.", store4:"No se sube ninguna imagen.", close:"Cerrar",
     k_note:"nota musical", k_leaf:"hoja", k_star:"estrella", k_heart:"corazón", k_sun:"sol", k_moon:"luna", k_cat:"gato", k_tea:"taza de té",
     editingBar:"Editando tu perfil", undo:"Deshacer", editField:"Editar {s}", f_name:"nombre", f_bio:"bio", f_pinCap:"texto", f_mixName:"nombre de la mixtape", f_side:"cara de la cinta",
     hideSec:"Ocultar sección {s}", secOptions:"Opciones de {s}", dragSec:"Reordenar {s}: arrastra o usa las flechas", addSection:"+ Añadir sección", allShown:"Todas las secciones están visibles. Oculta una con su X.",
@@ -868,7 +868,7 @@ const STRINGS = {
     emptyTitle:"Pas encore de chansons", emptyText:"{name} vient d’arriver. Les premières écoutes apparaîtront ici.", step1:"Ouvre l’app YTune", step2:"Vérifie que ton compte Discord est lié", step3:"Lance un morceau que tu adores",
     errTitle:"Profil introuvable", errText:"On a cherché sous tous les coussins. Vérifie le lien, ou le compte n’est peut-être pas encore lié à YTune.", retry:"Réessayer",
     loading:"Chargement du profil…",
-    sentBy:"Données envoyées par l’app YTune", whatStore:"Ce que nous gardons", store1:"Ton ID Discord, ton nom affiché et le lien de ton avatar.", store2:"Ce que tu écoutes dans YTune : ID vidéo, titre, artiste et heure.", store3:"Les réglages de ta page et si elle est publique.", store4:"Aucune image n’est envoyée.", close:"Fermer",
+    privacyL:"Confidentialité", termsL:"Conditions", sentBy:"Données envoyées par l’app YTune", whatStore:"Ce que nous gardons", store1:"Ton ID Discord, ton nom affiché et le lien de ton avatar.", store2:"Ce que tu écoutes dans YTune : ID vidéo, titre, artiste et heure.", store3:"Les réglages de ta page et si elle est publique.", store4:"Aucune image n’est envoyée.", close:"Fermer",
     k_note:"note de musique", k_leaf:"feuille", k_star:"étoile", k_heart:"cœur", k_sun:"soleil", k_moon:"lune", k_cat:"chat", k_tea:"tasse de thé",
     editingBar:"Modification de ton profil", undo:"Annuler", editField:"Modifier {s}", f_name:"le nom", f_bio:"la bio", f_pinCap:"la légende", f_mixName:"le nom de la mixtape", f_side:"la face de la cassette",
     hideSec:"Masquer la section {s}", secOptions:"Options de {s}", dragSec:"Réordonner {s} : glisse, ou utilise les flèches", addSection:"+ Ajouter une section", allShown:"Toutes les sections sont affichées. Masques-en une avec son X.",
@@ -910,7 +910,7 @@ const STRINGS = {
     emptyTitle:"Ancora nessuna canzone", emptyText:"{name} è appena arrivato. I primi ascolti compariranno qui.", step1:"Apri l’app YTune", step2:"Controlla che il tuo account Discord sia collegato", step3:"Fai partire qualcosa che ami",
     errTitle:"Profilo non trovato", errText:"Abbiamo cercato sotto ogni cuscino. Controlla il link, o forse l’account non è ancora collegato a YTune.", retry:"Riprova",
     loading:"Caricamento profilo…",
-    sentBy:"Dati inviati dall’app YTune", whatStore:"Cosa salviamo", store1:"Il tuo ID Discord, il nome visualizzato e il link dell’avatar.", store2:"Cosa ascolti su YTune: ID video, titolo, artista e orario.", store3:"Le impostazioni della pagina e se è pubblica.", store4:"Nessuna immagine viene caricata.", close:"Chiudi",
+    privacyL:"Privacy", termsL:"Termini", sentBy:"Dati inviati dall’app YTune", whatStore:"Cosa salviamo", store1:"Il tuo ID Discord, il nome visualizzato e il link dell’avatar.", store2:"Cosa ascolti su YTune: ID video, titolo, artista e orario.", store3:"Le impostazioni della pagina e se è pubblica.", store4:"Nessuna immagine viene caricata.", close:"Chiudi",
     k_note:"nota musicale", k_leaf:"foglia", k_star:"stella", k_heart:"cuore", k_sun:"sole", k_moon:"luna", k_cat:"gatto", k_tea:"tazza di tè",
     editingBar:"Stai modificando il profilo", undo:"Annulla", editField:"Modifica {s}", f_name:"nome", f_bio:"bio", f_pinCap:"didascalia", f_mixName:"nome del mixtape", f_side:"lato del nastro",
     hideSec:"Nascondi sezione {s}", secOptions:"Opzioni di {s}", dragSec:"Riordina {s}: trascina o usa le frecce", addSection:"+ Aggiungi sezione", allShown:"Tutte le sezioni sono visibili. Nascondine una con la sua X.",
@@ -952,7 +952,7 @@ const STRINGS = {
     emptyTitle:"まだ曲がありません", emptyText:"{name}さんは来たばかりです。最初に聴いた曲がここに表示されます。", step1:"YTuneアプリを開く", step2:"Discordアカウントが連携されているか確認する", step3:"好きな曲を再生する",
     errTitle:"プロフィールが見つかりません", errText:"クッションの下まで探しました。リンクを確認してください。アカウントがまだYTuneと連携されていないのかもしれません。", retry:"再試行",
     loading:"プロフィールを読み込み中…",
-    sentBy:"データはYTuneアプリから送信されています", whatStore:"保存するデータ", store1:"DiscordのID、表示名、アバターのリンク。", store2:"YTuneで聴いたもの:動画ID、タイトル、アーティスト、時刻。", store3:"ページの設定と、公開かどうか。", store4:"画像はアップロードしません。", close:"閉じる",
+    privacyL:"プライバシー", termsL:"利用規約", sentBy:"データはYTuneアプリから送信されています", whatStore:"保存するデータ", store1:"DiscordのID、表示名、アバターのリンク。", store2:"YTuneで聴いたもの:動画ID、タイトル、アーティスト、時刻。", store3:"ページの設定と、公開かどうか。", store4:"画像はアップロードしません。", close:"閉じる",
     k_note:"音符", k_leaf:"葉っぱ", k_star:"星", k_heart:"ハート", k_sun:"太陽", k_moon:"月", k_cat:"ねこ", k_tea:"ティーカップ",
     editingBar:"プロフィールを編集中", undo:"元に戻す", editField:"{s}を編集", f_name:"名前", f_bio:"自己紹介", f_pinCap:"キャプション", f_mixName:"ミックステープの名前", f_side:"テープの面",
     hideSec:"セクション「{s}」を非表示", secOptions:"{s}のオプション", dragSec:"{s}を並べ替え:ドラッグか矢印キーを使います", addSection:"+ セクションを追加", allShown:"すべてのセクションが表示中です。Xで非表示にできます。",
@@ -994,7 +994,7 @@ const STRINGS = {
     emptyTitle:"还没有歌曲", emptyText:"{name}刚刚加入，最早听的歌会显示在这里。", step1:"打开YTune应用", step2:"确认已关联Discord账号", step3:"播放一首你喜欢的歌",
     errTitle:"找不到主页", errText:"我们连沙发垫底下都找过了。请检查链接，也可能该账号尚未关联YTune。", retry:"重试",
     loading:"正在加载主页…",
-    sentBy:"数据由YTune应用发送", whatStore:"我们保存什么", store1:"你的Discord ID、显示名称和头像链接。", store2:"你在YTune中收听的内容：视频ID、标题、艺人和时间。", store3:"你的页面设置以及页面是否公开。", store4:"不会上传任何图片。", close:"关闭",
+    privacyL:"隐私", termsL:"条款", sentBy:"数据由YTune应用发送", whatStore:"我们保存什么", store1:"你的Discord ID、显示名称和头像链接。", store2:"你在YTune中收听的内容：视频ID、标题、艺人和时间。", store3:"你的页面设置以及页面是否公开。", store4:"不会上传任何图片。", close:"关闭",
     k_note:"音符", k_leaf:"叶子", k_star:"星星", k_heart:"爱心", k_sun:"太阳", k_moon:"月亮", k_cat:"猫咪", k_tea:"茶杯",
     editingBar:"正在编辑你的主页", undo:"撤销", editField:"编辑{s}", f_name:"名称", f_bio:"简介", f_pinCap:"说明", f_mixName:"混音带名称", f_side:"磁带面",
     hideSec:"隐藏分区{s}", secOptions:"{s}选项", dragSec:"调整{s}顺序：拖动或使用方向键", addSection:"+ 添加分区", allShown:"所有分区都已显示。点X即可隐藏。",
