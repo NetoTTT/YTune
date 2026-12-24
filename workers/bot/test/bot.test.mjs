@@ -66,12 +66,12 @@ ok(s.accepted === 1, `sync plausibility drops excess play time (accepted=${s.acc
 // recentes
 let rr = await cmd("111", "recent");
 const emb = rr.data.embeds?.[0];
-ok(emb && emb.description.includes("Song 6") && emb.description.includes("Song 1") && emb.thumbnail.url.includes(vid(6)), "/recentes own listens, latest thumbnail");
+ok(emb && emb.title.includes("Song 6") && emb.description.includes("Song 1") && emb.image.url.includes(vid(6)) && emb.fields?.length >= 2 && emb.footer.icon_url, "/recent own listens, card layout");
 rr = await cmd("222", "recent", [{ name: "user", value: "111" }]);
 ok(rr.data.content.includes("privado") && !rr.data.embeds, "/recentes other user private");
 await cmd("111", "privacy", [{ name: "public", value: "on" }]);
 rr = await cmd("222", "recent", [{ name: "user", value: "111" }]);
-ok(rr.data.embeds?.[0]?.description.includes("Song 6"), "/recentes other user public");
+ok(rr.data.embeds?.[0]?.title.includes("Song 6"), "/recentes other user public");
 rr = await cmd("333", "recent");
 ok(rr.data.content.includes("/vincular"), "/recentes not linked");
 ok((await cmd("333", "recent", undefined, "en-US")).data.content.includes("/link"), "/recent replies in English for en-US");
@@ -92,7 +92,7 @@ const t1 = await r.json();
 ok(r.ok && t1.discord_id === "444" && t1.token, "/link transfer via old_token");
 ok((await post("/sync", { seq: 200, listens: [] }, auth(a.token))).status === 401, "old token revoked after transfer");
 rr = await cmd("444", "recent");
-ok(rr.data.embeds?.[0]?.description.includes("Song"), "history follows the transfer");
+ok(rr.data.embeds?.[0]?.title.includes("Song"), "history follows the transfer");
 ok((await cmd("111", "recent")).data.content.includes("/vincular"), "old discord account no longer linked");
 
 // transfer onto an account with history -> 409

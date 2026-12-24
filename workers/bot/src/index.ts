@@ -237,7 +237,30 @@ function opt(data: any, name: string): any {
   return (data?.options ?? []).find((o: any) => o.name === name)?.value;
 }
 
-async function recent(env: Env, L: Lang, caller: string, data: any): Promise<Response> {
+const FOOTER_ICON = "https://netottt.github.io/YTune/art/ytune-sing-256.png";
+const ytm = (vid?: string) => `https://music.youtube.com/watch?v=${vid ?? ""}`;
+const fmtMin = (sec: number) => (sec >= 3600 ? `${Math.floor(sec / 3600)} h ${Math.round((sec % 3600) / 60)} min` : `${Math.round(sec / 60)} min`);
+
+function avatarOf(u: any, id: string): string {
+  if (u?.avatar) return `https://cdn.discordapp.com/avatars/${id}/${u.avatar}.png?size=64`;
+  return `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(id) >> 22n) % 6n)}.png`;
+}
+
+type TrackRow = { id: number; vid: string; title: string | null; artist: string | null; dur: number | null };
+
+async function tracksById(db: D1Database, ids: number[]): Promise<Map<number, TrackRow>> {
+  const out = new Map<number, TrackRow>();
+  for (let i = 0; i < ids.length; i += 90) {
+    const part = ids.slice(i, i + 90);
+    const r = await db.prepare(`SELECT id, vid, title, artist, dur FROM tracks WHERE id IN (${part.map(() => "?").join(",")})`)
+      .bind(...part).all<TrackRow>();
+    for (const x of r.results) out.set(x.id, x);
+  }
+  return out;
+}
+
+async function recent(env: Env, L: Lang, caller: string, it: any): Promise<Response> {
+  const data = it.data;
   const target = String(opt(data, "user") ?? caller);
   const self = target === caller;
   const hidden = opt(data, "hide") === true;
@@ -249,26 +272,47 @@ async function recent(env: Env, L: Lang, caller: string, data: any): Promise<Res
   const today = dayOf(now());
   const rows = await db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day IN (?, ?) ORDER BY day")
     .bind(u.id, today - 1, today).all<{ day: number; data: unknown }>();
-  const all: { track: number; ts: number }[] = [];
-  for (const r of rows.results) for (const p of unpack(toBytes(r.data))) all.push({ track: p.track, ts: r.day * DAY + p.minute * 60 });
-  const last = all.slice(-10).reverse();
+  const all: { track: number; ts: number; day: number }[] = [];
+  for (const r of rows.results) for (const p of unpack(toBytes(r.data))) all.push({ track: p.track, ts: r.day * DAY + p.minute * 60, day: r.day });
+  const last = all.slice(-6).reverse();
   if (last.length === 0) return reply(t(L, self ? "noneSelf" : "noneOther"), true);
-  const ids = [...new Set(last.map((l) => l.track))];
-  const tr = await db.prepare(`SELECT id, vid, title, artist FROM tracks WHERE id IN (${ids.map(() => "?").join(",")})`)
-    .bind(...ids).all<{ id: number; vid: string; title: string | null; artist: string | null }>();
-  const byId = new Map(tr.results.map((r) => [r.id, r]));
-  const lines = last.map((l) => {
+  const todays = all.filter((l) => l.day === today);
+  const byId = await tracksById(db, [...new Set([...last, ...todays].map((l) => l.track))]);
+
+  // Today's numbers come from the same day row: no extra reads beyond the track lookup.
+  let secs = 0;
+  const perArtist = new Map<string, number>();
+  for (const l of todays) {
     const x = byId.get(l.track);
-    const title = clip((x?.title || x?.vid || "?").replace(/[\[\]]/g, ""), 48);
-    const artist = x?.artist ? " — " + clip(x.artist, 28) : "";
-    return `<t:${l.ts}:t> **[${title}](https://music.youtube.com/watch?v=${x?.vid})**${artist}`;
+    secs += x?.dur ?? 0;
+    if (x?.artist) perArtist.set(x.artist, (perArtist.get(x.artist) ?? 0) + 1);
+  }
+  const topArtist = [...perArtist.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+
+  const head = byId.get(last[0].track);
+  const before = last.slice(1).map((l) => {
+    const x = byId.get(l.track);
+    const title = clip((x?.title || x?.vid || "?").replace(/[\[\]]/g, ""), 40);
+    const artist = x?.artist ? " — " + clip(x.artist, 24) : "";
+    return `<t:${l.ts}:t> [${title}](${ytm(x?.vid)})${artist}`;
   });
-  const first = byId.get(last[0].track);
-  const embed = {
-    title: u.name ? t(L, "recentTitleBy", u.name) : t(L, "recentTitle"),
-    description: lines.join("\n").slice(0, 4000),
-    color: 0xff0033,
-    thumbnail: first ? { url: `https://i.ytimg.com/vi/${first.vid}/mqdefault.jpg` } : undefined,
+  const res = data?.resolved?.users?.[target];
+  const who = res ?? (self ? (it.member?.user ?? it.user) : null);
+  const name = String(who?.global_name ?? who?.username ?? u.name ?? "?");
+  const embed: any = {
+    author: { name: t(L, "listeningOn", name), icon_url: avatarOf(who, target) },
+    title: "▶ " + clip((head?.title || head?.vid || "?"), 80),
+    url: ytm(head?.vid),
+    description: (head?.artist ? clip(head.artist, 60) : "") + (before.length ? `\n\n**${t(L, "before")}**\n` + before.join("\n") : ""),
+    color: 0xe8b86b,
+    image: head ? { url: `https://i.ytimg.com/vi/${head.vid}/mqdefault.jpg` } : undefined,
+    fields: todays.length ? [
+      { name: t(L, "today"), value: fmtMin(secs), inline: true },
+      { name: t(L, "plays"), value: String(todays.length), inline: true },
+      ...(topArtist ? [{ name: t(L, "topArtist"), value: clip(topArtist, 40), inline: true }] : []),
+    ] : undefined,
+    footer: { text: "YTune · /" + cmd(L, "recent"), icon_url: FOOTER_ICON },
+    timestamp: new Date(last[0].ts * 1000).toISOString(),
   };
   return reply("", hidden, [embed]);
 }
@@ -299,7 +343,7 @@ async function command(env: Env, it: any): Promise<Response> {
       return reply(t(L, "unlinkOk", cmd(L, "link"), cmd(L, "delete")));
     }
     case "recent":
-      return recent(env, L, id, data);
+      return recent(env, L, id, it);
     case "privacy": {
       const on = opt(data, "public") === "on";
       const r = await db.prepare("UPDATE users SET public = ? WHERE discord_id = ?").bind(on ? 1 : 0, id).run();

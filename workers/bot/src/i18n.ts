@@ -225,6 +225,16 @@ const MSG = {
     es: "Escuchado recientemente por {0}", fr: "Écouté récemment par {0}", it: "Ascoltati di recente da {0}",
     ja: "{0} の最近の再生", zh: "{0} 最近播放",
   },
+  listeningOn: {
+    en: "{0} · listening on YTune", pt: "{0} · ouvindo no YTune", de: "{0} · hört auf YTune", es: "{0} · escuchando en YTune",
+    fr: "{0} · écoute sur YTune", it: "{0} · ascolta su YTune", ja: "{0} · YTune で再生中", zh: "{0} · 正在 YTune 收听",
+  },
+  before: {
+    en: "Before that", pt: "Antes disso", de: "Davor", es: "Antes de eso", fr: "Avant ça", it: "Prima di questo", ja: "その前", zh: "在此之前",
+  },
+  today: { en: "Today", pt: "Hoje", de: "Heute", es: "Hoy", fr: "Aujourd'hui", it: "Oggi", ja: "今日", zh: "今天" },
+  plays: { en: "Plays", pt: "Músicas", de: "Wiedergaben", es: "Canciones", fr: "Écoutes", it: "Ascolti", ja: "再生数", zh: "播放" },
+  topArtist: { en: "Top artist", pt: "Top artista", de: "Top-Artist", es: "Artista top", fr: "Artiste top", it: "Artista top", ja: "トップアーティスト", zh: "最常听艺人" },
   code: {
     en: "Your code: **{0}** (valid for 10 minutes)\nPaste it in YTune under Settings > Discord.",
     pt: "Seu código: **{0}** (vale por 10 minutos)\nCole este código no YTune em Configurações > Discord.",
