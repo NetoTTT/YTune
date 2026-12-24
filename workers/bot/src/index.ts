@@ -230,6 +230,9 @@ const EPHEMERAL = 64;
 const reply = (content: string, ephemeral = true, embeds?: unknown[]) =>
   json({ type: 4, data: { content, embeds, flags: ephemeral ? EPHEMERAL : 0, allowed_mentions: { parse: [] } } });
 
+// Shorten long titles so each listen stays on one or two lines in the embed.
+const clip = (s: string, n: number) => ([...s].length > n ? [...s].slice(0, n - 1).join("").trimEnd() + "…" : s);
+
 function opt(data: any, name: string): any {
   return (data?.options ?? []).find((o: any) => o.name === name)?.value;
 }
@@ -256,8 +259,9 @@ async function recent(env: Env, L: Lang, caller: string, data: any): Promise<Res
   const byId = new Map(tr.results.map((r) => [r.id, r]));
   const lines = last.map((l) => {
     const x = byId.get(l.track);
-    const title = (x?.title || x?.vid || "?").replace(/[\[\]]/g, "");
-    return `<t:${l.ts}:t> **[${title}](https://music.youtube.com/watch?v=${x?.vid})**${x?.artist ? " — " + x.artist : ""}`;
+    const title = clip((x?.title || x?.vid || "?").replace(/[\[\]]/g, ""), 48);
+    const artist = x?.artist ? " — " + clip(x.artist, 28) : "";
+    return `<t:${l.ts}:t> **[${title}](https://music.youtube.com/watch?v=${x?.vid})**${artist}`;
   });
   const first = byId.get(last[0].track);
   const embed = {
