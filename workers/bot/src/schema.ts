@@ -10,4 +10,4 @@ export const SCHEMA: string[] = [
 ];
 
 /** Columns added after the first deploy: [table, column, definition]. Applied by /admin/migrate when missing. */
-export const ADDED_COLUMNS: [string, string, string][] = [["users", "settings", "TEXT"]];
+export const ADDED_COLUMNS: [string, string, string][] = [["users", "settings", "TEXT"], ["users", "avatar", "TEXT"]];

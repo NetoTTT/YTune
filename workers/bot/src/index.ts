@@ -338,8 +338,10 @@ async function recent(env: Env, L: Lang, caller: string, it: any): Promise<Respo
 // ---------------------------------------------------------------- public profile (web page)
 // v1 builds the summary from this year's day rows; the precomputed `months` rollup replaces this later.
 
-type ProfileUser = { id: number; discord_id: string; name: string | null; public: number; created: number; ver: number; settings: string | null };
-const PROFILE_COLS = "id, discord_id, name, public, created, ver, settings";
+type ProfileUser = { id: number; discord_id: string; name: string | null; public: number; created: number; ver: number; settings: string | null; avatar: string | null };
+const PROFILE_COLS = "id, discord_id, name, public, created, ver, settings, avatar";
+/* Discord CDN avatar from the stored hash (animated hashes start with a_). */
+const avatarUrl = (id: string, h: string | null) => h && /^(a_)?[0-9a-f]{32}$/.test(h) ? `https://cdn.discordapp.com/avatars/${id}/${h}.${h.startsWith("a_") ? "gif" : "png"}?size=256` : null;
 const profileKey = (id: string) => new Request(`https://ytune-bot/profile/${id}`);
 const cacheOf = () => (caches as any).default as Cache;
 
@@ -389,7 +391,7 @@ async function buildProfile(db: D1Database, u: ProfileUser, isOwner: boolean): P
   const year = sum(ev);
   const top1 = year.top[0]?.v ?? "";
   return {
-    discordId: id, name: u.name ?? "", avatarUrl: null,
+    discordId: id, name: u.name ?? "", avatarUrl: avatarUrl(id, u.avatar),
     since: new Date(u.created * 1000).toISOString().slice(0, 7), isOwner, public: !!u.public,
     // Saved customization (PUT /profile) over the defaults.
     settings: { accent: "#e8b86b", style: "paper", banner: "waves", frame: "tape", bio: "", pinned: top1,
@@ -527,6 +529,11 @@ async function command(env: Env, it: any): Promise<Response> {
   const db = env.DB;
   const ts = now();
   const notLinked = () => reply(t(L, "notLinked", cmd(L, "link")));
+  // Keep the caller's display name and avatar fresh for the web profile. The WHERE makes this a no-op
+  // (0 rows written) unless something actually changed, so it costs no D1 writes on normal commands.
+  const av = typeof user.avatar === "string" && /^(a_)?[0-9a-f]{32}$/.test(user.avatar) ? user.avatar : null;
+  await db.prepare("UPDATE users SET name = ?1, avatar = ?2 WHERE discord_id = ?3 AND (name IS NOT ?1 OR avatar IS NOT ?2)")
+    .bind(name, av, id).run();
   switch (data?.name) {
     case "link": {
       const code = newLinkCode();
