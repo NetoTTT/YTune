@@ -742,6 +742,16 @@ function orderFor(view) {
 /* Mixtape cover frame: tinted with the cover's average color. A second CORS image is sampled so the visible
    one never fails to load if i.ytimg.com stops sending CORS headers; any failure keeps the paper color. */
 const TINTS = new Map();
+/* Big cover: maxresdefault (1280x720, no bars) when the video has it; YouTube answers 404 or a 120x90
+   placeholder otherwise, so fall back to mqdefault (320x180). */
+function coverFallback(img) {
+  if (img.dataset.fb) { img.remove(); return; }
+  img.dataset.fb = "1"; img.src = `https://i.ytimg.com/vi/${img.dataset.tint}/mqdefault.jpg`;
+}
+function coverLoaded(img) {
+  if (!img.dataset.fb && img.naturalWidth <= 120) { coverFallback(img); return; }
+  tintCover(img);
+}
 function tintCover(img) {
   const id = img.dataset.tint; if (!id || TINTS.has(id)) return;
   const probe = new Image(); probe.crossOrigin = "anonymous";
@@ -787,7 +797,7 @@ const CARD = {
     const name = cfg().mixName || t("mixDefault");
     const reel = x => `<g class="reel"><circle cx="${x}" cy="98" r="21" fill="#f3ead4" stroke="#1b2621" stroke-width="4"/><path d="M${x} 79v10M${x} 107v10M${x-19} 98h10M${x+9} 98h10M${x-13} 85l7 7M${x+6} 104l7 7M${x+13} 85l-7 7M${x-6} 104l-7 7" stroke="#1b2621" stroke-width="3"/></g>`;
     const s = cfg(), art = s.mixArt === "song" && s.mixImg
-      ? `<div class="mixcover" role="img" aria-label="${esc(t("mixCoverAlt", { n: name }))}"${TINTS.has(s.mixImg) ? ` style="--mixbg:${TINTS.get(s.mixImg)}"` : ""}><img src="https://i.ytimg.com/vi/${s.mixImg}/mqdefault.jpg" alt="" loading="lazy" decoding="async" data-tint="${s.mixImg}" onload="tintCover(this)" onerror="this.remove()"></div>` : "";
+      ? `<div class="mixcover" role="img" aria-label="${esc(t("mixCoverAlt", { n: name }))}"${TINTS.has(s.mixImg) ? ` style="--mixbg:${TINTS.get(s.mixImg)}"` : ""}><img src="https://i.ytimg.com/vi/${s.mixImg}/maxresdefault.jpg" alt="" loading="lazy" decoding="async" data-tint="${s.mixImg}" onload="coverLoaded(this)" onerror="coverFallback(this)"></div>` : "";
     return `<section class="s-mix card mix">${art || `<svg class="cassette" viewBox="0 0 300 190" role="img" aria-label="${esc(t("mixtape") + ": " + name)}">
       <rect x="4" y="4" width="292" height="182" rx="16" fill="#1b2621" stroke="#b9b39f" stroke-width="2"/><rect x="20" y="18" width="260" height="126" rx="8" fill="#f3ead4"/><rect x="20" y="52" width="260" height="14" style="fill:var(--accent)"/><rect x="20" y="132" width="260" height="12" fill="#c9674a"/>
       <text x="150" y="45" text-anchor="middle" fill="#1b2621" font-family="YTune Brush, cursive" font-size="${name.length > 20 ? 19 : 25}">${esc(name)}</text>
