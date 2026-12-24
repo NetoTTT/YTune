@@ -182,9 +182,37 @@ html[data-stint] .stickers [stroke="#f3ead4"]{stroke:var(--card)}
 .spott{font:400 clamp(30px,4.4vw,52px)/1.05 var(--hand);color:var(--accent-ink);overflow-wrap:anywhere}
 .spotc{font-size:17px;margin:12px auto 0;max-width:46ch;overflow-wrap:anywhere}
 .spotempty{display:grid;justify-items:center;gap:12px;text-align:center;border:3px dashed var(--line)}
-.pal631{display:flex;height:14px;border-radius:7px;overflow:hidden;border:2px solid var(--ink);margin:0 0 14px}
+.pal631{display:flex;flex:1;max-width:260px;height:10px;border-radius:5px;overflow:hidden;border:2px solid var(--ink);margin:0 auto 0 4px}
 .pal631 i{display:block;min-width:0}
 .presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+/* colors popover as a wide panel */
+.pop.palw{padding:8px 14px 4px}
+.pop.palw .phead{margin-bottom:6px}
+.pop.palw .phead h2{font-size:22px;white-space:nowrap}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:4px 18px;align-items:start}
+.pop.sheet .pgrid{grid-template-columns:1fr}
+.pgrid .psec{margin:0 0 10px}
+.pgrid .psec>legend{font-size:18px;margin-bottom:4px}
+.pgrid .hint{font-size:12px;margin:0 0 4px}
+.pgrid .presets{gap:5px}
+.pgrid .preset{padding:3px 4px;font-size:11px;gap:2px}
+.pgrid .strip{height:12px}
+.pgrid .gdir{gap:4px;margin:0 0 6px;flex-wrap:wrap}
+.pgrid .gdir .opt{padding:3px 7px;font-size:11px;white-space:nowrap}
+.pgrid .prow{flex-wrap:wrap;gap:6px;margin-bottom:5px}
+.pgrid .prow>label:first-child{min-width:0;font-size:13px}
+.pgrid .prow input[type=color]{width:34px;height:28px;padding:1px;flex:none}
+.pgrid .phex{width:90px!important;flex:none}
+.pgrid .psub{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pgrid .prange{margin:4px 0 2px;font-size:11px;gap:4px}
+.pgrid .prange>b{font-size:12px}
+.pgrid .pswitch{gap:8px;font-size:13px;margin-top:2px}
+.pgrid .pswitch input{width:42px;height:24px}
+.pgrid .pswitch input::after{width:18px;height:18px;top:3px;left:3px}
+.pgrid .pswitch input:checked::after{transform:translateX(18px)}
+.pgrid .phint{margin:4px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pgrid .cpsw{margin-top:6px}.pgrid .cpsw i{width:24px;height:24px}
+.pgrid select,.pgrid #cpLink{padding-top:4px;padding-bottom:4px;font-size:13px}
 .preset{display:grid;gap:4px;padding:6px;font-size:12px;text-align:center}
 .strip{display:flex;height:18px;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px rgba(27,38,33,.25)}
 .strip i{flex:1}
@@ -387,7 +415,7 @@ body.editing .sidebar{position:relative;top:0;max-height:none;overflow:visible}
 .pop[hidden]{display:none}
 .phead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .phead h2{font-size:28px}
-.pop.sheet{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;max-height:72vh;max-height:72dvh;border-radius:22px 26px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom));animation-name:up}
+.pop.sheet{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto!important;max-width:none;max-height:72vh;max-height:72dvh;border-radius:22px 26px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom));animation-name:up}
 .field{border:0;padding:0;margin:0 0 24px;min-width:0}
 .field>legend,.field>label.h{display:block;font:400 24px var(--hand);margin-bottom:8px;padding:0}
 .hint{font-size:13px;color:var(--soft);margin:0 0 8px}
@@ -1336,24 +1364,26 @@ function popBody(kind) {
     const nf1 = n => new Intl.NumberFormat(state.lang, { maximumFractionDigits:1 }).format(Math.floor(n * 10) / 10);
     const row = (role, label, extra = "") => {
       const val = role === "txt" && p.autoT ? th.txt : role === "txtBg" && p.autoB ? th.txtBg : p[role];
-      return `<div class="prow"><label for="pc-${role}">${label}</label><input type="color" id="pc-${role}" data-pal="${role}" data-k="pc-${role}" data-ps="pc-${role}" value="${val}"><input type="text" class="phex" data-palhex="${role}" data-k="ph-${role}" data-ps="ph-${role}" value="${val}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="${esc(t("hexOf", { r:label }))}">${extra}</div>`;
+      return `<div class="prow"><label for="pc-${role}">${label}</label><input type="color" id="pc-${role}" data-pal="${role}" data-k="pc-${role}" data-ps="pc-${role}" value="${val}"><input type="text" class="phex" data-palhex="${role}" data-k="ph-${role}" data-ps="ph-${role}" value="${val}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="${esc(t("hexOf", { r:label }))}">${extra ? `<div class="psub">${extra}</div>` : ""}</div>`;
     };
     const range = (k, lo, hi, label, a, b) => `<label class="prange"><b>${label}</b><span aria-hidden="true">${a}</span><input type="range" min="${lo}" max="${hi}" step="1" data-palrange="${k}" data-k="pr-${k}" data-ps="pr-${k}" value="${p[k]}" aria-valuetext="${esc(p[k] + " / " + hi)}"><span aria-hidden="true">${b}</span></label>`;
     const auto = f => `<label class="pauto"><input type="checkbox" data-palauto="${f}" data-k="pa-${f}" data-ps="pa-${f}" ${p[f] ? "checked" : ""}>${t("autoC")}</label>`;
     const badge = (r, id) => { const c = r >= 4.5 ? "ok" : r >= 3 ? "mid" : "low", n = nf1(r);
       return `<span class="cbadge ${c}" data-ps="cb-${id}" role="img" aria-label="${esc(t("c_lbl", { n }))}">${t("c_" + c, { n })}</span><p class="pwarn" data-ps="cw-${id}" aria-live="polite">${r < 3 ? t("lowWarn") : ""}</p>`; };
     const bar = `<i style="flex:6;background:${p.solid ? p.top : bgImage({ ...p, dir:"h" })}"></i><i style="flex:3;background:${p.surf}"></i><i style="flex:1;background:${p.acc}"></i>`;
-    return [t(uni ? "pal_all" : "pal_" + v), `<div class="pal631" data-ps="bar" aria-hidden="true">${bar}</div>`
-      + `<label class="switch"><input type="checkbox" role="switch" id="palU" data-k="palU" ${uni ? "checked" : ""}>${t("palUnify")}</label><p class="hint" style="margin:8px 0 18px">${t(uni ? "palUniOn" : "palUniOff")}</p>`
-      + field(t("presets"), `<div class="presets" data-ps="presets">${Object.keys(PRESETS).map(k => `<button type="button" class="opt preset" data-preset="${k}" data-k="pr-${k}" aria-pressed="${cur.slice(0, 42) === PRESETS[k].slice(0, 42)}">${palStrip(PRESETS[k])}${t("p_" + k)}</button>`).join("")}</div>`)
-      + coverField(s, field)
-      + field(t("g_bg"), `<div class="gdir" role="group" aria-label="${esc(t("g_shape"))}">${["v","d","h","o","s"].map(x => `<button type="button" class="opt" data-paldir="${x}" data-k="gd-${x}" aria-pressed="${x === "s" ? p.solid : !p.solid && p.dir === x}">${t(x === "s" ? "r_solid" : "d_" + x)}</button>`).join("")}</div>`
+    /* wide panel: 4 columns (presets+cover+unify | background | cards+accent | text); one line per color */
+    const sec = (title, body, hint) => `<fieldset class="field psec"><legend>${title}</legend>${hint ? `<p class="hint">${hint}</p>` : ""}${body}</fieldset>`;
+    return [t(uni ? "pal_all" : "pal_" + v), `<div class="pgrid">`
+      + `<div class="pcol">` + sec(t("presets"), `<div class="presets" data-ps="presets">${Object.keys(PRESETS).map(k => `<button type="button" class="opt preset" data-preset="${k}" data-k="pr-${k}" aria-pressed="${cur.slice(0, 42) === PRESETS[k].slice(0, 42)}">${palStrip(PRESETS[k])}${t("p_" + k)}</button>`).join("")}</div>`)
+        + coverField(s, sec)
+        + `<label class="switch pswitch" title="${esc(t(uni ? "palUniOn" : "palUniOff"))}"><input type="checkbox" role="switch" id="palU" data-k="palU" aria-describedby="palUh" ${uni ? "checked" : ""}>${t("palUnify")}</label><p class="hint phint" id="palUh">${t(uni ? "palUniOn" : "palUniOff")}</p></div>`
+      + `<div class="pcol">` + sec(t("g_bg"), `<div class="gdir" role="group" aria-label="${esc(t("g_shape"))}">${["v","d","h","o","s"].map(x => `<button type="button" class="opt" data-paldir="${x}" data-k="gd-${x}" aria-pressed="${x === "s" ? p.solid : !p.solid && p.dir === x}">${t(x === "s" ? "r_solid" : "d_" + x)}</button>`).join("")}</div>`
         + (p.solid ? row("top", t("r_one")) : row("top", t("r_top")) + row("mid", t("r_mid")) + row("end", t("r_end"))
-          + range("blend", 0, 9, t("blend"), t("blendHard"), t("blendSoft")) + range("midP", 1, 9, t("midPos"), t("midUp"), t("midDown"))))
-      + field(t("g_surf"), row("surf", t("r_surf")))
-      + field(t("g_acc"), row("acc", t("r_acc")))
-      + field(t("stickers"), `<label class="pauto"><input type="checkbox" id="palStk" data-k="palStk" data-ps="palStk" ${p.stk ? "checked" : ""}>${t("stTint")}</label>`, t("stTintH"))
-      + field(t("g_txt"), row("txt", t("r_txt"), auto("autoT") + badge(th.cT, "t")) + row("txtBg", t("r_txtBg"), auto("autoB") + badge(th.cB, "b")))];
+          + range("blend", 0, 9, t("blend"), t("blendHard"), t("blendSoft")) + range("midP", 1, 9, t("midPos"), t("midUp"), t("midDown")))) + `</div>`
+      + `<div class="pcol">` + sec(t("g_surf"), row("surf", t("r_surf"))) + sec(t("g_acc"), row("acc", t("r_acc")))
+        + sec(t("stickers"), `<label class="pauto" title="${esc(t("stTintH"))}"><input type="checkbox" id="palStk" data-k="palStk" data-ps="palStk" ${p.stk ? "checked" : ""}>${t("stTint")}</label>`) + `</div>`
+      + `<div class="pcol">` + sec(t("g_txt"), row("txt", t("r_txt"), auto("autoT") + badge(th.cT, "t")) + row("txtBg", t("r_txtBg"), auto("autoB") + badge(th.cB, "b"))) + `</div>`
+      + `</div>`, `<div class="pal631" data-ps="bar" aria-hidden="true">${bar}</div>`];
   }
   if (kind === "dv") return [t("defaultView"), `<div class="field"><p class="hint">${t("startPageHint")}</p><div class="dvopts" role="group" aria-label="${esc(t("defaultView"))}">${VIEWS.map(v => pick("defaultView", v, "", t(v))).join("")}</div></div>`];
   if (kind === "pin") return [t("s_pin"), `<div class="field"><select id="pinned" data-k="pinned" aria-label="${esc(t("pinned"))}"><option value="">${t("none")}</option>${tracks.map(x => `<option value="${esc(x.v)}" ${s.pinned === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("")}</select></div>`];
@@ -1382,8 +1412,9 @@ function renderPop() {
   const pop = $("#pop");
   if (!state.pop || !editOn()) { pop.hidden = true; pop.innerHTML = ""; return; }
   const key = pop.contains(document.activeElement) ? document.activeElement.dataset.k : null, scroll = pop.scrollTop;
-  const [title, body] = popBody(state.pop);
-  pop.innerHTML = `<div class="phead"><h2 id="poptitle">${title}</h2><button type="button" class="ebtn x" data-act="closePop" data-k="closePop" aria-label="${t("close")}" title="${t("close")}">${IC.x}</button></div>${body}`;
+  const [title, body, headx] = popBody(state.pop);
+  pop.classList.toggle("palw", state.pop === "pal");
+  pop.innerHTML = `<div class="phead"><h2 id="poptitle">${title}</h2>${headx || ""}<button type="button" class="ebtn x" data-act="closePop" data-k="closePop" aria-label="${t("close")}" title="${t("close")}">${IC.x}</button></div>${body}`;
   pop.hidden = false; pop.scrollTop = scroll; positionPop();
   if (key) { const el = $(`[data-k="${key}"]`, pop); (el && !el.disabled ? el : $('[data-k="closePop"]', pop)).focus({ preventScroll:true }); }
 }
@@ -1391,7 +1422,18 @@ function positionPop() {
   const pop = $("#pop"); if (pop.hidden) return;
   const a = $(`[data-gear="${state.pop}"]`), sheet = innerWidth < 640 || !a;
   pop.classList.toggle("sheet", sheet);
-  if (sheet) { pop.style.left = pop.style.top = pop.style.position = pop.style.maxHeight = ""; return; }
+  if (sheet) { pop.style.left = pop.style.top = pop.style.position = pop.style.maxHeight = pop.style.width = ""; return; }
+  /* colors: a wide panel docked under the sticky edit bar, short enough that the page preview stays visible */
+  const bar = $("#editbar");
+  if (state.pop === "pal" && bar && !bar.hidden) {
+    const b = bar.getBoundingClientRect(), w = Math.min(b.width, 1200);
+    pop.style.position = "fixed"; pop.style.width = w + "px";
+    pop.style.left = Math.max(8, b.left + (b.width - w) / 2) + "px";
+    pop.style.top = Math.max(8, b.bottom + 6) + "px";
+    pop.style.maxHeight = `${Math.max(220, Math.min(innerHeight * .46, innerHeight - b.bottom - 16))}px`;
+    return;
+  }
+  pop.style.width = "";
   const r = a.getBoundingClientRect(), w = pop.offsetWidth;
   /* popovers opened from the sticky edit bar (colors, privacy, start page) stay pinned under it while the page scrolls */
   const fixed = ["pal", "priv", "dv"].includes(state.pop);
@@ -1403,7 +1445,7 @@ function positionPop() {
 /* Color drags must not rebuild the popover (it would close the native picker): refresh only the parts marked data-ps. */
 function syncPal() {
   const pop = $("#pop"); if (state.pop !== "pal" || pop.hidden) return;
-  const tmp = document.createElement("div"); tmp.innerHTML = popBody("pal")[1];
+  const tmp = document.createElement("div"), pb = popBody("pal"); tmp.innerHTML = pb[2] + pb[1];
   $$("[data-ps]", pop).forEach(el => {
     const n = $(`[data-ps="${el.dataset.ps}"]`, tmp); if (!n || el.contains(document.activeElement)) return;
     if (el.type === "checkbox") el.checked = n.checked;
