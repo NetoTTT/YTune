@@ -147,8 +147,9 @@ body[data-frame="polaroid"] .track:hover .cover{transform:rotate(3deg) scale(1.0
 /* mixtape */
 .mix{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:center;--tilt:-.3deg}
 .cassette{width:100%;height:auto}
-.mixcover{position:relative;width:100%;aspect-ratio:1;border-radius:6px;background:var(--accent);box-shadow:0 4px 12px rgba(0,0,0,.3);transform:rotate(-1.5deg)}
-.mixcover img{display:block;width:100%;height:100%;object-fit:cover;border-radius:6px}
+.mixcover{position:relative;width:100%;aspect-ratio:1;padding:12px;border-radius:6px;background:var(--mixbg,#f3ead4);box-shadow:0 4px 12px rgba(0,0,0,.18);transform:rotate(-1.5deg);transition:background .4s}
+/* mqdefault is 16:9 with no letterbox bars; a centered square crop keeps the art without black bands */
+.mixcover img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:4px}
 .mixcover::before{content:"";position:absolute;z-index:1;top:-11px;left:calc(50% - 46px);width:92px;height:24px;background:var(--accent);opacity:.75;transform:rotate(-3deg);clip-path:polygon(3% 0,100% 6%,96% 48%,100% 100%,2% 94%,6% 52%)}
 .mlabel{grid-column:1/-1;margin:0 0 -6px 6px;font:400 26px/1 var(--hand);color:var(--accent-ink);transform:rotate(-1.5deg);transform-origin:left}
 .ferr{color:#b3412a;font-size:13px;font-weight:800;margin:6px 0 0}
@@ -248,6 +249,18 @@ dialog::backdrop{background:rgba(10,16,13,.7)}
 dialog h2{font-size:34px}
 dialog li{margin-bottom:6px}
 
+/* scrollbars: thin, paper/ink/clay */
+html{scrollbar-width:thin;scrollbar-color:#7f9c86 #1b2621}
+.pop,.sidebar,.heatscroll,.lay,dialog,textarea{scrollbar-width:thin;scrollbar-color:#c9674a rgba(27,38,33,.08)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#1b2621}
+::-webkit-scrollbar-thumb{background:#7f9c86;border-radius:10px;border:2px solid #1b2621}
+::-webkit-scrollbar-thumb:hover{background:#b9b39f}
+::-webkit-scrollbar-corner{background:transparent}
+:is(.pop,.sidebar,.heatscroll,.lay,dialog,textarea)::-webkit-scrollbar-track{background:rgba(27,38,33,.08);border-radius:10px}
+:is(.pop,.sidebar,.heatscroll,.lay,dialog,textarea)::-webkit-scrollbar-thumb{background:#c9674a;border:2px solid #f3ead4}
+:is(.pop,.sidebar,.heatscroll,.lay,dialog,textarea)::-webkit-scrollbar-thumb:hover{background:#9f4830}
+
 /* in-place editor */
 .pop,.editbar{--soft:#555b4c;--line:rgba(27,38,33,.16);--card:#f3ead4;--text:#1b2621}
 dialog{--text:#1b2621}
@@ -260,8 +273,9 @@ dialog{--text:#1b2621}
 .editbar .size{font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
 .editbar .size.big{color:#b3412a;font-weight:800}
 .editbar .opt{padding:5px 10px}
-.eseg{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--soft)}
-.eseg>span{margin-right:2px}
+.dvbtn{font-weight:700}.dvbtn b{font-weight:900}
+.dvopts{display:grid;gap:6px}
+.dvopts .opt{text-align:left}
 .eact{display:flex;gap:8px}
 [data-sec]:not(.card){position:relative}
 .eframe{position:absolute;inset:-9px;pointer-events:none;z-index:3}
@@ -270,9 +284,21 @@ dialog{--text:#1b2621}
 [data-sec].over>.eframe{inset:-13px}
 [data-sec].over>.eframe svg path{stroke-width:4}
 [data-sec].over{outline:3px dashed #c9674a;outline-offset:6px}
-.etools{position:absolute;z-index:4;top:-17px;display:flex;gap:4px}
-.etools.l{left:16px}.etools.r{right:-12px}
-.tile>.eframe{inset:3px}.tile>.etools{top:8px}.tile>.etools.l{left:10px}.tile>.etools.r{right:8px}
+/* Section toolbar: a folder-tab strip on the top edge of its own frame (name + grip/arrows left, gear/X right). */
+.etools{position:absolute;z-index:4;top:-17px;left:14px;right:14px;display:flex;align-items:center;gap:4px;pointer-events:none}
+.etools>*{pointer-events:auto}
+.etools .gap{flex:1;pointer-events:none}
+.ename{max-width:16ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:4px;padding:3px 10px;font:800 12px/1.3 var(--body);color:#9f4830;background:#f3ead4;border:2px solid #c9674a;border-radius:10px 10px 4px 4px;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:background .15s,color .15s}
+.tile>.eframe{inset:3px}.tile>.etools{top:8px;left:10px;right:8px}
+[data-sec]:is(:hover,:focus-within)>.eframe svg path{stroke:#9f4830;stroke-width:4}
+[data-sec]:is(:hover,:focus-within)>.etools .ename{background:#c9674a;color:#fff8e8}
+body.editing .cardgrid{row-gap:58px;margin-top:8px}
+body.editing .identity{margin-bottom:52px}
+body.editing .recap{row-gap:34px}
+body.editing .tmain{gap:52px}
+body.editing .tile{padding-top:52px}
+body.editing .s-st{padding-top:26px}
+body.editing .mlabel{margin-bottom:4px}
 body.editing .sidebar{position:relative;top:0;max-height:none;overflow:visible}
 .ebtn{width:32px;height:32px;display:grid;place-items:center;flex:none;border:2px solid #c9674a;border-radius:50% 46% 52% 48%;background:#f3ead4;color:#c9674a;padding:0;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .15s}
 .ebtn:hover{transform:rotate(-8deg) scale(1.06)}
@@ -380,7 +406,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
   .day time{width:44px;font-size:11px}
   .day .listen{padding:3px 8px}
   .day .listen span{display:none}
-  .etools.r{right:-4px}
+  .ename{max-width:9ch}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -493,7 +519,7 @@ const STRINGS = {
     skip:"Skip to content", card:"Card", recap:"Recap", timeline:"Timeline", since:"Listening since {d}",
     minutes:"minutes", plays:"plays", artists:"artists", streakDays:"day streak", topTracks:"Top 10 this month", topArtists:"Top artists", recent:"Recently played",
     plays_one:"{n} play", plays_other:"{n} plays", days_one:"{n} day", days_other:"{n} days", min:"{n} min",
-    obsessed:"Now obsessed with…", listen:"listen", listenTo:"Listen to {t} on YouTube Music", mixtape:"Mixtape", mixDefault:"side A", sideA:"Side A · {n}",
+    obsessed:"Now obsessed with…", listen:"listen", listenTo:"Listen to {t} on YouTube Music", mixtape:"Mixtape", mixDefault:"side A", sideDef:"Side A",
     month:"Month", yearP:"Year", all:"All time", period:"Period", recapMine:"Your {p}, in songs", recapTheirs:"{name}’s {p}, in songs", allTime:"whole story",
     minListened:"minutes of music", heroSub:"That’s about {h} hours with headphones on.", trackOf:"Song on repeat", artistOf:"Your companion", artistOfV:"Top artist", favHour:"Favorite hour",
     night:"A certified night owl.", morning:"Early bird with good taste.", afternoon:"Afternoons have a soundtrack.", evening:"Golden hour, volume up.",
@@ -506,7 +532,7 @@ const STRINGS = {
     accent:"Accent color", custom:"Custom color", style:"Card style", paper:"Paper", forest:"Forest", banner:"Banner", b_hills:"Hills", b_waves:"Waves", b_vinyl:"Grooves", b_sunset:"Sunset", b_quilt:"Quilt", b_stars:"Night",
     frame:"Cover frame", f_tape:"Square", f_vinyl:"Vinyl", f_polaroid:"Polaroid", stickers:"Stickers", stickersHint:"Pick up to 3 for your banner.", stickersFull:"{n} / 3", dname:"Display name", photo:"Profile photo", av_d:"Discord avatar", av_i:"Initials", avNone:"No Discord avatar found, so initials are used.", pinCap:"Pinned song caption", mixCover:"Mixtape cover", mc_cas:"Cassette", mc_song:"Song cover", mixLink:"YouTube or YouTube Music link", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"That link doesn’t look like a YouTube song. Paste a watch, youtu.be or shorts link, or an 11 character video ID.", mixCoverAlt:"Mixtape cover: {n}", stickerName:"Sticker: {n}",
     bio:"Bio", bioPh:"A few words about your ears…", pinned:"Pinned song", none:"None", mixName:"Mixtape name", mixHint:"Choose up to 5 songs from your history. They play in the order you pick them.",
-    defaultView:"Page opens on", sections:"Sections", sectionsHint:"Untick to hide. Drag or use the arrows to reorder.", up:"Move {s} up", down:"Move {s} down", show:"Show {s}",
+    defaultView:"Start page", startPage:"Start page: {v}", startPageHint:"Which view visitors see first.", sections:"Sections", sectionsHint:"Untick to hide. Drag or use the arrows to reorder.", up:"Move {s} up", down:"Move {s} down", show:"Show {s}",
     s_st:"Month stats", s_pin:"Pinned song", s_tt:"Top 10 tracks", s_ta:"Top artists", s_rc:"Recently played", s_mix:"Mixtape", s_rmin:"Minutes", s_rtr:"Top song", s_rar:"Top artist", s_rhr:"Favorite hour", s_rnw:"Discoveries", s_rsk:"Streak", s_rch:"Monthly chart", s_grid:"Cover grid", s_heat:"Year heatmap", s_hist:"History",
     public:"Public profile", privateL:"Private profile", pubExp:"Anyone with the link can see your stats, top songs and listening history.", privExp:"Only you can see this page. Visitors get a “this profile is private” note, and your Discord bot card should stay hidden too.",
     save:"Save", cancel:"Cancel", saved:"Saved! {b} bytes", cancelled:"Changes discarded", unsaved:"Unsaved changes. Save or Cancel first.", size:"{b} / 1024 bytes", tooBig:"Too long to save: shorten your bio.",
@@ -517,17 +543,17 @@ const STRINGS = {
     loading:"Loading profile…",
     sentBy:"Data sent by the YTune app", whatStore:"What we store", store1:"Your Discord ID, display name and avatar link.", store2:"What you listen to in YTune: video ID, title, artist and time.", store3:"Your page settings (under 1 KB) and whether the page is public.", store4:"No images are uploaded and no genres are guessed.", close:"Close",
     k_note:"music note", k_leaf:"leaf", k_star:"star", k_heart:"heart", k_sun:"sun", k_moon:"moon", k_cat:"cat", k_tea:"tea cup",
-    editingBar:"Editing your profile", undo:"Undo", editField:"Edit {s}", f_name:"name", f_bio:"bio", f_pinCap:"caption", f_mixName:"mixtape name",
+    editingBar:"Editing your profile", undo:"Undo", editField:"Edit {s}", f_name:"name", f_bio:"bio", f_pinCap:"caption", f_mixName:"mixtape name", f_side:"tape side",
     hideSec:"Hide section {s}", secOptions:"{s} options", dragSec:"Reorder {s}: drag, or use the arrow keys", addSection:"+ Add section", allShown:"Every section is showing. Hide one with its X.",
     restore:"Add {s} back", s_id:"Profile header", addBio:"Add a bio", pinEmpty:"No song pinned yet. Open the options to choose one.", mixEmpty:"No songs on this tape yet. Open the options to pick some.",
-    pinCapHint:"Click the caption on the card to change it.", hiddenToast:"{s} hidden. Bring it back from Add section.",
+    hiddenToast:"{s} hidden. Bring it back from Add section.",
     demo:"Demo state:", d_full:"Full profile", d_empty:"Empty", d_private:"Private (visitor)", d_loading:"Loading", d_error:"Not found"
   },
   "pt-BR": {
     skip:"Pular para o conteúdo", card:"Cartão", recap:"Retrô", timeline:"Linha do tempo", since:"Ouvindo desde {d}",
     minutes:"minutos", plays:"reproduções", artists:"artistas", streakDays:"dias seguidos", topTracks:"Top 10 do mês", topArtists:"Artistas do topo", recent:"Tocadas há pouco",
     plays_one:"{n} vez", plays_other:"{n} vezes", days_one:"{n} dia", days_other:"{n} dias", min:"{n} min",
-    obsessed:"Viciado agora em…", listen:"ouvir", listenTo:"Ouvir {t} no YouTube Music", mixtape:"Mixtape", mixDefault:"lado A", sideA:"Lado A · {n}",
+    obsessed:"Viciado agora em…", listen:"ouvir", listenTo:"Ouvir {t} no YouTube Music", mixtape:"Mixtape", mixDefault:"lado A", sideDef:"Lado A",
     month:"Mês", yearP:"Ano", all:"Sempre", period:"Período", recapMine:"{p} em músicas", recapTheirs:"{p} de {name}", allTime:"A história toda",
     minListened:"minutos de música", heroSub:"São umas {h} horas de fone no ouvido.", trackOf:"Música no repeat", artistOf:"Sua companhia", artistOfV:"Artista do topo", favHour:"Hora favorita",
     night:"Coruja de carteirinha.", morning:"Acorda cedo e com bom gosto.", afternoon:"Tarde boa tem trilha sonora.", evening:"Fim de tarde, volume alto.",
@@ -540,7 +566,7 @@ const STRINGS = {
     accent:"Cor de destaque", custom:"Cor personalizada", style:"Estilo dos cartões", paper:"Papel", forest:"Floresta", banner:"Capa", b_hills:"Morros", b_waves:"Ondas", b_vinyl:"Sulcos", b_sunset:"Poente", b_quilt:"Retalhos", b_stars:"Noite",
     frame:"Moldura das capas", f_tape:"Quadrada", f_vinyl:"Vinil", f_polaroid:"Polaroid", stickers:"Adesivos", stickersHint:"Escolha até 3 para a sua capa.", stickersFull:"{n} / 3", dname:"Nome de exibição", photo:"Foto do perfil", av_d:"Avatar do Discord", av_i:"Iniciais", avNone:"Nenhum avatar do Discord encontrado, então usamos as iniciais.", pinCap:"Legenda da música fixada", mixCover:"Capa da mixtape", mc_cas:"Fita cassete", mc_song:"Capa de música", mixLink:"Link do YouTube ou YouTube Music", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"Esse link não parece ser de uma música do YouTube. Cole um link watch, youtu.be ou shorts, ou um ID de vídeo de 11 caracteres.", mixCoverAlt:"Capa da mixtape: {n}", stickerName:"Adesivo: {n}",
     bio:"Bio", bioPh:"Umas palavras sobre os seus ouvidos…", pinned:"Música fixada", none:"Nenhuma", mixName:"Nome da mixtape", mixHint:"Escolha até 5 músicas do histórico. Elas tocam na ordem em que você marcar.",
-    defaultView:"A página abre em", sections:"Seções", sectionsHint:"Desmarque para esconder. Arraste ou use as setas para reordenar.", up:"Subir {s}", down:"Descer {s}", show:"Mostrar {s}",
+    defaultView:"Página inicial", startPage:"Página inicial: {v}", startPageHint:"Qual visão os visitantes veem primeiro.", sections:"Seções", sectionsHint:"Desmarque para esconder. Arraste ou use as setas para reordenar.", up:"Subir {s}", down:"Descer {s}", show:"Mostrar {s}",
     s_st:"Números do mês", s_pin:"Música fixada", s_tt:"Top 10 músicas", s_ta:"Artistas do topo", s_rc:"Tocadas há pouco", s_mix:"Mixtape", s_rmin:"Minutos", s_rtr:"Música do topo", s_rar:"Artista do topo", s_rhr:"Hora favorita", s_rnw:"Descobertas", s_rsk:"Sequência", s_rch:"Gráfico mensal", s_grid:"Grade de capas", s_heat:"Mapa do ano", s_hist:"Histórico",
     public:"Perfil público", privateL:"Perfil privado", pubExp:"Qualquer pessoa com o link vê seus números, músicas do topo e histórico.", privExp:"Só você vê esta página. Visitantes recebem um aviso de “perfil privado”, e o cartão do bot no Discord também deve ficar oculto.",
     save:"Salvar", cancel:"Cancelar", saved:"Salvo! {b} bytes", cancelled:"Alterações descartadas", unsaved:"Há alterações não salvas. Salve ou cancele.", size:"{b} / 1024 bytes", tooBig:"Grande demais para salvar: encurte a bio.",
@@ -551,10 +577,10 @@ const STRINGS = {
     loading:"Carregando perfil…",
     sentBy:"Dados enviados pelo app YTune", whatStore:"O que guardamos", store1:"Seu ID do Discord, nome e link do avatar.", store2:"O que você ouve no YTune: ID do vídeo, título, artista e horário.", store3:"As configurações da página (menos de 1 KB) e se ela é pública.", store4:"Nenhuma imagem é enviada e nenhum gênero é adivinhado.", close:"Fechar",
     k_note:"nota musical", k_leaf:"folha", k_star:"estrela", k_heart:"coração", k_sun:"sol", k_moon:"lua", k_cat:"gato", k_tea:"xícara de chá",
-    editingBar:"Editando seu perfil", undo:"Desfazer", editField:"Editar {s}", f_name:"nome", f_bio:"bio", f_pinCap:"legenda", f_mixName:"nome da mixtape",
+    editingBar:"Editando seu perfil", undo:"Desfazer", editField:"Editar {s}", f_name:"nome", f_bio:"bio", f_pinCap:"legenda", f_mixName:"nome da mixtape", f_side:"lado da fita",
     hideSec:"Ocultar seção {s}", secOptions:"Opções de {s}", dragSec:"Reordenar {s}: arraste ou use as setas", addSection:"+ Adicionar seção", allShown:"Todas as seções estão à mostra. Oculte uma pelo X.",
     restore:"Adicionar {s} de volta", s_id:"Cabeçalho do perfil", addBio:"Escreva uma bio", pinEmpty:"Nenhuma música fixada ainda. Abra as opções para escolher.", mixEmpty:"Nenhuma música nesta fita ainda. Abra as opções para escolher.",
-    pinCapHint:"Clique na legenda do cartão para mudar.", hiddenToast:"{s} oculta. Traga de volta em Adicionar seção.",
+    hiddenToast:"{s} oculta. Traga de volta em Adicionar seção.",
     demo:"Estado de demonstração:", d_full:"Perfil completo", d_empty:"Vazio", d_private:"Privado (visitante)", d_loading:"Carregando", d_error:"Não encontrado"
   }
 };
@@ -566,7 +592,7 @@ const ALL_IDS = Object.values(SECTIONS).flat();
 const ACCENTS = ["#e8b86b","#c9674a","#7f9c86","#d99a8b","#8fb3b8","#b5c46a"];
 const BANNERS = ["hills","waves","vinyl","sunset","quilt","stars"];
 const FRAMES = ["tape","vinyl","polaroid"];
-const DEFAULTS = { accent:"#e8b86b", style:"paper", banner:"hills", frame:"tape", bio:"", pinned:null, defaultView:"card", hidden:[], order:[], stickers:[], mix:[], mixName:"", name:"", av:"", pinCap:"", mixArt:"", mixImg:"" };
+const DEFAULTS = { accent:"#e8b86b", style:"paper", banner:"hills", frame:"tape", bio:"", pinned:null, defaultView:"card", hidden:[], order:[], stickers:[], mix:[], mixName:"", name:"", av:"", pinCap:"", mixArt:"", mixImg:"", side:"" };
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -588,6 +614,8 @@ function normalize(raw = {}) {
   s.name = cut(s.name, 32).trim();
   s.pinCap = cut(s.pinCap, 40).trim();
   if (isDefaultCap(s.pinCap)) s.pinCap = "";
+  s.side = cut(s.side, 16).trim();
+  if (isDefaultSide(s.side)) s.side = "";
   if (!["d","i"].includes(s.av)) s.av = "";
   if (s.mixArt !== "song") s.mixArt = "";
   if (!YT_ID.test(s.mixImg || "")) s.mixImg = "";
@@ -612,6 +640,7 @@ function ytId(input) {
   return YT_ID.test(id || "") ? id : null;
 }
 const isDefaultCap = c => !c || Object.values(STRINGS).some(L => L.obsessed === c);
+const isDefaultSide = c => !c || Object.values(STRINGS).some(L => L.sideDef === c);
 /* Compact form for the single DB field: empty values are omitted. */
 const serialize = s => JSON.stringify(Object.fromEntries(Object.entries(s).filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && !v.length))));
 const bytes = s => new TextEncoder().encode(s).length;
@@ -710,6 +739,29 @@ function orderFor(view) {
   return [...mine, ...SECTIONS[view].filter(id => !mine.includes(id))];
 }
 
+/* Mixtape cover frame: tinted with the cover's average color. A second CORS image is sampled so the visible
+   one never fails to load if i.ytimg.com stops sending CORS headers; any failure keeps the paper color. */
+const TINTS = new Map();
+function tintCover(img) {
+  const id = img.dataset.tint; if (!id || TINTS.has(id)) return;
+  const probe = new Image(); probe.crossOrigin = "anonymous";
+  probe.onload = () => {
+    let color = "#f3ead4";
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 8;
+      const g = c.getContext("2d"); g.drawImage(probe, probe.naturalWidth * .22, 0, probe.naturalWidth * .56, probe.naturalHeight, 0, 0, 8, 8);
+      const px = g.getImageData(0, 0, 8, 8).data, sum = [0, 0, 0];
+      for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += px[i + k];
+      /* lift it a little toward paper so the frame never reads as a dark border */
+      color = `rgb(${sum.map((v, k) => Math.round(v / 64 * .7 + [243, 234, 212][k] * .3))})`;
+    } catch { /* tainted canvas: keep paper */ }
+    TINTS.set(id, color);
+    $$(`img[data-tint="${id}"]`).forEach(el => el.parentElement?.style.setProperty("--mixbg", color));
+  };
+  probe.onerror = () => TINTS.set(id, "#f3ead4");
+  probe.src = img.src;
+}
+
 /* ---- Card view ---- */
 const CARD = {
   st: d => {
@@ -735,12 +787,12 @@ const CARD = {
     const name = cfg().mixName || t("mixDefault");
     const reel = x => `<g class="reel"><circle cx="${x}" cy="98" r="21" fill="#f3ead4" stroke="#1b2621" stroke-width="4"/><path d="M${x} 79v10M${x} 107v10M${x-19} 98h10M${x+9} 98h10M${x-13} 85l7 7M${x+6} 104l7 7M${x+13} 85l-7 7M${x-6} 104l-7 7" stroke="#1b2621" stroke-width="3"/></g>`;
     const s = cfg(), art = s.mixArt === "song" && s.mixImg
-      ? `<div class="mixcover" role="img" aria-label="${esc(t("mixCoverAlt", { n: name }))}"><img src="https://i.ytimg.com/vi/${s.mixImg}/hqdefault.jpg" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div>` : "";
+      ? `<div class="mixcover" role="img" aria-label="${esc(t("mixCoverAlt", { n: name }))}"${TINTS.has(s.mixImg) ? ` style="--mixbg:${TINTS.get(s.mixImg)}"` : ""}><img src="https://i.ytimg.com/vi/${s.mixImg}/mqdefault.jpg" alt="" loading="lazy" decoding="async" data-tint="${s.mixImg}" onload="tintCover(this)" onerror="this.remove()"></div>` : "";
     return `<section class="s-mix card mix">${art || `<svg class="cassette" viewBox="0 0 300 190" role="img" aria-label="${esc(t("mixtape") + ": " + name)}">
       <rect x="4" y="4" width="292" height="182" rx="16" fill="#1b2621" stroke="#b9b39f" stroke-width="2"/><rect x="20" y="18" width="260" height="126" rx="8" fill="#f3ead4"/><rect x="20" y="52" width="260" height="14" style="fill:var(--accent)"/><rect x="20" y="132" width="260" height="12" fill="#c9674a"/>
       <text x="150" y="45" text-anchor="middle" fill="#1b2621" font-family="YTune Brush, cursive" font-size="${name.length > 20 ? 19 : 25}">${esc(name)}</text>
       <rect x="66" y="72" width="168" height="52" rx="26" fill="#2e4036"/>${reel(98)}${reel(202)}<path d="M62 186l14-32h148l14 32" fill="#2e4036"/><circle cx="96" cy="170" r="6" fill="#f3ead4"/><circle cx="204" cy="170" r="6" fill="#f3ead4"/></svg>`}
-      <div><h2>${t("mixtape")} <small class="muted">${t("sideA", { n: list.length })}</small></h2>${editOn() ? `<p class="mixname">${etext("mixName")}</p>` : ""}<ol class="tracks">${list.map((x, i) => row(x, { num:i + 1, after:listenBtn(x) })).join("")}</ol></div></section>`;
+      <div><h2>${t("mixtape")} <small class="muted">${etext("side")} · ${nf(list.length)}</small></h2>${editOn() ? `<p class="mixname">${etext("mixName")}</p>` : ""}<ol class="tracks">${list.map((x, i) => row(x, { num:i + 1, after:listenBtn(x) })).join("")}</ol></div></section>`;
   }
 };
 function viewCard(d) {
@@ -922,7 +974,7 @@ const IC = {
   down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5V19M6 13l6 6.2 6-6.2"/></svg>'
 };
 const CORNER = '<path d="M2.6 24.2C2.1 16.4 2.5 8.7 3.1 3.3 9.2 2.5 16.3 2.9 24.1 2.4" fill="none" stroke="#c9674a" stroke-width="2.6" stroke-linecap="round"/>';
-const FIELDS = { name:{ max:32 }, bio:{ max:160, area:true }, pinCap:{ max:40 }, mixName:{ max:32 } };
+const FIELDS = { name:{ max:32 }, bio:{ max:160, area:true }, pinCap:{ max:40 }, mixName:{ max:32 }, side:{ max:16 } };
 const GEARS = { pin:"pin", mix:"mix" };
 
 const editOn = () => state.editing && !state.visitor && state.status === "ready";
@@ -932,11 +984,11 @@ function chrome(view, id, gear) {
   const name = t("s_" + id), hideable = id !== "id";
   const vis = hideable ? visibleSections(view) : [], i = vis.indexOf(id);
   const btn = (attrs, label, icon, cls = "ebtn") => `<button type="button" class="${cls}" ${attrs} aria-label="${esc(label)}" title="${esc(label)}">${icon}</button>`;
-  return `<span class="eframe" aria-hidden="true">${[1,2,3,4].map(n => `<svg class="c${n}" viewBox="0 0 26 26">${CORNER}</svg>`).join("")}</span>`
-    + (hideable ? `<span class="etools l"><span class="ebtn grip" role="button" tabindex="0" draggable="true" data-grip="${id}" data-k="grip-${id}" aria-label="${esc(t("dragSec", { s:name }))}" title="${esc(t("dragSec", { s:name }))}">${IC.grip}</span>`
+  return `<span class="eframe" aria-hidden="true">${[1,2,3,4].map(n => `<svg class="c${n}" viewBox="0 0 26 26">${CORNER}</svg>`).join("")}</span><span class="etools">`
+    + (hideable ? `<span class="ebtn grip" role="button" tabindex="0" draggable="true" data-grip="${id}" data-k="grip-${id}" aria-label="${esc(t("dragSec", { s:name }))}" title="${esc(t("dragSec", { s:name }))}">${IC.grip}</span>`
       + btn(`data-nudge="-1" data-id="${id}" data-k="up-${id}" ${i > 0 ? "" : "disabled"}`, t("up", { s:name }), IC.up)
-      + btn(`data-nudge="1" data-id="${id}" data-k="dn-${id}" ${i >= 0 && i < vis.length - 1 ? "" : "disabled"}`, t("down", { s:name }), IC.down) + `</span>` : "")
-    + `<span class="etools r">${gear ? btn(`data-gear="${gear}" data-k="gear-${gear}" aria-haspopup="dialog" aria-controls="pop" aria-expanded="${state.pop === gear}"`, t("secOptions", { s:name }), IC.gear) : ""}`
+      + btn(`data-nudge="1" data-id="${id}" data-k="dn-${id}" ${i >= 0 && i < vis.length - 1 ? "" : "disabled"}`, t("down", { s:name }), IC.down) : "")
+    + `<span class="ename" aria-hidden="true">${esc(name)}</span><span class="gap"></span>${gear ? btn(`data-gear="${gear}" data-k="gear-${gear}" aria-haspopup="dialog" aria-controls="pop" aria-expanded="${state.pop === gear}"`, t("secOptions", { s:name }), IC.gear) : ""}`
     + (hideable ? btn(`data-hide="${id}" data-k="hide-${id}"`, t("hideSec", { s:name }), IC.x, "ebtn x") : "") + `</span>`;
 }
 function framed(view, id, html, gear) {
@@ -954,8 +1006,8 @@ function addTray(view) {
 }
 
 /* Inline text: plain text for visitors, text + pencil in edit mode, input while editing that field. */
-const shownFor = f => { const s = cfg(); return { name:dname(), bio:s.bio, pinCap:s.pinCap || t("obsessed"), mixName:s.mixName || t("mixDefault") }[f]; };
-const phFor = f => ({ name:PROFILE.name, bio:t("addBio"), pinCap:t("obsessed"), mixName:t("mixDefault") }[f]);
+const shownFor = f => { const s = cfg(); return { name:dname(), bio:s.bio, pinCap:s.pinCap || t("obsessed"), mixName:s.mixName || t("mixDefault"), side:s.side || t("sideDef") }[f]; };
+const phFor = f => ({ name:PROFILE.name, bio:t("addBio"), pinCap:t("obsessed"), mixName:t("mixDefault"), side:t("sideDef") }[f]);
 function etext(f) {
   const shown = shownFor(f);
   if (!editOn()) return esc(shown);
@@ -1013,7 +1065,7 @@ function renderBar() {
     <button type="button" class="btn" data-act="undo" data-k="undo" ${state.undo.length ? "" : "disabled"}>↶ ${t("undo")}</button>
     <span class="size${big ? " big" : ""}" aria-live="polite">${big ? t("tooBig") : t("size", { b:n })}</span>
     <button type="button" class="opt" data-gear="priv" data-k="gear-priv" aria-haspopup="dialog" aria-controls="pop" aria-expanded="${state.pop === "priv"}">${pub ? "" : "🔒 "}${t(pub ? "public" : "privateL")}</button>
-    <span class="eseg" role="group" aria-labelledby="dvl"><span id="dvl">${t("defaultView")}</span>${VIEWS.map(v => `<button type="button" class="opt" data-set="defaultView" data-val="${v}" data-k="dv-${v}" aria-pressed="${s.defaultView === v}">${t(v)}</button>`).join("")}</span>
+    <button type="button" class="opt dvbtn" data-gear="dv" data-k="gear-dv" aria-haspopup="dialog" aria-controls="pop" aria-expanded="${state.pop === "dv"}" title="${esc(t("startPageHint"))}">${esc(t("startPage", { v:"" }))}<b>${t(s.defaultView)}</b> ▾</button>
     <span class="eact"><button type="button" class="btn" data-act="cancel" data-k="cancel">${t("cancel")}</button><button type="button" class="btn primary" data-act="save" data-k="save" ${big ? "disabled" : ""}>${t("save")}</button></span>`;
   if (key) { const el = $(`[data-k="${key}"]`, bar); (el && !el.disabled ? el : $(".lbl", bar)).focus({ preventScroll:true }); }
 }
@@ -1033,7 +1085,8 @@ function popBody(kind) {
       + field(t("photo"), `<div class="opts">${["d","i"].map(v => `<button type="button" class="opt" data-av="${v}" data-k="av-${v}" aria-pressed="${effAv === v}" ${v === "d" && !hasAvatar() ? "disabled" : ""}>${t("av_" + v)}</button>`).join("")}</div>`, hasAvatar() ? "" : t("avNone"))
       + field(t("stickers"), `<div class="opts stk">${Object.keys(STICKERS).map(k => `<button type="button" class="opt" data-sticker="${k}" data-k="st-${k}" aria-pressed="${s.stickers.includes(k)}" aria-label="${t("stickerName", { n:t("k_" + k) })}" ${s.stickers.length >= 3 && !s.stickers.includes(k) ? "disabled style='opacity:.35'" : ""}>${STICKERS[k]}</button>`).join("")}</div><p class="count" aria-live="polite">${t("stickersFull", { n: s.stickers.length })}</p>`, t("stickersHint"))];
   }
-  if (kind === "pin") return [t("s_pin"), `<div class="field"><label class="h" for="pinned">${t("pinned")}</label><select id="pinned" data-k="pinned"><option value="">${t("none")}</option>${tracks.map(x => `<option value="${esc(x.v)}" ${s.pinned === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("")}</select><p class="hint" style="margin-top:8px">${t("pinCapHint")}</p></div>`];
+  if (kind === "dv") return [t("defaultView"), `<div class="field"><p class="hint">${t("startPageHint")}</p><div class="dvopts" role="group" aria-label="${esc(t("defaultView"))}">${VIEWS.map(v => pick("defaultView", v, "", t(v))).join("")}</div></div>`];
+  if (kind === "pin") return [t("s_pin"), `<div class="field"><select id="pinned" data-k="pinned" aria-label="${esc(t("pinned"))}"><option value="">${t("none")}</option>${tracks.map(x => `<option value="${esc(x.v)}" ${s.pinned === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("")}</select></div>`];
   if (kind === "mix") return [t("s_mix"), field(t("mixCover"), `<div class="opts">${[["", "mc_cas"], ["song", "mc_song"]].map(([v, l]) => `<button type="button" class="opt" data-set="mixArt" data-val="${v}" data-k="mc-${v || "cas"}" aria-pressed="${s.mixArt === v}">${t(l)}</button>`).join("")}</div>`
       + (s.mixArt === "song" ? `<label class="h" for="mixImg" style="font:inherit;margin-top:10px;display:block">${t("mixLink")}</label><input type="text" id="mixImg" data-k="mixImg" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(state.mixLink ?? s.mixImg)}" placeholder="${t("mixLinkPh")}" aria-describedby="mixErr" aria-invalid="${!!state.mixLinkBad}"><p class="ferr" id="mixErr" aria-live="polite">${state.mixLinkBad ? t("mixLinkErr") : ""}</p>` : ""))
     + field(`${t("mixtape")} (${s.mix.length}/5)`, `<ul class="lay">${tracks.map(x => { const n = s.mix.indexOf(x.v); return `<li><label><input type="checkbox" data-mix="${esc(x.v)}" data-k="mx-${esc(x.v)}" ${n >= 0 ? "checked" : ""} ${n < 0 && s.mix.length >= 5 ? "disabled" : ""}><span class="ell">${n >= 0 ? `<b>${n + 1}.</b> ` : ""}${esc(x.title)}</span></label></li>`; }).join("")}</ul>`, t("mixHint"))];
@@ -1151,7 +1204,7 @@ document.addEventListener("click", e => {
     nudge(d.id, +d.nudge);
     const el = $(`[data-k="${d.k}"]`); if (!el || el.disabled) $(`[data-k="grip-${d.id}"]`)?.focus();
   }
-  else if (d.set) { if (state.draft.settings[d.set] === d.val) return; checkpoint(); state.draft.settings[d.set] = d.val; if (d.set === "defaultView") location.hash = d.val; changed(); }
+  else if (d.set) { if (state.draft.settings[d.set] === d.val) return; checkpoint(); state.draft.settings[d.set] = d.val; changed(); }
   else if (d.av) { checkpoint(); const s = state.draft.settings; s.av = d.av === (hasAvatar() ? "d" : "i") ? "" : d.av; changed(); }
   else if (d.sticker) {
     const s = state.draft.settings, i = s.stickers.indexOf(d.sticker);
@@ -1186,6 +1239,7 @@ $("#main").addEventListener("input", e => {
     const c = [...el.value.replace(/\s+/g, " ")].slice(0, max).join("");
     s[f] = f === "mixName" ? c : c.trim();
     if (f === "pinCap" && isDefaultCap(s.pinCap)) s.pinCap = "";
+    if (f === "side" && isDefaultSide(s.side)) s.side = "";
   }
   $(`#icount-${f}`).textContent = `${[...el.value].length} / ${max}`;
   renderBar();
@@ -1298,7 +1352,9 @@ addEventListener("hashchange", () => {
   const v = location.hash.slice(1);
   const next = VIEWS.includes(v) ? v : v === "" ? cfg().defaultView : null;
   if (!next || next === state.view) return;
-  state.view = next; renderChrome(); renderMain(); scrollTo({ top:0 });
+  if (state.inline) commitInline("enter");
+  if (state.pop && !["priv","dv"].includes(state.pop)) { state.pop = null; state.mixLink = null; state.mixLinkBad = false; renderPop(); }
+  state.view = next; renderChrome(); renderMain(); renderBar(); scrollTo({ top:0 });
 });
 
 /* ============ LOAD ============ */
