@@ -10,6 +10,7 @@ mod icons_install;
 mod input;
 mod model;
 use ytune_service::player;
+mod scheme;
 mod self_update;
 mod service;
 mod ui;
@@ -174,6 +175,7 @@ fn main() {
     if let Some(code) = cmd_install::offer(&mut cfg, &args) {
         std::process::exit(code);
     }
+    scheme::register_current();
     let unicode = args.iter().any(|a| a == "--unicode");
     let standalone = args.iter().any(|a| a == "--standalone");
     if let Err(e) = run(cfg, cfg_err, unicode, standalone) {

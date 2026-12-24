@@ -1396,3 +1396,6 @@ msgstr "Plataforma"
 
 msgid "A versão {} acabou de sair; o download ainda não está disponível. Tente de novo em alguns minutos."
 msgstr "La versión {} acaba de salir; la descarga aún no está disponible. Vuelve a intentarlo en unos minutos."
+
+msgid "Link inválido"
+msgstr "Enlace no válido"

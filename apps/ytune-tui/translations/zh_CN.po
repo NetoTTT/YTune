@@ -1396,3 +1396,6 @@ msgstr "平台"
 
 msgid "A versão {} acabou de sair; o download ainda não está disponível. Tente de novo em alguns minutos."
 msgstr "版本 {} 刚刚发布，暂时还无法下载。请几分钟后再试。"
+
+msgid "Link inválido"
+msgstr "无效链接"

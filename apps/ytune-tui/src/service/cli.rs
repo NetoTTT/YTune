@@ -104,6 +104,11 @@ pub fn parse(args: &[String]) -> Result<Option<Cli>, String> {
             Some(w) if DISCORD_UNLINK.contains(&w) => Ok(Some(Cli::Discord(DiscordCmd::Unlink))),
             Some(o) => Err(trf("Comando desconhecido: {}", &[o])),
         },
+        // ytune://play?v=ID (the share page): the scheme runs `ytune open <url>`
+        "open" => match rest.first().and_then(|u| ytune_core::deeplink::parse(u)) {
+            Some(id) => Ok(Some(Cli::Cmd("radio".into(), json!({ "song": crate::app::bare_song(&id) })))),
+            None => Err(tr("Link inválido")),
+        },
         "play" if !rest.is_empty() => Ok(Some(Cli::Cmd("play_query".into(), json!({ "q": rest.join(" ") })))),
         c @ ("play" | "pause" | "toggle" | "stop" | "next" | "prev" | "like" | "dislike" | "login") => cmd(c),
         "vol" | "volume" => Ok(Some(Cli::Cmd("vol".into(), amount(rest.first(), "v")?))),
@@ -208,7 +213,7 @@ pub fn run(c: Cli, ep: &str, spawn: &dyn Fn() -> Result<(), String>) -> (i32, St
         }
         Cli::Cmd(cmd, args) => {
             // these make sense with nothing running: start the service for them
-            if matches!(cmd.as_str(), "play_query" | "login") {
+            if matches!(cmd.as_str(), "play_query" | "radio" | "login") {
                 if let Err(e) = ensure_running(ep, spawn) {
                     return (1, e);
                 }
@@ -220,6 +225,7 @@ pub fn run(c: Cli, ep: &str, spawn: &dyn Fn() -> Result<(), String>) -> (i32, St
                     match cmd.as_str() {
                         "play_query" => trf("Procurando: {}", &[args["q"].as_str().unwrap_or("")]),
                         "login" => tr("Entre na janela que abriu"),
+                        "radio" => format!("ytune://play?v={}", args["song"]["videoId"].as_str().unwrap_or("")),
                         "vol" => format!("vol {}%", d["now"]["volume"]),
                         _ => format_status(&d),
                     },
@@ -287,6 +293,9 @@ mod tests {
         assert_eq!(parse(&a("off --save")).unwrap(), Some(Cli::Off { save: true }));
         assert_eq!(parse(&a("play daft punk")).unwrap(), Some(Cli::Cmd("play_query".into(), json!({ "q": "daft punk" }))));
         assert_eq!(parse(&a("play")).unwrap(), Some(Cli::Cmd("play".into(), json!({}))));
+        assert_eq!(parse(&a("open ytune://play?v=dQw4w9WgXcQ")).unwrap(), Some(Cli::Cmd("radio".into(), json!({ "song": crate::app::bare_song("dQw4w9WgXcQ") }))));
+        assert!(parse(&a("open ytune://evil?v=dQw4w9WgXcQ")).is_err());
+        assert!(parse(&a("open")).is_err());
         assert_eq!(parse(&a("seek +10")).unwrap(), Some(Cli::Cmd("seek".into(), json!({ "rel": 10.0 }))));
         assert_eq!(parse(&a("seek -5")).unwrap(), Some(Cli::Cmd("seek".into(), json!({ "rel": -5.0 }))));
         assert_eq!(parse(&a("seek 1:30")).unwrap(), Some(Cli::Cmd("seek".into(), json!({ "t": 90.0 }))));

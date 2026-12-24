@@ -143,6 +143,9 @@ pub fn install() -> Result<String, String> {
         }
     }
     let _ = std::fs::write(d.join("version.txt"), env!("CARGO_PKG_VERSION"));
+    if crate::scheme::register(&d.join("ytune.exe")) {
+        out.push("ytune:// links (\"Open in YTune\") now play in YTune TUI.".into());
+    }
     out.insert(0, format!("Installed {} {} in {}", names.join(", "), env!("CARGO_PKG_VERSION"), d.display()));
     let path = env::get()?.unwrap_or_default();
     if path_has(&path, &d) {
@@ -163,6 +166,7 @@ pub fn install() -> Result<String, String> {
 pub fn uninstall() -> Result<String, String> {
     let d = dir();
     let mut out = vec![];
+    crate::scheme::unregister(&d.join("ytune.exe"));
     for n in ["ytune.exe", "yt.exe", "ytune-tui.exe", "ytune.exe.old", "yt.exe.old", "ytune-tui.exe.old"] {
         let p = d.join(n);
         if p.is_file() {

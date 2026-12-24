@@ -1396,3 +1396,6 @@ msgstr "プラットフォーム"
 
 msgid "A versão {} acabou de sair; o download ainda não está disponível. Tente de novo em alguns minutos."
 msgstr "バージョン {} は公開されたばかりで、まだダウンロードできません。数分後にもう一度お試しください。"
+
+msgid "Link inválido"
+msgstr "無効なリンク"
