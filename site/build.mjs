@@ -16,7 +16,7 @@ const android = (() => { try { return readFileSync(join(here, "../apps/android/a
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
-for (const p of ["art", "media", "badges", "YTuneBrush.woff2", "relay.json", "news.json", "news", "changelog.html"]) cpSync(join(here, p), join(out, p), { recursive: true });
+for (const p of ["art", "media", "badges", "YTuneBrush.woff2", "relay.json", "news.json", "news", "changelog.html", "profile", "listen", "privacy"]) cpSync(join(here, p), join(out, p), { recursive: true });
 const html = readFileSync(join(here, "index.html"), "utf-8")
   .replaceAll("__YTUNE_VERSION__", ytune)
   .replaceAll("__TUI_VERSION__", tui)
