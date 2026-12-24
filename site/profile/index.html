@@ -158,6 +158,12 @@ body[data-frame="polaroid"] .track:hover .cover{transform:rotate(3deg) scale(1.0
 .s-spot{grid-column:span 12}
 /* MP3-player style: one big square cover, the text centered right under it */
 .spot{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:22px;padding:34px 24px 30px;--tilt:.3deg;background:var(--grain),color-mix(in srgb,var(--mixbg,var(--card)) 40%,var(--card));transition:background .4s}
+/* no visible box: the cover floats on the page like a record sleeve, text uses the on-background colors */
+.card.spot{background:none;box-shadow:none;color:var(--on-bg);transform:none}
+.spot .spotk{color:var(--muted)}
+.spot .spott{color:var(--on-bg)}
+.spot .listen{color:var(--on-bg);border-color:color-mix(in srgb,var(--on-bg) 45%,transparent)}
+.spotcover{box-shadow:0 14px 34px rgba(0,0,0,.4)}
 .spotfig{margin:0;min-width:0;width:min(100%,520px)}
 .spotcover{position:relative;width:100%;aspect-ratio:1;padding:14px;border-radius:6px;background:var(--mixbg,#f3ead4);box-shadow:0 6px 18px rgba(0,0,0,.24);transform:rotate(-1deg);transition:background .4s}
 .spotcover img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:4px}
