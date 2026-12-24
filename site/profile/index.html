@@ -114,6 +114,7 @@ body[data-frame="polaroid"] .track:hover .cover{transform:rotate(3deg) scale(1.0
 .s-ta{grid-column:span 5;--tilt:.7deg}
 .s-rc{grid-column:span 5;--tilt:-.6deg}
 .cardgrid.no-tt .s-ta,.cardgrid.no-tt .s-rc{grid-column:span 6}
+.s-st{display:grid;gap:14px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
 .stat{padding:16px 18px;text-align:center;transition:transform .2s}
 .stat:nth-child(odd){--tilt:-1.4deg}.stat:nth-child(even){--tilt:1.2deg}
@@ -146,6 +147,11 @@ body[data-frame="polaroid"] .track:hover .cover{transform:rotate(3deg) scale(1.0
 /* mixtape */
 .mix{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:center;--tilt:-.3deg}
 .cassette{width:100%;height:auto}
+.mixcover{position:relative;width:100%;aspect-ratio:1;border-radius:6px;background:var(--accent);box-shadow:0 4px 12px rgba(0,0,0,.3);transform:rotate(-1.5deg)}
+.mixcover img{display:block;width:100%;height:100%;object-fit:cover;border-radius:6px}
+.mixcover::before{content:"";position:absolute;z-index:1;top:-11px;left:calc(50% - 46px);width:92px;height:24px;background:var(--accent);opacity:.75;transform:rotate(-3deg);clip-path:polygon(3% 0,100% 6%,96% 48%,100% 100%,2% 94%,6% 52%)}
+.mlabel{grid-column:1/-1;margin:0 0 -6px 6px;font:400 26px/1 var(--hand);color:var(--accent-ink);transform:rotate(-1.5deg);transform-origin:left}
+.ferr{color:#b3412a;font-size:13px;font-weight:800;margin:6px 0 0}
 .cassette .reel{transform-box:fill-box;transform-origin:center}
 .mix:hover .reel,.mix:focus-within .reel{animation:spin 2.4s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -311,7 +317,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
   .quick{grid-template-columns:repeat(4,1fr)}
   .covergrid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .mix{grid-template-columns:minmax(0,1fr)}
-  .cassette{max-width:320px;margin-inline:auto}
+  .cassette,.mixcover{max-width:320px;margin-inline:auto}
 }
 @media (max-width:760px){
   body{padding-bottom:84px}
@@ -471,7 +477,7 @@ const STRINGS = {
     privateOwner:"Your profile is private. Only you can see this page.",
     edit:"Decorate", t_look:"Look", t_about:"About", t_layout:"Layout", t_privacy:"Privacy",
     accent:"Accent color", custom:"Custom color", style:"Card style", paper:"Paper", forest:"Forest", banner:"Banner", b_hills:"Hills", b_waves:"Waves", b_vinyl:"Grooves", b_sunset:"Sunset", b_quilt:"Quilt", b_stars:"Night",
-    frame:"Cover frame", f_tape:"Square", f_vinyl:"Vinyl", f_polaroid:"Polaroid", stickers:"Stickers", stickersHint:"Pick up to 3 for your banner.", stickerName:"Sticker: {n}",
+    frame:"Cover frame", f_tape:"Square", f_vinyl:"Vinyl", f_polaroid:"Polaroid", stickers:"Stickers", stickersHint:"Pick up to 3 for your banner.", stickersFull:"{n} / 3", dname:"Display name", photo:"Profile photo", av_d:"Discord avatar", av_i:"Initials", avNone:"No Discord avatar found, so initials are used.", pinCap:"Pinned song caption", mixCover:"Mixtape cover", mc_cas:"Cassette", mc_song:"Song cover", mixLink:"YouTube or YouTube Music link", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"That link doesn’t look like a YouTube song. Paste a watch, youtu.be or shorts link, or an 11 character video ID.", mixCoverAlt:"Mixtape cover: {n}", stickerName:"Sticker: {n}",
     bio:"Bio", bioPh:"A few words about your ears…", pinned:"Pinned song", none:"None", mixName:"Mixtape name", mixHint:"Choose up to 5 songs from your history. They play in the order you pick them.",
     defaultView:"Page opens on", sections:"Sections", sectionsHint:"Untick to hide. Drag or use the arrows to reorder.", up:"Move {s} up", down:"Move {s} down", show:"Show {s}",
     s_st:"Month stats", s_pin:"Pinned song", s_tt:"Top 10 tracks", s_ta:"Top artists", s_rc:"Recently played", s_mix:"Mixtape", s_rmin:"Minutes", s_rtr:"Top song", s_rar:"Top artist", s_rhr:"Favorite hour", s_rnw:"Discoveries", s_rsk:"Streak", s_rch:"Monthly chart", s_grid:"Cover grid", s_heat:"Year heatmap", s_hist:"History",
@@ -501,7 +507,7 @@ const STRINGS = {
     privateOwner:"Seu perfil é privado. Só você vê esta página.",
     edit:"Decorar", t_look:"Visual", t_about:"Sobre", t_layout:"Layout", t_privacy:"Privacidade",
     accent:"Cor de destaque", custom:"Cor personalizada", style:"Estilo dos cartões", paper:"Papel", forest:"Floresta", banner:"Capa", b_hills:"Morros", b_waves:"Ondas", b_vinyl:"Sulcos", b_sunset:"Poente", b_quilt:"Retalhos", b_stars:"Noite",
-    frame:"Moldura das capas", f_tape:"Quadrada", f_vinyl:"Vinil", f_polaroid:"Polaroid", stickers:"Adesivos", stickersHint:"Escolha até 3 para a sua capa.", stickerName:"Adesivo: {n}",
+    frame:"Moldura das capas", f_tape:"Quadrada", f_vinyl:"Vinil", f_polaroid:"Polaroid", stickers:"Adesivos", stickersHint:"Escolha até 3 para a sua capa.", stickersFull:"{n} / 3", dname:"Nome de exibição", photo:"Foto do perfil", av_d:"Avatar do Discord", av_i:"Iniciais", avNone:"Nenhum avatar do Discord encontrado, então usamos as iniciais.", pinCap:"Legenda da música fixada", mixCover:"Capa da mixtape", mc_cas:"Fita cassete", mc_song:"Capa de música", mixLink:"Link do YouTube ou YouTube Music", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"Esse link não parece ser de uma música do YouTube. Cole um link watch, youtu.be ou shorts, ou um ID de vídeo de 11 caracteres.", mixCoverAlt:"Capa da mixtape: {n}", stickerName:"Adesivo: {n}",
     bio:"Bio", bioPh:"Umas palavras sobre os seus ouvidos…", pinned:"Música fixada", none:"Nenhuma", mixName:"Nome da mixtape", mixHint:"Escolha até 5 músicas do histórico. Elas tocam na ordem em que você marcar.",
     defaultView:"A página abre em", sections:"Seções", sectionsHint:"Desmarque para esconder. Arraste ou use as setas para reordenar.", up:"Subir {s}", down:"Descer {s}", show:"Mostrar {s}",
     s_st:"Números do mês", s_pin:"Música fixada", s_tt:"Top 10 músicas", s_ta:"Artistas do topo", s_rc:"Tocadas há pouco", s_mix:"Mixtape", s_rmin:"Minutos", s_rtr:"Música do topo", s_rar:"Artista do topo", s_rhr:"Hora favorita", s_rnw:"Descobertas", s_rsk:"Sequência", s_rch:"Gráfico mensal", s_grid:"Grade de capas", s_heat:"Mapa do ano", s_hist:"Histórico",
@@ -525,7 +531,7 @@ const ALL_IDS = Object.values(SECTIONS).flat();
 const ACCENTS = ["#e8b86b","#c9674a","#7f9c86","#d99a8b","#8fb3b8","#b5c46a"];
 const BANNERS = ["hills","waves","vinyl","sunset","quilt","stars"];
 const FRAMES = ["tape","vinyl","polaroid"];
-const DEFAULTS = { accent:"#e8b86b", style:"paper", banner:"hills", frame:"tape", bio:"", pinned:null, defaultView:"card", hidden:[], order:[], stickers:[], mix:[], mixName:"" };
+const DEFAULTS = { accent:"#e8b86b", style:"paper", banner:"hills", frame:"tape", bio:"", pinned:null, defaultView:"card", hidden:[], order:[], stickers:[], mix:[], mixName:"", name:"", av:"", pinCap:"", mixArt:"", mixImg:"" };
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -542,7 +548,14 @@ function normalize(raw = {}) {
   if (!FRAMES.includes(s.frame)) s.frame = "tape";
   if (!VIEWS.includes(s.defaultView)) s.defaultView = "card";
   s.bio = [...String(s.bio || "")].slice(0, 160).join("");
-  s.mixName = [...String(s.mixName || "")].slice(0, 30).join("");
+  const cut = (v, n) => [...String(v || "").replace(/\s+/g, " ")].slice(0, n).join("");
+  s.mixName = cut(s.mixName, 32);
+  s.name = cut(s.name, 32).trim();
+  s.pinCap = cut(s.pinCap, 40).trim();
+  if (isDefaultCap(s.pinCap)) s.pinCap = "";
+  if (!["d","i"].includes(s.av)) s.av = "";
+  if (s.mixArt !== "song") s.mixArt = "";
+  if (!YT_ID.test(s.mixImg || "")) s.mixImg = "";
   const list = (a, ok, max) => [...new Set(Array.isArray(a) ? a : [])].filter(ok).slice(0, max);
   s.hidden = list(s.hidden, x => ALL_IDS.includes(x), 99);
   s.order = list(s.order, x => ALL_IDS.includes(x), 99);
@@ -550,6 +563,20 @@ function normalize(raw = {}) {
   s.mix = list(s.mix, x => typeof x === "string", 5);
   return s;
 }
+/* Video IDs: strict 11 chars. Accepts watch?v= (youtube / music.youtube), youtu.be/<id>, shorts/<id> or a bare id. */
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+function ytId(input) {
+  const str = String(input || "").trim();
+  if (YT_ID.test(str)) return str;
+  let u; try { u = new URL(/^https?:\/\//i.test(str) ? str : "https://" + str); } catch { return null; }
+  const h = u.hostname.toLowerCase().replace(/^(www|m)\./, "");
+  let id = null;
+  if ((h === "youtube.com" || h === "music.youtube.com") && u.pathname === "/watch") id = u.searchParams.get("v");
+  else if (h === "youtube.com" && u.pathname.startsWith("/shorts/")) id = u.pathname.split("/")[2];
+  else if (h === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+  return YT_ID.test(id || "") ? id : null;
+}
+const isDefaultCap = c => !c || Object.values(STRINGS).some(L => L.obsessed === c);
 /* Compact form for the single DB field: empty values are omitted. */
 const serialize = s => JSON.stringify(Object.fromEntries(Object.entries(s).filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && !v.length))));
 const bytes = s => new TextEncoder().encode(s).length;
@@ -630,7 +657,10 @@ function cover(track) {
 const link = v => "https://music.youtube.com/watch?v=" + encodeURIComponent(v);
 const ext = (track, cls, inner) => `<a class="${cls}" href="${link(track.v)}" target="_blank" rel="noopener" aria-label="${esc(t("listenTo", { t: track.title }))}">${inner}</a>`;
 const listenBtn = track => ext(track, "listen", `▶ <span>${t("listen")}</span>`);
-const avatar = () => `<div class="avatar" aria-hidden="true">${/^https:\/\//.test(PROFILE.avatarUrl || "") ? `<img src="${esc(PROFILE.avatarUrl)}" alt="">` : esc(initials(PROFILE.name))}</div>`;
+const hasAvatar = () => /^https:\/\//.test(PROFILE.avatarUrl || "");
+const dname = () => cfg()?.name || PROFILE.name || "";
+/* Photo: explicit choice, else Discord avatar when there is one, else initials. */
+const avatar = () => `<div class="avatar" aria-hidden="true">${hasAvatar() && cfg().av !== "i" ? `<img src="${esc(PROFILE.avatarUrl)}" alt="">` : esc(initials(dname()))}</div>`;
 const sinceText = () => t("since", { d: df(monthDate(PROFILE.since), { month:"long", year:"numeric" }) });
 const row = (x, { num, side, after = "" } = {}) => `<li class="track">${num ? `<span class="num">${num}</span>` : ""}${cover(x)}
   <span class="meta"><a class="t ell" href="${link(x.v)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small class="ell">${esc(x.artist)}</small></span>${side ? `<span class="side">${side}</span>` : ""}${after}</li>`;
@@ -647,11 +677,14 @@ function orderFor(view) {
 
 /* ---- Card view ---- */
 const CARD = {
-  st: d => `<section class="s-st stats" aria-label="${t("s_st")}">${[["minutes","minutes"],["plays","plays"],["artists","artists"],["streak","streakDays"]]
-    .map(([k, l]) => `<div class="card stat"><b>${nf(d.month[k])}</b><span>${t(l)}</span></div>`).join("")}</section>`,
+  st: d => {
+    const m = df(monthDate(d.month.key), { month:"long", year:"numeric" });
+    return `<section class="s-st" aria-labelledby="mlabel"><p class="mlabel" id="mlabel">${esc(m.charAt(0).toUpperCase() + m.slice(1))}</p><div class="stats">${[["minutes","minutes"],["plays","plays"],["artists","artists"],["streak","streakDays"]]
+    .map(([k, l]) => `<div class="card stat"><b>${nf(d.month[k])}</b><span>${t(l)}</span></div>`).join("")}</div></section>`;
+  },
   pin: () => {
     const x = trackMap().get(cfg().pinned); if (!x) return "";
-    return `<section class="s-pin card pinned tape">${cover(x)}<div><h2>${t("obsessed")}</h2><p class="title">${esc(x.title)}</p><p class="muted">${esc(x.artist)}</p></div>${listenBtn(x)}</section>`;
+    return `<section class="s-pin card pinned tape">${cover(x)}<div><h2>${esc(cfg().pinCap || t("obsessed"))}</h2><p class="title">${esc(x.title)}</p><p class="muted">${esc(x.artist)}</p></div>${listenBtn(x)}</section>`;
   },
   tt: d => d.month.top.length ? `<section class="s-tt card tape"><h2>${t("topTracks")}</h2><ol class="tracks">${d.month.top.slice(0, 10).map((x, i) => row(x, { num:i + 1, side:plural("plays", x.plays) })).join("")}</ol></section>` : "",
   ta: d => {
@@ -664,10 +697,12 @@ const CARD = {
     const map = trackMap(), list = cfg().mix.map(v => map.get(v)).filter(Boolean); if (!list.length) return "";
     const name = cfg().mixName || t("mixDefault");
     const reel = x => `<g class="reel"><circle cx="${x}" cy="98" r="21" fill="#f3ead4" stroke="#1b2621" stroke-width="4"/><path d="M${x} 79v10M${x} 107v10M${x-19} 98h10M${x+9} 98h10M${x-13} 85l7 7M${x+6} 104l7 7M${x+13} 85l-7 7M${x-6} 104l-7 7" stroke="#1b2621" stroke-width="3"/></g>`;
-    return `<section class="s-mix card mix"><svg class="cassette" viewBox="0 0 300 190" role="img" aria-label="${esc(t("mixtape") + ": " + name)}">
+    const s = cfg(), art = s.mixArt === "song" && s.mixImg
+      ? `<div class="mixcover" role="img" aria-label="${esc(t("mixCoverAlt", { n: name }))}"><img src="https://i.ytimg.com/vi/${s.mixImg}/hqdefault.jpg" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div>` : "";
+    return `<section class="s-mix card mix">${art || `<svg class="cassette" viewBox="0 0 300 190" role="img" aria-label="${esc(t("mixtape") + ": " + name)}">
       <rect x="4" y="4" width="292" height="182" rx="16" fill="#1b2621" stroke="#b9b39f" stroke-width="2"/><rect x="20" y="18" width="260" height="126" rx="8" fill="#f3ead4"/><rect x="20" y="52" width="260" height="14" style="fill:var(--accent)"/><rect x="20" y="132" width="260" height="12" fill="#c9674a"/>
       <text x="150" y="45" text-anchor="middle" fill="#1b2621" font-family="YTune Brush, cursive" font-size="${name.length > 20 ? 19 : 25}">${esc(name)}</text>
-      <rect x="66" y="72" width="168" height="52" rx="26" fill="#2e4036"/>${reel(98)}${reel(202)}<path d="M62 186l14-32h148l14 32" fill="#2e4036"/><circle cx="96" cy="170" r="6" fill="#f3ead4"/><circle cx="204" cy="170" r="6" fill="#f3ead4"/></svg>
+      <rect x="66" y="72" width="168" height="52" rx="26" fill="#2e4036"/>${reel(98)}${reel(202)}<path d="M62 186l14-32h148l14 32" fill="#2e4036"/><circle cx="96" cy="170" r="6" fill="#f3ead4"/><circle cx="204" cy="170" r="6" fill="#f3ead4"/></svg>`}
       <div><h2>${t("mixtape")} <small class="muted">${t("sideA", { n: list.length })}</small></h2><ol class="tracks">${list.map((x, i) => row(x, { num:i + 1, after:listenBtn(x) })).join("")}</ol></div></section>`;
   }
 };
@@ -677,7 +712,7 @@ function viewCard(d) {
   return `<article class="card identity">
       <div class="banner">${bannerArt(s.banner)}</div>
       <div class="stickers">${s.stickers.map(k => STICKERS[k]).join("")}</div>
-      <div class="idbody">${avatar()}<div class="idtext"><h1>${esc(PROFILE.name)}</h1><p class="since">${sinceText()}</p>${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : ""}</div>
+      <div class="idbody">${avatar()}<div class="idtext"><h1>${esc(dname())}</h1><p class="since">${sinceText()}</p>${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : ""}</div>
       <button type="button" class="btn" data-act="share">${t("share")}</button></div>
     </article>
     <div class="cardgrid ${ids.includes("tt") ? "" : "no-tt"}">${body || `<p class="s-st">${t("nothing")}</p>`}</div>`;
@@ -689,7 +724,7 @@ function viewRecap(d) {
   const minutes = st.minutes ?? d.year.minutesByMonth.reduce((a, b) => a + b, 0);
   const label = p === "month" ? df(monthDate(d.month.key), { month:"long" }) : p === "year" ? String(year()) : t("allTime");
   const pretty = state.lang === "pt-BR" && p !== "all" ? label.charAt(0).toUpperCase() + label.slice(1) : label;
-  const title = t(asOwner() ? "recapMine" : "recapTheirs", { p: pretty, name: PROFILE.name.split(" ")[0] });
+  const title = t(asOwner() ? "recapMine" : "recapTheirs", { p: pretty, name: dname().split(" ")[0] });
   const top = st.top?.[0], art = st.topArtists?.[0];
   const hour = st.favHour ?? 0;
   const mood = hour >= 21 || hour < 5 ? "night" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
@@ -713,7 +748,7 @@ function viewRecap(d) {
   return `<div class="recaphead"><h1>${esc(title)}</h1><div class="seg" role="group" aria-label="${t("period")}">${[["month","month"],["year","yearP"],["all","all"]]
     .map(([k, l]) => `<button type="button" data-period="${k}" data-k="p-${k}" aria-pressed="${p === k}">${t(l)}</button>`).join("")}</div></div>
     <div class="recap">${visibleSections("recap").map((id, i) => R[id](i)).join("") || `<p>${t("nothing")}</p>`}</div>
-    <p class="sign">ytune · ${esc(PROFILE.name)} ♪</p>`;
+    <p class="sign">ytune · ${esc(dname())} ♪</p>`;
 }
 
 /* ---- Timeline view ---- */
@@ -752,10 +787,10 @@ function viewTimeline(d) {
     heat: () => heatmap(d),
     hist: () => history_(d)
   };
-  return `<div class="timeline"><aside class="card sidebar">${avatar()}<h1>${esc(PROFILE.name)}</h1><p class="since">${sinceText()}</p>${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : ""}
+  return `<div class="timeline"><aside class="card sidebar">${avatar()}<h1>${esc(dname())}</h1><p class="since">${sinceText()}</p>${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : ""}
     <p class="hint muted" style="margin-top:14px">${t("thisMonth")}</p><div class="quick" style="margin-top:4px">${[["minutes","minutes"],["plays","plays"],["artists","artists"],["streak","streakDays"]].map(([k, l]) => `<div><b>${nf(d.month[k])}</b><small>${t(l)}</small></div>`).join("")}</div>
     ${last ? `<div class="now"><p class="lbl"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${t("lastPlayed")} · ${ago(last.ts)}</p><ul class="tracks">${row(last)}</ul></div>` : ""}
-    ${pin && !s.hidden.includes("pin") ? `<div class="now" style="margin-top:10px"><p class="lbl">${t("obsessed")}</p><ul class="tracks">${row(pin)}</ul></div>` : ""}</aside>
+    ${pin && !s.hidden.includes("pin") ? `<div class="now" style="margin-top:10px"><p class="lbl">${esc(s.pinCap || t("obsessed"))}</p><ul class="tracks">${row(pin)}</ul></div>` : ""}</aside>
     <div class="tmain">${visibleSections("timeline").map(id => T[id]()).join("") || `<p>${t("nothing")}</p>`}</div></div>`;
 }
 
@@ -769,7 +804,7 @@ function viewState(kind) {
   };
   if (kind === "private") return `<section class="card state tape">${F.private}<h1>${t("privTitle")}</h1><p>${t("privText")}</p></section>`;
   if (kind === "error") return `<section class="card state tape">${F.error}<h1>${t("errTitle")}</h1><p>${t("errText")}</p><button type="button" class="btn" data-act="retry">${t("retry")}</button></section>`;
-  return `<section class="card state tape">${F.empty}<h1>${t("emptyTitle")}</h1><p>${t("emptyText", { name: esc(PROFILE.name) })}</p>${asOwner() ? `<ol><li>${t("step1")}</li><li>${t("step2")}</li><li>${t("step3")}</li></ol>` : ""}</section>`;
+  return `<section class="card state tape">${F.empty}<h1>${t("emptyTitle")}</h1><p>${t("emptyText", { name: esc(dname()) })}</p>${asOwner() ? `<ol><li>${t("step1")}</li><li>${t("step2")}</li><li>${t("step3")}</li></ol>` : ""}</section>`;
 }
 function skeleton() {
   const bars = n => Array.from({ length:n }, (_, i) => `<div class="sk" style="width:${95 - (i * 17) % 40}%"></div>`).join("");
@@ -810,7 +845,7 @@ function renderChrome() {
   $("#tabs").setAttribute("aria-label", `${t("card")} / ${t("recap")} / ${t("timeline")}`);
   VIEWS.forEach(v => { const a = $("#tab-" + v); a.setAttribute("aria-selected", v === state.view); a.tabIndex = v === state.view ? 0 : -1; });
   $("#main").setAttribute("aria-labelledby", "tab-" + state.view);
-  document.title = state.status === "ready" && state.demo !== "error" && !(state.demo === "private") ? `${PROFILE.name} · YTune` : "YTune";
+  document.title = state.status === "ready" && state.demo !== "error" && !(state.demo === "private") ? `${dname()} · YTune` : "YTune";
 
   const bar = $("#ownerbar"), show = PROFILE.isOwner && state.status === "ready" && !["private","error"].includes(state.demo);
   const focused = bar.contains(document.activeElement) ? document.activeElement.dataset.act : null;
@@ -848,17 +883,23 @@ function renderEditor() {
   const pick = (prop, val, label, inner, cls = "opt") => `<button type="button" class="${cls}" data-set="${prop}" data-val="${val}" data-k="${prop}-${val}" aria-pressed="${s[prop] === val}" ${label ? `aria-label="${label}" title="${label}"` : ""}>${inner}</button>`;
   const field = (title, body, hint) => `<fieldset class="field"><legend>${title}</legend>${hint ? `<p class="hint">${hint}</p>` : ""}${body}</fieldset>`;
   const tracks = [...trackMap().values()];
+  const effAv = s.av || (hasAvatar() ? "d" : "i");
   let body = "";
   if (state.etab === "look") {
     body = field(t("accent"), `<div class="opts">${ACCENTS.map(c => `<button type="button" class="sw" style="--c:${c}" data-set="accent" data-val="${c}" data-k="ac-${c}" aria-pressed="${s.accent === c}" aria-label="${c}"></button>`).join("")}<input type="color" id="custom" data-k="custom" value="${s.accent}" aria-label="${t("custom")}" title="${t("custom")}"></div>`)
       + field(t("style"), `<div class="opts">${["paper","forest"].map(v => pick("style", v, "", t(v))).join("")}</div>`)
       + field(t("banner"), `<div class="thumbs">${BANNERS.map(b => pick("banner", b, "", bannerArt(b) + t("b_" + b))).join("")}</div>`)
       + field(t("frame"), `<div class="opts">${FRAMES.map(f => pick("frame", f, "", t("f_" + f))).join("")}</div>`)
-      + field(t("stickers"), `<div class="opts stk">${Object.keys(STICKERS).map(k => `<button type="button" class="opt" data-sticker="${k}" data-k="st-${k}" aria-pressed="${s.stickers.includes(k)}" aria-label="${t("stickerName", { n:t("k_" + k) })}" ${s.stickers.length >= 3 && !s.stickers.includes(k) ? "disabled style='opacity:.35'" : ""}>${STICKERS[k]}</button>`).join("")}</div>`, t("stickersHint"));
+      + field(t("stickers"), `<div class="opts stk">${Object.keys(STICKERS).map(k => `<button type="button" class="opt" data-sticker="${k}" data-k="st-${k}" aria-pressed="${s.stickers.includes(k)}" aria-label="${t("stickerName", { n:t("k_" + k) })}" ${s.stickers.length >= 3 && !s.stickers.includes(k) ? "disabled style='opacity:.35'" : ""}>${STICKERS[k]}</button>`).join("")}</div><p class="count" aria-live="polite">${t("stickersFull", { n: s.stickers.length })}</p>`, t("stickersHint"))
+      + field(t("photo"), `<div class="opts">${["d","i"].map(v => `<button type="button" class="opt" data-av="${v}" data-k="av-${v}" aria-pressed="${effAv === v}" ${v === "d" && !hasAvatar() ? "disabled" : ""}>${t("av_" + v)}</button>`).join("")}</div>`, hasAvatar() ? "" : t("avNone"));
   } else if (state.etab === "about") {
-    body = `<div class="field"><label class="h" for="bio">${t("bio")}</label><textarea id="bio" data-k="bio" placeholder="${t("bioPh")}" aria-describedby="count">${esc(s.bio)}</textarea><p class="count" id="count">${[...s.bio].length} / 160</p></div>
+    body = `<div class="field"><label class="h" for="dname">${t("dname")}</label><input type="text" id="dname" data-k="dname" maxlength="32" value="${esc(s.name)}" placeholder="${esc(PROFILE.name)}"></div>
+      <div class="field"><label class="h" for="bio">${t("bio")}</label><textarea id="bio" data-k="bio" placeholder="${t("bioPh")}" aria-describedby="count">${esc(s.bio)}</textarea><p class="count" id="count">${[...s.bio].length} / 160</p></div>
       <div class="field"><label class="h" for="pinned">${t("pinned")}</label><select id="pinned" data-k="pinned"><option value="">${t("none")}</option>${tracks.map(x => `<option value="${esc(x.v)}" ${s.pinned === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("")}</select></div>
-      <div class="field"><label class="h" for="mixName">${t("mixName")}</label><input type="text" id="mixName" data-k="mixName" maxlength="30" value="${esc(s.mixName)}" placeholder="${t("mixDefault")}"></div>`
+      <div class="field"><label class="h" for="pinCap">${t("pinCap")}</label><input type="text" id="pinCap" data-k="pinCap" maxlength="40" value="${esc(s.pinCap)}" placeholder="${esc(t("obsessed"))}"></div>
+      <div class="field"><label class="h" for="mixName">${t("mixName")}</label><input type="text" id="mixName" data-k="mixName" maxlength="32" value="${esc(s.mixName)}" placeholder="${t("mixDefault")}"></div>`
+      + field(t("mixCover"), `<div class="opts">${[["", "mc_cas"], ["song", "mc_song"]].map(([v, l]) => `<button type="button" class="opt" data-set="mixArt" data-val="${v}" data-k="mc-${v || "cas"}" aria-pressed="${s.mixArt === v}">${t(l)}</button>`).join("")}</div>`
+        + (s.mixArt === "song" ? `<label class="h" for="mixImg" style="font:inherit;margin-top:10px;display:block">${t("mixLink")}</label><input type="text" id="mixImg" data-k="mixImg" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(state.mixLink ?? s.mixImg)}" placeholder="${t("mixLinkPh")}" aria-describedby="mixErr" aria-invalid="${!!state.mixLinkBad}"><p class="ferr" id="mixErr" aria-live="polite">${state.mixLinkBad ? t("mixLinkErr") : ""}</p>` : ""))
       + field(`${t("mixtape")} (${s.mix.length}/5)`, `<ul class="lay">${tracks.map(x => { const n = s.mix.indexOf(x.v); return `<li><label><input type="checkbox" data-mix="${esc(x.v)}" data-k="mx-${esc(x.v)}" ${n >= 0 ? "checked" : ""} ${n < 0 && s.mix.length >= 5 ? "disabled" : ""}><span class="ell">${n >= 0 ? `<b>${n + 1}.</b> ` : ""}${esc(x.title)}</span></label></li>`; }).join("")}</ul>`, t("mixHint"));
   } else if (state.etab === "layout") {
     body = field(t("defaultView"), `<div class="opts">${VIEWS.map(v => pick("defaultView", v, "", t(v))).join("")}</div>`)
@@ -895,12 +936,13 @@ function closeEditor(save) {
   if (save) {
     state.settings = state.draft.settings; state.public = state.draft.public;
     const json = serialize(state.settings);
-    /* Production: send `settings` and `public` to your API here. */
+    /* Production: send `settings` and `public` to your API here.
+       TODO moderation: filter hateful terms before saving (server side): name, bio, pinCap, mixName. */
     console.log("settings", json, `(${bytes(json)} bytes)`);
     console.log("public", state.public);
   }
   const msg = save ? t("saved", { b: bytes(serialize(state.settings)) }) : t("cancelled");
-  state.editing = false; state.draft = null;
+  state.editing = false; state.draft = null; state.mixLink = null; state.mixLinkBad = false;
   document.body.classList.remove("editing"); $("#editor").hidden = true; $("#editor").innerHTML = "";
   render(); toast(msg); $('[data-act="edit"]')?.focus();
 }
@@ -928,6 +970,7 @@ document.addEventListener("click", e => {
   else if (d.period) { state.period = d.period; renderMain(); }
   else if (d.etab) { state.etab = d.etab; renderEditor(); $(".ebody").scrollTop = 0; }
   else if (d.set) { state.draft.settings[d.set] = d.val; if (d.set === "defaultView") location.hash = d.val; changed(); }
+  else if (d.av) { const s = state.draft.settings; s.av = d.av === (hasAvatar() ? "d" : "i") ? "" : d.av; changed(); }
   else if (d.sticker) {
     const s = state.draft.settings, i = s.stickers.indexOf(d.sticker);
     i >= 0 ? s.stickers.splice(i, 1) : s.stickers.length < 3 && s.stickers.push(d.sticker);
@@ -954,7 +997,19 @@ $("#editor").addEventListener("input", e => {
     if (chars.length > 160) el.value = chars.slice(0, 160).join("");
     s.bio = chars.slice(0, 160).join("");
     $("#count").textContent = `${[...s.bio].length} / 160`; changed(false);
-  } else if (el.id === "mixName") { s.mixName = [...el.value].slice(0, 30).join(""); changed(false); }
+  } else if (el.id === "mixName") { s.mixName = [...el.value].slice(0, 32).join(""); changed(false); }
+  else if (el.id === "dname") { s.name = [...el.value.replace(/\s+/g, " ")].slice(0, 32).join("").trim(); changed(false); }
+  else if (el.id === "pinCap") {
+    // TODO moderation: filter hateful terms before saving (server side)
+    const c = [...el.value.replace(/\s+/g, " ")].slice(0, 40).join("").trim();
+    s.pinCap = isDefaultCap(c) ? "" : c; changed(false);
+  } else if (el.id === "mixImg") {
+    const id = ytId(el.value), bad = !!el.value.trim() && !id;
+    state.mixLink = el.value; state.mixLinkBad = bad;
+    s.mixImg = id || "";
+    el.setAttribute("aria-invalid", bad); $("#mixErr").textContent = bad ? t("mixLinkErr") : "";
+    changed(false);
+  }
   else if (el.id === "custom") { s.accent = el.value; $$('[data-set="accent"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.val === s.accent)); changed(false); }
 });
 $("#editor").addEventListener("change", e => {
@@ -1059,7 +1114,11 @@ async function fetchProfile() {
     const r = await fetch(`${API}/profile/${encodeURIComponent(PID)}`);
     if (r.status === 403) { state.demo = "private"; state.visitor = true; }
     else if (!r.ok) state.demo = "error";
-    else { Object.assign(PROFILE, await r.json()); state.demo = "full"; }
+    else {
+      Object.assign(PROFILE, await r.json()); state.demo = "full";
+      /* New settings keys may be missing in stored rows: normalize fills safe defaults. */
+      state.settings = normalize(PROFILE.settings || {}); state.public = !!PROFILE.public;
+    }
   } catch { state.demo = "error"; }
   state.status = "ready"; render();
 }
