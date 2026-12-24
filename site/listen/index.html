@@ -68,6 +68,10 @@ a { color: inherit; }
 .dot svg { width: 20px; height: 20px; fill: currentColor; }
 .cta { display: inline-flex; align-items: center; gap: 10px; background: var(--amber); color: var(--ink); text-decoration: none; font-weight: 900; padding: 14px 22px; border-radius: 14px; font-size: 18px; box-shadow: 0 10px 26px #0005; }
 .cta:hover { transform: translateY(-2px); }
+.cta svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+.cta.ghost { background: transparent; color: var(--paper); box-shadow: none; border: 2px solid #f3ead455; }
+.cta.ghost:hover { border-color: var(--paper); }
 .small { margin-top: 10px; font-size: 13px; color: var(--muted); }
 .err { max-width: 560px; text-align: center; margin-top: 40px; }
 footer { margin-top: 38px; font-size: 13px; color: var(--muted); text-align: center; }
@@ -112,15 +116,18 @@ footer { margin-top: 38px; font-size: 13px; color: var(--muted); text-align: cen
       <li><span class="dot" style="background:#7f9c8633"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.7 6.3a1 1 0 0 1 0 1.4L4.4 12l4.3 4.3a1 1 0 1 1-1.4 1.4l-5-5a1 1 0 0 1 0-1.4l5-5a1 1 0 0 1 1.4 0zm6.6 0a1 1 0 0 1 1.4 0l5 5a1 1 0 0 1 0 1.4l-5 5a1 1 0 1 1-1.4-1.4l4.3-4.3-4.3-4.3a1 1 0 0 1 0-1.4z"/></svg></span><div><b data-i="f2"></b><small data-i="f2s"></small></div></li>
       <li><span class="dot" style="background:#e8b86b33"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c5 0 9 3.4 9 7.7s-4 7.7-9 7.7c-.9 0-1.8-.1-2.6-.3L5 20.5a.7.7 0 0 1-1-.8l.9-3.5C3.7 14.9 3 13.3 3 10.7 3 6.4 7 3 12 3zm-3.5 6.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm7 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg></span><div><b data-i="f3"></b><small data-i="f3s"></small></div></li>
     </ul>
-    <a class="cta" href="../#download"><span data-i="cta"></span> →</a>
-    <div class="small" data-i="ctaSmall"></div>
+    <div class="ctas">
+      <a class="cta" id="dl" href="https://github.com/NetoTTT/YTune/releases"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span id="dlLbl"></span></a>
+      <a class="cta ghost" href="../"><span data-i="meet"></span></a>
+    </div>
+    <div class="small" id="dlReq"></div>
   </section>
 </main>
 
 <section class="err" id="err" hidden>
   <h2 class="pitch" style="font-family:'YTune Brush',cursive;font-weight:400;font-size:40px" data-i="errTitle"></h2>
   <p data-i="errText"></p>
-  <a class="cta" href="../"><span data-i="cta"></span> →</a>
+  <a class="cta" href="../"><span data-i="meet"></span></a>
 </section>
 
 <footer><span data-i="foot"></span> · <a href="https://github.com/NetoTTT/YTune">GitHub</a></footer>
@@ -131,13 +138,14 @@ footer { margin-top: 38px; font-size: 13px; color: var(--muted); text-align: cen
 // YouTube player is only loaded after a click (privacy-enhanced youtube-nocookie domain).
 const STR = {
   en: {
-    app: "Open in YTune", ytm: "YouTube Music", yt: "YouTube", noApp: "YTune didn't open? Get it below.", copy: "Copy link", copied: "Copied!",
+    app: "Open in YTune", ytm: "YouTube Music", yt: "YouTube", noApp: "YTune didn't open? Download it on the right.", copy: "Copy link", copied: "Copied!",
     privacy: "The player only loads when you press play.", by: "Shared by {0} from YTune",
     pitchTitle: "Like what you hear?", pitchText: "YTune is a free, open-source desktop player for YouTube Music. Light, focused and made by one person, for people.",
     f1: "Your YouTube Music, lighter", f1s: "Your library, playlists and likes in a small app that stays out of the way.",
     f2: "Free and open source", f2s: "No account of ours, no tracking. Windows and Linux.",
     f3: "Discord built in", f3s: "Show what you're playing and share your recap with friends.",
-    cta: "Get YTune", ctaSmall: "Windows · Linux · TUI for the terminal",
+    cta: "Get YTune", meet: "Meet YTune", dlWin: "Download for Windows", dlLinux: "Download for Linux (.deb)", dlOther: "See all downloads",
+    reqWin: "Windows 10 / 11 · 64-bit installer · free", reqLinux: "Ubuntu / Debian / Mint · 64-bit · free", reqOther: "Windows and Linux · free",
     errTitle: "This song link is broken", errText: "The link is missing the song. Ask your friend to share it again, or meet YTune meanwhile.",
     foot: "YTune is not affiliated with YouTube or Google", lang: "PT",
   },
@@ -148,7 +156,8 @@ const STR = {
     f1: "Seu YouTube Music, mais leve", f1s: "Sua biblioteca, playlists e curtidas num app pequeno que não atrapalha.",
     f2: "Gratuito e open source", f2s: "Sem conta nossa, sem rastreamento. Windows e Linux.",
     f3: "Discord integrado", f3s: "Mostre o que está tocando e compartilhe seu recap com os amigos.",
-    cta: "Baixar o YTune", ctaSmall: "Windows · Linux · TUI para o terminal",
+    cta: "Baixar o YTune", meet: "Conheça o YTune", dlWin: "Baixar para Windows", dlLinux: "Baixar para Linux (.deb)", dlOther: "Ver todos os downloads",
+    reqWin: "Windows 10 / 11 · 64 bits · gratuito", reqLinux: "Ubuntu / Debian / Mint · 64 bits · gratuito", reqOther: "Windows e Linux · gratuito",
     errTitle: "Esse link de música está quebrado", errText: "Falta a música no link. Peça para compartilharem de novo ou conheça o YTune enquanto isso.",
     foot: "O YTune não é afiliado ao YouTube nem ao Google", lang: "EN",
   },
@@ -160,8 +169,26 @@ const v = q.get("v") || "";
 const ok = /^[A-Za-z0-9_-]{11}$/.test(v);
 const title = clip(q.get("t"), 120), artist = clip(q.get("a"), 80), by = clip(q.get("by"), 40);
 
+// Same rule as the home page: newest lite-v* release, link the file for this system only if it exists.
+const ua = navigator.userAgent;
+const os = /Android|iPhone|iPad/i.test(ua) ? "other" : /Linux|X11/i.test(ua) ? "linux" : /Windows/i.test(ua) ? "win" : "other";
+let dlHref = "https://github.com/NetoTTT/YTune/releases";
+fetch("https://api.github.com/repos/NetoTTT/YTune/releases?per_page=30").then((r) => (r.ok ? r.json() : null)).then((list) => {
+  if (!Array.isArray(list) || os === "other") return;
+  const num = (t) => t.slice(7).split(".").map(Number);
+  const rel = list.filter((r) => !r.draft && !r.prerelease && /^lite-v\d+(\.\d+)*$/.test(r.tag_name || ""))
+    .sort((a, b) => { const x = num(a.tag_name), y = num(b.tag_name); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (y[i] || 0) - (x[i] || 0); return 0; })[0];
+  if (!rel) return;
+  const ver = rel.tag_name.slice(6);
+  const file = os === "win" ? `ytune-lite_${ver}_x64-setup.exe` : `ytune-lite_${ver}_amd64.deb`;
+  if ((rel.assets || []).some((a) => a.name === file)) { dlHref = `https://github.com/NetoTTT/YTune/releases/download/${rel.tag_name}/${file}`; paint(); }
+}).catch(() => {});
+
 function paint() {
   const S = STR[L];
+  document.getElementById("dl").href = dlHref;
+  document.getElementById("dlLbl").textContent = os === "win" ? S.dlWin : os === "linux" ? S.dlLinux : S.dlOther;
+  document.getElementById("dlReq").textContent = os === "win" ? S.reqWin : os === "linux" ? S.reqLinux : S.reqOther;
   document.documentElement.lang = L === "pt" ? "pt-BR" : "en";
   document.querySelectorAll("[data-i]").forEach((e) => (e.textContent = S[e.dataset.i]));
   document.getElementById("lang").textContent = S.lang;
