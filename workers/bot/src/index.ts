@@ -237,6 +237,7 @@ function opt(data: any, name: string): any {
 async function recent(env: Env, L: Lang, caller: string, data: any): Promise<Response> {
   const target = String(opt(data, "user") ?? caller);
   const self = target === caller;
+  const hidden = opt(data, "hide") === true;
   const db = env.DB;
   const u = await db.prepare("SELECT id, name, public FROM users WHERE discord_id = ?").bind(target)
     .first<{ id: number; name: string | null; public: number }>();
@@ -248,7 +249,7 @@ async function recent(env: Env, L: Lang, caller: string, data: any): Promise<Res
   const all: { track: number; ts: number }[] = [];
   for (const r of rows.results) for (const p of unpack(toBytes(r.data))) all.push({ track: p.track, ts: r.day * DAY + p.minute * 60 });
   const last = all.slice(-10).reverse();
-  if (last.length === 0) return reply(t(L, self ? "noneSelf" : "noneOther"), self);
+  if (last.length === 0) return reply(t(L, self ? "noneSelf" : "noneOther"), true);
   const ids = [...new Set(last.map((l) => l.track))];
   const tr = await db.prepare(`SELECT id, vid, title, artist FROM tracks WHERE id IN (${ids.map(() => "?").join(",")})`)
     .bind(...ids).all<{ id: number; vid: string; title: string | null; artist: string | null }>();
@@ -265,7 +266,7 @@ async function recent(env: Env, L: Lang, caller: string, data: any): Promise<Res
     color: 0xff0033,
     thumbnail: first ? { url: `https://i.ytimg.com/vi/${first.vid}/mqdefault.jpg` } : undefined,
   };
-  return reply("", self, [embed]);
+  return reply("", hidden, [embed]);
 }
 
 async function command(env: Env, it: any): Promise<Response> {
@@ -346,7 +347,7 @@ const confirmOpt = { type: 5, ...named("confirm"), required: true };
 export const COMMANDS = [
   { ...named("link"), ...CTX },
   { ...named("unlink"), options: [confirmOpt], ...CTX },
-  { ...named("recent"), options: [{ type: 6, ...named("user"), required: false }], ...CTX },
+  { ...named("recent"), options: [{ type: 6, ...named("user"), required: false }, { type: 5, ...named("hide"), required: false }], ...CTX },
   {
     ...named("privacy"),
     options: [{ type: 3, ...named("public"), required: true, choices: [

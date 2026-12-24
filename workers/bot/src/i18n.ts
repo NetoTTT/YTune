@@ -50,6 +50,7 @@ export const CMD = {
   // option names
   user: { en: "user", pt: "usuario", de: "nutzer", es: "usuario", fr: "utilisateur", it: "utente", ja: "ユーザー", zh: "用户" },
   confirm: { en: "confirm", pt: "confirmar", de: "bestaetigen", es: "confirmar", fr: "confirmer", it: "conferma", ja: "確認", zh: "确认" },
+  hide: { en: "hide", pt: "ocultar", de: "verbergen", es: "ocultar", fr: "masquer", it: "nascondi", ja: "非表示", zh: "隐藏" },
   public: { en: "public", pt: "publico", de: "oeffentlich", es: "publico", fr: "public", it: "pubblico", ja: "公開", zh: "公开" },
 } satisfies Record<string, Tr>;
 
@@ -93,6 +94,16 @@ export const DESC = {
     it: "Di chi vedere (deve avere il profilo pubblico)",
     ja: "表示するユーザー（プロフィール公開が必要）",
     zh: "查看谁的记录（对方需公开资料）",
+  },
+  hide: {
+    en: "Show the reply only to you",
+    pt: "Mostrar a resposta só para você",
+    de: "Antwort nur dir anzeigen",
+    es: "Mostrar la respuesta solo a ti",
+    fr: "Afficher la réponse pour toi seul",
+    it: "Mostra la risposta solo a te",
+    ja: "返信を自分だけに表示します",
+    zh: "仅自己可见",
   },
   privacy: {
     en: "Make your YTune profile public or private",
