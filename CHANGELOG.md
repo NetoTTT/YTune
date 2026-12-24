@@ -1,5 +1,13 @@
 # Changelog
 
+## YTune Lite 0.3.3 / YTune TUI 0.3.3
+
+### New
+- YTune on Discord: a free bot for your server. Link YTune with `/link` (paste the code in Configurações › Integrações, or `ytune discord link <code>` in the TUI) and what you play is sent in small batches; `/recent` shows your latest songs as a card, `/privacy` makes your profile public, `/edit` opens your web profile editor. Private by default; `/unlink` and `/delete` any time.
+- Web profiles: a customizable profile page on the YTune site (colors per card, banners, stickers, pinned song, mixtape, cover spotlight), in 8 languages.
+- Share page: songs shared from YTune open a page with "Open in YTune", YouTube Music and YouTube.
+- YTune Lite: `ytune://` links open the song in YTune (also takes over links from older YTune builds).
+
 ## YTune Lite 0.3.2 / YTune TUI 0.3.2
 
 ### Improved

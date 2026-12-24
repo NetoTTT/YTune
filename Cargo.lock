@@ -8947,7 +8947,7 @@ dependencies = [
 
 [[package]]
 name = "ytune-lite"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "base64 0.22.1",
  "discord-rich-presence",
@@ -9041,7 +9041,7 @@ dependencies = [
 
 [[package]]
 name = "ytune-tui"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "dirs 6.0.0",
  "image",
