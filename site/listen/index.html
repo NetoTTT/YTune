@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Listen · YTune</title>
+<meta name="description" content="A song shared from YTune, the open-source YouTube Music player.">
+<meta property="og:site_name" content="YTune">
+<meta property="og:title" content="A song shared from YTune">
+<meta property="og:description" content="Listen here, open it in YouTube Music, or meet YTune.">
+<meta name="theme-color" content="#23312a">
+<link rel="icon" type="image/svg+xml" href="../art/logo-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+@font-face { font-family: "YTune Brush"; src: url("../YTuneBrush.woff2?v=3") format("woff2"); font-display: swap; }
+:root { --skyH: max(200vw, 340vh); --skyW: max(100vw, calc(var(--skyH) / 2)); --bg:#23312a; --bg2:#1b2621; --paper:#f3ead4; --ink:#1b2621; --muted:#b9b39f; --amber:#e8b86b; --clay:#c9674a; --sage:#7f9c86; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+.sky { position: fixed; inset: 0; z-index: -7; background: url("../art/bg-base.svg") center top / var(--skyW) var(--skyH) no-repeat, #1b2621; }
+.sky.stars { z-index: -4; background: url("../art/bg-stars.svg?v=7") center top / calc(var(--skyW) * 1.24) var(--skyH) no-repeat; pointer-events: none; }
+.sky.stars.soft { z-index: -5; background-image: url("../art/bg-stars-soft.svg?v=7"); filter: blur(1.6px); opacity: .85; }
+.sky.clouds { z-index: -3; background: url("../art/bg-clouds.svg?v=7") center top / calc(var(--skyW) * 1.24) var(--skyH) no-repeat; pointer-events: none; }
+body {
+  background: transparent;
+  color: var(--paper); font-family: Nunito, system-ui, sans-serif; line-height: 1.45;
+  display: flex; flex-direction: column; align-items: center; padding: 28px 16px 40px;
+}
+a { color: inherit; }
+.top { width: 100%; max-width: 980px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: "YTune Brush", cursive; font-size: 30px; }
+.brand img { width: 34px; height: 34px; }
+.lang { background: #ffffff12; border: 0; color: var(--paper); border-radius: 999px; padding: 6px 12px; font: inherit; font-weight: 800; cursor: pointer; }
+.stage { width: 100%; max-width: 980px; display: grid; grid-template-columns: 1.05fr .95fr; gap: 28px; align-items: start; }
+.card { background: var(--paper); color: var(--ink); border-radius: 20px; padding: 18px; transform: rotate(-.6deg); box-shadow: 0 18px 50px #0007; position: relative; }
+.card::before { content: ""; position: absolute; top: -12px; left: 50%; width: 110px; height: 26px; transform: translateX(-50%) rotate(2deg); background: #e8b86bcc; border-radius: 3px; }
+.media { position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 16/9; background: #1b2621; }
+.media img, .media iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
+.play { position: absolute; inset: 0; display: grid; place-items: center; background: linear-gradient(#0000 40%, #0008); border: 0; cursor: pointer; }
+.play span { width: 74px; height: 74px; border-radius: 50%; background: var(--amber); display: grid; place-items: center; box-shadow: 0 8px 24px #0006; transition: transform .15s; }
+.play:hover span, .play:focus-visible span { transform: scale(1.08); }
+.play svg { width: 30px; height: 30px; margin-left: 4px; fill: var(--ink); }
+.meta { padding: 14px 6px 4px; }
+.meta h1 { margin: 0; font-size: clamp(22px, 3.2vw, 32px); line-height: 1.15; font-weight: 900; overflow-wrap: anywhere; }
+.meta .artist { margin-top: 4px; font-size: 17px; opacity: .75; font-weight: 700; }
+.by { margin-top: 10px; font-size: 14px; opacity: .7; }
+.actions { display: grid; gap: 10px; padding: 14px 6px 6px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn { justify-content: center; }
+.btn.wide { padding: 14px 16px; font-size: 18px; background: var(--amber); border-color: var(--amber); color: var(--ink); box-shadow: 0 8px 22px #0003; }
+.btn.wide img { filter: none; }
+.link { justify-self: center; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--ink); opacity: .7; font: inherit; font-weight: 700; cursor: pointer; padding: 6px; }
+.link:hover { opacity: 1; text-decoration: underline; }
+.link svg { width: 16px; height: 16px; fill: currentColor; }
+@media (max-width: 420px) { .pair { grid-template-columns: 1fr; } }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 12px; font-weight: 800; text-decoration: none; border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; font: inherit; font-weight: 800; }
+.btn.main { background: var(--ink); color: var(--paper); }
+.btn:hover { transform: translateY(-1px); }
+.btn svg { width: 18px; height: 18px; fill: currentColor; }
+.hint { font-size: 12px; opacity: .6; padding: 0 6px; }
+.pitch h2 { font-family: "YTune Brush", cursive; font-weight: 400; font-size: clamp(32px, 4vw, 46px); margin: 6px 0 8px; line-height: 1.05; }
+.pitch p { color: var(--muted); margin: 0 0 16px; font-size: 17px; }
+.feat { list-style: none; padding: 0; margin: 0 0 20px; display: grid; gap: 10px; }
+.feat li { display: flex; gap: 12px; align-items: flex-start; background: #ffffff0b; border-radius: 14px; padding: 12px 14px; }
+.feat b { display: block; }
+.feat small { color: var(--muted); font-size: 14px; }
+.dot { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--paper); }
+.dot svg { width: 20px; height: 20px; fill: currentColor; }
+.cta { display: inline-flex; align-items: center; gap: 10px; background: var(--amber); color: var(--ink); text-decoration: none; font-weight: 900; padding: 14px 22px; border-radius: 14px; font-size: 18px; box-shadow: 0 10px 26px #0005; }
+.cta:hover { transform: translateY(-2px); }
+.small { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.err { max-width: 560px; text-align: center; margin-top: 40px; }
+footer { margin-top: 38px; font-size: 13px; color: var(--muted); text-align: center; }
+@media (max-width: 820px) { .stage { grid-template-columns: 1fr; } .card { transform: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="sky"></div><div class="sky stars soft"></div><div class="sky stars"></div><div class="sky clouds"></div>
+<header class="top">
+  <a class="brand" href="../"><img src="../art/logo-mark.svg" alt="">YTune</a>
+  <button class="lang" id="lang" type="button"></button>
+</header>
+
+<main class="stage" id="stage" hidden>
+  <section class="card" aria-labelledby="song">
+    <div class="media" id="media">
+      <img id="cover" alt="" loading="eager">
+      <button class="play" id="play" type="button"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span></button>
+    </div>
+    <div class="meta">
+      <h1 id="song"></h1>
+      <div class="artist" id="artist"></div>
+      <div class="by" id="by" hidden></div>
+    </div>
+    <div class="actions">
+      <a class="btn wide" id="app"><img src="../art/logo-mark.svg" alt="" width="20" height="20"><span data-i="app"></span></a>
+      <div class="pair">
+        <a class="btn" id="ytm" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 14.5v-9l7 4.5-7 4.5z"/></svg><span data-i="ytm"></span></a>
+        <a class="btn" id="yt" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4a2.5 2.5 0 0 0-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8a2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3L10 15z"/></svg><span data-i="yt"></span></a>
+      </div>
+      <button class="link" id="copy" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-1v-2h1a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v1H6V6a3 3 0 0 1 3-3zM6 8h9a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1H6z"/></svg><span data-i="copy"></span></button>
+    </div>
+    <p class="hint" data-i="privacy"></p>
+  </section>
+
+  <section class="pitch">
+    <h2 data-i="pitchTitle"></h2>
+    <p data-i="pitchText"></p>
+    <ul class="feat">
+      <li><span class="dot" style="background:#c9674a33"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-9 9v6.5A2.5 2.5 0 0 0 5.5 21H7a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1H4.5v-1a7.5 7.5 0 0 1 15 0v1H17a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1.5a2.5 2.5 0 0 0 2.5-2.5V12a9 9 0 0 0-9-9z"/></svg></span><div><b data-i="f1"></b><small data-i="f1s"></small></div></li>
+      <li><span class="dot" style="background:#7f9c8633"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.7 6.3a1 1 0 0 1 0 1.4L4.4 12l4.3 4.3a1 1 0 1 1-1.4 1.4l-5-5a1 1 0 0 1 0-1.4l5-5a1 1 0 0 1 1.4 0zm6.6 0a1 1 0 0 1 1.4 0l5 5a1 1 0 0 1 0 1.4l-5 5a1 1 0 1 1-1.4-1.4l4.3-4.3-4.3-4.3a1 1 0 0 1 0-1.4z"/></svg></span><div><b data-i="f2"></b><small data-i="f2s"></small></div></li>
+      <li><span class="dot" style="background:#e8b86b33"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c5 0 9 3.4 9 7.7s-4 7.7-9 7.7c-.9 0-1.8-.1-2.6-.3L5 20.5a.7.7 0 0 1-1-.8l.9-3.5C3.7 14.9 3 13.3 3 10.7 3 6.4 7 3 12 3zm-3.5 6.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm7 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg></span><div><b data-i="f3"></b><small data-i="f3s"></small></div></li>
+    </ul>
+    <a class="cta" href="../#download"><span data-i="cta"></span> →</a>
+    <div class="small" data-i="ctaSmall"></div>
+  </section>
+</main>
+
+<section class="err" id="err" hidden>
+  <h2 class="pitch" style="font-family:'YTune Brush',cursive;font-weight:400;font-size:40px" data-i="errTitle"></h2>
+  <p data-i="errText"></p>
+  <a class="cta" href="../"><span data-i="cta"></span> →</a>
+</section>
+
+<footer><span data-i="foot"></span> · <a href="https://github.com/NetoTTT/YTune">GitHub</a></footer>
+
+<script>
+// Static landing page for songs shared from YTune (e.g. the Discord bot's "Listen" button).
+// URL: listen/?v=<videoId>&t=<title>&a=<artist>&by=<name>. Nothing is sent anywhere; the
+// YouTube player is only loaded after a click (privacy-enhanced youtube-nocookie domain).
+const STR = {
+  en: {
+    app: "Open in YTune", ytm: "YouTube Music", yt: "YouTube", noApp: "YTune didn't open? Get it below.", copy: "Copy link", copied: "Copied!",
+    privacy: "The player only loads when you press play.", by: "Shared by {0} from YTune",
+    pitchTitle: "Like what you hear?", pitchText: "YTune is a free, open-source desktop player for YouTube Music. Light, focused and made by one person, for people.",
+    f1: "Your YouTube Music, lighter", f1s: "Your library, playlists and likes in a small app that stays out of the way.",
+    f2: "Free and open source", f2s: "No account of ours, no tracking. Windows and Linux.",
+    f3: "Discord built in", f3s: "Show what you're playing and share your recap with friends.",
+    cta: "Get YTune", ctaSmall: "Windows · Linux · TUI for the terminal",
+    errTitle: "This song link is broken", errText: "The link is missing the song. Ask your friend to share it again, or meet YTune meanwhile.",
+    foot: "YTune is not affiliated with YouTube or Google", lang: "PT",
+  },
+  pt: {
+    app: "Abrir no YTune", ytm: "YouTube Music", yt: "YouTube", noApp: "O YTune não abriu? Baixe ao lado.", copy: "Copiar link", copied: "Copiado!",
+    privacy: "O player só carrega quando você aperta o play.", by: "Compartilhada por {0} pelo YTune",
+    pitchTitle: "Curtiu o som?", pitchText: "O YTune é um player gratuito e open source do YouTube Music para o computador. Leve, sem distrações e feito por uma pessoa, para pessoas.",
+    f1: "Seu YouTube Music, mais leve", f1s: "Sua biblioteca, playlists e curtidas num app pequeno que não atrapalha.",
+    f2: "Gratuito e open source", f2s: "Sem conta nossa, sem rastreamento. Windows e Linux.",
+    f3: "Discord integrado", f3s: "Mostre o que está tocando e compartilhe seu recap com os amigos.",
+    cta: "Baixar o YTune", ctaSmall: "Windows · Linux · TUI para o terminal",
+    errTitle: "Esse link de música está quebrado", errText: "Falta a música no link. Peça para compartilharem de novo ou conheça o YTune enquanto isso.",
+    foot: "O YTune não é afiliado ao YouTube nem ao Google", lang: "EN",
+  },
+};
+const q = new URLSearchParams(location.search);
+let L = (q.get("lang") || navigator.language || "en").toLowerCase().startsWith("pt") ? "pt" : "en";
+const clip = (s, n) => (s && s.length > n ? s.slice(0, n - 1) + "…" : s || "");
+const v = q.get("v") || "";
+const ok = /^[A-Za-z0-9_-]{11}$/.test(v);
+const title = clip(q.get("t"), 120), artist = clip(q.get("a"), 80), by = clip(q.get("by"), 40);
+
+function paint() {
+  const S = STR[L];
+  document.documentElement.lang = L === "pt" ? "pt-BR" : "en";
+  document.querySelectorAll("[data-i]").forEach((e) => (e.textContent = S[e.dataset.i]));
+  document.getElementById("lang").textContent = S.lang;
+  document.getElementById("play").setAttribute("aria-label", (L === "pt" ? "Tocar " : "Play ") + (title || "song"));
+  const b = document.getElementById("by");
+  b.hidden = !by; b.textContent = S.by.replace("{0}", by);
+}
+document.getElementById("lang").onclick = () => { L = L === "pt" ? "en" : "pt"; paint(); };
+
+if (!ok) {
+  document.getElementById("err").hidden = false;
+} else {
+  document.getElementById("stage").hidden = false;
+  document.getElementById("cover").src = `https://i.ytimg.com/vi/${v}/hqdefault.jpg`;
+  document.getElementById("song").textContent = title || "YouTube Music";
+  document.getElementById("artist").textContent = artist;
+  document.getElementById("ytm").href = `https://music.youtube.com/watch?v=${v}`;
+  document.getElementById("yt").href = `https://www.youtube.com/watch?v=${v}`;
+  // ytune:// is registered by the installed app; if nothing handles it, point to the download pitch.
+  document.getElementById("app").href = `ytune://play?v=${v}`;
+  document.getElementById("app").addEventListener("click", () => {
+    const t0 = Date.now();
+    setTimeout(() => { if (document.hasFocus() && Date.now() - t0 < 2500) document.querySelector(".hint").textContent = STR[L].noApp; }, 1500);
+  });
+  document.title = (title ? title + " · " : "") + "YTune";
+  document.getElementById("play").onclick = () => {
+    const f = document.createElement("iframe");
+    f.src = `https://www.youtube-nocookie.com/embed/${v}?autoplay=1&rel=0`;
+    f.allow = "autoplay; encrypted-media; picture-in-picture";
+    f.allowFullscreen = true; f.title = title || "YouTube";
+    const m = document.getElementById("media"); m.innerHTML = ""; m.appendChild(f);
+  };
+  document.getElementById("copy").onclick = async (e) => {
+    try { await navigator.clipboard.writeText(location.href); } catch {}
+    const s = e.currentTarget.querySelector("span"); s.textContent = STR[L].copied;
+    setTimeout(() => (s.textContent = STR[L].copy), 1500);
+  };
+}
+paint();
+</script>
+</body>
+</html>
