@@ -616,7 +616,7 @@ const PROFILE = (() => {
   return {
     discordId: "318004512367890432", name: "Bia Fernwood", avatarUrl: null, since: "2026-01",
     isOwner: true, public: true,
-    settings: { accent: "#e8b86b", style: "paper", banner: "hills", frame: "tape",
+    settings: { accent: "#e8b86b", style: "paper", banner: "waves", frame: "tape",
       bio: "Making tea, losing umbrellas, replaying the same four songs until the neighbours learn them.",
       pinned: T[3].v, defaultView: "card", hidden: [], order: ["st","spot"],
       stickers: ["note", "leaf"], mixName: "rainy bus rides", mix: [T[9].v, T[4].v, T[7].v, T[12].v],
@@ -725,9 +725,9 @@ const VIEWS = ["card","recap","timeline"];
 const SECTIONS = { card:["st","pin","tt","ta","rc","mix","spot"], recap:["rmin","rtr","rar","rhr","rnw","rsk","rch"], timeline:["grid","heat","hist"] };
 const ALL_IDS = Object.values(SECTIONS).flat();
 const SC_IDS = ["id", ...ALL_IDS];
-const BANNERS = ["hills","waves","vinyl","sunset","quilt","stars"];
+const BANNERS = ["waves","vinyl","quilt"];
 const FRAMES = ["tape","vinyl","polaroid"];
-const DEFAULTS = { pal:{}, accent:"#e8b86b", style:"paper", banner:"hills", frame:"tape", bio:"", pinned:null, defaultView:"card", hidden:[], order:[], stickers:[], mix:[], mixName:"", name:"", av:"", pinCap:"", mixArt:"", mixImg:"", side:"", spot:"", spotT:"", spotC:"", bc:"" };
+const DEFAULTS = { pal:{}, accent:"#e8b86b", style:"paper", banner:"waves", frame:"tape", bio:"", pinned:null, defaultView:"card", hidden:[], order:[], stickers:[], mix:[], mixName:"", name:"", av:"", pinCap:"", mixArt:"", mixImg:"", side:"", spot:"", spotT:"", spotC:"", bc:"" };
 
 /* ============ PALETTES (60-30-10) ============
    A palette is 7 hex colors without "#" in a fixed order, then optional flags:
@@ -909,7 +909,7 @@ function normalize(raw = {}) {
   if (P.u === 1 || P.u === true) s.pal.u = 1;
   for (const k of ["a","c","r","t"]) { const v = String(P[k] ?? "").toLowerCase(); if (PAL_RE.test(v)) s.pal[k] = encodePal(decodePal(v)); }
   s.pal = packPal(s) || {};
-  if (!BANNERS.includes(s.banner)) s.banner = "hills";
+  if (!BANNERS.includes(s.banner)) s.banner = "waves";
   s.bc = String(s.bc || "").toLowerCase(); if (!bcParse(s.bc)) s.bc = "";
   if (!FRAMES.includes(s.frame)) s.frame = "tape";
   if (!VIEWS.includes(s.defaultView)) s.defaultView = "card";

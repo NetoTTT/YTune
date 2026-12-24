@@ -380,7 +380,7 @@ async function profile(env: Env, id: string, ctx?: ExecutionContext): Promise<Re
   const body = {
     discordId: id, name: u.name ?? "", avatarUrl: null,
     since: new Date(u.created * 1000).toISOString().slice(0, 7), isOwner: false, public: true,
-    settings: { accent: "#e8b86b", style: "paper", banner: "hills", frame: "tape", bio: "", pinned: top1,
+    settings: { accent: "#e8b86b", style: "paper", banner: "waves", frame: "tape", bio: "", pinned: top1,
       defaultView: "card", hidden: [], order: [], stickers: [], mixName: "", mix: [] },
     month: { key: `${Y}-${String(M + 1).padStart(2, "0")}`, ...sum(monthEv) },
     year: { ...year, minutesByMonth, minutesByDay: minutesByDay.slice(0, (Y % 4 ? 365 : 366)) },
