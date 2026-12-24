@@ -215,14 +215,16 @@ html[data-stint] .stickers [stroke="#f3ead4"]{stroke:var(--card)}
 .cfstrip #cpLink{flex:1;min-width:0;padding:4px 8px;font-size:13px}
 .cfq{flex:none;width:auto;padding:4px 6px;font-size:12px}
 .cfstrip .ferr{flex-basis:100%;margin:0;font-size:12px}.cfstrip .ferr:empty{display:none}
-.cvth{position:relative;flex:none;width:40px;height:40px}
-.cvth img{width:40px;height:40px;object-fit:cover;border-radius:6px;display:block;box-shadow:0 0 0 1.5px var(--ink)}
+.cvth{position:relative;flex:none;width:52px;height:52px}
+.cvth img{width:52px;height:52px;object-fit:cover;border-radius:6px;display:block;box-shadow:0 0 0 1.5px var(--ink)}
 .cvx{position:absolute;top:-6px;right:-6px;display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:var(--ink);color:var(--paper);cursor:pointer}
 .cvx svg{width:10px;height:10px}
-.cfc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1;min-width:0}
+.cfc{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;flex:1;min-width:0}
+.cfc .cfrow{flex:1;min-width:0}
+.cfc .cfh{flex-basis:100%;margin:0;font-size:12px;line-height:1.35;opacity:.8}
 .cfc .cpmsg{font-size:12px;margin:0}
-.cfall{margin-left:auto;border:0;border-radius:6px;padding:3px 8px;background:var(--ink);color:var(--paper);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
-.cfstrip{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:4px 6px;border-radius:8px;background:rgba(27,38,33,.06)}
+.cfall{flex:none;margin-left:auto;border:0;border-radius:6px;padding:3px 8px;background:var(--ink);color:var(--paper);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.cfstrip{display:flex;align-items:center;gap:16px;margin:0 0 8px;padding:8px 10px;border-radius:8px;background:rgba(27,38,33,.06)}
 .cft{font-size:11px;font-weight:700;white-space:nowrap}
 .cfrow{display:flex;flex-wrap:wrap;gap:4px}
 .cfb{display:grid;justify-items:center;gap:1px;padding:2px;border:0;background:none;color:inherit;cursor:grab;border-radius:6px;font:inherit}
@@ -1917,7 +1919,7 @@ function popBody(kind) {
     const nf1 = n => new Intl.NumberFormat(state.lang, { maximumFractionDigits:1 }).format(Math.floor(n * 10) / 10);
     const r = sv.cT, c = r >= 4.5 ? "ok" : r >= 3 ? "mid" : "low";
     const row = (role, label, val, extra = "") => `<div class="prow"><label for="sc-${role}">${label}</label><input type="color" id="sc-${role}" data-sc="${role}" data-k="sc-${role}" data-ps="sc-${role}" value="${val}"><input type="text" class="phex" data-schex="${role}" data-k="sch-${role}" data-ps="sch-${role}" value="${val}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="${esc(t("hexOf", { r:label }))}">${extra ? `<div class="psub">${extra}</div>` : ""}</div>`;
-    const cr = state.cp ? COVERS.get(state.cp) : null, cf = cr?.st === "ok" ? `<p class="hint">${t("scDrop")}</p><span class="cfrow">${cfBtns([...new Set(cr.cl.map(x => hexOf(x.c)))])}</span>` : "";
+    const cr = state.cp ? COVERS.get(state.cp) : null, cf = cr?.st === "ok" ? `<p class="hint">${t("scDrop")}</p><span class="cfrow">${cfBtns([...new Set(cr.cl.map(x => hexOf(x.c)))])}</span>${cfHint()}` : "";
     return [t("scTitle", { s:t("s_" + id) }), `<label class="switch"><input type="checkbox" role="switch" id="scOn" data-k="scOn" ${on ? "checked" : ""}>${t("scOwn")}</label><p class="hint">${t(on ? "scOnH" : "scOffH")}</p>`
       + (on ? `<div class="field">${row("c", t("scCard"), o.c)}${row("t", t("scText"), sv.txt, `${autoBox("t", o.t)}<span class="cbadge ${c}" data-ps="scb" role="img" aria-label="${esc(t("c_lbl", { n:nf1(r) }))}">${t("c_" + c, { n:nf1(r) })}</span><p class="pwarn" data-ps="scw" aria-live="polite">${r < 3 ? t("lowWarn") : ""}</p>`)}${row("a", t("scAcc"), sv.acc, autoBox("a", o.a))}${BAR_IDS.includes(id) ? row("k", t("scTrack"), sv.track, autoBox("k", o.k)) : ""}${cf}</div>` : "")];
   }
@@ -1940,12 +1942,12 @@ function popBody(kind) {
 /* cover colors as buttons: click copies the hex, drag drops it onto a role swatch */
 /* one cover at a time; its id survives reload locally, never part of the saved profile */
 const COVER_KEY = "ytune.profile.cover";
-const cfBtns = L => L.map((h, i) => `<button type="button" class="cfb" data-cf="${h}" data-k="cf-${i}" draggable="true" title="${h}" aria-pressed="${state.cfArm === h}" aria-label="${esc(t("cf_lbl", { h }))}"><i style="background:${h}"></i></button>`).join("")
-  + `<p class="hint cfh" aria-live="polite">${t(state.cfArm && L.includes(state.cfArm) ? "cf_now" : "cf_tap")}</p>`;
+const cfBtns = L => L.map((h, i) => `<button type="button" class="cfb" data-cf="${h}" data-k="cf-${i}" draggable="true" title="${h}" aria-pressed="${state.cfArm === h}" aria-label="${esc(t("cf_lbl", { h }))}"><i style="background:${h}"></i></button>`).join("");
+const cfHint = () => `<p class="hint cfh" aria-live="polite">${t(state.cfArm ? "cf_now" : "cf_tap")}</p>`;
 function coverColors() {
   const r = state.cp ? COVERS.get(state.cp) : null;
   return !r || r.st === "load" ? `<span class="cpmsg">${t("cp_load")}</span>` : r.st === "err" ? `<span class="cpmsg ferr">${t("cp_err")}</span>`
-    : `<span class="cfrow">${cfBtns([...new Set(r.cl.map(x => hexOf(x.c)))])}</span><button type="button" class="cfall" data-act="cpApply" data-k="cpApply">${t("cp_apply")}</button>`;
+    : `<span class="cfrow">${cfBtns([...new Set(r.cl.map(x => hexOf(x.c)))])}</span><button type="button" class="cfall" data-act="cpApply" data-k="cpApply">${t("cp_apply")}</button>${cfHint()}`;
 }
 function coverBlock(s) {
   if (state.cp === undefined) { state.cp = ytId(pref(COVER_KEY)) || null; readCover(state.cp); }
