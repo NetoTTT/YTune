@@ -60,9 +60,14 @@ fn copy(src: &Path, dst: &Path) -> Result<(), String> {
     if std::fs::copy(src, dst).is_ok() {
         return Ok(());
     }
-    let old = dst.with_extension("exe.old");
-    let _ = std::fs::remove_file(&old);
-    std::fs::rename(dst, &old).map_err(|e| format!("{}: {e}", dst.display()))?;
+    // a running exe cannot be overwritten but can be renamed; an older process may still run from
+    // the previous `.old` (locked too), then a timestamped name is used, as `ytune update` does
+    let mut old = dst.with_extension("exe.old");
+    if std::fs::remove_file(&old).is_err() && old.exists() {
+        let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        old = dst.with_extension(format!("exe.old-{ts}"));
+    }
+    std::fs::rename(dst, &old).map_err(|e| format!("{}: {e} (still running? run `ytune off` and try again)", dst.display()))?;
     std::fs::copy(src, dst).map(|_| ()).map_err(|e| format!("{}: {e}", dst.display()))
 }
 
