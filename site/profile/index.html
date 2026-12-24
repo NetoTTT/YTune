@@ -215,20 +215,27 @@ html[data-stint] .stickers [stroke="#f3ead4"]{stroke:var(--card)}
 .cfstrip #cpLink{flex:1;min-width:0;padding:4px 8px;font-size:13px}
 .cfq{flex:none;width:auto;padding:4px 6px;font-size:12px}
 .cfstrip .ferr{flex-basis:100%;margin:0;font-size:12px}.cfstrip .ferr:empty{display:none}
-.cvth{position:relative;flex:none;width:40px;height:40px}
-.cvth img{width:40px;height:40px;object-fit:cover;border-radius:6px;display:block;box-shadow:0 0 0 1.5px var(--ink)}
+.cvth{position:relative;flex:none;width:52px;height:52px}
+.cvth img{width:52px;height:52px;object-fit:cover;border-radius:6px;display:block;box-shadow:0 0 0 1.5px var(--ink)}
 .cvx{position:absolute;top:-6px;right:-6px;display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:var(--ink);color:var(--paper);cursor:pointer}
 .cvx svg{width:10px;height:10px}
-.cfc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1;min-width:0}
+.cfc{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;flex:1;min-width:0}
+.cfc .cfrow{flex:1;min-width:0}
+.cfc .cfh{flex-basis:100%;margin:0;font-size:12px;line-height:1.35;opacity:.8}
 .cfc .cpmsg{font-size:12px;margin:0}
-.cfall{margin-left:auto;border:0;border-radius:6px;padding:3px 8px;background:var(--ink);color:var(--paper);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
-.cfstrip{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:4px 6px;border-radius:8px;background:rgba(27,38,33,.06)}
+.cfall{flex:none;margin-left:auto;border:0;border-radius:6px;padding:3px 8px;background:var(--ink);color:var(--paper);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.cfstrip{display:flex;align-items:center;gap:16px;margin:0 0 8px;padding:8px 10px;border-radius:8px;background:rgba(27,38,33,.06)}
 .cft{font-size:11px;font-weight:700;white-space:nowrap}
 .cfrow{display:flex;flex-wrap:wrap;gap:4px}
 .cfb{display:grid;justify-items:center;gap:1px;padding:2px;border:0;background:none;color:inherit;cursor:grab;border-radius:6px;font:inherit}
 .cfb i{display:block;width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 1.5px var(--ink)}
 .cfb:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .cfover{outline:3px dashed var(--ink);outline-offset:2px}
+.cfb{cursor:pointer}.cfb[aria-pressed="true"] i{box-shadow:0 0 0 2px var(--paper,#fff),0 0 0 4.5px var(--ink);transform:scale(1.12)}
+.cfh{margin:6px 0 0;flex-basis:100%}
+#pop.cfarm input[type=color],#pop.cfarm .phex{outline:3px dashed var(--ink);outline-offset:2px;animation:cfpulse .9s ease-in-out infinite;cursor:copy}
+@keyframes cfpulse{50%{outline-color:transparent}}
+@media (prefers-reduced-motion:reduce){#pop.cfarm input[type=color],#pop.cfarm .phex{animation:none}}
 .pgrid .psec{margin:0 0 10px}
 .pgrid .psec>legend{font-size:18px;margin-bottom:4px}
 .pgrid .hint{font-size:12px;margin:0 0 4px}
@@ -588,7 +595,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
 <main class="wrap" id="main" role="tabpanel" tabindex="-1"></main>
 
 <footer class="wrap">
-  <p><span data-i="sentBy"></span> · <a href="#what-we-store" id="storeLink" data-i="whatStore"></a></p>
+  <p><span data-i="sentBy"></span> · <a href="#what-we-store" id="storeLink" data-i="whatStore"></a> · <a href="../privacy/" data-i="privacyL"></a> · <a href="../privacy/#terms" data-i="termsL"></a></p>
   <label id="demoBox"><span data-i="demo"></span>
     <select id="demo">
       <option value="full" data-i="d_full"></option>
@@ -684,8 +691,8 @@ const STRINGS = {
     edit:"Decorate", t_look:"Look", t_about:"About", t_layout:"Layout", t_privacy:"Privacy",
     accent:"Accent color", custom:"Custom color", style:"Card style", paper:"Paper", forest:"Forest", banner:"Banner", b_hills:"Hills", b_waves:"Waves", b_vinyl:"Grooves", b_sunset:"Sunset", b_quilt:"Quilt", b_stars:"Night",
     colors:"Colors", editColors:"Edit colors", pal_card:"Card colors", pal_recap:"Recap colors", pal_timeline:"Timeline colors", pal_all:"Colors for every view", palUnify:"Use these colors in every view", palUniOn:"One palette for Card, Recap and Timeline.", palUniOff:"Each view keeps its own colors. A view you never colored uses the shared ones.",
-    presets:"Ready-made", cf_copied:"Color copied", cv_ph:"Paste a song link", cv_mine:"Your covers", cv_rm:"Remove cover", cf_lbl:"{h}: copy, or drag it onto a color", ptabs:"Color sections", pt_ready:"Ready-made", pt_bg:"Background", pt_cards:"Cards", pt_txt:"Text", p_forest:"Forest", p_paper:"Paper", p_sunset:"Sunset", p_night:"Night", p_sage:"Sage", p_lavender:"Lavender",
-    g_bg:"Background (60%)", g_surf:"Cards (30%)", g_acc:"Accent (10%)", g_txt:"Text", r_top:"Top", r_mid:"Middle", r_end:"Bottom", r_one:"Color", r_solid:"Single color", r_surf:"Cards", r_acc:"Accent", r_txt:"Text on cards", r_txtBg:"Text on background", autoC:"Auto", hexOf:"{r}: hex code", scBtn:"Colors for {s}", scTitle:"Card colors: {s}", scOwn:"Custom colors for this card", scOnH:"This card uses its own colors. Turn off to follow the page colors again.", scOffH:"This card follows the page colors.", scCard:"Card", scText:"Text", scAcc:"Accent", scTrack:"Bar track", bcOwn:"Custom banner colors", bcOnH:"The banner uses its own colors.", bcOffH:"The banner keeps its original colors.", bc_0:"Sky", bc_1:"Land", bc_2:"Detail", scDrop:"Drag a cover color onto a swatch.",
+    presets:"Ready-made", cf_copied:"Color copied", cv_ph:"Paste a song link", cv_mine:"Your covers", cv_rm:"Remove cover", cf_lbl:"{h}: tap, then tap the color to replace", accAdj:"Text in this color is a little darker or lighter on the cards so it stays readable. Bars and buttons use it exactly.", cv_t:"Colors from a song", cv_hint:"Paste a song link or pick one of your covers to get its colors.", cf_tap:"Tap a color, then tap the color you want to replace.", cf_now:"Now tap the color you want to replace.", ptabs:"Color sections", pt_ready:"Ready-made", pt_bg:"Background", pt_cards:"Cards", pt_txt:"Text", p_forest:"Forest", p_paper:"Paper", p_sunset:"Sunset", p_night:"Night", p_sage:"Sage", p_lavender:"Lavender",
+    g_bg:"Background", g_surf:"Cards", g_acc:"Accent", g_txt:"Text", r_top:"Top", r_mid:"Middle", r_end:"Bottom", r_one:"Color", r_solid:"Single color", r_surf:"Cards", r_acc:"Accent", r_txt:"Text on cards", r_txtBg:"Text on background", autoC:"Auto", hexOf:"{r}: hex code", scBtn:"Colors for {s}", scTitle:"Card colors: {s}", scOwn:"Custom colors for this card", scOnH:"This card uses its own colors. Turn off to follow the page colors again.", scOffH:"This card follows the page colors.", scCard:"Card", scText:"Text", scAcc:"Accent", scTrack:"Bar track", bcOwn:"Custom banner colors", bcOnH:"The banner uses its own colors.", bcOffH:"The banner keeps its original colors.", bc_0:"Sky", bc_1:"Land", bc_2:"Detail", scDrop:"Drag a cover color onto a swatch.",
     g_shape:"Gradient", d_v:"Top to bottom", d_d:"Diagonal", d_h:"Side to side", d_o:"Spotlight", blend:"Softness", blendHard:"Hard bands", blendSoft:"Very soft", midPos:"Middle color position", midUp:"Higher", midDown:"Lower", stTint:"Tint stickers with the palette", stTintH:"Off keeps the hand-drawn colors.",
     cp_t:"Colors from a cover", cp_h:"Pick a song cover and get a full palette built from its colors.", cp_pick:"Cover", cp_none:"Choose a cover", cp_spot:"Cover spotlight: {t}", cp_pin:"Pinned song: {t}", cp_mix:"Mixtape cover", cp_hist:"From your history", cp_link:"Or paste a YouTube or YouTube Music link", cp_load:"Reading the cover…", cp_err:"Couldn’t read this cover’s colors (the image server didn’t allow it). Try another cover.", cp_sw:"{n} colors found", cp_apply:"Apply all", cp_done:"Cover colors applied",
     c_ok:"AA {n}:1", c_mid:"Large text only {n}:1", c_low:"Low {n}:1", c_lbl:"Contrast {n} to 1", lowWarn:"Hard to read. Try Auto or a lighter or darker color.",
@@ -700,7 +707,7 @@ const STRINGS = {
     emptyTitle:"No songs yet", emptyText:"{name} just linked up. The first listens will show here.", step1:"Open the YTune app", step2:"Check that your Discord account is linked", step3:"Play something you love",
     errTitle:"Profile not found", errText:"We looked under every cushion. Check the link, or the account may not be linked to YTune yet.", retry:"Try again",
     loading:"Loading profile…",
-    sentBy:"Data sent by the YTune app", whatStore:"What we store", store1:"Your Discord ID, display name and avatar link.", store2:"What you listen to in YTune: video ID, title, artist and time.", store3:"Your page settings and whether the page is public.", store4:"No images are uploaded.", close:"Close",
+    privacyL:"Privacy", termsL:"Terms", sentBy:"Data sent by the YTune app", whatStore:"What we store", store1:"Your Discord ID, display name and avatar link.", store2:"What you listen to in YTune: video ID, title, artist and time.", store3:"Your page settings and whether the page is public.", store4:"No images are uploaded.", close:"Close",
     k_note:"music note", k_leaf:"leaf", k_star:"star", k_heart:"heart", k_sun:"sun", k_moon:"moon", k_cat:"cat", k_tea:"tea cup",
     editingBar:"Editing your profile", undo:"Undo", editField:"Edit {s}", f_name:"name", f_bio:"bio", f_pinCap:"caption", f_mixName:"mixtape name", f_side:"tape side",
     hideSec:"Hide section {s}", secOptions:"{s} options", dragSec:"Reorder {s}: drag, or use the arrow keys", addSection:"+ Add section", allShown:"Every section is showing. Hide one with its X.",
@@ -726,8 +733,8 @@ const STRINGS = {
     edit:"Decorar", t_look:"Visual", t_about:"Sobre", t_layout:"Layout", t_privacy:"Privacidade",
     accent:"Cor de destaque", custom:"Cor personalizada", style:"Estilo dos cartões", paper:"Papel", forest:"Floresta", banner:"Capa", b_hills:"Morros", b_waves:"Ondas", b_vinyl:"Sulcos", b_sunset:"Poente", b_quilt:"Retalhos", b_stars:"Noite",
     colors:"Cores", editColors:"Editar cores", pal_card:"Cores do Cartão", pal_recap:"Cores do Retrô", pal_timeline:"Cores da Linha do tempo", pal_all:"Cores de todas as visões", palUnify:"Usar estas cores em todas as visões", palUniOn:"Uma paleta só para Cartão, Retrô e Linha do tempo.", palUniOff:"Cada visão guarda as próprias cores. Uma visão que você nunca coloriu usa as compartilhadas.",
-    presets:"Prontas", cf_copied:"Cor copiada", cv_ph:"Cole o link de uma música", cv_mine:"Suas capas", cv_rm:"Remover capa", cf_lbl:"{h}: copiar, ou arraste até uma cor", ptabs:"Seções de cores", pt_ready:"Prontas", pt_bg:"Fundo", pt_cards:"Cartões", pt_txt:"Textos", p_forest:"Floresta", p_paper:"Papel", p_sunset:"Pôr do sol", p_night:"Noite", p_sage:"Sálvia", p_lavender:"Lavanda",
-    g_bg:"Fundo (60%)", g_surf:"Cartões (30%)", g_acc:"Destaque (10%)", g_txt:"Textos", r_top:"Topo", r_mid:"Meio", r_end:"Fim", r_one:"Cor", r_solid:"Cor única", r_surf:"Cartões", r_acc:"Destaque", r_txt:"Texto nos cartões", r_txtBg:"Texto no fundo", autoC:"Auto", hexOf:"{r}: código hex", scBtn:"Cores de {s}", scTitle:"Cor deste cartão: {s}", scOwn:"Cores próprias neste cartão", scOnH:"Este cartão usa cores próprias. Desligue para voltar às cores da página.", scOffH:"Este cartão segue as cores da página.", scCard:"Cartão", scText:"Texto", scAcc:"Destaque", scTrack:"Trilho das barras", bcOwn:"Cores próprias no banner", bcOnH:"O banner usa cores próprias.", bcOffH:"O banner mantém as cores originais.", bc_0:"Céu", bc_1:"Relevo", bc_2:"Detalhe", scDrop:"Arraste uma cor da capa até uma amostra.",
+    presets:"Prontas", cf_copied:"Cor copiada", cv_ph:"Cole o link de uma música", cv_mine:"Suas capas", cv_rm:"Remover capa", cf_lbl:"{h}: toque e depois toque na cor a trocar", accAdj:"Nos cartões, o texto nesta cor fica um pouco mais escuro ou claro para continuar legível. Barras e botões usam a cor exata.", cv_t:"Cores de uma música", cv_hint:"Cole o link de uma música ou escolha uma das suas capas para pegar as cores dela.", cf_tap:"Toque numa cor e depois na cor que quer trocar.", cf_now:"Agora toque na cor que quer trocar.", ptabs:"Seções de cores", pt_ready:"Prontas", pt_bg:"Fundo", pt_cards:"Cartões", pt_txt:"Textos", p_forest:"Floresta", p_paper:"Papel", p_sunset:"Pôr do sol", p_night:"Noite", p_sage:"Sálvia", p_lavender:"Lavanda",
+    g_bg:"Fundo", g_surf:"Cartões", g_acc:"Destaque", g_txt:"Textos", r_top:"Topo", r_mid:"Meio", r_end:"Fim", r_one:"Cor", r_solid:"Cor única", r_surf:"Cartões", r_acc:"Destaque", r_txt:"Texto nos cartões", r_txtBg:"Texto no fundo", autoC:"Auto", hexOf:"{r}: código hex", scBtn:"Cores de {s}", scTitle:"Cor deste cartão: {s}", scOwn:"Cores próprias neste cartão", scOnH:"Este cartão usa cores próprias. Desligue para voltar às cores da página.", scOffH:"Este cartão segue as cores da página.", scCard:"Cartão", scText:"Texto", scAcc:"Destaque", scTrack:"Trilho das barras", bcOwn:"Cores próprias no banner", bcOnH:"O banner usa cores próprias.", bcOffH:"O banner mantém as cores originais.", bc_0:"Céu", bc_1:"Relevo", bc_2:"Detalhe", scDrop:"Arraste uma cor da capa até uma amostra.",
     g_shape:"Degradê", d_v:"De cima para baixo", d_d:"Diagonal", d_h:"De lado a lado", d_o:"Holofote", blend:"Suavidade", blendHard:"Faixas marcadas", blendSoft:"Bem suave", midPos:"Posição da cor do meio", midUp:"Mais alto", midDown:"Mais baixo", stTint:"Colorir adesivos com a paleta", stTintH:"Desligado mantém as cores originais dos desenhos.",
     cp_t:"Cores da capa", cp_h:"Escolha a capa de uma música e montamos uma paleta inteira com as cores dela.", cp_pick:"Capa", cp_none:"Escolha uma capa", cp_spot:"Capa em destaque: {t}", cp_pin:"Música fixada: {t}", cp_mix:"Capa da mixtape", cp_hist:"Do seu histórico", cp_link:"Ou cole um link do YouTube ou YouTube Music", cp_load:"Lendo a capa…", cp_err:"Não deu para ler as cores dessa capa (o servidor da imagem não permitiu). Tente outra capa.", cp_sw:"{n} cores encontradas", cp_apply:"Aplicar tudo", cp_done:"Cores da capa aplicadas",
     c_ok:"AA {n}:1", c_mid:"Só texto grande {n}:1", c_low:"Baixo {n}:1", c_lbl:"Contraste {n} para 1", lowWarn:"Difícil de ler. Tente Auto ou uma cor mais clara ou mais escura.",
@@ -742,7 +749,7 @@ const STRINGS = {
     emptyTitle:"Nenhuma música ainda", emptyText:"{name} acabou de chegar. As primeiras músicas vão aparecer aqui.", step1:"Abra o app YTune", step2:"Confira se o Discord está vinculado", step3:"Toque algo que você ama",
     errTitle:"Perfil não encontrado", errText:"Procuramos até debaixo das almofadas. Confira o link, ou a conta ainda não foi vinculada ao YTune.", retry:"Tentar de novo",
     loading:"Carregando perfil…",
-    sentBy:"Dados enviados pelo app YTune", whatStore:"O que guardamos", store1:"Seu ID do Discord, nome e link do avatar.", store2:"O que você ouve no YTune: ID do vídeo, título, artista e horário.", store3:"As configurações da página e se ela é pública.", store4:"Nenhuma imagem é enviada.", close:"Fechar",
+    privacyL:"Privacidade", termsL:"Termos", sentBy:"Dados enviados pelo app YTune", whatStore:"O que guardamos", store1:"Seu ID do Discord, nome e link do avatar.", store2:"O que você ouve no YTune: ID do vídeo, título, artista e horário.", store3:"As configurações da página e se ela é pública.", store4:"Nenhuma imagem é enviada.", close:"Fechar",
     k_note:"nota musical", k_leaf:"folha", k_star:"estrela", k_heart:"coração", k_sun:"sol", k_moon:"lua", k_cat:"gato", k_tea:"xícara de chá",
     editingBar:"Editando seu perfil", undo:"Desfazer", editField:"Editar {s}", f_name:"nome", f_bio:"bio", f_pinCap:"legenda", f_mixName:"nome da mixtape", f_side:"lado da fita",
     hideSec:"Ocultar seção {s}", secOptions:"Opções de {s}", dragSec:"Reordenar {s}: arraste ou use as setas", addSection:"+ Adicionar seção", allShown:"Todas as seções estão à mostra. Oculte uma pelo X.",
@@ -768,8 +775,8 @@ const STRINGS = {
     edit:"Gestalten", t_look:"Aussehen", t_about:"Über mich", t_layout:"Layout", t_privacy:"Privatsphäre",
     accent:"Akzentfarbe", custom:"Eigene Farbe", style:"Kartenstil", paper:"Papier", forest:"Wald", banner:"Banner", b_hills:"Hügel", b_waves:"Wellen", b_vinyl:"Rillen", b_sunset:"Sonnenuntergang", b_quilt:"Flickendecke", b_stars:"Nacht",
     colors:"Farben", editColors:"Farben bearbeiten", pal_card:"Farben der Karte", pal_recap:"Farben des Rückblicks", pal_timeline:"Farben der Zeitleiste", pal_all:"Farben für alle Ansichten", palUnify:"Diese Farben in allen Ansichten nutzen", palUniOn:"Eine Palette für Karte, Rückblick und Zeitleiste.", palUniOff:"Jede Ansicht behält ihre eigenen Farben. Eine nie eingefärbte Ansicht nutzt die gemeinsamen.",
-    presets:"Vorlagen", cf_copied:"Farbe kopiert", cv_ph:"Song-Link einfügen", cv_mine:"Deine Cover", cv_rm:"Cover entfernen", cf_lbl:"{h}: kopieren oder auf eine Farbe ziehen", ptabs:"Farbbereiche", pt_ready:"Vorlagen", pt_bg:"Hintergrund", pt_cards:"Karten", pt_txt:"Text", p_forest:"Wald", p_paper:"Papier", p_sunset:"Sonnenuntergang", p_night:"Nacht", p_sage:"Salbei", p_lavender:"Lavendel",
-    g_bg:"Hintergrund (60%)", g_surf:"Karten (30%)", g_acc:"Akzent (10%)", g_txt:"Text", r_top:"Oben", r_mid:"Mitte", r_end:"Unten", r_one:"Farbe", r_solid:"Einfarbig", r_surf:"Karten", r_acc:"Akzent", r_txt:"Text auf Karten", r_txtBg:"Text auf dem Hintergrund", autoC:"Auto", hexOf:"{r}: Hex-Code", scBtn:"Farben für {s}", scTitle:"Kartenfarben: {s}", scOwn:"Eigene Farben für diese Karte", scOnH:"Diese Karte nutzt eigene Farben. Ausschalten, um wieder den Seitenfarben zu folgen.", scOffH:"Diese Karte folgt den Seitenfarben.", scCard:"Karte", scText:"Text", scAcc:"Akzent", scTrack:"Balkenspur", bcOwn:"Eigene Bannerfarben", bcOnH:"Das Banner nutzt eigene Farben.", bcOffH:"Das Banner behält seine Originalfarben.", bc_0:"Himmel", bc_1:"Land", bc_2:"Detail", scDrop:"Zieh eine Coverfarbe auf ein Farbfeld.",
+    presets:"Vorlagen", cf_copied:"Farbe kopiert", cv_ph:"Song-Link einfügen", cv_mine:"Deine Cover", cv_rm:"Cover entfernen", cf_lbl:"{h}: antippen, dann die zu ersetzende Farbe antippen", accAdj:"Text in dieser Farbe wird auf den Karten etwas dunkler oder heller, damit er lesbar bleibt. Balken und Buttons nutzen sie exakt.", cv_t:"Farben aus einem Song", cv_hint:"Füge einen Song-Link ein oder wähle eines deiner Cover, um seine Farben zu holen.", cf_tap:"Tippe auf eine Farbe und dann auf die Farbe, die du ersetzen willst.", cf_now:"Tippe jetzt auf die Farbe, die du ersetzen willst.", ptabs:"Farbbereiche", pt_ready:"Vorlagen", pt_bg:"Hintergrund", pt_cards:"Karten", pt_txt:"Text", p_forest:"Wald", p_paper:"Papier", p_sunset:"Sonnenuntergang", p_night:"Nacht", p_sage:"Salbei", p_lavender:"Lavendel",
+    g_bg:"Hintergrund", g_surf:"Karten", g_acc:"Akzent", g_txt:"Text", r_top:"Oben", r_mid:"Mitte", r_end:"Unten", r_one:"Farbe", r_solid:"Einfarbig", r_surf:"Karten", r_acc:"Akzent", r_txt:"Text auf Karten", r_txtBg:"Text auf dem Hintergrund", autoC:"Auto", hexOf:"{r}: Hex-Code", scBtn:"Farben für {s}", scTitle:"Kartenfarben: {s}", scOwn:"Eigene Farben für diese Karte", scOnH:"Diese Karte nutzt eigene Farben. Ausschalten, um wieder den Seitenfarben zu folgen.", scOffH:"Diese Karte folgt den Seitenfarben.", scCard:"Karte", scText:"Text", scAcc:"Akzent", scTrack:"Balkenspur", bcOwn:"Eigene Bannerfarben", bcOnH:"Das Banner nutzt eigene Farben.", bcOffH:"Das Banner behält seine Originalfarben.", bc_0:"Himmel", bc_1:"Land", bc_2:"Detail", scDrop:"Zieh eine Coverfarbe auf ein Farbfeld.",
     g_shape:"Verlauf", d_v:"Von oben nach unten", d_d:"Diagonal", d_h:"Von Seite zu Seite", d_o:"Spotlight", blend:"Weichheit", blendHard:"Harte Streifen", blendSoft:"Sehr weich", midPos:"Position der Mittelfarbe", midUp:"Höher", midDown:"Tiefer", stTint:"Sticker mit der Palette einfärben", stTintH:"Aus behält die handgezeichneten Farben.",
     cp_t:"Farben aus einem Cover", cp_h:"Wähle ein Song-Cover und bekomme eine ganze Palette aus seinen Farben.", cp_pick:"Cover", cp_none:"Cover wählen", cp_spot:"Cover im Rampenlicht: {t}", cp_pin:"Angehefteter Song: {t}", cp_mix:"Mixtape-Cover", cp_hist:"Aus deinem Verlauf", cp_link:"Oder einen YouTube- oder YouTube-Music-Link einfügen", cp_load:"Cover wird gelesen…", cp_err:"Die Farben dieses Covers ließen sich nicht lesen (der Bildserver hat es nicht erlaubt). Probier ein anderes Cover.", cp_sw:"{n} Farben gefunden", cp_apply:"Alle anwenden", cp_done:"Coverfarben angewendet",
     c_ok:"AA {n}:1", c_mid:"Nur großer Text {n}:1", c_low:"Niedrig {n}:1", c_lbl:"Kontrast {n} zu 1", lowWarn:"Schwer lesbar. Probier Auto oder eine hellere oder dunklere Farbe.",
@@ -784,7 +791,7 @@ const STRINGS = {
     emptyTitle:"Noch keine Songs", emptyText:"{name} ist gerade erst dabei. Die ersten Songs erscheinen hier.", step1:"Öffne die YTune-App", step2:"Prüfe, ob dein Discord-Konto verknüpft ist", step3:"Spiel etwas, das du liebst",
     errTitle:"Profil nicht gefunden", errText:"Wir haben unter jedem Kissen gesucht. Prüfe den Link, vielleicht ist das Konto noch nicht mit YTune verknüpft.", retry:"Nochmal versuchen",
     loading:"Profil wird geladen…",
-    sentBy:"Daten von der YTune-App gesendet", whatStore:"Was wir speichern", store1:"Deine Discord-ID, deinen Anzeigenamen und den Link zum Avatar.", store2:"Was du in YTune hörst: Video-ID, Titel, Künstler und Uhrzeit.", store3:"Deine Seiteneinstellungen und ob die Seite öffentlich ist.", store4:"Es werden keine Bilder hochgeladen.", close:"Schließen",
+    privacyL:"Datenschutz", termsL:"Nutzungsbedingungen", sentBy:"Daten von der YTune-App gesendet", whatStore:"Was wir speichern", store1:"Deine Discord-ID, deinen Anzeigenamen und den Link zum Avatar.", store2:"Was du in YTune hörst: Video-ID, Titel, Künstler und Uhrzeit.", store3:"Deine Seiteneinstellungen und ob die Seite öffentlich ist.", store4:"Es werden keine Bilder hochgeladen.", close:"Schließen",
     k_note:"Musiknote", k_leaf:"Blatt", k_star:"Stern", k_heart:"Herz", k_sun:"Sonne", k_moon:"Mond", k_cat:"Katze", k_tea:"Teetasse",
     editingBar:"Du bearbeitest dein Profil", undo:"Rückgängig", editField:"{s} bearbeiten", f_name:"Name", f_bio:"Bio", f_pinCap:"Bildunterschrift", f_mixName:"Name des Mixtapes", f_side:"Kassettenseite",
     hideSec:"Bereich {s} ausblenden", secOptions:"Optionen für {s}", dragSec:"{s} umsortieren: ziehen oder Pfeiltasten nutzen", addSection:"+ Bereich hinzufügen", allShown:"Alle Bereiche sind sichtbar. Blende einen mit seinem X aus.",
@@ -810,8 +817,8 @@ const STRINGS = {
     edit:"Decorar", t_look:"Aspecto", t_about:"Sobre mí", t_layout:"Diseño", t_privacy:"Privacidad",
     accent:"Color de acento", custom:"Color personalizado", style:"Estilo de tarjetas", paper:"Papel", forest:"Bosque", banner:"Portada", b_hills:"Colinas", b_waves:"Olas", b_vinyl:"Surcos", b_sunset:"Atardecer", b_quilt:"Retazos", b_stars:"Noche",
     colors:"Colores", editColors:"Editar colores", pal_card:"Colores de la Tarjeta", pal_recap:"Colores del Resumen", pal_timeline:"Colores de la Cronología", pal_all:"Colores para todas las vistas", palUnify:"Usar estos colores en todas las vistas", palUniOn:"Una sola paleta para Tarjeta, Resumen y Cronología.", palUniOff:"Cada vista guarda sus propios colores. Una vista que nunca coloreaste usa los compartidos.",
-    presets:"Listas", cf_copied:"Color copiado", cv_ph:"Pega el enlace de una canción", cv_mine:"Tus portadas", cv_rm:"Quitar portada", cf_lbl:"{h}: copiar, o arrástralo a un color", ptabs:"Secciones de color", pt_ready:"Listas", pt_bg:"Fondo", pt_cards:"Tarjetas", pt_txt:"Texto", p_forest:"Bosque", p_paper:"Papel", p_sunset:"Atardecer", p_night:"Noche", p_sage:"Salvia", p_lavender:"Lavanda",
-    g_bg:"Fondo (60%)", g_surf:"Tarjetas (30%)", g_acc:"Acento (10%)", g_txt:"Texto", r_top:"Arriba", r_mid:"Medio", r_end:"Abajo", r_one:"Color", r_solid:"Color único", r_surf:"Tarjetas", r_acc:"Acento", r_txt:"Texto en tarjetas", r_txtBg:"Texto en el fondo", autoC:"Auto", hexOf:"{r}: código hex", scBtn:"Colores de {s}", scTitle:"Colores de la tarjeta: {s}", scOwn:"Colores propios para esta tarjeta", scOnH:"Esta tarjeta usa colores propios. Desactívalo para volver a los colores de la página.", scOffH:"Esta tarjeta sigue los colores de la página.", scCard:"Tarjeta", scText:"Texto", scAcc:"Acento", scTrack:"Carril de barras", bcOwn:"Colores propios en la portada", bcOnH:"La portada usa colores propios.", bcOffH:"La portada mantiene sus colores originales.", bc_0:"Cielo", bc_1:"Tierra", bc_2:"Detalle", scDrop:"Arrastra un color de la portada a una muestra.",
+    presets:"Listas", cf_copied:"Color copiado", cv_ph:"Pega el enlace de una canción", cv_mine:"Tus portadas", cv_rm:"Quitar portada", cf_lbl:"{h}: toca y luego toca el color a cambiar", accAdj:"En las tarjetas, el texto en este color se ve un poco más oscuro o claro para seguir siendo legible. Barras y botones usan el color exacto.", cv_t:"Colores de una canción", cv_hint:"Pega el enlace de una canción o elige una de tus portadas para tomar sus colores.", cf_tap:"Toca un color y luego el color que quieres cambiar.", cf_now:"Ahora toca el color que quieres cambiar.", ptabs:"Secciones de color", pt_ready:"Listas", pt_bg:"Fondo", pt_cards:"Tarjetas", pt_txt:"Texto", p_forest:"Bosque", p_paper:"Papel", p_sunset:"Atardecer", p_night:"Noche", p_sage:"Salvia", p_lavender:"Lavanda",
+    g_bg:"Fondo", g_surf:"Tarjetas", g_acc:"Acento", g_txt:"Texto", r_top:"Arriba", r_mid:"Medio", r_end:"Abajo", r_one:"Color", r_solid:"Color único", r_surf:"Tarjetas", r_acc:"Acento", r_txt:"Texto en tarjetas", r_txtBg:"Texto en el fondo", autoC:"Auto", hexOf:"{r}: código hex", scBtn:"Colores de {s}", scTitle:"Colores de la tarjeta: {s}", scOwn:"Colores propios para esta tarjeta", scOnH:"Esta tarjeta usa colores propios. Desactívalo para volver a los colores de la página.", scOffH:"Esta tarjeta sigue los colores de la página.", scCard:"Tarjeta", scText:"Texto", scAcc:"Acento", scTrack:"Carril de barras", bcOwn:"Colores propios en la portada", bcOnH:"La portada usa colores propios.", bcOffH:"La portada mantiene sus colores originales.", bc_0:"Cielo", bc_1:"Tierra", bc_2:"Detalle", scDrop:"Arrastra un color de la portada a una muestra.",
     g_shape:"Degradado", d_v:"De arriba abajo", d_d:"Diagonal", d_h:"De lado a lado", d_o:"Foco", blend:"Suavidad", blendHard:"Franjas marcadas", blendSoft:"Muy suave", midPos:"Posición del color central", midUp:"Más arriba", midDown:"Más abajo", stTint:"Teñir las pegatinas con la paleta", stTintH:"Desactivado mantiene los colores dibujados a mano.",
     cp_t:"Colores de una portada", cp_h:"Elige la portada de una canción y armamos una paleta completa con sus colores.", cp_pick:"Portada", cp_none:"Elige una portada", cp_spot:"Portada destacada: {t}", cp_pin:"Canción fijada: {t}", cp_mix:"Portada de la mixtape", cp_hist:"De tu historial", cp_link:"O pega un enlace de YouTube o YouTube Music", cp_load:"Leyendo la portada…", cp_err:"No se pudieron leer los colores de esta portada (el servidor de la imagen no lo permitió). Prueba otra portada.", cp_sw:"{n} colores encontrados", cp_apply:"Aplicar todo", cp_done:"Colores de la portada aplicados",
     c_ok:"AA {n}:1", c_mid:"Solo texto grande {n}:1", c_low:"Bajo {n}:1", c_lbl:"Contraste {n} a 1", lowWarn:"Difícil de leer. Prueba Auto o un color más claro o más oscuro.",
@@ -826,7 +833,7 @@ const STRINGS = {
     emptyTitle:"Aún no hay canciones", emptyText:"{name} acaba de llegar. Las primeras canciones aparecerán aquí.", step1:"Abre la app YTune", step2:"Comprueba que tu cuenta de Discord está vinculada", step3:"Pon algo que te encante",
     errTitle:"Perfil no encontrado", errText:"Buscamos hasta debajo de los cojines. Revisa el enlace, o puede que la cuenta aún no esté vinculada a YTune.", retry:"Reintentar",
     loading:"Cargando perfil…",
-    sentBy:"Datos enviados por la app YTune", whatStore:"Qué guardamos", store1:"Tu ID de Discord, nombre visible y enlace del avatar.", store2:"Lo que escuchas en YTune: ID del video, título, artista y hora.", store3:"La configuración de tu página y si es pública.", store4:"No se sube ninguna imagen.", close:"Cerrar",
+    privacyL:"Privacidad", termsL:"Términos", sentBy:"Datos enviados por la app YTune", whatStore:"Qué guardamos", store1:"Tu ID de Discord, nombre visible y enlace del avatar.", store2:"Lo que escuchas en YTune: ID del video, título, artista y hora.", store3:"La configuración de tu página y si es pública.", store4:"No se sube ninguna imagen.", close:"Cerrar",
     k_note:"nota musical", k_leaf:"hoja", k_star:"estrella", k_heart:"corazón", k_sun:"sol", k_moon:"luna", k_cat:"gato", k_tea:"taza de té",
     editingBar:"Editando tu perfil", undo:"Deshacer", editField:"Editar {s}", f_name:"nombre", f_bio:"bio", f_pinCap:"texto", f_mixName:"nombre de la mixtape", f_side:"cara de la cinta",
     hideSec:"Ocultar sección {s}", secOptions:"Opciones de {s}", dragSec:"Reordenar {s}: arrastra o usa las flechas", addSection:"+ Añadir sección", allShown:"Todas las secciones están visibles. Oculta una con su X.",
@@ -852,8 +859,8 @@ const STRINGS = {
     edit:"Décorer", t_look:"Apparence", t_about:"À propos", t_layout:"Disposition", t_privacy:"Confidentialité",
     accent:"Couleur d’accent", custom:"Couleur personnalisée", style:"Style des cartes", paper:"Papier", forest:"Forêt", banner:"Bannière", b_hills:"Collines", b_waves:"Vagues", b_vinyl:"Sillons", b_sunset:"Coucher de soleil", b_quilt:"Patchwork", b_stars:"Nuit",
     colors:"Couleurs", editColors:"Modifier les couleurs", pal_card:"Couleurs de la Carte", pal_recap:"Couleurs du Rétro", pal_timeline:"Couleurs de la Chronologie", pal_all:"Couleurs de toutes les vues", palUnify:"Utiliser ces couleurs dans toutes les vues", palUniOn:"Une seule palette pour Carte, Rétro et Chronologie.", palUniOff:"Chaque vue garde ses propres couleurs. Une vue jamais coloriée utilise les couleurs partagées.",
-    presets:"Prêtes à l’emploi", cf_copied:"Couleur copiée", cv_ph:"Colle le lien d’une chanson", cv_mine:"Tes pochettes", cv_rm:"Retirer la pochette", cf_lbl:"{h} : copier, ou glisser sur une couleur", ptabs:"Sections de couleurs", pt_ready:"Prêtes", pt_bg:"Fond", pt_cards:"Cartes", pt_txt:"Texte", p_forest:"Forêt", p_paper:"Papier", p_sunset:"Coucher de soleil", p_night:"Nuit", p_sage:"Sauge", p_lavender:"Lavande",
-    g_bg:"Fond (60 %)", g_surf:"Cartes (30 %)", g_acc:"Accent (10 %)", g_txt:"Texte", r_top:"Haut", r_mid:"Milieu", r_end:"Bas", r_one:"Couleur", r_solid:"Couleur unie", r_surf:"Cartes", r_acc:"Accent", r_txt:"Texte sur les cartes", r_txtBg:"Texte sur le fond", autoC:"Auto", hexOf:"{r} : code hex", scBtn:"Couleurs de {s}", scTitle:"Couleurs de la carte : {s}", scOwn:"Couleurs propres à cette carte", scOnH:"Cette carte a ses propres couleurs. Désactive pour revenir aux couleurs de la page.", scOffH:"Cette carte suit les couleurs de la page.", scCard:"Carte", scText:"Texte", scAcc:"Accent", scTrack:"Piste des barres", bcOwn:"Couleurs propres à la bannière", bcOnH:"La bannière a ses propres couleurs.", bcOffH:"La bannière garde ses couleurs d’origine.", bc_0:"Ciel", bc_1:"Terre", bc_2:"Détail", scDrop:"Glisse une couleur de pochette sur une pastille.",
+    presets:"Prêtes à l’emploi", cf_copied:"Couleur copiée", cv_ph:"Colle le lien d’une chanson", cv_mine:"Tes pochettes", cv_rm:"Retirer la pochette", cf_lbl:"{h} : touche, puis touche la couleur à remplacer", accAdj:"Sur les cartes, le texte de cette couleur est un peu plus foncé ou clair pour rester lisible. Barres et boutons l’utilisent telle quelle.", cv_t:"Couleurs d’une chanson", cv_hint:"Colle le lien d’une chanson ou choisis une de tes pochettes pour récupérer ses couleurs.", cf_tap:"Touche une couleur, puis la couleur à remplacer.", cf_now:"Touche maintenant la couleur à remplacer.", ptabs:"Sections de couleurs", pt_ready:"Prêtes", pt_bg:"Fond", pt_cards:"Cartes", pt_txt:"Texte", p_forest:"Forêt", p_paper:"Papier", p_sunset:"Coucher de soleil", p_night:"Nuit", p_sage:"Sauge", p_lavender:"Lavande",
+    g_bg:"Fond", g_surf:"Cartes", g_acc:"Accent", g_txt:"Texte", r_top:"Haut", r_mid:"Milieu", r_end:"Bas", r_one:"Couleur", r_solid:"Couleur unie", r_surf:"Cartes", r_acc:"Accent", r_txt:"Texte sur les cartes", r_txtBg:"Texte sur le fond", autoC:"Auto", hexOf:"{r} : code hex", scBtn:"Couleurs de {s}", scTitle:"Couleurs de la carte : {s}", scOwn:"Couleurs propres à cette carte", scOnH:"Cette carte a ses propres couleurs. Désactive pour revenir aux couleurs de la page.", scOffH:"Cette carte suit les couleurs de la page.", scCard:"Carte", scText:"Texte", scAcc:"Accent", scTrack:"Piste des barres", bcOwn:"Couleurs propres à la bannière", bcOnH:"La bannière a ses propres couleurs.", bcOffH:"La bannière garde ses couleurs d’origine.", bc_0:"Ciel", bc_1:"Terre", bc_2:"Détail", scDrop:"Glisse une couleur de pochette sur une pastille.",
     g_shape:"Dégradé", d_v:"De haut en bas", d_d:"Diagonale", d_h:"D’un côté à l’autre", d_o:"Projecteur", blend:"Douceur", blendHard:"Bandes nettes", blendSoft:"Très doux", midPos:"Position de la couleur centrale", midUp:"Plus haut", midDown:"Plus bas", stTint:"Teinter les autocollants avec la palette", stTintH:"Désactivé garde les couleurs dessinées à la main.",
     cp_t:"Couleurs d’une pochette", cp_h:"Choisis la pochette d’une chanson et obtiens une palette complète tirée de ses couleurs.", cp_pick:"Pochette", cp_none:"Choisis une pochette", cp_spot:"Pochette à l’honneur : {t}", cp_pin:"Chanson épinglée : {t}", cp_mix:"Pochette de la mixtape", cp_hist:"Depuis ton historique", cp_link:"Ou colle un lien YouTube ou YouTube Music", cp_load:"Lecture de la pochette…", cp_err:"Impossible de lire les couleurs de cette pochette (le serveur d’images ne l’a pas permis). Essaie une autre pochette.", cp_sw:"{n} couleurs trouvées", cp_apply:"Tout appliquer", cp_done:"Couleurs de la pochette appliquées",
     c_ok:"AA {n}:1", c_mid:"Gros texte seulement {n}:1", c_low:"Faible {n}:1", c_lbl:"Contraste {n} pour 1", lowWarn:"Difficile à lire. Essaie Auto ou une couleur plus claire ou plus foncée.",
@@ -868,7 +875,7 @@ const STRINGS = {
     emptyTitle:"Pas encore de chansons", emptyText:"{name} vient d’arriver. Les premières écoutes apparaîtront ici.", step1:"Ouvre l’app YTune", step2:"Vérifie que ton compte Discord est lié", step3:"Lance un morceau que tu adores",
     errTitle:"Profil introuvable", errText:"On a cherché sous tous les coussins. Vérifie le lien, ou le compte n’est peut-être pas encore lié à YTune.", retry:"Réessayer",
     loading:"Chargement du profil…",
-    sentBy:"Données envoyées par l’app YTune", whatStore:"Ce que nous gardons", store1:"Ton ID Discord, ton nom affiché et le lien de ton avatar.", store2:"Ce que tu écoutes dans YTune : ID vidéo, titre, artiste et heure.", store3:"Les réglages de ta page et si elle est publique.", store4:"Aucune image n’est envoyée.", close:"Fermer",
+    privacyL:"Confidentialité", termsL:"Conditions", sentBy:"Données envoyées par l’app YTune", whatStore:"Ce que nous gardons", store1:"Ton ID Discord, ton nom affiché et le lien de ton avatar.", store2:"Ce que tu écoutes dans YTune : ID vidéo, titre, artiste et heure.", store3:"Les réglages de ta page et si elle est publique.", store4:"Aucune image n’est envoyée.", close:"Fermer",
     k_note:"note de musique", k_leaf:"feuille", k_star:"étoile", k_heart:"cœur", k_sun:"soleil", k_moon:"lune", k_cat:"chat", k_tea:"tasse de thé",
     editingBar:"Modification de ton profil", undo:"Annuler", editField:"Modifier {s}", f_name:"le nom", f_bio:"la bio", f_pinCap:"la légende", f_mixName:"le nom de la mixtape", f_side:"la face de la cassette",
     hideSec:"Masquer la section {s}", secOptions:"Options de {s}", dragSec:"Réordonner {s} : glisse, ou utilise les flèches", addSection:"+ Ajouter une section", allShown:"Toutes les sections sont affichées. Masques-en une avec son X.",
@@ -894,8 +901,8 @@ const STRINGS = {
     edit:"Decora", t_look:"Aspetto", t_about:"Su di me", t_layout:"Layout", t_privacy:"Privacy",
     accent:"Colore d’accento", custom:"Colore personalizzato", style:"Stile delle schede", paper:"Carta", forest:"Foresta", banner:"Banner", b_hills:"Colline", b_waves:"Onde", b_vinyl:"Solchi", b_sunset:"Tramonto", b_quilt:"Patchwork", b_stars:"Notte",
     colors:"Colori", editColors:"Modifica colori", pal_card:"Colori della Scheda", pal_recap:"Colori del Riepilogo", pal_timeline:"Colori della Cronologia", pal_all:"Colori per tutte le viste", palUnify:"Usa questi colori in tutte le viste", palUniOn:"Una sola palette per Scheda, Riepilogo e Cronologia.", palUniOff:"Ogni vista tiene i propri colori. Una vista mai colorata usa quelli condivisi.",
-    presets:"Pronte", cf_copied:"Colore copiato", cv_ph:"Incolla il link di una canzone", cv_mine:"Le tue copertine", cv_rm:"Rimuovi copertina", cf_lbl:"{h}: copia, o trascinalo su un colore", ptabs:"Sezioni colore", pt_ready:"Pronte", pt_bg:"Sfondo", pt_cards:"Schede", pt_txt:"Testo", p_forest:"Foresta", p_paper:"Carta", p_sunset:"Tramonto", p_night:"Notte", p_sage:"Salvia", p_lavender:"Lavanda",
-    g_bg:"Sfondo (60%)", g_surf:"Schede (30%)", g_acc:"Accento (10%)", g_txt:"Testo", r_top:"Alto", r_mid:"Centro", r_end:"Basso", r_one:"Colore", r_solid:"Colore unico", r_surf:"Schede", r_acc:"Accento", r_txt:"Testo sulle schede", r_txtBg:"Testo sullo sfondo", autoC:"Auto", hexOf:"{r}: codice hex", scBtn:"Colori di {s}", scTitle:"Colori della scheda: {s}", scOwn:"Colori propri per questa scheda", scOnH:"Questa scheda usa colori propri. Disattiva per tornare ai colori della pagina.", scOffH:"Questa scheda segue i colori della pagina.", scCard:"Scheda", scText:"Testo", scAcc:"Accento", scTrack:"Binario delle barre", bcOwn:"Colori propri del banner", bcOnH:"Il banner usa colori propri.", bcOffH:"Il banner mantiene i colori originali.", bc_0:"Cielo", bc_1:"Terra", bc_2:"Dettaglio", scDrop:"Trascina un colore della copertina su un campione.",
+    presets:"Pronte", cf_copied:"Colore copiato", cv_ph:"Incolla il link di una canzone", cv_mine:"Le tue copertine", cv_rm:"Rimuovi copertina", cf_lbl:"{h}: tocca, poi tocca il colore da sostituire", accAdj:"Sulle schede il testo di questo colore è un po’ più scuro o chiaro per restare leggibile. Barre e pulsanti usano il colore esatto.", cv_t:"Colori da una canzone", cv_hint:"Incolla il link di una canzone o scegli una delle tue copertine per prenderne i colori.", cf_tap:"Tocca un colore, poi il colore da sostituire.", cf_now:"Ora tocca il colore da sostituire.", ptabs:"Sezioni colore", pt_ready:"Pronte", pt_bg:"Sfondo", pt_cards:"Schede", pt_txt:"Testo", p_forest:"Foresta", p_paper:"Carta", p_sunset:"Tramonto", p_night:"Notte", p_sage:"Salvia", p_lavender:"Lavanda",
+    g_bg:"Sfondo", g_surf:"Schede", g_acc:"Accento", g_txt:"Testo", r_top:"Alto", r_mid:"Centro", r_end:"Basso", r_one:"Colore", r_solid:"Colore unico", r_surf:"Schede", r_acc:"Accento", r_txt:"Testo sulle schede", r_txtBg:"Testo sullo sfondo", autoC:"Auto", hexOf:"{r}: codice hex", scBtn:"Colori di {s}", scTitle:"Colori della scheda: {s}", scOwn:"Colori propri per questa scheda", scOnH:"Questa scheda usa colori propri. Disattiva per tornare ai colori della pagina.", scOffH:"Questa scheda segue i colori della pagina.", scCard:"Scheda", scText:"Testo", scAcc:"Accento", scTrack:"Binario delle barre", bcOwn:"Colori propri del banner", bcOnH:"Il banner usa colori propri.", bcOffH:"Il banner mantiene i colori originali.", bc_0:"Cielo", bc_1:"Terra", bc_2:"Dettaglio", scDrop:"Trascina un colore della copertina su un campione.",
     g_shape:"Sfumatura", d_v:"Dall’alto in basso", d_d:"Diagonale", d_h:"Da lato a lato", d_o:"Riflettore", blend:"Morbidezza", blendHard:"Bande nette", blendSoft:"Molto morbida", midPos:"Posizione del colore centrale", midUp:"Più in alto", midDown:"Più in basso", stTint:"Colora gli adesivi con la palette", stTintH:"Disattivato mantiene i colori disegnati a mano.",
     cp_t:"Colori da una copertina", cp_h:"Scegli la copertina di una canzone e ottieni una palette completa con i suoi colori.", cp_pick:"Copertina", cp_none:"Scegli una copertina", cp_spot:"Copertina in primo piano: {t}", cp_pin:"Canzone fissata: {t}", cp_mix:"Copertina del mixtape", cp_hist:"Dalla tua cronologia", cp_link:"Oppure incolla un link di YouTube o YouTube Music", cp_load:"Lettura della copertina…", cp_err:"Impossibile leggere i colori di questa copertina (il server dell’immagine non lo ha permesso). Prova un’altra copertina.", cp_sw:"{n} colori trovati", cp_apply:"Applica tutto", cp_done:"Colori della copertina applicati",
     c_ok:"AA {n}:1", c_mid:"Solo testo grande {n}:1", c_low:"Basso {n}:1", c_lbl:"Contrasto {n} a 1", lowWarn:"Difficile da leggere. Prova Auto o un colore più chiaro o più scuro.",
@@ -910,7 +917,7 @@ const STRINGS = {
     emptyTitle:"Ancora nessuna canzone", emptyText:"{name} è appena arrivato. I primi ascolti compariranno qui.", step1:"Apri l’app YTune", step2:"Controlla che il tuo account Discord sia collegato", step3:"Fai partire qualcosa che ami",
     errTitle:"Profilo non trovato", errText:"Abbiamo cercato sotto ogni cuscino. Controlla il link, o forse l’account non è ancora collegato a YTune.", retry:"Riprova",
     loading:"Caricamento profilo…",
-    sentBy:"Dati inviati dall’app YTune", whatStore:"Cosa salviamo", store1:"Il tuo ID Discord, il nome visualizzato e il link dell’avatar.", store2:"Cosa ascolti su YTune: ID video, titolo, artista e orario.", store3:"Le impostazioni della pagina e se è pubblica.", store4:"Nessuna immagine viene caricata.", close:"Chiudi",
+    privacyL:"Privacy", termsL:"Termini", sentBy:"Dati inviati dall’app YTune", whatStore:"Cosa salviamo", store1:"Il tuo ID Discord, il nome visualizzato e il link dell’avatar.", store2:"Cosa ascolti su YTune: ID video, titolo, artista e orario.", store3:"Le impostazioni della pagina e se è pubblica.", store4:"Nessuna immagine viene caricata.", close:"Chiudi",
     k_note:"nota musicale", k_leaf:"foglia", k_star:"stella", k_heart:"cuore", k_sun:"sole", k_moon:"luna", k_cat:"gatto", k_tea:"tazza di tè",
     editingBar:"Stai modificando il profilo", undo:"Annulla", editField:"Modifica {s}", f_name:"nome", f_bio:"bio", f_pinCap:"didascalia", f_mixName:"nome del mixtape", f_side:"lato del nastro",
     hideSec:"Nascondi sezione {s}", secOptions:"Opzioni di {s}", dragSec:"Riordina {s}: trascina o usa le frecce", addSection:"+ Aggiungi sezione", allShown:"Tutte le sezioni sono visibili. Nascondine una con la sua X.",
@@ -936,8 +943,8 @@ const STRINGS = {
     edit:"デコる", t_look:"見た目", t_about:"自己紹介", t_layout:"レイアウト", t_privacy:"プライバシー",
     accent:"アクセントカラー", custom:"カスタムカラー", style:"カードのスタイル", paper:"紙", forest:"森", banner:"バナー", b_hills:"丘", b_waves:"波", b_vinyl:"レコード溝", b_sunset:"夕焼け", b_quilt:"キルト", b_stars:"夜",
     colors:"カラー", editColors:"カラーを編集", pal_card:"カードのカラー", pal_recap:"ふりかえりのカラー", pal_timeline:"タイムラインのカラー", pal_all:"すべての表示のカラー", palUnify:"このカラーをすべての表示に使う", palUniOn:"カード、ふりかえり、タイムラインで1つのパレットを使います。", palUniOff:"表示ごとに別のカラーを保ちます。色を設定していない表示は共通のカラーを使います。",
-    presets:"プリセット", cf_copied:"カラーをコピーしました", cv_ph:"曲のリンクを貼り付け", cv_mine:"あなたのジャケット", cv_rm:"ジャケットを削除", cf_lbl:"{h}:コピー、またはカラーにドラッグ", ptabs:"カラーのセクション", pt_ready:"プリセット", pt_bg:"背景", pt_cards:"カード", pt_txt:"テキスト", p_forest:"森", p_paper:"紙", p_sunset:"夕焼け", p_night:"夜", p_sage:"セージ", p_lavender:"ラベンダー",
-    g_bg:"背景(60%)", g_surf:"カード(30%)", g_acc:"アクセント(10%)", g_txt:"テキスト", r_top:"上", r_mid:"中", r_end:"下", r_one:"カラー", r_solid:"単色", r_surf:"カード", r_acc:"アクセント", r_txt:"カード上のテキスト", r_txtBg:"背景上のテキスト", autoC:"自動", hexOf:"{r}:16進コード", scBtn:"{s}のカラー", scTitle:"カードのカラー:{s}", scOwn:"このカード専用のカラー", scOnH:"このカードは専用のカラーを使っています。オフにするとページのカラーに戻ります。", scOffH:"このカードはページのカラーに従います。", scCard:"カード", scText:"テキスト", scAcc:"アクセント", scTrack:"バーの下地", bcOwn:"バナー専用のカラー", bcOnH:"バナーは専用のカラーを使っています。", bcOffH:"バナーは元のカラーのままです。", bc_0:"空", bc_1:"地面", bc_2:"ディテール", scDrop:"ジャケットのカラーを色見本にドラッグしてください。",
+    presets:"プリセット", cf_copied:"カラーをコピーしました", cv_ph:"曲のリンクを貼り付け", cv_mine:"あなたのジャケット", cv_rm:"ジャケットを削除", cf_lbl:"{h}:タップしてから置き換える色をタップ", accAdj:"カード上のこの色の文字は、読みやすさのため少し濃く(または薄く)なります。バーとボタンはそのままの色です。", cv_t:"曲からカラー", cv_hint:"曲のリンクを貼るか、ジャケットを選ぶと、その色を取り出します。", cf_tap:"色をタップしてから、置き換えたい色をタップします。", cf_now:"置き換えたい色をタップしてください。", ptabs:"カラーのセクション", pt_ready:"プリセット", pt_bg:"背景", pt_cards:"カード", pt_txt:"テキスト", p_forest:"森", p_paper:"紙", p_sunset:"夕焼け", p_night:"夜", p_sage:"セージ", p_lavender:"ラベンダー",
+    g_bg:"背景", g_surf:"カード", g_acc:"アクセント", g_txt:"テキスト", r_top:"上", r_mid:"中", r_end:"下", r_one:"カラー", r_solid:"単色", r_surf:"カード", r_acc:"アクセント", r_txt:"カード上のテキスト", r_txtBg:"背景上のテキスト", autoC:"自動", hexOf:"{r}:16進コード", scBtn:"{s}のカラー", scTitle:"カードのカラー:{s}", scOwn:"このカード専用のカラー", scOnH:"このカードは専用のカラーを使っています。オフにするとページのカラーに戻ります。", scOffH:"このカードはページのカラーに従います。", scCard:"カード", scText:"テキスト", scAcc:"アクセント", scTrack:"バーの下地", bcOwn:"バナー専用のカラー", bcOnH:"バナーは専用のカラーを使っています。", bcOffH:"バナーは元のカラーのままです。", bc_0:"空", bc_1:"地面", bc_2:"ディテール", scDrop:"ジャケットのカラーを色見本にドラッグしてください。",
     g_shape:"グラデーション", d_v:"上から下", d_d:"斜め", d_h:"左右", d_o:"スポットライト", blend:"なめらかさ", blendHard:"くっきり", blendSoft:"とてもなめらか", midPos:"中間色の位置", midUp:"上へ", midDown:"下へ", stTint:"ステッカーをパレットで色付け", stTintH:"オフだと手描きの色のままです。",
     cp_t:"ジャケットからカラー", cp_h:"曲のジャケットを選ぶと、その色からパレットを丸ごと作ります。", cp_pick:"ジャケット", cp_none:"ジャケットを選択", cp_spot:"注目のジャケット:{t}", cp_pin:"ピン留めした曲:{t}", cp_mix:"ミックステープのジャケット", cp_hist:"履歴から", cp_link:"またはYouTubeかYouTube Musicのリンクを貼り付け", cp_load:"ジャケットを読み込み中…", cp_err:"このジャケットの色を読み取れませんでした(画像サーバーが許可しませんでした)。別のジャケットを試してください。", cp_sw:"{n}色が見つかりました", cp_apply:"すべて適用", cp_done:"ジャケットのカラーを適用しました",
     c_ok:"AA {n}:1", c_mid:"大きな文字のみ {n}:1", c_low:"低い {n}:1", c_lbl:"コントラスト {n}対1", lowWarn:"読みにくい配色です。自動にするか、もっと明るいか暗い色を試してください。",
@@ -952,7 +959,7 @@ const STRINGS = {
     emptyTitle:"まだ曲がありません", emptyText:"{name}さんは来たばかりです。最初に聴いた曲がここに表示されます。", step1:"YTuneアプリを開く", step2:"Discordアカウントが連携されているか確認する", step3:"好きな曲を再生する",
     errTitle:"プロフィールが見つかりません", errText:"クッションの下まで探しました。リンクを確認してください。アカウントがまだYTuneと連携されていないのかもしれません。", retry:"再試行",
     loading:"プロフィールを読み込み中…",
-    sentBy:"データはYTuneアプリから送信されています", whatStore:"保存するデータ", store1:"DiscordのID、表示名、アバターのリンク。", store2:"YTuneで聴いたもの:動画ID、タイトル、アーティスト、時刻。", store3:"ページの設定と、公開かどうか。", store4:"画像はアップロードしません。", close:"閉じる",
+    privacyL:"プライバシー", termsL:"利用規約", sentBy:"データはYTuneアプリから送信されています", whatStore:"保存するデータ", store1:"DiscordのID、表示名、アバターのリンク。", store2:"YTuneで聴いたもの:動画ID、タイトル、アーティスト、時刻。", store3:"ページの設定と、公開かどうか。", store4:"画像はアップロードしません。", close:"閉じる",
     k_note:"音符", k_leaf:"葉っぱ", k_star:"星", k_heart:"ハート", k_sun:"太陽", k_moon:"月", k_cat:"ねこ", k_tea:"ティーカップ",
     editingBar:"プロフィールを編集中", undo:"元に戻す", editField:"{s}を編集", f_name:"名前", f_bio:"自己紹介", f_pinCap:"キャプション", f_mixName:"ミックステープの名前", f_side:"テープの面",
     hideSec:"セクション「{s}」を非表示", secOptions:"{s}のオプション", dragSec:"{s}を並べ替え:ドラッグか矢印キーを使います", addSection:"+ セクションを追加", allShown:"すべてのセクションが表示中です。Xで非表示にできます。",
@@ -978,8 +985,8 @@ const STRINGS = {
     edit:"装扮", t_look:"外观", t_about:"关于", t_layout:"布局", t_privacy:"隐私",
     accent:"强调色", custom:"自定义颜色", style:"卡片样式", paper:"纸张", forest:"森林", banner:"横幅", b_hills:"山丘", b_waves:"波浪", b_vinyl:"唱片纹", b_sunset:"日落", b_quilt:"拼布", b_stars:"夜空",
     colors:"颜色", editColors:"编辑颜色", pal_card:"卡片颜色", pal_recap:"回顾颜色", pal_timeline:"时间线颜色", pal_all:"所有视图的颜色", palUnify:"在所有视图中使用这些颜色", palUniOn:"卡片、回顾和时间线共用一套配色。", palUniOff:"每个视图保留自己的颜色。从未设置过颜色的视图使用共享颜色。",
-    presets:"预设", cf_copied:"颜色已复制", cv_ph:"粘贴歌曲链接", cv_mine:"你的封面", cv_rm:"移除封面", cf_lbl:"{h}：复制，或拖到某个颜色上", ptabs:"颜色分区", pt_ready:"预设", pt_bg:"背景", pt_cards:"卡片", pt_txt:"文字", p_forest:"森林", p_paper:"纸张", p_sunset:"日落", p_night:"夜晚", p_sage:"鼠尾草", p_lavender:"薰衣草",
-    g_bg:"背景(60%)", g_surf:"卡片(30%)", g_acc:"强调色(10%)", g_txt:"文字", r_top:"顶部", r_mid:"中间", r_end:"底部", r_one:"颜色", r_solid:"纯色", r_surf:"卡片", r_acc:"强调色", r_txt:"卡片上的文字", r_txtBg:"背景上的文字", autoC:"自动", hexOf:"{r}：十六进制代码", scBtn:"{s}的颜色", scTitle:"卡片颜色：{s}", scOwn:"此卡片使用自定义颜色", scOnH:"此卡片使用自己的颜色。关闭后将重新跟随页面颜色。", scOffH:"此卡片跟随页面颜色。", scCard:"卡片", scText:"文字", scAcc:"强调色", scTrack:"进度条底色", bcOwn:"横幅自定义颜色", bcOnH:"横幅使用自己的颜色。", bcOffH:"横幅保留原始颜色。", bc_0:"天空", bc_1:"地面", bc_2:"细节", scDrop:"将封面颜色拖到色块上。",
+    presets:"预设", cf_copied:"颜色已复制", cv_ph:"粘贴歌曲链接", cv_mine:"你的封面", cv_rm:"移除封面", cf_lbl:"{h}：点一下，再点要替换的颜色", accAdj:"为保证可读性，卡片上这种颜色的文字会稍深或稍浅。条形和按钮使用原色。", cv_t:"从歌曲取色", cv_hint:"粘贴歌曲链接或选择你的封面，即可提取它的颜色。", cf_tap:"点一个颜色，再点要替换的颜色。", cf_now:"现在点要替换的颜色。", ptabs:"颜色分区", pt_ready:"预设", pt_bg:"背景", pt_cards:"卡片", pt_txt:"文字", p_forest:"森林", p_paper:"纸张", p_sunset:"日落", p_night:"夜晚", p_sage:"鼠尾草", p_lavender:"薰衣草",
+    g_bg:"背景", g_surf:"卡片", g_acc:"强调色", g_txt:"文字", r_top:"顶部", r_mid:"中间", r_end:"底部", r_one:"颜色", r_solid:"纯色", r_surf:"卡片", r_acc:"强调色", r_txt:"卡片上的文字", r_txtBg:"背景上的文字", autoC:"自动", hexOf:"{r}：十六进制代码", scBtn:"{s}的颜色", scTitle:"卡片颜色：{s}", scOwn:"此卡片使用自定义颜色", scOnH:"此卡片使用自己的颜色。关闭后将重新跟随页面颜色。", scOffH:"此卡片跟随页面颜色。", scCard:"卡片", scText:"文字", scAcc:"强调色", scTrack:"进度条底色", bcOwn:"横幅自定义颜色", bcOnH:"横幅使用自己的颜色。", bcOffH:"横幅保留原始颜色。", bc_0:"天空", bc_1:"地面", bc_2:"细节", scDrop:"将封面颜色拖到色块上。",
     g_shape:"渐变", d_v:"从上到下", d_d:"对角", d_h:"从左到右", d_o:"聚光", blend:"柔和度", blendHard:"清晰色带", blendSoft:"非常柔和", midPos:"中间色位置", midUp:"更高", midDown:"更低", stTint:"用配色为贴纸着色", stTintH:"关闭时保留手绘颜色。",
     cp_t:"从封面取色", cp_h:"选择一首歌的封面，用它的颜色生成整套配色。", cp_pick:"封面", cp_none:"选择封面", cp_spot:"封面聚光：{t}", cp_pin:"置顶歌曲：{t}", cp_mix:"混音带封面", cp_hist:"来自你的历史记录", cp_link:"或粘贴YouTube或YouTube Music链接", cp_load:"正在读取封面…", cp_err:"无法读取此封面的颜色(图片服务器不允许)。请换一个封面试试。", cp_sw:"找到{n}种颜色", cp_apply:"全部应用", cp_done:"已应用封面颜色",
     c_ok:"AA {n}:1", c_mid:"仅限大号文字 {n}:1", c_low:"偏低 {n}:1", c_lbl:"对比度{n}比1", lowWarn:"难以阅读。试试自动，或换一个更亮或更暗的颜色。",
@@ -994,7 +1001,7 @@ const STRINGS = {
     emptyTitle:"还没有歌曲", emptyText:"{name}刚刚加入，最早听的歌会显示在这里。", step1:"打开YTune应用", step2:"确认已关联Discord账号", step3:"播放一首你喜欢的歌",
     errTitle:"找不到主页", errText:"我们连沙发垫底下都找过了。请检查链接，也可能该账号尚未关联YTune。", retry:"重试",
     loading:"正在加载主页…",
-    sentBy:"数据由YTune应用发送", whatStore:"我们保存什么", store1:"你的Discord ID、显示名称和头像链接。", store2:"你在YTune中收听的内容：视频ID、标题、艺人和时间。", store3:"你的页面设置以及页面是否公开。", store4:"不会上传任何图片。", close:"关闭",
+    privacyL:"隐私", termsL:"条款", sentBy:"数据由YTune应用发送", whatStore:"我们保存什么", store1:"你的Discord ID、显示名称和头像链接。", store2:"你在YTune中收听的内容：视频ID、标题、艺人和时间。", store3:"你的页面设置以及页面是否公开。", store4:"不会上传任何图片。", close:"关闭",
     k_note:"音符", k_leaf:"叶子", k_star:"星星", k_heart:"爱心", k_sun:"太阳", k_moon:"月亮", k_cat:"猫咪", k_tea:"茶杯",
     editingBar:"正在编辑你的主页", undo:"撤销", editField:"编辑{s}", f_name:"名称", f_bio:"简介", f_pinCap:"说明", f_mixName:"混音带名称", f_side:"磁带面",
     hideSec:"隐藏分区{s}", secOptions:"{s}选项", dragSec:"调整{s}顺序：拖动或使用方向键", addSection:"+ 添加分区", allShown:"所有分区都已显示。点X即可隐藏。",
@@ -1088,7 +1095,7 @@ const encodePal = p => PAL_ROLES.map(r => p[r].slice(1).toLowerCase()).join("") 
    document (the gradient is an <html> background sized to the full page). */
 function bgImage(p) {
   if (p.solid) return `linear-gradient(${p.top},${p.top})`;
-  const T = .02 + (p.blend ?? 5) / 9 * .288, m = .5 + ((p.midP ?? 5) - 5) * .04, c1 = m - .21, c2 = m + .21;
+  const T = .02 + (p.blend ?? 5) / 9 * .288, m = .5 + ((p.midP ?? 5) - 5) * .09, c1 = m - .21, c2 = m + .21;
   const pc = x => +(Math.max(0, Math.min(1, x)) * 100).toFixed(1) + "%";
   const stops = `${p.top} 0 ${pc(c1 - T / 2)},${p.mid} ${pc(c1 + T / 2)} ${pc(c2 - T / 2)},${p.end} ${pc(c2 + T / 2)} 100%`;
   return p.dir === "o" ? `radial-gradient(160% 100% at 50% 0,${stops})` : `linear-gradient(${{ d:"135deg", h:"90deg" }[p.dir] || "180deg"},${stops})`;
@@ -1128,16 +1135,10 @@ function readableOn(base, bgs, min = 4.5) {
 }
 /* Auto text: ink or paper, whichever reads better, tinted further if it still misses AA */
 const autoText = bgs => { const ink = rgb(INK), pap = rgb(PAPER); return readableOn(minRatio(ink, bgs) >= minRatio(pap, bgs) ? ink : pap, bgs); };
-/* accent as a fill (buttons, bars): ink or white text on it must reach AA */
+/* accent as a fill (buttons, bars): the exact color; the text on it is ink or white, whichever reads better */
 function accFill(a) {
   const ink = rgb(INK), white = [255,255,255];
-  let fill = a, on = INK;
-  if (ratio(a, ink) < 4.5) {
-    if (ratio(a, white) >= 4.5) on = "#ffffff";
-    /* mid-tone colors: lighten the fill until ink text on it reaches AA */
-    else for (let k = .05; ratio(fill, ink) < 4.5 && k <= 1; k += .05) fill = a.map(v => Math.round(v + (255 - v) * k));
-  }
-  return { fill, on };
+  return { fill:a, on: ratio(a, white) > ratio(a, ink) ? "#ffffff" : INK };
 }
 function theme(p) {
   const bgs = (p.solid ? [p.top] : [p.top, p.mid, p.end]).map(rgb), surf = rgb(p.surf), a = rgb(p.acc);
@@ -1148,7 +1149,7 @@ function theme(p) {
     "--bg1": hexOf(bgs[0]), "--bg2": hexOf(bgs[1] || bgs[0]), "--bg3": hexOf(bgs[2] || bgs[0]),
     "--card": p.surf, "--card-2": hexOf(surf2), "--text": hexOf(txt), "--soft": hexOf(readableOn(mixC(txt, surf, .3), [surf])), "--line": `rgba(${txt},.16)`,
     "--on-bg": hexOf(txtBg), "--muted": hexOf(readableOn(mixC(txtBg, bgs[1] || bgs[0], .28), bgs)),
-    "--accent": hexOf(fill), "--on-accent": on, "--accent-ink": hexOf(readableOn(a, [surf])), "--accent-glow": hexOf(readableOn(a, bgs)),
+    "--accent": hexOf(fill), "--on-accent": on, "--accent-ink": hexOf(readableOn(a, [surf], 3)), "--accent-glow": hexOf(readableOn(a, bgs, 3)),
     "--bgimg": bgImage(p), ...chromeVars(a, bgs, surf)
   };
   return { vars, txt: hexOf(txt), txtBg: hexOf(txtBg), cT: ratio(txt, surf), cB: minRatio(txtBg, bgs) };
@@ -1764,7 +1765,7 @@ const scParse = v => { const m = v.match(SC_RE) || []; return { c:"#" + v.slice(
 const scPack = o => o.c.slice(1) + (o.t ? o.t.slice(1) : "") + (o.a ? "x" + o.a.slice(1) : "") + (o.k ? "y" + o.k.slice(1) : "");
 function scVars(v, acc) {
   const o = scParse(v), surf = rgb(o.c), txt = o.t ? rgb(o.t) : autoText([surf]);
-  const surf2 = mixC(surf, lum(surf) > .4 ? [0,0,0] : [255,255,255], .08), ai = hexOf(readableOn(rgb(o.a || acc), [surf]));
+  const surf2 = mixC(surf, lum(surf) > .4 ? [0,0,0] : [255,255,255], .08), ai = hexOf(readableOn(rgb(o.a || acc), [surf], 3));
   const track = o.k || hexOf(mixC(surf, txt, .16));
   const out = { "--card":o.c, "--card-2":hexOf(surf2), "--text":hexOf(txt), "--soft":hexOf(readableOn(mixC(txt, surf, .3), [surf])), "--line":`rgba(${txt},.16)`,
     "--accent-ink":ai, "--ch-fill":o.c, "--ch-ink":ai, "--ch-ink-on": ratio(rgb(ai), [255,255,255]) >= ratio(rgb(ai), rgb(INK)) ? "#ffffff" : INK };
@@ -1900,13 +1901,13 @@ function popBody(kind) {
     const sec = (title, body, hint) => `<fieldset class="field psec"><legend>${title}</legend>${hint ? `<p class="hint">${hint}</p>` : ""}${body}</fieldset>`;
     const cur_t = PTABS.includes(state.palTab) ? state.palTab : "ready";
     const panel = (k, body) => `<div class="ppan" role="tabpanel" id="ppan-${k}" aria-labelledby="ptab-${k}" ${k === cur_t ? "" : "hidden"}>${body}</div>`;
-    return [t(uni ? "pal_all" : "pal_" + v), coverBlock(s) + `<div class="ptabs" role="tablist" aria-label="${esc(t("ptabs"))}">${PTABS.map(k => `<button type="button" class="opt ptab" role="tab" id="ptab-${k}" data-ptab="${k}" data-k="ptab-${k}" aria-controls="ppan-${k}" aria-selected="${k === cur_t}" tabindex="${k === cur_t ? 0 : -1}">${t("pt_" + k)}</button>`).join("")}</div><div class="pgrid">`
+    return [t(uni ? "pal_all" : "pal_" + v), sec(t("cv_t"), coverBlock(s), t("cv_hint")) + `<div class="ptabs" role="tablist" aria-label="${esc(t("ptabs"))}">${PTABS.map(k => `<button type="button" class="opt ptab" role="tab" id="ptab-${k}" data-ptab="${k}" data-k="ptab-${k}" aria-controls="ppan-${k}" aria-selected="${k === cur_t}" tabindex="${k === cur_t ? 0 : -1}">${t("pt_" + k)}</button>`).join("")}</div><div class="pgrid">`
       + panel("ready", sec(t("presets"), `<div class="presets" data-ps="presets">${Object.keys(PRESETS).map(k => `<button type="button" class="opt preset" data-preset="${k}" data-k="pr-${k}" aria-pressed="${cur.slice(0, 42) === PRESETS[k].slice(0, 42)}">${palStrip(PRESETS[k])}${t("p_" + k)}</button>`).join("")}</div>`)
         + `<label class="switch pswitch" title="${esc(t(uni ? "palUniOn" : "palUniOff"))}"><input type="checkbox" role="switch" id="palU" data-k="palU" aria-describedby="palUh" ${uni ? "checked" : ""}>${t("palUnify")}</label><p class="hint phint" id="palUh">${t(uni ? "palUniOn" : "palUniOff")}</p>`)
       + panel("bg", sec(t("g_bg"), `<div class="gdir" role="group" aria-label="${esc(t("g_shape"))}">${["v","d","h","o","s"].map(x => `<button type="button" class="opt" data-paldir="${x}" data-k="gd-${x}" aria-pressed="${x === "s" ? p.solid : !p.solid && p.dir === x}">${t(x === "s" ? "r_solid" : "d_" + x)}</button>`).join("")}</div>`
         + (p.solid ? row("top", t("r_one")) : row("top", t("r_top")) + row("mid", t("r_mid")) + row("end", t("r_end"))
           + range("blend", 0, 9, t("blend"), t("blendHard"), t("blendSoft")) + range("midP", 1, 9, t("midPos"), t("midUp"), t("midDown")))))
-      + panel("cards", sec(t("g_surf"), row("surf", t("r_surf"))) + sec(t("g_acc"), row("acc", t("r_acc")))
+      + panel("cards", sec(t("g_surf"), row("surf", t("r_surf"))) + sec(t("g_acc"), row("acc", t("r_acc"), `<p class="hint" data-ps="accadj" aria-live="polite">${hexOf(readableOn(rgb(p.acc), [rgb(p.surf)], 3)) !== p.acc.toLowerCase() ? t("accAdj") : ""}</p>`))
         + sec(t("stickers"), `<label class="pauto" title="${esc(t("stTintH"))}"><input type="checkbox" id="palStk" data-k="palStk" data-ps="palStk" ${p.stk ? "checked" : ""}>${t("stTint")}</label>`))
       + panel("txt", sec(t("g_txt"), row("txt", t("r_txt"), auto("autoT") + badge(th.cT, "t")) + row("txtBg", t("r_txtBg"), auto("autoB") + badge(th.cB, "b"))))
       + `</div>`, `<div class="pal631" data-ps="bar" aria-hidden="true">${bar}</div>`];
@@ -1918,7 +1919,7 @@ function popBody(kind) {
     const nf1 = n => new Intl.NumberFormat(state.lang, { maximumFractionDigits:1 }).format(Math.floor(n * 10) / 10);
     const r = sv.cT, c = r >= 4.5 ? "ok" : r >= 3 ? "mid" : "low";
     const row = (role, label, val, extra = "") => `<div class="prow"><label for="sc-${role}">${label}</label><input type="color" id="sc-${role}" data-sc="${role}" data-k="sc-${role}" data-ps="sc-${role}" value="${val}"><input type="text" class="phex" data-schex="${role}" data-k="sch-${role}" data-ps="sch-${role}" value="${val}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="${esc(t("hexOf", { r:label }))}">${extra ? `<div class="psub">${extra}</div>` : ""}</div>`;
-    const cr = state.cp ? COVERS.get(state.cp) : null, cf = cr?.st === "ok" ? `<p class="hint">${t("scDrop")}</p><span class="cfrow">${cfBtns([...new Set(cr.cl.map(x => hexOf(x.c)))])}</span>` : "";
+    const cr = state.cp ? COVERS.get(state.cp) : null, cf = cr?.st === "ok" ? `<p class="hint">${t("scDrop")}</p><span class="cfrow">${cfBtns([...new Set(cr.cl.map(x => hexOf(x.c)))])}</span>${cfHint()}` : "";
     return [t("scTitle", { s:t("s_" + id) }), `<label class="switch"><input type="checkbox" role="switch" id="scOn" data-k="scOn" ${on ? "checked" : ""}>${t("scOwn")}</label><p class="hint">${t(on ? "scOnH" : "scOffH")}</p>`
       + (on ? `<div class="field">${row("c", t("scCard"), o.c)}${row("t", t("scText"), sv.txt, `${autoBox("t", o.t)}<span class="cbadge ${c}" data-ps="scb" role="img" aria-label="${esc(t("c_lbl", { n:nf1(r) }))}">${t("c_" + c, { n:nf1(r) })}</span><p class="pwarn" data-ps="scw" aria-live="polite">${r < 3 ? t("lowWarn") : ""}</p>`)}${row("a", t("scAcc"), sv.acc, autoBox("a", o.a))}${BAR_IDS.includes(id) ? row("k", t("scTrack"), sv.track, autoBox("k", o.k)) : ""}${cf}</div>` : "")];
   }
@@ -1941,11 +1942,12 @@ function popBody(kind) {
 /* cover colors as buttons: click copies the hex, drag drops it onto a role swatch */
 /* one cover at a time; its id survives reload locally, never part of the saved profile */
 const COVER_KEY = "ytune.profile.cover";
-const cfBtns = L => L.map((h, i) => `<button type="button" class="cfb" data-cf="${h}" data-k="cf-${i}" draggable="true" title="${h}" aria-label="${esc(t("cf_lbl", { h }))}"><i style="background:${h}"></i></button>`).join("");
+const cfBtns = L => L.map((h, i) => `<button type="button" class="cfb" data-cf="${h}" data-k="cf-${i}" draggable="true" title="${h}" aria-pressed="${state.cfArm === h}" aria-label="${esc(t("cf_lbl", { h }))}"><i style="background:${h}"></i></button>`).join("");
+const cfHint = () => `<p class="hint cfh" aria-live="polite">${t(state.cfArm ? "cf_now" : "cf_tap")}</p>`;
 function coverColors() {
   const r = state.cp ? COVERS.get(state.cp) : null;
   return !r || r.st === "load" ? `<span class="cpmsg">${t("cp_load")}</span>` : r.st === "err" ? `<span class="cpmsg ferr">${t("cp_err")}</span>`
-    : `<span class="cfrow">${cfBtns([...new Set(r.cl.map(x => hexOf(x.c)))])}</span><button type="button" class="cfall" data-act="cpApply" data-k="cpApply">${t("cp_apply")}</button>`;
+    : `<span class="cfrow">${cfBtns([...new Set(r.cl.map(x => hexOf(x.c)))])}</span><button type="button" class="cfall" data-act="cpApply" data-k="cpApply">${t("cp_apply")}</button>${cfHint()}`;
 }
 function coverBlock(s) {
   if (state.cp === undefined) { state.cp = ytId(pref(COVER_KEY)) || null; readCover(state.cp); }
@@ -1970,10 +1972,11 @@ function useCf(role, hex, backK) {
 }
 function renderPop() {
   const pop = $("#pop");
-  if (!state.pop || !editOn()) { pop.hidden = true; pop.innerHTML = ""; return; }
+  if (!state.pop || !editOn()) { state.cfArm = null; pop.classList.remove("cfarm"); pop.hidden = true; pop.innerHTML = ""; return; }
   const key = pop.contains(document.activeElement) ? document.activeElement.dataset.k : null, scroll = pop.scrollTop, lscroll = $("#mixList", pop)?.scrollTop || 0;
   const [title, body, headx] = popBody(state.pop);
   pop.classList.toggle("palt", state.pop === "pal");
+  pop.classList.toggle("cfarm", !!state.cfArm);
   pop.innerHTML = `<div class="phead"><h2 id="poptitle">${title}</h2>${headx || ""}<button type="button" class="ebtn x" data-act="closePop" data-k="closePop" aria-label="${t("close")}" title="${t("close")}">${IC.x}</button></div>${body}`;
   pop.hidden = false; pop.scrollTop = scroll; const ml = $("#mixList", pop); if (ml) ml.scrollTop = lscroll; positionPop();
   if (key) { const el = $(`[data-k="${key}"]`, pop); (el && !el.disabled ? el : $('[data-k="closePop"]', pop)).focus({ preventScroll:true }); }
@@ -2101,7 +2104,7 @@ document.addEventListener("click", e => {
   if (d.period) { state.period = d.period; renderMain(); }
   else if (d.ptab) palTab(d.ptab);
   else if (d.mtab) mixTab(d.mtab);
-  else if (d.cf) (navigator.clipboard ? navigator.clipboard.writeText(d.cf) : Promise.reject()).then(() => toast(t("cf_copied")), () => toast(t("copyFail")));
+  else if (d.cf) armCf(state.cfArm === d.cf ? null : d.cf);
   else if (d.act === "cpClear") setCover(null);
   else if (d.act === "cpPick") setCover(d.v);
   else if (d.gear) state.pop === d.gear ? closePop() : openPop(d.gear);
@@ -2271,6 +2274,21 @@ addEventListener("dragover", e => {
 });
 addEventListener("drop", stopEdgeScroll);
 $("#pop").addEventListener("click", e => { if (e.target.dataset?.palhex) e.target.select(); });
+/* tap a found color, then tap the color to replace (the drag below does the same) */
+function armCf(h) {
+  state.cfArm = h; const pop = $("#pop"); pop.classList.toggle("cfarm", !!h);
+  $$("#pop [data-cf]").forEach(b => b.setAttribute("aria-pressed", b.dataset.cf === h));
+  $$("#pop .cfh").forEach(x => x.textContent = t(h ? "cf_now" : "cf_tap"));
+}
+$("#pop").addEventListener("click", e => {
+  if (!state.cfArm) return;
+  const r = e.target.closest?.("[data-pal], [data-palhex], [data-sc], [data-schex]"); if (!r) return;
+  e.preventDefault(); const hex = state.cfArm; armCf(null);
+  const sr = r.dataset.sc || r.dataset.schex;
+  if (sr) { if (!state.pop?.startsWith("sc:")) return; state.ckKey = null; checkpoint(); setSc(state.pop.slice(3), o => o[sr] = hex); changed(); return; }
+  useCf(r.dataset.pal || r.dataset.palhex, hex, r.dataset.k);
+}, true);
+addEventListener("keydown", e => { if (e.key === "Escape" && state.cfArm) armCf(null); }, true);
 /* drag a found color onto a role swatch (hovering a tab switches to it) */
 $("#pop").addEventListener("dragstart", e => { const b = e.target.closest?.("[data-cf]"); if (!b) return; e.dataTransfer.setData("text/plain", b.dataset.cf); e.dataTransfer.effectAllowed = "copy"; });
 $("#pop").addEventListener("dragover", e => {
