@@ -185,12 +185,32 @@ html[data-stint] .stickers [stroke="#f3ead4"]{stroke:var(--card)}
 .pal631{display:flex;flex:1;max-width:260px;height:10px;border-radius:5px;overflow:hidden;border:2px solid var(--ink);margin:0 auto 0 4px}
 .pal631 i{display:block;min-width:0}
 .presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-/* colors popover as a wide panel */
-.pop.palw{padding:8px 14px 4px}
-.pop.palw .phead{margin-bottom:6px}
-.pop.palw .phead h2{font-size:22px;white-space:nowrap}
-.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:4px 18px;align-items:start}
-.pop.sheet .pgrid{grid-template-columns:1fr}
+/* colors popover: narrow, split in tabs */
+.pop.palt{width:min(372px,calc(100vw - 16px));padding:8px 14px 6px}
+.pop.palt.sheet{width:auto}
+.pop.palt .phead{margin-bottom:6px}
+.pop.palt .phead h2{font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptabs{display:flex;gap:4px;margin:0 0 8px;position:sticky;top:-8px;z-index:1;background:inherit;padding:2px 0}
+.ptab{flex:1;padding:4px 6px;font-size:12px;border-radius:999px;white-space:nowrap}
+.ptab[aria-selected=true]{background:var(--ink);color:var(--paper,#fff)}
+.pgrid{display:block}
+.cfstrip:empty{display:none}
+.cfclr{margin-left:auto;border:0;background:none;color:inherit;font:inherit;font-size:11px;text-decoration:underline;cursor:pointer;padding:2px 4px}
+.cfmenu p i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:5px;box-shadow:0 0 0 1px var(--ink)}
+.cfstrip{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:4px 6px;border-radius:8px;background:rgba(27,38,33,.06)}
+.cft{font-size:11px;font-weight:700;white-space:nowrap}
+.cfrow{display:flex;flex-wrap:wrap;gap:4px}
+.cfb{display:grid;justify-items:center;gap:1px;padding:2px;border:0;background:none;color:inherit;cursor:grab;border-radius:6px;font:inherit}
+.cfb i{display:block;width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 1.5px var(--ink)}
+.cfb small{font-size:9px;line-height:1;font-family:ui-monospace,monospace}
+.cfb:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.cfmenu{position:absolute;z-index:5;width:220px;padding:6px;border-radius:10px;background:var(--grain),var(--paper);color:var(--ink);box-shadow:var(--shadow),0 0 0 2px var(--ink)}
+.cfmenu button{display:flex;align-items:center;gap:6px;width:100%;padding:4px 6px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.cfmenu button:hover,.cfmenu button:focus-visible{background:rgba(27,38,33,.1)}
+.cfmenu button i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 1px var(--ink)}
+.cfmenu p{margin:4px 6px 2px;font-size:11px;font-weight:700}
+.cfuse{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.cfover{outline:3px dashed var(--ink);outline-offset:2px}
 .pgrid .psec{margin:0 0 10px}
 .pgrid .psec>legend{font-size:18px;margin-bottom:4px}
 .pgrid .hint{font-size:12px;margin:0 0 4px}
@@ -620,7 +640,7 @@ const STRINGS = {
     edit:"Decorate", t_look:"Look", t_about:"About", t_layout:"Layout", t_privacy:"Privacy",
     accent:"Accent color", custom:"Custom color", style:"Card style", paper:"Paper", forest:"Forest", banner:"Banner", b_hills:"Hills", b_waves:"Waves", b_vinyl:"Grooves", b_sunset:"Sunset", b_quilt:"Quilt", b_stars:"Night",
     colors:"Colors", editColors:"Edit colors", pal_card:"Card colors", pal_recap:"Recap colors", pal_timeline:"Timeline colors", pal_all:"Colors for every view", palUnify:"Use these colors in every view", palUniOn:"One palette for Card, Recap and Timeline.", palUniOff:"Each view keeps its own colors. A view you never colored uses the shared ones.",
-    presets:"Ready-made", p_forest:"Forest", p_paper:"Paper", p_sunset:"Sunset", p_night:"Night", p_sage:"Sage", p_lavender:"Lavender",
+    presets:"Ready-made", cf_t:"Found colors", cf_copy:"Copy {h}", cf_use:"Use in:", cf_copied:"Color copied {h}", cf_clear:"Clear", cf_clearL:"Clear found colors", cf_menu:"Color {h}", cf_lbl:"{h}: options, or drag it onto a color", ptabs:"Color sections", pt_ready:"Ready-made", pt_bg:"Background", pt_cards:"Cards", pt_txt:"Text", p_forest:"Forest", p_paper:"Paper", p_sunset:"Sunset", p_night:"Night", p_sage:"Sage", p_lavender:"Lavender",
     g_bg:"Background (60%)", g_surf:"Cards (30%)", g_acc:"Accent (10%)", g_txt:"Text", r_top:"Top", r_mid:"Middle", r_end:"Bottom", r_one:"Color", r_solid:"Single color", r_surf:"Cards", r_acc:"Accent", r_txt:"Text on cards", r_txtBg:"Text on background", autoC:"Auto", hexOf:"{r}: hex code",
     g_shape:"Gradient", d_v:"Top to bottom", d_d:"Diagonal", d_h:"Side to side", d_o:"Spotlight", blend:"Softness", blendHard:"Hard bands", blendSoft:"Very soft", midPos:"Middle color position", midUp:"Higher", midDown:"Lower", stTint:"Tint stickers with the palette", stTintH:"Off keeps the hand-drawn colors.",
     cp_t:"Colors from a cover", cp_h:"Pick a song cover and get a full palette built from its colors.", cp_pick:"Cover", cp_none:"Choose a cover", cp_spot:"Cover spotlight: {t}", cp_pin:"Pinned song: {t}", cp_mix:"Mixtape cover", cp_hist:"From your history", cp_link:"Or paste a YouTube or YouTube Music link", cp_load:"Reading the cover…", cp_err:"Couldn’t read this cover’s colors (the image server didn’t allow it). Try another cover.", cp_sw:"{n} colors found", cp_apply:"Apply", cp_done:"Cover colors applied",
@@ -661,7 +681,7 @@ const STRINGS = {
     edit:"Decorar", t_look:"Visual", t_about:"Sobre", t_layout:"Layout", t_privacy:"Privacidade",
     accent:"Cor de destaque", custom:"Cor personalizada", style:"Estilo dos cartões", paper:"Papel", forest:"Floresta", banner:"Capa", b_hills:"Morros", b_waves:"Ondas", b_vinyl:"Sulcos", b_sunset:"Poente", b_quilt:"Retalhos", b_stars:"Noite",
     colors:"Cores", editColors:"Editar cores", pal_card:"Cores do Cartão", pal_recap:"Cores do Retrô", pal_timeline:"Cores da Linha do tempo", pal_all:"Cores de todas as visões", palUnify:"Usar estas cores em todas as visões", palUniOn:"Uma paleta só para Cartão, Retrô e Linha do tempo.", palUniOff:"Cada visão guarda as próprias cores. Uma visão que você nunca coloriu usa as compartilhadas.",
-    presets:"Prontas", p_forest:"Floresta", p_paper:"Papel", p_sunset:"Pôr do sol", p_night:"Noite", p_sage:"Sálvia", p_lavender:"Lavanda",
+    presets:"Prontas", cf_t:"Cores encontradas", cf_copy:"Copiar {h}", cf_use:"Usar em:", cf_copied:"Cor copiada {h}", cf_clear:"Limpar", cf_clearL:"Limpar cores encontradas", cf_menu:"Cor {h}", cf_lbl:"{h}: opções, ou arraste até uma cor", ptabs:"Seções de cores", pt_ready:"Prontas", pt_bg:"Fundo", pt_cards:"Cartões", pt_txt:"Textos", p_forest:"Floresta", p_paper:"Papel", p_sunset:"Pôr do sol", p_night:"Noite", p_sage:"Sálvia", p_lavender:"Lavanda",
     g_bg:"Fundo (60%)", g_surf:"Cartões (30%)", g_acc:"Destaque (10%)", g_txt:"Textos", r_top:"Topo", r_mid:"Meio", r_end:"Fim", r_one:"Cor", r_solid:"Cor única", r_surf:"Cartões", r_acc:"Destaque", r_txt:"Texto nos cartões", r_txtBg:"Texto no fundo", autoC:"Auto", hexOf:"{r}: código hex",
     g_shape:"Degradê", d_v:"De cima para baixo", d_d:"Diagonal", d_h:"De lado a lado", d_o:"Holofote", blend:"Suavidade", blendHard:"Faixas marcadas", blendSoft:"Bem suave", midPos:"Posição da cor do meio", midUp:"Mais alto", midDown:"Mais baixo", stTint:"Colorir adesivos com a paleta", stTintH:"Desligado mantém as cores originais dos desenhos.",
     cp_t:"Cores da capa", cp_h:"Escolha a capa de uma música e montamos uma paleta inteira com as cores dela.", cp_pick:"Capa", cp_none:"Escolha uma capa", cp_spot:"Capa em destaque: {t}", cp_pin:"Música fixada: {t}", cp_mix:"Capa da mixtape", cp_hist:"Do seu histórico", cp_link:"Ou cole um link do YouTube ou YouTube Music", cp_load:"Lendo a capa…", cp_err:"Não deu para ler as cores dessa capa (o servidor da imagem não permitiu). Tente outra capa.", cp_sw:"{n} cores encontradas", cp_apply:"Aplicar", cp_done:"Cores da capa aplicadas",
@@ -1346,6 +1366,15 @@ function renderBar() {
 }
 
 /* Popovers: identity, pinned, mixtape, privacy. Anchored to their gear; a bottom sheet under 640px. */
+const PTABS = ["ready", "bg", "cards", "txt"];
+/* switch the colors tab in place: no rebuild, so an open picker drag and its undo step stay intact */
+function palTab(k, focus) {
+  const pop = $("#pop"); if (!PTABS.includes(k)) return;
+  state.palTab = k; state.ckKey = null; /* the drag so far is already one undo step; the next edit starts a new one */
+  PTABS.forEach(x => { const b = $(`#ptab-${x}`, pop), pn = $(`#ppan-${x}`, pop); if (!b || !pn) return;
+    b.setAttribute("aria-selected", x === k); b.tabIndex = x === k ? 0 : -1; pn.hidden = x !== k; });
+  pop.scrollTop = 0; if (focus) $(`#ptab-${k}`, pop)?.focus({ preventScroll:true });
+}
 function popBody(kind) {
   const s = state.draft.settings;
   const pick = (prop, val, label, inner, cls = "opt") => `<button type="button" class="${cls}" data-set="${prop}" data-val="${val}" data-k="${prop}-${val}" aria-pressed="${s[prop] === val}" ${label ? `aria-label="${label}" title="${label}"` : ""}>${inner}</button>`;
@@ -1371,18 +1400,20 @@ function popBody(kind) {
     const badge = (r, id) => { const c = r >= 4.5 ? "ok" : r >= 3 ? "mid" : "low", n = nf1(r);
       return `<span class="cbadge ${c}" data-ps="cb-${id}" role="img" aria-label="${esc(t("c_lbl", { n }))}">${t("c_" + c, { n })}</span><p class="pwarn" data-ps="cw-${id}" aria-live="polite">${r < 3 ? t("lowWarn") : ""}</p>`; };
     const bar = `<i style="flex:6;background:${p.solid ? p.top : bgImage({ ...p, dir:"h" })}"></i><i style="flex:3;background:${p.surf}"></i><i style="flex:1;background:${p.acc}"></i>`;
-    /* wide panel: 4 columns (presets+cover+unify | background | cards+accent | text); one line per color */
+    /* narrow popover split in tabs; every panel stays in the DOM (hidden) so syncPal and undo coalescing never depend on the open tab */
     const sec = (title, body, hint) => `<fieldset class="field psec"><legend>${title}</legend>${hint ? `<p class="hint">${hint}</p>` : ""}${body}</fieldset>`;
-    return [t(uni ? "pal_all" : "pal_" + v), `<div class="pgrid">`
-      + `<div class="pcol">` + sec(t("presets"), `<div class="presets" data-ps="presets">${Object.keys(PRESETS).map(k => `<button type="button" class="opt preset" data-preset="${k}" data-k="pr-${k}" aria-pressed="${cur.slice(0, 42) === PRESETS[k].slice(0, 42)}">${palStrip(PRESETS[k])}${t("p_" + k)}</button>`).join("")}</div>`)
+    const cur_t = PTABS.includes(state.palTab) ? state.palTab : "ready";
+    const panel = (k, body) => `<div class="ppan" role="tabpanel" id="ppan-${k}" aria-labelledby="ptab-${k}" ${k === cur_t ? "" : "hidden"}>${body}</div>`;
+    return [t(uni ? "pal_all" : "pal_" + v), foundStrip() + `<div class="ptabs" role="tablist" aria-label="${esc(t("ptabs"))}">${PTABS.map(k => `<button type="button" class="opt ptab" role="tab" id="ptab-${k}" data-ptab="${k}" data-k="ptab-${k}" aria-controls="ppan-${k}" aria-selected="${k === cur_t}" tabindex="${k === cur_t ? 0 : -1}">${t("pt_" + k)}</button>`).join("")}</div><div class="pgrid">`
+      + panel("ready", sec(t("presets"), `<div class="presets" data-ps="presets">${Object.keys(PRESETS).map(k => `<button type="button" class="opt preset" data-preset="${k}" data-k="pr-${k}" aria-pressed="${cur.slice(0, 42) === PRESETS[k].slice(0, 42)}">${palStrip(PRESETS[k])}${t("p_" + k)}</button>`).join("")}</div>`)
         + coverField(s, sec)
-        + `<label class="switch pswitch" title="${esc(t(uni ? "palUniOn" : "palUniOff"))}"><input type="checkbox" role="switch" id="palU" data-k="palU" aria-describedby="palUh" ${uni ? "checked" : ""}>${t("palUnify")}</label><p class="hint phint" id="palUh">${t(uni ? "palUniOn" : "palUniOff")}</p></div>`
-      + `<div class="pcol">` + sec(t("g_bg"), `<div class="gdir" role="group" aria-label="${esc(t("g_shape"))}">${["v","d","h","o","s"].map(x => `<button type="button" class="opt" data-paldir="${x}" data-k="gd-${x}" aria-pressed="${x === "s" ? p.solid : !p.solid && p.dir === x}">${t(x === "s" ? "r_solid" : "d_" + x)}</button>`).join("")}</div>`
+        + `<label class="switch pswitch" title="${esc(t(uni ? "palUniOn" : "palUniOff"))}"><input type="checkbox" role="switch" id="palU" data-k="palU" aria-describedby="palUh" ${uni ? "checked" : ""}>${t("palUnify")}</label><p class="hint phint" id="palUh">${t(uni ? "palUniOn" : "palUniOff")}</p>`)
+      + panel("bg", sec(t("g_bg"), `<div class="gdir" role="group" aria-label="${esc(t("g_shape"))}">${["v","d","h","o","s"].map(x => `<button type="button" class="opt" data-paldir="${x}" data-k="gd-${x}" aria-pressed="${x === "s" ? p.solid : !p.solid && p.dir === x}">${t(x === "s" ? "r_solid" : "d_" + x)}</button>`).join("")}</div>`
         + (p.solid ? row("top", t("r_one")) : row("top", t("r_top")) + row("mid", t("r_mid")) + row("end", t("r_end"))
-          + range("blend", 0, 9, t("blend"), t("blendHard"), t("blendSoft")) + range("midP", 1, 9, t("midPos"), t("midUp"), t("midDown")))) + `</div>`
-      + `<div class="pcol">` + sec(t("g_surf"), row("surf", t("r_surf"))) + sec(t("g_acc"), row("acc", t("r_acc")))
-        + sec(t("stickers"), `<label class="pauto" title="${esc(t("stTintH"))}"><input type="checkbox" id="palStk" data-k="palStk" data-ps="palStk" ${p.stk ? "checked" : ""}>${t("stTint")}</label>`) + `</div>`
-      + `<div class="pcol">` + sec(t("g_txt"), row("txt", t("r_txt"), auto("autoT") + badge(th.cT, "t")) + row("txtBg", t("r_txtBg"), auto("autoB") + badge(th.cB, "b"))) + `</div>`
+          + range("blend", 0, 9, t("blend"), t("blendHard"), t("blendSoft")) + range("midP", 1, 9, t("midPos"), t("midUp"), t("midDown")))))
+      + panel("cards", sec(t("g_surf"), row("surf", t("r_surf"))) + sec(t("g_acc"), row("acc", t("r_acc")))
+        + sec(t("stickers"), `<label class="pauto" title="${esc(t("stTintH"))}"><input type="checkbox" id="palStk" data-k="palStk" data-ps="palStk" ${p.stk ? "checked" : ""}>${t("stTint")}</label>`))
+      + panel("txt", sec(t("g_txt"), row("txt", t("r_txt"), auto("autoT") + badge(th.cT, "t")) + row("txtBg", t("r_txtBg"), auto("autoB") + badge(th.cB, "b"))))
       + `</div>`, `<div class="pal631" data-ps="bar" aria-hidden="true">${bar}</div>`];
   }
   if (kind === "dv") return [t("defaultView"), `<div class="field"><p class="hint">${t("startPageHint")}</p><div class="dvopts" role="group" aria-label="${esc(t("defaultView"))}">${VIEWS.map(v => pick("defaultView", v, "", t(v))).join("")}</div></div>`];
@@ -1395,6 +1426,45 @@ function popBody(kind) {
   const pub = state.draft.public;
   return [t("t_privacy"), `<label class="switch"><input type="checkbox" role="switch" id="public" data-k="public" aria-describedby="pexp" ${pub ? "checked" : ""}>${t(pub ? "public" : "privateL")}</label><p id="pexp" style="margin-top:12px">${t(pub ? "pubExp" : "privExp")}</p>`];
 }
+/* found cover colors as buttons: click opens a small menu (copy / use in a role), drag drops onto a role swatch */
+const CF_ROLES = [["top","r_top"],["mid","r_mid"],["end","r_end"],["surf","r_surf"],["acc","r_acc"],["txt","r_txt"],["txtBg","r_txtBg"]];
+/* found colors persist locally (newest first, max 8); never part of the saved profile */
+const FOUND_KEY = "ytune.profile.found";
+function foundList() {
+  let L; try { L = JSON.parse(pref(FOUND_KEY) || "[]"); } catch { L = []; }
+  L = Array.isArray(L) ? L.filter(h => /^#[0-9a-f]{6}$/.test(h)) : [];
+  const r = state.cp ? COVERS.get(state.cp) : null;
+  if (r?.st === "ok" && state.cfMerged !== state.cp) {
+    state.cfMerged = state.cp;
+    L = [...new Set([...r.cl.map(x => hexOf(x.c)), ...L])].slice(0, 8); pref(FOUND_KEY, JSON.stringify(L));
+  }
+  return L.slice(0, 8);
+}
+const cfBtns = L => L.map((h, i) => `<button type="button" class="cfb" data-cf="${h}" data-k="cf-${i}" draggable="true" title="${h}" aria-haspopup="true" aria-label="${esc(t("cf_lbl", { h }))}"><i style="background:${h}"></i><small aria-hidden="true">${h}</small></button>`).join("");
+function foundStrip() {
+  const L = foundList();
+  return `<div class="cfstrip" data-ps="cfs">${L.length ? `<span class="cft">${t("cf_t")}</span><span class="cfrow">${cfBtns(L)}</span><button type="button" class="cfclr" data-act="cfClear" data-k="cfClear" aria-label="${esc(t("cf_clearL"))}" title="${esc(t("cf_clearL"))}">${t("cf_clear")}</button>` : ""}</div>`;
+}
+function closeCf(focusBack) {
+  const m = $("#cfmenu"); if (!m) return; const k = m.dataset.from; m.remove();
+  if (focusBack) $(`#pop [data-k="${k}"]`)?.focus({ preventScroll:true });
+}
+function openCf(btn) {
+  const pop = $("#pop"), h = btn.dataset.cf; closeCf(false);
+  const m = document.createElement("div"); m.id = "cfmenu"; m.className = "cfmenu"; m.dataset.from = btn.dataset.k;
+  m.setAttribute("role", "group"); m.setAttribute("aria-label", t("cf_menu", { h }));
+  m.innerHTML = `<p><i style="background:${h}"></i>${t("cf_use")}</p><div class="cfuse">${CF_ROLES.map(([r, l]) => `<button type="button" data-cfuse="${r}" data-hex="${h}">${t(l)}</button>`).join("")}</div>`;
+  pop.appendChild(m);
+  const a = btn.getBoundingClientRect(), b = pop.getBoundingClientRect();
+  m.style.top = a.bottom - b.top + pop.scrollTop + 4 + "px";
+  m.style.left = Math.max(6, Math.min(pop.clientWidth - m.offsetWidth - 6, a.left - b.left)) + "px";
+  $("button", m).focus({ preventScroll:true });
+}
+function useCf(role, hex, backK) {
+  if (!/^#[0-9a-f]{6}$/.test(hex)) return;
+  closeCf(false); state.ckKey = null; checkpoint(); setRole(role, hex); changed();
+  if (backK) $(`#pop [data-k="${backK}"]`)?.focus({ preventScroll:true });
+}
 /* "Colors from a cover" block of the palette popover */
 function coverField(s, field) {
   const map = trackMap(), nm = v => map.get(v)?.title || v, opts = [], seen = new Set();
@@ -1403,7 +1473,7 @@ function coverField(s, field) {
   const hist = [...map.values()].filter(x => !seen.has(x.v)).map(x => `<option value="${esc(x.v)}" ${state.cp === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("");
   const r = state.cp ? COVERS.get(state.cp) : null;
   const body = !r ? "" : r.st === "load" ? `<p class="cpmsg">${t("cp_load")}</p>` : r.st === "err" ? `<p class="cpmsg ferr">${t("cp_err")}</p>`
-    : `<div class="cpsw"><span class="sr">${t("cp_sw", { n: r.cl.length })}</span>${r.cl.map(x => `<i style="background:${hexOf(x.c)}" title="${hexOf(x.c)}"></i>`).join("")}<button type="button" class="btn" data-act="cpApply" data-k="cpApply">${t("cp_apply")}</button></div>`;
+    : `<div class="cpsw"><span class="sr">${t("cp_sw", { n: r.cl.length })}</span><button type="button" class="btn" data-act="cpApply" data-k="cpApply">${t("cp_apply")}</button></div>`;
   return field(t("cp_t"), `<select id="cpPick" data-k="cpPick" aria-label="${esc(t("cp_pick"))}"><option value="">${t("cp_none")}</option>${opts.join("")}${hist ? `<optgroup label="${esc(t("cp_hist"))}">${hist}</optgroup>` : ""}</select>`
     + `<input type="text" id="cpLink" data-k="cpLink" inputmode="url" autocomplete="off" spellcheck="false" style="margin-top:8px" value="${esc(state.cpLink ?? "")}" placeholder="${t("mixLinkPh")}" aria-label="${esc(t("cp_link"))}" aria-describedby="cpErr" aria-invalid="${!!state.cpBad}"><p class="ferr" id="cpErr" aria-live="polite">${state.cpBad ? t("mixLinkErr") : ""}</p>`
     + `<div data-ps="cpsw" aria-live="polite">${body}</div>`, t("cp_h"));
@@ -1413,7 +1483,7 @@ function renderPop() {
   if (!state.pop || !editOn()) { pop.hidden = true; pop.innerHTML = ""; return; }
   const key = pop.contains(document.activeElement) ? document.activeElement.dataset.k : null, scroll = pop.scrollTop;
   const [title, body, headx] = popBody(state.pop);
-  pop.classList.toggle("palw", state.pop === "pal");
+  pop.classList.toggle("palt", state.pop === "pal");
   pop.innerHTML = `<div class="phead"><h2 id="poptitle">${title}</h2>${headx || ""}<button type="button" class="ebtn x" data-act="closePop" data-k="closePop" aria-label="${t("close")}" title="${t("close")}">${IC.x}</button></div>${body}`;
   pop.hidden = false; pop.scrollTop = scroll; positionPop();
   if (key) { const el = $(`[data-k="${key}"]`, pop); (el && !el.disabled ? el : $('[data-k="closePop"]', pop)).focus({ preventScroll:true }); }
@@ -1423,16 +1493,6 @@ function positionPop() {
   const a = $(`[data-gear="${state.pop}"]`), sheet = innerWidth < 640 || !a;
   pop.classList.toggle("sheet", sheet);
   if (sheet) { pop.style.left = pop.style.top = pop.style.position = pop.style.maxHeight = pop.style.width = ""; return; }
-  /* colors: a wide panel docked under the sticky edit bar, short enough that the page preview stays visible */
-  const bar = $("#editbar");
-  if (state.pop === "pal" && bar && !bar.hidden) {
-    const b = bar.getBoundingClientRect(), w = Math.min(b.width, 1200);
-    pop.style.position = "fixed"; pop.style.width = w + "px";
-    pop.style.left = Math.max(8, b.left + (b.width - w) / 2) + "px";
-    pop.style.top = Math.max(8, b.bottom + 6) + "px";
-    pop.style.maxHeight = `${Math.max(220, Math.min(innerHeight * .46, innerHeight - b.bottom - 16))}px`;
-    return;
-  }
   pop.style.width = "";
   const r = a.getBoundingClientRect(), w = pop.offsetWidth;
   /* popovers opened from the sticky edit bar (colors, privacy, start page) stay pinned under it while the page scrolls */
@@ -1542,12 +1602,18 @@ function addSec(id) {
 /* ============ EVENTS ============ */
 document.addEventListener("click", e => {
   if (state.pop && e.target.isConnected && !$("#pop").contains(e.target) && !e.target.closest("[data-gear]")) closePop(false);
+  if ($("#cfmenu") && !e.target.closest("#cfmenu, [data-cf]")) closeCf(false);
   const pen = e.target.closest("[data-pencil]");
   if (pen && editOn()) { if (state.inline !== pen.dataset.pencil) startInline(pen.dataset.pencil); return; }
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
   if (d.lang) { state.lang = d.lang; pref("ytune-lang", d.lang); render(); }
   else if (d.period) { state.period = d.period; renderMain(); }
+  else if (d.ptab) palTab(d.ptab);
+  else if (d.cf) { if ($("#cfmenu")?.dataset.from === d.k) return closeCf(true);
+    (navigator.clipboard ? navigator.clipboard.writeText(d.cf) : Promise.reject()).then(() => toast(t("cf_copied", { h:d.cf })), () => toast(t("copyFail"))); openCf(b); }
+  else if (d.act === "cfClear") { pref(FOUND_KEY, "[]"); state.cfMerged = state.cp; closeCf(false); const fs = $('#pop [data-ps="cfs"]'); if (fs) fs.outerHTML = foundStrip(); $('#pop [data-k="ptab-' + (state.palTab || "ready") + '"]')?.focus({ preventScroll:true }); }
+  else if (d.cfuse) useCf(d.cfuse, d.hex, $("#cfmenu")?.dataset.from);
   else if (d.gear) state.pop === d.gear ? closePop() : openPop(d.gear);
   else if (d.hide) hideSec(d.hide);
   else if (d.add) addSec(d.add);
@@ -1674,6 +1740,18 @@ $("#main").addEventListener("drop", e => {
   if (move(state.view, id, orderFor(state.view).indexOf(sec.dataset.sec))) changed(); else state.undo.pop();
 });
 $("#main").addEventListener("dragend", () => { dragId = null; clearOver(); });
+$("#pop").addEventListener("click", e => { if (e.target.dataset?.palhex) e.target.select(); });
+/* drag a found color onto a role swatch (hovering a tab switches to it) */
+$("#pop").addEventListener("dragstart", e => { const b = e.target.closest?.("[data-cf]"); if (!b) return; closeCf(false); e.dataTransfer.setData("text/plain", b.dataset.cf); e.dataTransfer.effectAllowed = "copy"; });
+$("#pop").addEventListener("dragover", e => {
+  const tab = e.target.closest?.("[data-ptab]"); if (tab && state.palTab !== tab.dataset.ptab) palTab(tab.dataset.ptab);
+  const r = e.target.closest?.("[data-pal], [data-palhex]"); $$("#pop .cfover").forEach(x => x !== r && x.classList.remove("cfover"));
+  if (r) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; r.classList.add("cfover"); }
+});
+$("#pop").addEventListener("drop", e => {
+  const r = e.target.closest?.("[data-pal], [data-palhex]"); $$("#pop .cfover").forEach(x => x.classList.remove("cfover")); if (!r) return;
+  e.preventDefault(); useCf(r.dataset.pal || r.dataset.palhex, (e.dataTransfer.getData("text/plain") || "").trim().toLowerCase(), r.dataset.k);
+});
 addEventListener("resize", () => positionPop());
 addEventListener("scroll", () => { if (["pal", "priv", "dv"].includes(state.pop)) positionPop(); }, { passive:true });
 
@@ -1704,11 +1782,16 @@ document.addEventListener("keydown", e => {
     if (dir) { e.preventDefault(); nudge(id, dir); $(`[data-k="grip-${id}"]`)?.focus(); }
     return;
   }
-  if (e.target.matches("#tabs a")) { if (e.key === " ") { e.preventDefault(); e.target.click(); } arrowTabs(e, $$("#tabs a")); }
+  if (e.target.matches("#pop [role=tab]")) {
+    const L = PTABS, i = L.indexOf(e.target.dataset.ptab), n = { ArrowRight:i + 1, ArrowLeft:i - 1, Home:0, End:L.length - 1 }[e.key];
+    if (n !== undefined) { e.preventDefault(); palTab(L[(n + L.length) % L.length], true); }
+  }
+  else if (e.target.matches("#tabs a")) { if (e.key === " ") { e.preventDefault(); e.target.click(); } arrowTabs(e, $$("#tabs a")); }
   else if (e.target.matches(".heat")) {
     const step = { ArrowUp:-1, ArrowDown:1, ArrowLeft:-7, ArrowRight:7 }[e.key];
     if (step) { e.preventDefault(); selectDay((sel ?? Math.min(364, todayIndex())) + step, true); }
   }
+  if (e.key === "Escape" && $("#cfmenu")) { e.preventDefault(); closeCf(true); return; }
   if (e.key === "Escape" && !$("#store").open) {
     if (state.pop) closePop();
     else if (state.editing) isDirty() ? toast(t("unsaved")) : closeEditor(false);
