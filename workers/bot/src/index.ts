@@ -231,7 +231,17 @@ const reply = (content: string, ephemeral = true, embeds?: unknown[]) =>
   json({ type: 4, data: { content, embeds, flags: ephemeral ? EPHEMERAL : 0, allowed_mentions: { parse: [] } } });
 
 // Shorten long titles so each listen stays on one or two lines in the embed.
-const clip = (s: string, n: number) => ([...s].length > n ? [...s].slice(0, n - 1).join("").trimEnd() + "…" : s);
+// Display-width aware: CJK/fullwidth characters take about two Latin columns in Discord.
+const wide = (c: string) => { const p = c.codePointAt(0) ?? 0; return p >= 0x2e80 && p <= 0xffdc ? 2 : 1; };
+const clip = (s: string, n: number) => {
+  let w = 0, out = "";
+  for (const c of s) {
+    w += wide(c);
+    if (w > n) return out.trimEnd() + "…";
+    out += c;
+  }
+  return out;
+};
 
 function opt(data: any, name: string): any {
   return (data?.options ?? []).find((o: any) => o.name === name)?.value;
@@ -292,16 +302,18 @@ async function recent(env: Env, L: Lang, caller: string, it: any): Promise<Respo
   const head = byId.get(last[0].track);
   const before = last.slice(1).map((l) => {
     const x = byId.get(l.track);
-    const title = clip((x?.title || x?.vid || "?").replace(/[\[\]]/g, ""), 40);
-    const artist = x?.artist ? " — " + clip(x.artist, 24) : "";
-    return `<t:${l.ts}:t> [${title}](${ytm(x?.vid)})${artist}`;
+    // Title on its own line (fits the embed width next to the time), artist as small grey subtext.
+    const title = clip((x?.title || x?.vid || "?").replace(/[\[\]]/g, ""), 30);
+    const artist = x?.artist ? `
+-# ${clip(x.artist, 40)}` : "";
+    return `<t:${l.ts}:t> **[${title}](${ytm(x?.vid)})**${artist}`;
   });
   const res = data?.resolved?.users?.[target];
   const who = res ?? (self ? (it.member?.user ?? it.user) : null);
   const name = String(who?.global_name ?? who?.username ?? u.name ?? "?");
   const embed: any = {
     author: { name: t(L, "listeningOn", name), icon_url: avatarOf(who, target) },
-    title: "▶ " + clip((head?.title || head?.vid || "?"), 80),
+    title: "▶ " + clip((head?.title || head?.vid || "?"), 60),
     url: ytm(head?.vid),
     description: (head?.artist ? clip(head.artist, 60) : "") + (before.length ? `\n\n**${t(L, "before")}**\n` + before.join("\n") : ""),
     color: 0xe8b86b,
