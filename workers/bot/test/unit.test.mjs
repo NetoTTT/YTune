@@ -1,5 +1,6 @@
 // Unit tests for the pure helpers (Node 22.18+ strips the TS types natively).
 import { signSession, verifySession, slideExp, newEditCode, EDIT_CODE_RE, SESSION_TTL, SESSION_MAX } from "../src/lib.ts";
+import { VID_RE, oembedUrl, parseOembed, settingsVids } from "../src/lib.ts";
 import { isBlocked, blockedField } from "../src/moderation.ts";
 import { signToken, verifyToken, pack, unpack, toBytes, newRecoveryCode, newLinkCode, formatLinkCode, normalizeCode, dayOf, minuteOf } from "../src/lib.ts";
 
@@ -33,6 +34,12 @@ const lc = newLinkCode();
 ok(/^[2-9A-HJKMNP-Z]{6}$/.test(lc) && formatLinkCode(lc)[3] === "-", "link code format");
 ok(normalizeCode(" k7p-29q ") === "K7P29Q", "code normalize");
 ok(dayOf(86400 * 5 + 61) === 5 && minuteOf(86400 * 5 + 61) === 1 && minuteOf(86400 * 6 - 1) === 1439, "day/minute math");
+
+ok(VID_RE.test("dQw4w9WgXcQ") && !VID_RE.test("dQw4w9WgXc") && !VID_RE.test("../evil/xyz") && !VID_RE.test("dQw4w9WgXcQ&"), "VID_RE strict 11 chars");
+ok(oembedUrl("dQw4w9WgXcQ") === "https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ&format=json", "oembedUrl only youtube watch");
+ok(JSON.stringify(parseOembed({ title: " T ", author_name: "Band - Topic" })) === '{"title":"T","artist":"Band"}', "parseOembed strips Topic");
+ok(parseOembed({ author_name: "x" }) === null && parseOembed(null) === null && parseOembed("x") === null, "parseOembed rejects bad bodies");
+ok(JSON.stringify(settingsVids({ mix: ["aaaaaaaaaaa", "bad", "aaaaaaaaaaa"], pinned: "bbbbbbbbbbb", spot: 5, mixImg: "ccccccccccc" })) === '["aaaaaaaaaaa","bbbbbbbbbbb","ccccccccccc"]', "settingsVids dedup + valid only");
 
 console.log(failed ? `\n${failed} unit test(s) failed` : "\nunit: all passed");
 process.exit(failed ? 1 : 0);

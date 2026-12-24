@@ -496,7 +496,8 @@ textarea{resize:vertical;min-height:88px}
 .mxadd{display:flex;gap:6px;min-width:0}.pop .mxadd input[type=text]{flex:1;min-width:0;width:auto}
 .mxq{position:relative;margin:4px 0 8px}.pop .mxq input[type=text]{padding-right:40px}
 .mxq .mxb{position:absolute;right:5px;top:50%;transform:translateY(-50%)}
-.mxlist{max-height:300px;overflow-y:auto;overflow-x:hidden}
+.mxlist{max-height:min(240px,34vh);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.mxtop{margin-bottom:4px}
 .lay li{display:flex;align-items:center;gap:8px;background:#fffaf0;border:2px solid var(--line);border-radius:10px;padding:4px 6px 4px 10px;font-size:14px}
 .lay li.over{border-color:var(--ink);border-style:dashed}
 .lay .grip{cursor:grab;color:var(--soft);user-select:none}
@@ -688,7 +689,7 @@ const STRINGS = {
     cp_t:"Colors from a cover", cp_h:"Pick a song cover and get a full palette built from its colors.", cp_pick:"Cover", cp_none:"Choose a cover", cp_spot:"Cover spotlight: {t}", cp_pin:"Pinned song: {t}", cp_mix:"Mixtape cover", cp_hist:"From your history", cp_link:"Or paste a YouTube or YouTube Music link", cp_load:"Reading the cover…", cp_err:"Couldn’t read this cover’s colors (the image server didn’t allow it). Try another cover.", cp_sw:"{n} colors found", cp_apply:"Apply all", cp_done:"Cover colors applied",
     c_ok:"AA {n}:1", c_mid:"Large text only {n}:1", c_low:"Low {n}:1", c_lbl:"Contrast {n} to 1", lowWarn:"Hard to read. Try Auto or a lighter or darker color.",
     frame:"Cover frame", f_tape:"Square", f_vinyl:"Vinyl", f_polaroid:"Polaroid", stickers:"Stickers", stickersHint:"Pick up to 3 for your banner.", stickersFull:"{n} / 3", dname:"Display name", photo:"Profile photo", av_d:"Discord avatar", av_i:"Initials", avNone:"No Discord avatar found, so initials are used.", pinCap:"Pinned song caption", mixCover:"Mixtape cover", mc_cas:"Cassette", mc_song:"Song cover", mixLink:"YouTube or YouTube Music link", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"That link doesn’t look like a YouTube song. Paste a watch, youtu.be or shorts link, or an 11 character video ID.", mixCoverAlt:"Mixtape cover: {n}", stickerName:"Sticker: {n}",
-    bio:"Bio", bioPh:"A few words about your ears…", pinned:"Pinned song", none:"None", mixName:"Mixtape name", mixHint:"Choose up to 5 songs from your history. They play in the order you pick them.", mixSearch:"Search your songs", mixClear:"Clear search", mixNone:"No songs found", mixSel:"On the tape", mixSelEmpty:"No songs yet. Pick from the list or paste a link.", mixAddL:"Add a song by link", mixAddBtn:"Add", mixFull:"Tape full. Remove a song to add another.", mixDup:"That song is already on the tape.", ytSong:"YouTube song", mixUp:"Move {t} up", mixDown:"Move {t} down", mixRm:"Remove {t}",
+    bio:"Bio", bioPh:"A few words about your ears…", pinned:"Pinned song", none:"None", mixName:"Mixtape name", mixHint:"Choose up to 5 songs from your history. They play in the order you pick them.", mixSearch:"Search your songs", mixClear:"Clear search", mixNone:"No songs found", mixSel:"On the tape", mixSelEmpty:"No songs yet. Pick from the list or paste a link.", mixAddL:"Add a song by link", mixAddBtn:"Add", mixFull:"Tape full. Remove a song to add another.", mixDup:"That song is already on the tape.", ytSong:"YouTube song", mt_songs:"Songs", mt_cover:"Cover", mtabs:"Mixtape sections", mixUp:"Move {t} up", mixDown:"Move {t} down", mixRm:"Remove {t}",
     defaultView:"Start page", startPage:"Start page: {v}", startPageHint:"Which view visitors see first.", sections:"Sections", sectionsHint:"Untick to hide. Drag or use the arrows to reorder.", up:"Move {s} up", down:"Move {s} down", show:"Show {s}",
     s_st:"Month stats", s_pin:"Pinned song", s_tt:"Top 10 tracks", s_ta:"Top artists", s_rc:"Recently played", s_mix:"Mixtape", s_rmin:"Minutes", s_rtr:"Top song", s_rar:"Top artist", s_rhr:"Favorite hour", s_rnw:"Discoveries", s_rsk:"Streak", s_rch:"Monthly chart", s_grid:"Cover grid", s_heat:"Year heatmap", s_hist:"History",
     public:"Public profile", privateL:"Private profile", pubExp:"Anyone with the link can see your stats, top songs and listening history.", privExp:"Only you can see this page. Visitors get a “this profile is private” note, and your Discord bot card should stay hidden too.",
@@ -730,7 +731,7 @@ const STRINGS = {
     cp_t:"Cores da capa", cp_h:"Escolha a capa de uma música e montamos uma paleta inteira com as cores dela.", cp_pick:"Capa", cp_none:"Escolha uma capa", cp_spot:"Capa em destaque: {t}", cp_pin:"Música fixada: {t}", cp_mix:"Capa da mixtape", cp_hist:"Do seu histórico", cp_link:"Ou cole um link do YouTube ou YouTube Music", cp_load:"Lendo a capa…", cp_err:"Não deu para ler as cores dessa capa (o servidor da imagem não permitiu). Tente outra capa.", cp_sw:"{n} cores encontradas", cp_apply:"Aplicar tudo", cp_done:"Cores da capa aplicadas",
     c_ok:"AA {n}:1", c_mid:"Só texto grande {n}:1", c_low:"Baixo {n}:1", c_lbl:"Contraste {n} para 1", lowWarn:"Difícil de ler. Tente Auto ou uma cor mais clara ou mais escura.",
     frame:"Moldura das capas", f_tape:"Quadrada", f_vinyl:"Vinil", f_polaroid:"Polaroid", stickers:"Adesivos", stickersHint:"Escolha até 3 para a sua capa.", stickersFull:"{n} / 3", dname:"Nome de exibição", photo:"Foto do perfil", av_d:"Avatar do Discord", av_i:"Iniciais", avNone:"Nenhum avatar do Discord encontrado, então usamos as iniciais.", pinCap:"Legenda da música fixada", mixCover:"Capa da mixtape", mc_cas:"Fita cassete", mc_song:"Capa de música", mixLink:"Link do YouTube ou YouTube Music", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"Esse link não parece ser de uma música do YouTube. Cole um link watch, youtu.be ou shorts, ou um ID de vídeo de 11 caracteres.", mixCoverAlt:"Capa da mixtape: {n}", stickerName:"Adesivo: {n}",
-    bio:"Bio", bioPh:"Umas palavras sobre os seus ouvidos…", pinned:"Música fixada", none:"Nenhuma", mixName:"Nome da mixtape", mixHint:"Escolha até 5 músicas do histórico. Elas tocam na ordem em que você marcar.", mixSearch:"Buscar nas suas músicas", mixClear:"Limpar busca", mixNone:"Nenhuma música encontrada", mixSel:"Na fita", mixSelEmpty:"Nenhuma música ainda. Escolha na lista ou cole um link.", mixAddL:"Adicionar música por link", mixAddBtn:"Adicionar", mixFull:"Fita cheia. Tire uma música para adicionar outra.", mixDup:"Essa música já está na fita.", ytSong:"Música do YouTube", mixUp:"Subir {t}", mixDown:"Descer {t}", mixRm:"Remover {t}",
+    bio:"Bio", bioPh:"Umas palavras sobre os seus ouvidos…", pinned:"Música fixada", none:"Nenhuma", mixName:"Nome da mixtape", mixHint:"Escolha até 5 músicas do histórico. Elas tocam na ordem em que você marcar.", mixSearch:"Buscar nas suas músicas", mixClear:"Limpar busca", mixNone:"Nenhuma música encontrada", mixSel:"Na fita", mixSelEmpty:"Nenhuma música ainda. Escolha na lista ou cole um link.", mixAddL:"Adicionar música por link", mixAddBtn:"Adicionar", mixFull:"Fita cheia. Tire uma música para adicionar outra.", mixDup:"Essa música já está na fita.", ytSong:"Música do YouTube", mt_songs:"Músicas", mt_cover:"Capa", mtabs:"Seções da mixtape", mixUp:"Subir {t}", mixDown:"Descer {t}", mixRm:"Remover {t}",
     defaultView:"Página inicial", startPage:"Página inicial: {v}", startPageHint:"Qual visão os visitantes veem primeiro.", sections:"Seções", sectionsHint:"Desmarque para esconder. Arraste ou use as setas para reordenar.", up:"Subir {s}", down:"Descer {s}", show:"Mostrar {s}",
     s_st:"Números do mês", s_pin:"Música fixada", s_tt:"Top 10 músicas", s_ta:"Artistas do topo", s_rc:"Tocadas há pouco", s_mix:"Mixtape", s_rmin:"Minutos", s_rtr:"Música do topo", s_rar:"Artista do topo", s_rhr:"Hora favorita", s_rnw:"Descobertas", s_rsk:"Sequência", s_rch:"Gráfico mensal", s_grid:"Grade de capas", s_heat:"Mapa do ano", s_hist:"Histórico",
     public:"Perfil público", privateL:"Perfil privado", pubExp:"Qualquer pessoa com o link vê seus números, músicas do topo e histórico.", privExp:"Só você vê esta página. Visitantes recebem um aviso de “perfil privado”, e o cartão do bot no Discord também deve ficar oculto.",
@@ -772,7 +773,7 @@ const STRINGS = {
     cp_t:"Farben aus einem Cover", cp_h:"Wähle ein Song-Cover und bekomme eine ganze Palette aus seinen Farben.", cp_pick:"Cover", cp_none:"Cover wählen", cp_spot:"Cover im Rampenlicht: {t}", cp_pin:"Angehefteter Song: {t}", cp_mix:"Mixtape-Cover", cp_hist:"Aus deinem Verlauf", cp_link:"Oder einen YouTube- oder YouTube-Music-Link einfügen", cp_load:"Cover wird gelesen…", cp_err:"Die Farben dieses Covers ließen sich nicht lesen (der Bildserver hat es nicht erlaubt). Probier ein anderes Cover.", cp_sw:"{n} Farben gefunden", cp_apply:"Alle anwenden", cp_done:"Coverfarben angewendet",
     c_ok:"AA {n}:1", c_mid:"Nur großer Text {n}:1", c_low:"Niedrig {n}:1", c_lbl:"Kontrast {n} zu 1", lowWarn:"Schwer lesbar. Probier Auto oder eine hellere oder dunklere Farbe.",
     frame:"Coverrahmen", f_tape:"Quadrat", f_vinyl:"Vinyl", f_polaroid:"Polaroid", stickers:"Sticker", stickersHint:"Wähle bis zu 3 für dein Banner.", stickersFull:"{n} / 3", dname:"Anzeigename", photo:"Profilbild", av_d:"Discord-Avatar", av_i:"Initialen", avNone:"Kein Discord-Avatar gefunden, daher werden Initialen genutzt.", pinCap:"Bildunterschrift des angehefteten Songs", mixCover:"Mixtape-Cover", mc_cas:"Kassette", mc_song:"Song-Cover", mixLink:"YouTube- oder YouTube-Music-Link", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"Dieser Link sieht nicht nach einem YouTube-Song aus. Füge einen watch-, youtu.be- oder shorts-Link ein oder eine 11-stellige Video-ID.", mixCoverAlt:"Mixtape-Cover: {n}", stickerName:"Sticker: {n}",
-    bio:"Bio", bioPh:"Ein paar Worte über deine Ohren…", pinned:"Angehefteter Song", none:"Keiner", mixName:"Name des Mixtapes", mixHint:"Wähle bis zu 5 Songs aus deinem Verlauf. Sie laufen in der Reihenfolge, in der du sie wählst.", mixSearch:"In deinen Songs suchen", mixClear:"Suche löschen", mixNone:"Keine Songs gefunden", mixSel:"Auf dem Tape", mixSelEmpty:"Noch keine Songs. Wähle aus der Liste oder füge einen Link ein.", mixAddL:"Song per Link hinzufügen", mixAddBtn:"Hinzufügen", mixFull:"Tape voll. Entferne einen Song, um einen anderen hinzuzufügen.", mixDup:"Dieser Song ist schon auf dem Tape.", ytSong:"YouTube-Song", mixUp:"{t} nach oben", mixDown:"{t} nach unten", mixRm:"{t} entfernen",
+    bio:"Bio", bioPh:"Ein paar Worte über deine Ohren…", pinned:"Angehefteter Song", none:"Keiner", mixName:"Name des Mixtapes", mixHint:"Wähle bis zu 5 Songs aus deinem Verlauf. Sie laufen in der Reihenfolge, in der du sie wählst.", mixSearch:"In deinen Songs suchen", mixClear:"Suche löschen", mixNone:"Keine Songs gefunden", mixSel:"Auf dem Tape", mixSelEmpty:"Noch keine Songs. Wähle aus der Liste oder füge einen Link ein.", mixAddL:"Song per Link hinzufügen", mixAddBtn:"Hinzufügen", mixFull:"Tape voll. Entferne einen Song, um einen anderen hinzuzufügen.", mixDup:"Dieser Song ist schon auf dem Tape.", ytSong:"YouTube-Song", mt_songs:"Songs", mt_cover:"Cover", mtabs:"Mixtape-Bereiche", mixUp:"{t} nach oben", mixDown:"{t} nach unten", mixRm:"{t} entfernen",
     defaultView:"Startseite", startPage:"Startseite: {v}", startPageHint:"Welche Ansicht Besucher zuerst sehen.", sections:"Bereiche", sectionsHint:"Haken entfernen zum Ausblenden. Ziehen oder Pfeile nutzen zum Umsortieren.", up:"{s} nach oben", down:"{s} nach unten", show:"{s} anzeigen",
     s_st:"Monatszahlen", s_pin:"Angehefteter Song", s_tt:"Top 10 Songs", s_ta:"Top-Künstler", s_rc:"Zuletzt gehört", s_mix:"Mixtape", s_rmin:"Minuten", s_rtr:"Top-Song", s_rar:"Top-Künstler", s_rhr:"Lieblingsstunde", s_rnw:"Entdeckungen", s_rsk:"Serie", s_rch:"Monatsdiagramm", s_grid:"Cover-Raster", s_heat:"Jahres-Heatmap", s_hist:"Verlauf",
     public:"Öffentliches Profil", privateL:"Privates Profil", pubExp:"Alle mit dem Link sehen deine Zahlen, Top-Songs und deinen Verlauf.", privExp:"Nur du siehst diese Seite. Besucher bekommen den Hinweis „Dieses Profil ist privat“, und deine Discord-Bot-Karte sollte auch verborgen bleiben.",
@@ -814,7 +815,7 @@ const STRINGS = {
     cp_t:"Colores de una portada", cp_h:"Elige la portada de una canción y armamos una paleta completa con sus colores.", cp_pick:"Portada", cp_none:"Elige una portada", cp_spot:"Portada destacada: {t}", cp_pin:"Canción fijada: {t}", cp_mix:"Portada de la mixtape", cp_hist:"De tu historial", cp_link:"O pega un enlace de YouTube o YouTube Music", cp_load:"Leyendo la portada…", cp_err:"No se pudieron leer los colores de esta portada (el servidor de la imagen no lo permitió). Prueba otra portada.", cp_sw:"{n} colores encontrados", cp_apply:"Aplicar todo", cp_done:"Colores de la portada aplicados",
     c_ok:"AA {n}:1", c_mid:"Solo texto grande {n}:1", c_low:"Bajo {n}:1", c_lbl:"Contraste {n} a 1", lowWarn:"Difícil de leer. Prueba Auto o un color más claro o más oscuro.",
     frame:"Marco de portadas", f_tape:"Cuadrado", f_vinyl:"Vinilo", f_polaroid:"Polaroid", stickers:"Pegatinas", stickersHint:"Elige hasta 3 para tu portada.", stickersFull:"{n} / 3", dname:"Nombre visible", photo:"Foto de perfil", av_d:"Avatar de Discord", av_i:"Iniciales", avNone:"No se encontró avatar de Discord, así que usamos las iniciales.", pinCap:"Texto de la canción fijada", mixCover:"Portada de la mixtape", mc_cas:"Casete", mc_song:"Portada de canción", mixLink:"Enlace de YouTube o YouTube Music", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"Ese enlace no parece una canción de YouTube. Pega un enlace watch, youtu.be o shorts, o un ID de video de 11 caracteres.", mixCoverAlt:"Portada de la mixtape: {n}", stickerName:"Pegatina: {n}",
-    bio:"Bio", bioPh:"Unas palabras sobre tus oídos…", pinned:"Canción fijada", none:"Ninguna", mixName:"Nombre de la mixtape", mixHint:"Elige hasta 5 canciones de tu historial. Suenan en el orden en que las marques.", mixSearch:"Buscar en tus canciones", mixClear:"Borrar búsqueda", mixNone:"No se encontraron canciones", mixSel:"En la cinta", mixSelEmpty:"Aún no hay canciones. Elige de la lista o pega un enlace.", mixAddL:"Añadir canción por enlace", mixAddBtn:"Añadir", mixFull:"Cinta llena. Quita una canción para añadir otra.", mixDup:"Esa canción ya está en la cinta.", ytSong:"Canción de YouTube", mixUp:"Subir {t}", mixDown:"Bajar {t}", mixRm:"Quitar {t}",
+    bio:"Bio", bioPh:"Unas palabras sobre tus oídos…", pinned:"Canción fijada", none:"Ninguna", mixName:"Nombre de la mixtape", mixHint:"Elige hasta 5 canciones de tu historial. Suenan en el orden en que las marques.", mixSearch:"Buscar en tus canciones", mixClear:"Borrar búsqueda", mixNone:"No se encontraron canciones", mixSel:"En la cinta", mixSelEmpty:"Aún no hay canciones. Elige de la lista o pega un enlace.", mixAddL:"Añadir canción por enlace", mixAddBtn:"Añadir", mixFull:"Cinta llena. Quita una canción para añadir otra.", mixDup:"Esa canción ya está en la cinta.", ytSong:"Canción de YouTube", mt_songs:"Canciones", mt_cover:"Portada", mtabs:"Secciones de la mixtape", mixUp:"Subir {t}", mixDown:"Bajar {t}", mixRm:"Quitar {t}",
     defaultView:"Página de inicio", startPage:"Página de inicio: {v}", startPageHint:"Qué vista ven primero los visitantes.", sections:"Secciones", sectionsHint:"Desmarca para ocultar. Arrastra o usa las flechas para reordenar.", up:"Subir {s}", down:"Bajar {s}", show:"Mostrar {s}",
     s_st:"Números del mes", s_pin:"Canción fijada", s_tt:"Top 10 canciones", s_ta:"Artistas top", s_rc:"Escuchado hace poco", s_mix:"Mixtape", s_rmin:"Minutos", s_rtr:"Canción top", s_rar:"Artista top", s_rhr:"Hora favorita", s_rnw:"Descubrimientos", s_rsk:"Racha", s_rch:"Gráfico mensual", s_grid:"Cuadrícula de portadas", s_heat:"Mapa del año", s_hist:"Historial",
     public:"Perfil público", privateL:"Perfil privado", pubExp:"Cualquiera con el enlace ve tus números, canciones top e historial.", privExp:"Solo tú ves esta página. Los visitantes ven un aviso de “perfil privado”, y la tarjeta del bot de Discord también debería quedar oculta.",
@@ -856,7 +857,7 @@ const STRINGS = {
     cp_t:"Couleurs d’une pochette", cp_h:"Choisis la pochette d’une chanson et obtiens une palette complète tirée de ses couleurs.", cp_pick:"Pochette", cp_none:"Choisis une pochette", cp_spot:"Pochette à l’honneur : {t}", cp_pin:"Chanson épinglée : {t}", cp_mix:"Pochette de la mixtape", cp_hist:"Depuis ton historique", cp_link:"Ou colle un lien YouTube ou YouTube Music", cp_load:"Lecture de la pochette…", cp_err:"Impossible de lire les couleurs de cette pochette (le serveur d’images ne l’a pas permis). Essaie une autre pochette.", cp_sw:"{n} couleurs trouvées", cp_apply:"Tout appliquer", cp_done:"Couleurs de la pochette appliquées",
     c_ok:"AA {n}:1", c_mid:"Gros texte seulement {n}:1", c_low:"Faible {n}:1", c_lbl:"Contraste {n} pour 1", lowWarn:"Difficile à lire. Essaie Auto ou une couleur plus claire ou plus foncée.",
     frame:"Cadre des pochettes", f_tape:"Carré", f_vinyl:"Vinyle", f_polaroid:"Polaroid", stickers:"Autocollants", stickersHint:"Choisis-en jusqu’à 3 pour ta bannière.", stickersFull:"{n} / 3", dname:"Nom affiché", photo:"Photo de profil", av_d:"Avatar Discord", av_i:"Initiales", avNone:"Aucun avatar Discord trouvé, on utilise donc les initiales.", pinCap:"Légende de la chanson épinglée", mixCover:"Pochette de la mixtape", mc_cas:"Cassette", mc_song:"Pochette de chanson", mixLink:"Lien YouTube ou YouTube Music", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"Ce lien ne ressemble pas à une chanson YouTube. Colle un lien watch, youtu.be ou shorts, ou un ID vidéo de 11 caractères.", mixCoverAlt:"Pochette de la mixtape : {n}", stickerName:"Autocollant : {n}",
-    bio:"Bio", bioPh:"Quelques mots sur tes oreilles…", pinned:"Chanson épinglée", none:"Aucune", mixName:"Nom de la mixtape", mixHint:"Choisis jusqu’à 5 chansons de ton historique. Elles passent dans l’ordre où tu les choisis.", mixSearch:"Chercher dans tes chansons", mixClear:"Effacer la recherche", mixNone:"Aucune chanson trouvée", mixSel:"Sur la cassette", mixSelEmpty:"Pas encore de chansons. Choisis dans la liste ou colle un lien.", mixAddL:"Ajouter une chanson par lien", mixAddBtn:"Ajouter", mixFull:"Cassette pleine. Retire une chanson pour en ajouter une autre.", mixDup:"Cette chanson est déjà sur la cassette.", ytSong:"Chanson YouTube", mixUp:"Monter {t}", mixDown:"Descendre {t}", mixRm:"Retirer {t}",
+    bio:"Bio", bioPh:"Quelques mots sur tes oreilles…", pinned:"Chanson épinglée", none:"Aucune", mixName:"Nom de la mixtape", mixHint:"Choisis jusqu’à 5 chansons de ton historique. Elles passent dans l’ordre où tu les choisis.", mixSearch:"Chercher dans tes chansons", mixClear:"Effacer la recherche", mixNone:"Aucune chanson trouvée", mixSel:"Sur la cassette", mixSelEmpty:"Pas encore de chansons. Choisis dans la liste ou colle un lien.", mixAddL:"Ajouter une chanson par lien", mixAddBtn:"Ajouter", mixFull:"Cassette pleine. Retire une chanson pour en ajouter une autre.", mixDup:"Cette chanson est déjà sur la cassette.", ytSong:"Chanson YouTube", mt_songs:"Chansons", mt_cover:"Pochette", mtabs:"Sections de la mixtape", mixUp:"Monter {t}", mixDown:"Descendre {t}", mixRm:"Retirer {t}",
     defaultView:"Page d’accueil", startPage:"Page d’accueil : {v}", startPageHint:"La vue que les visiteurs voient en premier.", sections:"Sections", sectionsHint:"Décoche pour masquer. Glisse ou utilise les flèches pour réordonner.", up:"Monter {s}", down:"Descendre {s}", show:"Afficher {s}",
     s_st:"Chiffres du mois", s_pin:"Chanson épinglée", s_tt:"Top 10 chansons", s_ta:"Artistes phares", s_rc:"Écouté récemment", s_mix:"Mixtape", s_rmin:"Minutes", s_rtr:"Chanson phare", s_rar:"Artiste phare", s_rhr:"Heure préférée", s_rnw:"Découvertes", s_rsk:"Série", s_rch:"Graphique mensuel", s_grid:"Grille de pochettes", s_heat:"Carte de l’année", s_hist:"Historique",
     public:"Profil public", privateL:"Profil privé", pubExp:"Toute personne ayant le lien voit tes chiffres, tes chansons phares et ton historique.", privExp:"Toi seul vois cette page. Les visiteurs voient un message « ce profil est privé », et la carte de ton bot Discord devrait aussi rester masquée.",
@@ -898,7 +899,7 @@ const STRINGS = {
     cp_t:"Colori da una copertina", cp_h:"Scegli la copertina di una canzone e ottieni una palette completa con i suoi colori.", cp_pick:"Copertina", cp_none:"Scegli una copertina", cp_spot:"Copertina in primo piano: {t}", cp_pin:"Canzone fissata: {t}", cp_mix:"Copertina del mixtape", cp_hist:"Dalla tua cronologia", cp_link:"Oppure incolla un link di YouTube o YouTube Music", cp_load:"Lettura della copertina…", cp_err:"Impossibile leggere i colori di questa copertina (il server dell’immagine non lo ha permesso). Prova un’altra copertina.", cp_sw:"{n} colori trovati", cp_apply:"Applica tutto", cp_done:"Colori della copertina applicati",
     c_ok:"AA {n}:1", c_mid:"Solo testo grande {n}:1", c_low:"Basso {n}:1", c_lbl:"Contrasto {n} a 1", lowWarn:"Difficile da leggere. Prova Auto o un colore più chiaro o più scuro.",
     frame:"Cornice delle copertine", f_tape:"Quadrata", f_vinyl:"Vinile", f_polaroid:"Polaroid", stickers:"Adesivi", stickersHint:"Scegline fino a 3 per il tuo banner.", stickersFull:"{n} / 3", dname:"Nome visualizzato", photo:"Foto profilo", av_d:"Avatar Discord", av_i:"Iniziali", avNone:"Nessun avatar Discord trovato, quindi usiamo le iniziali.", pinCap:"Didascalia della canzone fissata", mixCover:"Copertina del mixtape", mc_cas:"Cassetta", mc_song:"Copertina della canzone", mixLink:"Link di YouTube o YouTube Music", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"Questo link non sembra una canzone di YouTube. Incolla un link watch, youtu.be o shorts, o un ID video di 11 caratteri.", mixCoverAlt:"Copertina del mixtape: {n}", stickerName:"Adesivo: {n}",
-    bio:"Bio", bioPh:"Due parole sulle tue orecchie…", pinned:"Canzone fissata", none:"Nessuna", mixName:"Nome del mixtape", mixHint:"Scegli fino a 5 canzoni dalla cronologia. Suonano nell’ordine in cui le scegli.", mixSearch:"Cerca tra le tue canzoni", mixClear:"Cancella ricerca", mixNone:"Nessuna canzone trovata", mixSel:"Sul nastro", mixSelEmpty:"Ancora nessuna canzone. Scegli dalla lista o incolla un link.", mixAddL:"Aggiungi una canzone tramite link", mixAddBtn:"Aggiungi", mixFull:"Nastro pieno. Togli una canzone per aggiungerne un’altra.", mixDup:"Questa canzone è già sul nastro.", ytSong:"Canzone di YouTube", mixUp:"Sposta su {t}", mixDown:"Sposta giù {t}", mixRm:"Rimuovi {t}",
+    bio:"Bio", bioPh:"Due parole sulle tue orecchie…", pinned:"Canzone fissata", none:"Nessuna", mixName:"Nome del mixtape", mixHint:"Scegli fino a 5 canzoni dalla cronologia. Suonano nell’ordine in cui le scegli.", mixSearch:"Cerca tra le tue canzoni", mixClear:"Cancella ricerca", mixNone:"Nessuna canzone trovata", mixSel:"Sul nastro", mixSelEmpty:"Ancora nessuna canzone. Scegli dalla lista o incolla un link.", mixAddL:"Aggiungi una canzone tramite link", mixAddBtn:"Aggiungi", mixFull:"Nastro pieno. Togli una canzone per aggiungerne un’altra.", mixDup:"Questa canzone è già sul nastro.", ytSong:"Canzone di YouTube", mt_songs:"Canzoni", mt_cover:"Copertina", mtabs:"Sezioni del mixtape", mixUp:"Sposta su {t}", mixDown:"Sposta giù {t}", mixRm:"Rimuovi {t}",
     defaultView:"Pagina iniziale", startPage:"Pagina iniziale: {v}", startPageHint:"Quale vista vedono per prima i visitatori.", sections:"Sezioni", sectionsHint:"Togli la spunta per nascondere. Trascina o usa le frecce per riordinare.", up:"Sposta su {s}", down:"Sposta giù {s}", show:"Mostra {s}",
     s_st:"Numeri del mese", s_pin:"Canzone fissata", s_tt:"Top 10 canzoni", s_ta:"Artisti top", s_rc:"Ascoltati di recente", s_mix:"Mixtape", s_rmin:"Minuti", s_rtr:"Canzone top", s_rar:"Artista top", s_rhr:"Ora preferita", s_rnw:"Scoperte", s_rsk:"Serie", s_rch:"Grafico mensile", s_grid:"Griglia di copertine", s_heat:"Mappa dell’anno", s_hist:"Cronologia",
     public:"Profilo pubblico", privateL:"Profilo privato", pubExp:"Chiunque abbia il link vede i tuoi numeri, le canzoni top e la cronologia.", privExp:"Solo tu vedi questa pagina. I visitatori vedono un avviso “profilo privato”, e anche la scheda del bot Discord dovrebbe restare nascosta.",
@@ -940,7 +941,7 @@ const STRINGS = {
     cp_t:"ジャケットからカラー", cp_h:"曲のジャケットを選ぶと、その色からパレットを丸ごと作ります。", cp_pick:"ジャケット", cp_none:"ジャケットを選択", cp_spot:"注目のジャケット:{t}", cp_pin:"ピン留めした曲:{t}", cp_mix:"ミックステープのジャケット", cp_hist:"履歴から", cp_link:"またはYouTubeかYouTube Musicのリンクを貼り付け", cp_load:"ジャケットを読み込み中…", cp_err:"このジャケットの色を読み取れませんでした(画像サーバーが許可しませんでした)。別のジャケットを試してください。", cp_sw:"{n}色が見つかりました", cp_apply:"すべて適用", cp_done:"ジャケットのカラーを適用しました",
     c_ok:"AA {n}:1", c_mid:"大きな文字のみ {n}:1", c_low:"低い {n}:1", c_lbl:"コントラスト {n}対1", lowWarn:"読みにくい配色です。自動にするか、もっと明るいか暗い色を試してください。",
     frame:"ジャケットの枠", f_tape:"スクエア", f_vinyl:"レコード", f_polaroid:"ポラロイド", stickers:"ステッカー", stickersHint:"バナーに最大3つまで選べます。", stickersFull:"{n} / 3", dname:"表示名", photo:"プロフィール写真", av_d:"Discordのアバター", av_i:"イニシャル", avNone:"Discordのアバターが見つからないため、イニシャルを使います。", pinCap:"ピン留め曲のキャプション", mixCover:"ミックステープのジャケット", mc_cas:"カセット", mc_song:"曲のジャケット", mixLink:"YouTubeまたはYouTube Musicのリンク", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"YouTubeの曲のリンクではないようです。watch、youtu.be、shortsのリンクか、11文字の動画IDを貼り付けてください。", mixCoverAlt:"ミックステープのジャケット:{n}", stickerName:"ステッカー:{n}",
-    bio:"自己紹介", bioPh:"あなたの耳についてひとこと…", pinned:"ピン留めした曲", none:"なし", mixName:"ミックステープの名前", mixHint:"履歴から最大5曲まで選べます。選んだ順に再生されます。", mixSearch:"あなたの曲を検索", mixClear:"検索をクリア", mixNone:"曲が見つかりません", mixSel:"テープの曲", mixSelEmpty:"まだ曲がありません。リストから選ぶか、リンクを貼り付けてください。", mixAddL:"リンクで曲を追加", mixAddBtn:"追加", mixFull:"テープがいっぱいです。別の曲を入れるには1曲外してください。", mixDup:"その曲はすでにテープに入っています。", ytSong:"YouTubeの曲", mixUp:"{t}を上へ", mixDown:"{t}を下へ", mixRm:"{t}を外す",
+    bio:"自己紹介", bioPh:"あなたの耳についてひとこと…", pinned:"ピン留めした曲", none:"なし", mixName:"ミックステープの名前", mixHint:"履歴から最大5曲まで選べます。選んだ順に再生されます。", mixSearch:"あなたの曲を検索", mixClear:"検索をクリア", mixNone:"曲が見つかりません", mixSel:"テープの曲", mixSelEmpty:"まだ曲がありません。リストから選ぶか、リンクを貼り付けてください。", mixAddL:"リンクで曲を追加", mixAddBtn:"追加", mixFull:"テープがいっぱいです。別の曲を入れるには1曲外してください。", mixDup:"その曲はすでにテープに入っています。", ytSong:"YouTubeの曲", mt_songs:"曲", mt_cover:"ジャケット", mtabs:"ミックステープのセクション", mixUp:"{t}を上へ", mixDown:"{t}を下へ", mixRm:"{t}を外す",
     defaultView:"最初のページ", startPage:"最初のページ:{v}", startPageHint:"訪問者が最初に見る表示です。", sections:"セクション", sectionsHint:"チェックを外すと非表示。ドラッグか矢印で並べ替えできます。", up:"{s}を上へ", down:"{s}を下へ", show:"{s}を表示",
     s_st:"今月の数字", s_pin:"ピン留めした曲", s_tt:"トップ10曲", s_ta:"トップアーティスト", s_rc:"最近の再生", s_mix:"ミックステープ", s_rmin:"再生時間", s_rtr:"トップの曲", s_rar:"トップアーティスト", s_rhr:"お気に入りの時間", s_rnw:"新しい発見", s_rsk:"連続記録", s_rch:"月別グラフ", s_grid:"ジャケット一覧", s_heat:"1年のヒートマップ", s_hist:"履歴",
     public:"公開プロフィール", privateL:"非公開プロフィール", pubExp:"リンクを知っている人は誰でも、あなたの数字、トップ曲、再生履歴を見られます。", privExp:"このページはあなただけが見られます。訪問者には「このプロフィールは非公開です」と表示され、Discordボットのカードも非表示のままになるはずです。",
@@ -982,7 +983,7 @@ const STRINGS = {
     cp_t:"从封面取色", cp_h:"选择一首歌的封面，用它的颜色生成整套配色。", cp_pick:"封面", cp_none:"选择封面", cp_spot:"封面聚光：{t}", cp_pin:"置顶歌曲：{t}", cp_mix:"混音带封面", cp_hist:"来自你的历史记录", cp_link:"或粘贴YouTube或YouTube Music链接", cp_load:"正在读取封面…", cp_err:"无法读取此封面的颜色(图片服务器不允许)。请换一个封面试试。", cp_sw:"找到{n}种颜色", cp_apply:"全部应用", cp_done:"已应用封面颜色",
     c_ok:"AA {n}:1", c_mid:"仅限大号文字 {n}:1", c_low:"偏低 {n}:1", c_lbl:"对比度{n}比1", lowWarn:"难以阅读。试试自动，或换一个更亮或更暗的颜色。",
     frame:"封面边框", f_tape:"方形", f_vinyl:"黑胶", f_polaroid:"拍立得", stickers:"贴纸", stickersHint:"为横幅选择最多3个。", stickersFull:"{n} / 3", dname:"显示名称", photo:"头像", av_d:"Discord头像", av_i:"姓名缩写", avNone:"未找到Discord头像，因此使用姓名缩写。", pinCap:"置顶歌曲说明", mixCover:"混音带封面", mc_cas:"磁带", mc_song:"歌曲封面", mixLink:"YouTube或YouTube Music链接", mixLinkPh:"https://music.youtube.com/watch?v=…", mixLinkErr:"这个链接看起来不是YouTube歌曲。请粘贴watch、youtu.be或shorts链接，或11位视频ID。", mixCoverAlt:"混音带封面：{n}", stickerName:"贴纸：{n}",
-    bio:"简介", bioPh:"聊聊你的耳朵…", pinned:"置顶歌曲", none:"无", mixName:"混音带名称", mixHint:"从历史记录中选择最多5首歌，按你选择的顺序播放。", mixSearch:"搜索你的歌曲", mixClear:"清除搜索", mixNone:"没有找到歌曲", mixSel:"磁带上的歌", mixSelEmpty:"还没有歌曲。从列表中选择或粘贴链接。", mixAddL:"通过链接添加歌曲", mixAddBtn:"添加", mixFull:"磁带已满。移除一首歌才能添加新的。", mixDup:"这首歌已经在磁带上了。", ytSong:"YouTube歌曲", mixUp:"上移{t}", mixDown:"下移{t}", mixRm:"移除{t}",
+    bio:"简介", bioPh:"聊聊你的耳朵…", pinned:"置顶歌曲", none:"无", mixName:"混音带名称", mixHint:"从历史记录中选择最多5首歌，按你选择的顺序播放。", mixSearch:"搜索你的歌曲", mixClear:"清除搜索", mixNone:"没有找到歌曲", mixSel:"磁带上的歌", mixSelEmpty:"还没有歌曲。从列表中选择或粘贴链接。", mixAddL:"通过链接添加歌曲", mixAddBtn:"添加", mixFull:"磁带已满。移除一首歌才能添加新的。", mixDup:"这首歌已经在磁带上了。", ytSong:"YouTube歌曲", mt_songs:"歌曲", mt_cover:"封面", mtabs:"混音带分区", mixUp:"上移{t}", mixDown:"下移{t}", mixRm:"移除{t}",
     defaultView:"首页", startPage:"首页：{v}", startPageHint:"访客首先看到的视图。", sections:"分区", sectionsHint:"取消勾选即可隐藏。拖动或使用方向键调整顺序。", up:"上移{s}", down:"下移{s}", show:"显示{s}",
     s_st:"本月数据", s_pin:"置顶歌曲", s_tt:"前10歌曲", s_ta:"热门艺人", s_rc:"最近播放", s_mix:"混音带", s_rmin:"分钟数", s_rtr:"热门歌曲", s_rar:"热门艺人", s_rhr:"最爱时段", s_rnw:"新发现", s_rsk:"连续记录", s_rch:"月度图表", s_grid:"封面墙", s_heat:"年度热力图", s_hist:"历史记录",
     public:"公开主页", privateL:"私密主页", pubExp:"任何拿到链接的人都能看到你的数据、热门歌曲和播放历史。", privExp:"只有你能看到此页面。访客会看到“此主页为私密”的提示，你的Discord机器人卡片也应保持隐藏。",
@@ -1361,21 +1362,57 @@ function data() {
 /* Mixtape picker helpers: accent/case-insensitive fold (NFKD also maps full-width forms), placeholder for link-added songs. */
 const fold = x => String(x || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 const mixTrack = (map, v) => map.get(v) || { v, title:t("ytSong"), artist:"" };
+/* title/artist for songs added by link: GET /meta (YouTube oEmbed via the Worker); "..." while loading, placeholder on failure */
+const META = new Map();
+function fetchMeta(v) {
+  if (!YT_ID.test(v) || META.has(v) || histMap().has(v) || (data().extra || []).some(x => x.v === v && x.title)) return;
+  META.set(v, { v, title:"...", artist:"", loading:true }); metaChanged();
+  fetch(`${API}/meta?v=${encodeURIComponent(v)}`).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
+    if (j && j.v === v && typeof j.title === "string" && j.title) META.set(v, { v, title:j.title, artist:String(j.artist || "") });
+    else META.delete(v);
+    metaChanged();
+  });
+}
+function metaChanged() { renderMain(); if (state.pop === "mix") mixSync(); }
 const mxThumb = v => `<img class="mxth" src="https://i.ytimg.com/vi/${esc(v)}/mqdefault.jpg" alt="" width="40" height="40" loading="lazy" decoding="async" onload="if(this.naturalWidth<=120)coverPh(this)" onerror="coverPh(this)">`;
-function mixPicker(s, tracks) {
+function mixPicker(s, tracks, part) {
   const map = trackMap(), n = s.mix.length, full = n >= 5, q = fold(state.mixQ), mxm = x => `<span class="mxm"><span class="ell">${esc(x.title)}</span>${x.artist ? `<small class="ell">${esc(x.artist)}</small>` : ""}</span>`;
   const btn = (attrs, label, inner, off) => `<button type="button" class="mxb" ${attrs} aria-label="${esc(label)}" title="${esc(label)}" ${off ? "disabled" : ""}>${inner}</button>`;
   const sel = n ? `<ol class="mxsel" aria-label="${esc(t("mixSel"))}">${s.mix.map((v, i) => { const x = mixTrack(map, v), e = esc(v);
     return `<li><b class="mxn" aria-hidden="true">${i + 1}</b>${mxThumb(v)}${mxm(x)}${btn(`data-mxmv="-1" data-v="${e}" data-k="mxu-${e}"`, t("mixUp", { t:x.title }), "↑", !i)}${btn(`data-mxmv="1" data-v="${e}" data-k="mxd-${e}"`, t("mixDown", { t:x.title }), "↓", i === n - 1)}${btn(`data-mxrm="${e}" data-k="mxr-${e}"`, t("mixRm", { t:x.title }), IC.x)}</li>`; }).join("")}</ol>`
     : `<p class="hint">${t("mixSelEmpty")}</p>`;
   const count = `<p class="mxcount${full ? " full" : ""}" aria-live="polite"><b>${n}/5</b>${full ? " " + esc(t("mixFull")) : ""}</p>`;
+  if (part === "top") return sel + count;
   const add = `<label class="mxl" for="mixAdd">${t("mixAddL")}</label><div class="mxadd"><input type="text" id="mixAdd" data-k="mixAdd" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(state.mixAdd || "")}" placeholder="${esc(t("mixLinkPh"))}" aria-describedby="mixAddErr" aria-invalid="${!!state.mixAddBad}" ${full ? "disabled" : ""}><button type="button" class="opt" data-act="mixAdd" data-k="mixAddBtn" ${full ? "disabled" : ""}>${t("mixAddBtn")}</button></div><p class="ferr" id="mixAddErr" aria-live="polite">${esc(state.mixAddBad || "")}</p>`;
   let hits = 0;
   const rows = tracks.map(x => { const on = s.mix.includes(x.v), k = fold(x.title + " " + x.artist), hit = !q || k.includes(q); hits += hit;
     return `<li data-q="${esc(k)}" ${hit ? "" : "hidden"}><label class="mxrow"><input type="checkbox" data-mix="${esc(x.v)}" data-k="mx-${esc(x.v)}" ${on ? "checked" : ""} ${!on && full ? "disabled" : ""}>${mxThumb(x.v)}${mxm(x)}</label></li>`; }).join("");
   const search = tracks.length ? `<div class="mxq"><input type="text" id="mixQ" data-k="mixQ" enterkeyhint="search" autocomplete="off" spellcheck="false" value="${esc(state.mixQ || "")}" placeholder="${esc(t("mixSearch"))}" aria-label="${esc(t("mixSearch"))}" aria-controls="mixList">${btn(`data-act="mixQclr" data-k="mixQclr" ${state.mixQ ? "" : "hidden"}`, t("mixClear"), IC.x)}</div>`
     + `<ul class="mxlist" id="mixList">${rows}</ul><p class="hint mxnone" id="mixNone" role="status" ${hits ? "hidden" : ""}>${t("mixNone")}</p>` : "";
-  return sel + count + add + search;
+  return `<div class="mxtop" id="mxtop">${sel + count}</div>` + add + search;
+}
+/* refresh the mixtape popover in place (selected block, counter, checkboxes, add box): no rebuild, so neither
+   the popover nor the history list scroll jumps and focus stays on the row that was clicked */
+function mixSync() {
+  const pop = $("#pop"), s = state.draft?.settings; if (state.pop !== "mix" || pop.hidden || !s) return;
+  const top = $("#mxtop", pop); if (!top) return renderPop();
+  const fk = top.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  top.innerHTML = mixPicker(s, [], "top");
+  const n = s.mix.length, full = n >= 5, leg = $("#mxleg", pop); if (leg) leg.textContent = `${t("mixtape")} (${n}/5)`;
+  $$("#mixList input[data-mix]", pop).forEach(c => { const on = s.mix.includes(c.dataset.mix); c.checked = on; c.disabled = !on && full; });
+  $$('[data-k="mixAdd"], [data-k="mixAddBtn"]', pop).forEach(x => x.disabled = full);
+  const er = $("#mixAddErr", pop); if (er) er.textContent = state.mixAddBad || "";
+  const ai = $("#mixAdd", pop); if (ai) { ai.setAttribute("aria-invalid", !!state.mixAddBad); if (document.activeElement !== ai) ai.value = state.mixAdd || ""; }
+  if (fk) { const el = $(`[data-k="${fk}"]`, pop); (el && !el.disabled ? el : $('[data-k="mixAdd"]:not(:disabled)', pop) || $('[data-k="closePop"]', pop)).focus({ preventScroll:true }); }
+}
+/* mixtape popover tabs, switched in place like the colors popover; the last one is remembered */
+const MTABS = ["songs", "cover"], MTAB_KEY = "ytune.profile.mixTab";
+function mixTab(k, focus) {
+  const pop = $("#pop"); if (!MTABS.includes(k)) return;
+  state.mixTab = k; pref(MTAB_KEY, k);
+  MTABS.forEach(x => { const b = $(`#mtab-${x}`, pop), pn = $(`#mpan-${x}`, pop); if (!b || !pn) return;
+    b.setAttribute("aria-selected", x === k); b.tabIndex = x === k ? 0 : -1; pn.hidden = x !== k; });
+  pop.scrollTop = 0; if (focus) $(`#mtab-${k}`, pop)?.focus({ preventScroll:true });
 }
 function mixFilter() {
   const q = fold(state.mixQ); let hits = 0;
@@ -1386,25 +1423,33 @@ function mixFilter() {
 function mixAddLink() {
   const s = state.draft.settings, raw = state.mixAdd || "", id = ytId(raw);
   if (s.mix.length >= 5) return;
-  if (!id || s.mix.includes(id)) { state.mixAddBad = !id ? (raw.trim() ? t("mixLinkErr") : "") : t("mixDup"); renderPop(); $('#pop [data-k="mixAdd"]')?.focus(); return; }
-  checkpoint(); s.mix = [...s.mix, id]; state.mixAdd = ""; state.mixAddBad = ""; changed();
+  if (!id || s.mix.includes(id)) { state.mixAddBad = !id ? (raw.trim() ? t("mixLinkErr") : "") : t("mixDup"); mixSync(); $('#pop [data-k="mixAdd"]')?.focus(); return; }
+  checkpoint(); s.mix = [...s.mix, id]; state.mixAdd = ""; state.mixAddBad = ""; const ai = $("#mixAdd"); if (ai) ai.value = "";
+  changed(false); mixSync(); fetchMeta(id);
   ($('#pop [data-k="mixAdd"]:not(:disabled)') || $(`#pop [data-k="mxr-${id}"]`))?.focus();
 }
 function mixMove(v, dir) {
   const s = state.draft.settings, i = s.mix.indexOf(v), j = i + dir;
   if (i < 0 || j < 0 || j >= s.mix.length) return;
-  checkpoint(); const m = [...s.mix]; [m[i], m[j]] = [m[j], m[i]]; s.mix = m; changed();
+  checkpoint(); const m = [...s.mix]; [m[i], m[j]] = [m[j], m[i]]; s.mix = m; changed(false); mixSync();
   const b = $(`#pop [data-k="${dir < 0 ? "mxu" : "mxd"}-${v}"]`); (b && !b.disabled ? b : $(`#pop [data-k="${dir < 0 ? "mxd" : "mxu"}-${v}"]`))?.focus();
 }
 function mixRemove(v) {
   const s = state.draft.settings, i = s.mix.indexOf(v); if (i < 0) return;
-  checkpoint(); s.mix = s.mix.filter(x => x !== v); changed();
+  checkpoint(); s.mix = s.mix.filter(x => x !== v); changed(false); mixSync();
   const nx = s.mix[Math.min(i, s.mix.length - 1)];
   (nx ? $(`#pop [data-k="mxr-${nx}"]`) : $('#pop [data-k="mixAdd"]'))?.focus();
 }
-function trackMap() {
+/* listening history only (pickers list these) */
+function histMap() {
   const d = data(), m = new Map();
   [...d.recent, ...d.month.top, ...(d.year.top || []), ...(d.all?.top || [])].forEach(x => m.has(x.v) || m.set(x.v, x));
+  return m;
+}
+/* every known name: history, songs the saved settings point at (server `extra`), then link lookups */
+function trackMap() {
+  const m = histMap();
+  [...(data().extra || []), ...META.values()].forEach(x => x && x.v && x.title && !m.has(x.v) && m.set(x.v, x));
   return m;
 }
 
@@ -1827,7 +1872,7 @@ function popBody(kind) {
   const s = state.draft.settings;
   const pick = (prop, val, label, inner, cls = "opt") => `<button type="button" class="${cls}" data-set="${prop}" data-val="${val}" data-k="${prop}-${val}" aria-pressed="${s[prop] === val}" ${label ? `aria-label="${label}" title="${label}"` : ""}>${inner}</button>`;
   const field = (title, body, hint) => `<fieldset class="field"><legend>${title}</legend>${hint ? `<p class="hint">${hint}</p>` : ""}${body}</fieldset>`;
-  const tracks = [...trackMap().values()];
+  const tracks = [...histMap().values()];
   if (kind === "id") {
     const effAv = s.av || (hasAvatar() ? "d" : "i");
     return [t("s_id"), field(t("banner"), `<div class="thumbs">${BANNERS.map(b => pick("banner", b, "", `<span class="bth" data-ps="bt-${b}">${bannerArt(b, s.bc)}</span>` + t("b_" + b))).join("")}</div>`
@@ -1878,9 +1923,15 @@ function popBody(kind) {
   }
   if (kind === "dv") return [t("defaultView"), `<div class="field"><p class="hint">${t("startPageHint")}</p><div class="dvopts" role="group" aria-label="${esc(t("defaultView"))}">${ON_VIEWS.map(v => pick("defaultView", v, "", t(v))).join("")}</div></div>`];
   if (kind === "pin") return [t("s_pin"), `<div class="field"><select id="pinned" data-k="pinned" aria-label="${esc(t("pinned"))}"><option value="">${t("none")}</option>${tracks.map(x => `<option value="${esc(x.v)}" ${s.pinned === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("")}</select></div>`];
-  if (kind === "mix") return [t("s_mix"), field(t("mixCover"), `<div class="opts">${[["", "mc_cas"], ["song", "mc_song"]].map(([v, l]) => `<button type="button" class="opt" data-set="mixArt" data-val="${v}" data-k="mc-${v || "cas"}" aria-pressed="${s.mixArt === v}">${t(l)}</button>`).join("")}</div>`
+  if (kind === "mix") {
+    const cur = MTABS.includes(state.mixTab) ? state.mixTab : "songs";
+    const panel = (k, body) => `<div class="ppan" role="tabpanel" id="mpan-${k}" aria-labelledby="mtab-${k}" ${k === cur ? "" : "hidden"}>${body}</div>`;
+    return [t("s_mix"), `<div class="ptabs" role="tablist" aria-label="${esc(t("mtabs"))}">${MTABS.map(k => `<button type="button" class="opt ptab" role="tab" id="mtab-${k}" data-mtab="${k}" data-k="mtab-${k}" aria-controls="mpan-${k}" aria-selected="${k === cur}" tabindex="${k === cur ? 0 : -1}">${t("mt_" + k)}</button>`).join("")}</div>`
+    + panel("songs", `<fieldset class="field"><legend id="mxleg">${t("mixtape")} (${s.mix.length}/5)</legend><p class="hint">${t("mixHint")}</p>${mixPicker(s, tracks)}</fieldset>`)
+    + panel("cover", field(t("mixCover"), `<div class="opts">${[["", "mc_cas"], ["song", "mc_song"]].map(([v, l]) => `<button type="button" class="opt" data-set="mixArt" data-val="${v}" data-k="mc-${v || "cas"}" aria-pressed="${s.mixArt === v}">${t(l)}</button>`).join("")}</div>`
       + (s.mixArt === "song" ? `<label class="h" for="mixImg" style="font:inherit;margin-top:10px;display:block">${t("mixLink")}</label><input type="text" id="mixImg" data-k="mixImg" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(state.mixLink ?? s.mixImg)}" placeholder="${t("mixLinkPh")}" aria-describedby="mixErr" aria-invalid="${!!state.mixLinkBad}"><p class="ferr" id="mixErr" aria-live="polite">${state.mixLinkBad ? t("mixLinkErr") : ""}</p>` : ""))
-    + field(`${t("mixtape")} (${s.mix.length}/5)`, mixPicker(s, tracks), t("mixHint"))];
+)];
+  }
   if (kind === "spot") return [t("s_spot"), field(t("mixLink"), `<input type="text" id="spotImg" data-k="spotImg" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(state.spotLink ?? s.spot)}" placeholder="${t("mixLinkPh")}" aria-label="${esc(t("mixLink"))}" aria-describedby="spotErr" aria-invalid="${!!state.spotLinkBad}"><p class="ferr" id="spotErr" aria-live="polite">${state.spotLinkBad ? t("mixLinkErr") : ""}</p>`)
     + (tracks.length ? field(t("spotHist"), `<select id="spotPick" data-k="spotPick" aria-label="${esc(t("spotHist"))}"><option value="">${t("none")}</option>${tracks.map(x => `<option value="${esc(x.v)}" ${s.spot === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("")}</select>`) : "")];
   const pub = state.draft.public;
@@ -1919,11 +1970,11 @@ function useCf(role, hex, backK) {
 function renderPop() {
   const pop = $("#pop");
   if (!state.pop || !editOn()) { pop.hidden = true; pop.innerHTML = ""; return; }
-  const key = pop.contains(document.activeElement) ? document.activeElement.dataset.k : null, scroll = pop.scrollTop;
+  const key = pop.contains(document.activeElement) ? document.activeElement.dataset.k : null, scroll = pop.scrollTop, lscroll = $("#mixList", pop)?.scrollTop || 0;
   const [title, body, headx] = popBody(state.pop);
   pop.classList.toggle("palt", state.pop === "pal");
   pop.innerHTML = `<div class="phead"><h2 id="poptitle">${title}</h2>${headx || ""}<button type="button" class="ebtn x" data-act="closePop" data-k="closePop" aria-label="${t("close")}" title="${t("close")}">${IC.x}</button></div>${body}`;
-  pop.hidden = false; pop.scrollTop = scroll; positionPop();
+  pop.hidden = false; pop.scrollTop = scroll; const ml = $("#mixList", pop); if (ml) ml.scrollTop = lscroll; positionPop();
   if (key) { const el = $(`[data-k="${key}"]`, pop); (el && !el.disabled ? el : $('[data-k="closePop"]', pop)).focus({ preventScroll:true }); }
 }
 function positionPop() {
@@ -1960,6 +2011,7 @@ const setRole = (r, v) => setPal(p => { p[r] = v; if (r === "txt") p.autoT = fal
 function openPop(kind) {
   if (state.inline) commitInline("enter");
   if (kind === "spot") state.spotAdded = true; /* keep the card on screen while its song is cleared or changed */
+  if (kind === "mix") { state.mixTab ??= pref(MTAB_KEY) || "songs"; state.draft?.settings.mix.forEach(fetchMeta); }
   state.pop = kind; renderMain(); renderBar(); renderPop();
   $('#pop [data-k]:not([data-k="closePop"]):not(:disabled)')?.focus({ preventScroll:true });
 }
@@ -2047,6 +2099,7 @@ document.addEventListener("click", e => {
   const d = b.dataset;
   if (d.period) { state.period = d.period; renderMain(); }
   else if (d.ptab) palTab(d.ptab);
+  else if (d.mtab) mixTab(d.mtab);
   else if (d.cf) (navigator.clipboard ? navigator.clipboard.writeText(d.cf) : Promise.reject()).then(() => toast(t("cf_copied")), () => toast(t("copyFail")));
   else if (d.act === "cpClear") setCover(null);
   else if (d.act === "cpPick") setCover(d.v);
@@ -2180,7 +2233,7 @@ $("#pop").addEventListener("change", e => {
   else if (el.dataset.mix) {
     checkpoint();
     el.checked ? s.mix.length < 5 && s.mix.push(el.dataset.mix) : s.mix = s.mix.filter(v => v !== el.dataset.mix);
-    changed();
+    changed(false); mixSync();
   }
 });
 
@@ -2264,8 +2317,8 @@ document.addEventListener("keydown", e => {
     return;
   }
   if (e.target.matches("#pop [role=tab]")) {
-    const L = PTABS, i = L.indexOf(e.target.dataset.ptab), n = { ArrowRight:i + 1, ArrowLeft:i - 1, Home:0, End:L.length - 1 }[e.key];
-    if (n !== undefined) { e.preventDefault(); palTab(L[(n + L.length) % L.length], true); }
+    const m = !!e.target.dataset.mtab, L = m ? MTABS : PTABS, i = L.indexOf(m ? e.target.dataset.mtab : e.target.dataset.ptab), n = { ArrowRight:i + 1, ArrowLeft:i - 1, Home:0, End:L.length - 1 }[e.key];
+    if (n !== undefined) { e.preventDefault(); (m ? mixTab : palTab)(L[(n + L.length) % L.length], true); }
   }
   else if (e.target.matches("#tabs a")) { if (e.key === " ") { e.preventDefault(); e.target.click(); } arrowTabs(e, $$("#tabs a")); }
   else if (e.target.matches(".heat")) {

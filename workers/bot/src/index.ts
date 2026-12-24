@@ -5,7 +5,7 @@ import { ADDED_COLUMNS, SCHEMA } from "./schema";
 import { blockedField } from "./moderation";
 import {
   DAY, EDIT_CODE_RE, dayOf, formatLinkCode, hexToBytes, minuteOf, newEditCode, newLinkCode, newRecoveryCode, normalizeCode,
-  pack, sha256hex, signSession, signToken, slideExp, toBytes, unpack, verifySession, verifyToken, type Packed,
+  META_TTL, VID_RE, oembedUrl, pack, parseOembed, settingsVids, sha256hex, signSession, signToken, slideExp, toBytes, unpack, verifySession, verifyToken, type Packed,
 } from "./lib";
 
 export interface Env {
@@ -17,6 +17,8 @@ export interface Env {
   SYNC_KEY: string;
   /** Optional override of the profile page base (e.g. a local dev server while testing /edit). */
   PROFILE_URL?: string;
+  /** Test-only override of the oEmbed base (e2e cannot reach YouTube). */
+  OEMBED_URL?: string;
 }
 
 const MAX_BODY = 8 * 1024;
@@ -390,16 +392,26 @@ async function buildProfile(db: D1Database, u: ProfileUser, isOwner: boolean): P
   const monthEv = ev.filter((e) => new Date(e.ts * 1000).getUTCMonth() === M);
   const year = sum(ev);
   const top1 = year.top[0]?.v ?? "";
+  const recentL = ev.slice(-42).reverse().map((e) => { const x = byId.get(e.track); return { v: x?.vid ?? "", title: x?.title ?? "", artist: x?.artist ?? "", ts: e.ts }; });
+  const saved = storedSettings(u.settings);
+  // Songs the settings point at (mixtape, pinned, spotlight, cover) that are not in the lists above: one lookup by vid.
+  const known = new Set([...recentL, ...year.top].map((x) => x.v));
+  const want = settingsVids(saved).filter((v) => !known.has(v));
+  const extra = want.length
+    ? (await db.prepare(`SELECT vid, title, artist FROM tracks WHERE vid IN (${want.map(() => "?").join(",")}) AND title IS NOT NULL`).bind(...want)
+      .all<{ vid: string; title: string; artist: string | null }>()).results.map((x) => ({ v: x.vid, title: x.title, artist: x.artist ?? "" }))
+    : [];
   return {
     discordId: id, name: u.name ?? "", avatarUrl: avatarUrl(id, u.avatar),
     since: new Date(u.created * 1000).toISOString().slice(0, 7), isOwner, public: !!u.public,
     // Saved customization (PUT /profile) over the defaults.
     settings: { accent: "#e8b86b", style: "paper", banner: "waves", frame: "tape", bio: "", pinned: top1,
-      defaultView: "card", hidden: [], order: [], stickers: [], mixName: "", mix: [], ...storedSettings(u.settings) },
+      defaultView: "card", hidden: [], order: [], stickers: [], mixName: "", mix: [], ...saved },
     month: { key: `${Y}-${String(M + 1).padStart(2, "0")}`, ...sum(monthEv) },
     year: { ...year, minutesByMonth, minutesByDay: minutesByDay.slice(0, (Y % 4 ? 365 : 366)) },
     all: year,
-    recent: ev.slice(-42).reverse().map((e) => { const x = byId.get(e.track); return { v: x?.vid ?? "", title: x?.title ?? "", artist: x?.artist ?? "", ts: e.ts }; }),
+    recent: recentL,
+    extra,
     now: t0,
   };
 }
@@ -416,6 +428,34 @@ async function profile(env: Env, id: string, ctx?: ExecutionContext): Promise<Re
   if (!u.public) return new Response('{"error":"private"}', { status: 403, headers: cors });
   const res = new Response(JSON.stringify(await buildProfile(env.DB, u, false)), { headers: cors });
   ctx?.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
+// ---------------------------------------------------------------- song metadata (GET /meta?v=)
+// Title/artist for a song added by link: YouTube oEmbed fetched server side, cached 7 days and
+// written into the shared `tracks` catalog. Only the strict id is accepted; no other URL is fetched.
+
+const metaKey = (v: string) => new Request(`https://ytune-bot/meta/${v}`);
+
+async function meta(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+  const v = new URL(req.url).searchParams.get("v") ?? "";
+  if (!VID_RE.test(v)) return err(400, "bad_id");
+  const cache = cacheOf(), key = metaKey(v);
+  const hit = await cache.match(key);
+  if (hit) return new Response(hit.body, hit);
+  let m: { title: string; artist: string } | null = null;
+  try {
+    const r = await fetch(oembedUrl(v, env.OEMBED_URL || undefined), { headers: { accept: "application/json" }, redirect: "manual" });
+    if (r.ok) m = parseOembed(await r.json());
+  } catch {}
+  if (!m) return err(404, "not_found");
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO tracks (vid, title, artist) VALUES (?, ?, ?)").bind(v, m.title, m.artist || null),
+    env.DB.prepare("UPDATE tracks SET title = ?, artist = ? WHERE vid = ? AND title IS NULL").bind(m.title, m.artist || null, v),
+  ]);
+  const res = new Response(JSON.stringify({ v, ...m }), { headers: { "content-type": "application/json", "cache-control": `public, max-age=${META_TTL}` } });
+  const put = cache.put(key, res.clone());
+  ctx ? ctx.waitUntil(put) : await put;
   return res;
 }
 
@@ -672,6 +712,7 @@ export default {
     try {
       if (req.method === "GET" && path === "/profile/me") return withCors(req, await profileMe(req, env));
       if (req.method === "PUT" && path === "/profile") return withCors(req, await profileSave(req, env, ctx));
+      if (req.method === "GET" && path === "/meta") return withCors(req, await meta(req, env, ctx));
       if (req.method === "POST" && path === "/session") return withCors(req, await sessionStart(req, env));
     } catch (e) {
       console.error(e);

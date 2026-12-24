@@ -72,6 +72,27 @@ ok(rr.data.content.includes("privado") && !rr.data.embeds, "/recentes other user
 await cmd("111", "privacy", [{ name: "public", value: "on" }]);
 rr = await cmd("222", "recent", [{ name: "user", value: "111" }]);
 ok(rr.data.embeds?.[0]?.title.includes("Song 6"), "/recentes other user public");
+// GET /meta: strict id, CORS allowlist, oEmbed -> tracks catalog; profile `extra` carries settings songs.
+{
+  const O = { origin: "https://netottt.github.io" };
+  const bad = await fetch(BASE + "/meta?v=../../evil", { headers: O });
+  ok(bad.status === 400 && bad.headers.get("access-control-allow-origin") === O.origin, "/meta bad id 400 with CORS");
+  ok((await fetch(BASE + "/meta")).status === 400, "/meta missing id 400");
+  ok((await fetch(BASE + "/meta?v=metaOkSong12")).status === 400, "/meta 12-char id 400");
+  const m = await fetch(BASE + "/meta?v=metaOkSong1", { headers: { origin: "http://127.0.0.1:5500" } });
+  const mj = m.ok ? await m.json() : {};
+  ok(m.status === 200 && mj.v === "metaOkSong1" && mj.title === "Fake Song" && mj.artist === "Fake Artist", "/meta oEmbed title/artist, Topic stripped");
+  ok(m.headers.get("access-control-allow-origin") === "http://127.0.0.1:5500", "/meta CORS localhost");
+  const evil = await fetch(BASE + "/meta?v=metaOkSong1", { headers: { origin: "https://evil.example" } });
+  ok(evil.status === 200 && !evil.headers.get("access-control-allow-origin"), "/meta no CORS for foreign origin (cached hit)");
+  ok((await fetch(BASE + "/meta?v=metaNoSong1")).status === 404, "/meta 404 when oEmbed fails");
+  sql("INSERT OR IGNORE INTO tracks (vid, title, artist) VALUES ('extraSong01', 'Extra Title', 'Extra Artist')");
+  sql("UPDATE users SET settings = json_object('mix', json_array('extraSong01', 'metaOkSong1', 'notInDb0001')) WHERE discord_id = '111'");
+  const pj = await (await fetch(BASE + "/profile/111")).json();
+  const ex = new Map((pj.extra || []).map((x) => [x.v, x]));
+  ok(ex.get("extraSong01")?.title === "Extra Title" && ex.get("extraSong01")?.artist === "Extra Artist", "profile extra from tracks table");
+  ok(ex.get("metaOkSong1")?.title === "Fake Song" && !ex.has("notInDb0001"), "profile extra includes /meta catalog song, skips unknown");
+}
 { const pr = await fetch(BASE + "/profile/111"); const pj = pr.ok ? await pr.json() : {}; console.log(pr.status, JSON.stringify(pj).slice(0,300)); ok(pr.status === 200 && pj.month.plays > 0 && pj.recent.length > 0 && pj.year.minutesByDay.length >= 365, "GET /profile public"); ok((await fetch(BASE + "/profile/222")).status !== 200, "GET /profile private or missing"); ok((await fetch(BASE + "/profile/99999999")).status === 404, "GET /profile not found"); }
 rr = await cmd("333", "recent");
 ok(rr.data.content.includes("/vincular"), "/recentes not linked");

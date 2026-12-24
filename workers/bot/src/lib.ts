@@ -191,3 +191,31 @@ export function newEditCode(): string {
 }
 
 export const EDIT_CODE_RE = /^[A-Za-z0-9_-]{32}$/;
+
+// ---------------------------------------------------------------- song metadata (GET /meta, profile `extra`)
+
+/** Strict YouTube video id. */
+export const VID_RE = /^[A-Za-z0-9_-]{11}$/;
+export const META_TTL = 7 * DAY;
+
+/** oEmbed endpoint for a validated id (only ever youtube.com unless a test overrides the base). */
+export const oembedUrl = (v: string, base = "https://www.youtube.com/oembed") =>
+  `${base}?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${v}`)}&format=json`;
+
+/** {title, artist} from an oEmbed body; artist is author_name without the auto-channel " - Topic" suffix. */
+export function parseOembed(o: unknown): { title: string; artist: string } | null {
+  if (!o || typeof o !== "object") return null;
+  const r = o as Record<string, unknown>;
+  const title = typeof r.title === "string" ? r.title.trim().slice(0, 200) : "";
+  const artist = typeof r.author_name === "string" ? r.author_name.trim().replace(/\s+-\s+Topic$/, "").slice(0, 200) : "";
+  return title ? { title, artist } : null;
+}
+
+/** Song ids referenced by saved settings (mixtape, pinned, spotlight, mixtape cover), deduped, valid ids only. */
+export function settingsVids(s: Record<string, unknown>): string[] {
+  const out = new Set<string>();
+  const add = (v: unknown) => { if (typeof v === "string" && VID_RE.test(v)) out.add(v); };
+  if (Array.isArray(s.mix)) s.mix.slice(0, 20).forEach(add);
+  add(s.pinned); add(s.spot); add(s.mixImg);
+  return [...out];
+}
