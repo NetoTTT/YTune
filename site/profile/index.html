@@ -38,7 +38,7 @@ a{color:inherit}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--accent-glow);outline-offset:3px;border-radius:6px}
-.card :focus-visible,.editor :focus-visible,dialog :focus-visible{outline-color:var(--text)}
+.card :focus-visible,.pop :focus-visible,.editbar :focus-visible,dialog :focus-visible{outline-color:var(--text)}
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .skip{position:absolute;left:12px;top:-60px;background:var(--paper);color:var(--ink);padding:8px 14px;border-radius:8px;z-index:100}
 .skip:focus{top:8px}
@@ -248,19 +248,61 @@ dialog::backdrop{background:rgba(10,16,13,.7)}
 dialog h2{font-size:34px}
 dialog li{margin-bottom:6px}
 
-/* editor */
-.editor{position:fixed;z-index:30;top:0;right:0;bottom:0;width:380px;display:flex;flex-direction:column;background:var(--grain),var(--paper);color:var(--ink);box-shadow:-12px 0 40px rgba(0,0,0,.4);animation:slide .3s cubic-bezier(.2,.8,.2,1);--soft:#555b4c;--line:rgba(27,38,33,.16);--card:#f3ead4;--text:#1b2621}
-.editor[hidden]{display:none}
+/* in-place editor */
+.pop,.editbar{--soft:#555b4c;--line:rgba(27,38,33,.16);--card:#f3ead4;--text:#1b2621}
 dialog{--text:#1b2621}
-@keyframes slide{from{transform:translateX(100%)}}
 @keyframes up{from{transform:translateY(100%)}}
-body.editing{padding-right:380px}
-.ehead{padding:16px 20px 0}
-.ehead h2{font-size:34px}
-.etabs{display:flex;gap:4px;margin-top:8px;border-bottom:2px solid var(--ink)}
-.etabs button{flex:1;border:0;background:none;padding:6px 2px;font-weight:800;font-size:13px;border-radius:10px 12px 0 0}
-.etabs button[aria-selected="true"]{background:var(--ink);color:var(--paper)}
-.ebody{flex:1;overflow:auto;padding:18px 20px;overscroll-behavior:contain}
+@keyframes popin{from{opacity:0;transform:translateY(-6px)}}
+.editbar{position:sticky;top:0;z-index:25;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 14px;margin-bottom:26px;background:var(--grain),var(--paper);color:var(--ink);border-radius:4px 12px 6px 14px;box-shadow:var(--shadow),inset 0 -3px 0 #c9674a}
+.editbar[hidden]{display:none}
+.editbar .lbl{font:400 26px/1.1 var(--hand);margin-right:auto;color:#9f4830}
+.editbar .btn{min-height:34px;padding:4px 14px;font-size:13px}
+.editbar .size{font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+.editbar .size.big{color:#b3412a;font-weight:800}
+.editbar .opt{padding:5px 10px}
+.eseg{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--soft)}
+.eseg>span{margin-right:2px}
+.eact{display:flex;gap:8px}
+[data-sec]:not(.card){position:relative}
+.eframe{position:absolute;inset:-9px;pointer-events:none;z-index:3}
+.eframe svg{position:absolute;width:26px;height:26px;overflow:visible}
+.eframe .c1{top:0;left:0}.eframe .c2{top:0;right:0;transform:scaleX(-1) rotate(2deg)}.eframe .c3{bottom:0;left:0;transform:scaleY(-1) rotate(-1deg)}.eframe .c4{bottom:0;right:0;transform:scale(-1,-1)}
+[data-sec].over>.eframe{inset:-13px}
+[data-sec].over>.eframe svg path{stroke-width:4}
+[data-sec].over{outline:3px dashed #c9674a;outline-offset:6px}
+.etools{position:absolute;z-index:4;top:-17px;display:flex;gap:4px}
+.etools.l{left:16px}.etools.r{right:-12px}
+.tile>.eframe{inset:3px}.tile>.etools{top:8px}.tile>.etools.l{left:10px}.tile>.etools.r{right:8px}
+body.editing .sidebar{position:relative;top:0;max-height:none;overflow:visible}
+.ebtn{width:32px;height:32px;display:grid;place-items:center;flex:none;border:2px solid #c9674a;border-radius:50% 46% 52% 48%;background:#f3ead4;color:#c9674a;padding:0;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .15s}
+.ebtn:hover{transform:rotate(-8deg) scale(1.06)}
+.ebtn:disabled{opacity:.35;cursor:default;transform:none}
+.ebtn svg{width:17px;height:17px}
+.ebtn.x{background:#c9674a;color:#fff8e8}
+.ebtn.grip{cursor:grab}
+.ebtn:focus-visible,.pencil:focus-visible{outline:3px solid #c9674a;outline-offset:3px}
+.pencil{display:inline-grid;place-items:center;width:30px;height:30px;margin-left:4px;vertical-align:middle;border:0;background:none;color:#c9674a;padding:0;cursor:pointer;border-radius:8px;transition:transform .15s}
+.pencil:hover{transform:rotate(-12deg)}
+.pencil svg{width:21px;height:21px}
+.etx{cursor:text;text-decoration:underline dashed rgba(201,103,74,.7) 2px;text-underline-offset:5px}
+.etx.eph{opacity:.6;font-style:italic}
+.inl{display:inline-flex;flex-direction:column;gap:2px;width:min(100%,34ch);vertical-align:middle}
+.sidebar .inl{width:100%}
+.inl input,.inl textarea{font:inherit;color:var(--ink);background:#fffaf0;border:2px solid #c9674a;border-radius:10px 6px 12px 8px;padding:2px 8px;width:100%;min-width:0}
+.inl textarea{font:600 16px/1.5 var(--body);min-height:84px;resize:vertical}
+.icount{font:800 11px var(--body);color:#c9674a;text-align:right}
+.mixname{font:400 24px var(--hand);margin:-8px 0 10px}
+.addtray{grid-column:1/-1;margin-top:26px;border:3px dashed var(--muted);border-radius:8px 16px 10px 14px;padding:16px 20px;color:var(--paper);background:rgba(243,234,212,.05)}
+.addtray h2{font-size:28px;margin-bottom:8px}
+.addtray .hint{color:var(--muted);margin:0}
+.addtray .opt{border-color:var(--muted);color:var(--paper)}
+.addtray .opt:hover{border-color:var(--paper)}
+.tmain .addtray{margin-top:0}
+.pop{position:absolute;z-index:40;width:350px;max-width:calc(100vw - 16px);max-height:min(72vh,580px);overflow:auto;overscroll-behavior:contain;background:var(--grain),var(--paper);color:var(--ink);border-radius:8px 16px 10px 14px;box-shadow:var(--shadow),0 0 0 2px #c9674a;padding:14px 18px 6px;animation:popin .18s ease-out}
+.pop[hidden]{display:none}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.phead h2{font-size:28px}
+.pop.sheet{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;max-height:72vh;max-height:72dvh;border-radius:22px 26px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom));animation-name:up}
 .field{border:0;padding:0;margin:0 0 24px;min-width:0}
 .field>legend,.field>label.h{display:block;font:400 24px var(--hand);margin-bottom:8px;padding:0}
 .hint{font-size:13px;color:var(--soft);margin:0 0 8px}
@@ -276,7 +318,7 @@ input[type=color]{width:40px;height:40px;border:2px dashed var(--ink);border-rad
 .thumbs .opt svg{display:block;width:100%;height:42px;border-radius:8px}
 .stk .opt{padding:4px}.stk svg{display:block;width:38px;height:38px}
 .stk .opt[aria-pressed="true"]{background:#d8ccac}
-textarea,.editor select,.editor input[type=text]{width:100%;background:#fffaf0;color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:9px 11px}
+textarea,.pop select,.pop input[type=text]{width:100%;background:#fffaf0;color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:9px 11px}
 textarea{resize:vertical;min-height:88px}
 .count{text-align:right;font-size:12px}
 .lay{list-style:none;margin:0;padding:0;display:grid;gap:6px}
@@ -292,22 +334,10 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
 .switch input::after{content:"";position:absolute;width:22px;height:22px;top:4px;left:4px;border-radius:50%;background:var(--paper);transition:transform .2s}
 .switch input:checked{background:#3f6b4b}
 .switch input:checked::after{transform:translateX(24px)}
-.efoot{padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:2px dashed var(--line);display:flex;gap:10px;align-items:center}
-.efoot .size{margin-right:auto;font-size:12px;color:var(--soft);line-height:1.3}
-.efoot .primary{border-color:var(--ink)}
 .toast{position:fixed;z-index:50;left:50%;bottom:90px;transform:translate(-50%,20px) rotate(-1.5deg);background:var(--paper);color:var(--ink);padding:10px 20px;border-radius:10px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.25s;width:max-content;max-width:calc(100% - 32px)}
 .toast.show{opacity:1;transform:translate(-50%,0) rotate(-1.5deg)}
 .tip{position:fixed;z-index:40;pointer-events:none;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:3px 10px;font-size:12px;white-space:nowrap}
 
-@media (max-width:1280px){
-  body.editing .timeline{grid-template-columns:1fr}
-  body.editing .sidebar{position:relative;top:0;max-height:none}
-  body.editing .covergrid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  body.editing .cardgrid>*{grid-column:span 12;grid-row:auto}
-  body.editing .stats{grid-template-columns:1fr 1fr}
-  body.editing .tile{grid-column:span 6;grid-row:auto}
-  body.editing .s-rmin,body.editing .s-rch{grid-column:span 12}
-}
 @media (max-width:900px){
   .s-tt,.s-ta,.s-rc,.cardgrid.no-tt .s-ta,.cardgrid.no-tt .s-rc{grid-column:span 12;grid-row:auto}
   .tile{grid-column:span 6}
@@ -323,10 +353,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
   body{padding-bottom:84px}
   .tabs{position:fixed;z-index:20;left:0;right:0;bottom:0;border-radius:18px 22px 0 0;background:#111a15;justify-content:space-around;padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.35)}
   .tabs a{flex:1;flex-direction:column;gap:2px;font-size:12px;padding:6px}
-  body.editing{padding-right:0;padding-bottom:66vh}
-  .editor{top:auto;left:0;width:auto;height:64vh;height:64dvh;border-radius:22px 26px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.5);animation-name:up}
-  .ehead h2{font-size:26px}
-  body.editing .stats{grid-template-columns:1fr 1fr}
+  .editbar .lbl{flex-basis:100%;font-size:22px}
 }
 @media (max-width:560px){
   .wrap{width:calc(100% - 24px)}
@@ -353,8 +380,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
   .day time{width:44px;font-size:11px}
   .day .listen{padding:3px 8px}
   .day .listen span{display:none}
-  body.editing .tile{grid-column:span 12}
-  body.editing .covergrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .etools.r{right:-4px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -381,6 +407,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
 </header>
 
 <div class="wrap ownerbar" id="ownerbar"></div>
+<div class="wrap editbar" id="editbar" role="region" aria-labelledby="ebl" hidden></div>
 <main class="wrap" id="main" role="tabpanel" tabindex="-1"></main>
 
 <footer class="wrap">
@@ -396,7 +423,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
   </label>
 </footer>
 
-<aside class="editor" id="editor" hidden aria-labelledby="etitle"></aside>
+<div class="pop" id="pop" role="dialog" aria-labelledby="poptitle" hidden></div>
 <dialog id="store" aria-labelledby="storeTitle"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="tip" id="tip" hidden aria-hidden="true"></div>
@@ -490,6 +517,10 @@ const STRINGS = {
     loading:"Loading profile…",
     sentBy:"Data sent by the YTune app", whatStore:"What we store", store1:"Your Discord ID, display name and avatar link.", store2:"What you listen to in YTune: video ID, title, artist and time.", store3:"Your page settings (under 1 KB) and whether the page is public.", store4:"No images are uploaded and no genres are guessed.", close:"Close",
     k_note:"music note", k_leaf:"leaf", k_star:"star", k_heart:"heart", k_sun:"sun", k_moon:"moon", k_cat:"cat", k_tea:"tea cup",
+    editingBar:"Editing your profile", undo:"Undo", editField:"Edit {s}", f_name:"name", f_bio:"bio", f_pinCap:"caption", f_mixName:"mixtape name",
+    hideSec:"Hide section {s}", secOptions:"{s} options", dragSec:"Reorder {s}: drag, or use the arrow keys", addSection:"+ Add section", allShown:"Every section is showing. Hide one with its X.",
+    restore:"Add {s} back", s_id:"Profile header", addBio:"Add a bio", pinEmpty:"No song pinned yet. Open the options to choose one.", mixEmpty:"No songs on this tape yet. Open the options to pick some.",
+    pinCapHint:"Click the caption on the card to change it.", hiddenToast:"{s} hidden. Bring it back from Add section.",
     demo:"Demo state:", d_full:"Full profile", d_empty:"Empty", d_private:"Private (visitor)", d_loading:"Loading", d_error:"Not found"
   },
   "pt-BR": {
@@ -520,6 +551,10 @@ const STRINGS = {
     loading:"Carregando perfil…",
     sentBy:"Dados enviados pelo app YTune", whatStore:"O que guardamos", store1:"Seu ID do Discord, nome e link do avatar.", store2:"O que você ouve no YTune: ID do vídeo, título, artista e horário.", store3:"As configurações da página (menos de 1 KB) e se ela é pública.", store4:"Nenhuma imagem é enviada e nenhum gênero é adivinhado.", close:"Fechar",
     k_note:"nota musical", k_leaf:"folha", k_star:"estrela", k_heart:"coração", k_sun:"sol", k_moon:"lua", k_cat:"gato", k_tea:"xícara de chá",
+    editingBar:"Editando seu perfil", undo:"Desfazer", editField:"Editar {s}", f_name:"nome", f_bio:"bio", f_pinCap:"legenda", f_mixName:"nome da mixtape",
+    hideSec:"Ocultar seção {s}", secOptions:"Opções de {s}", dragSec:"Reordenar {s}: arraste ou use as setas", addSection:"+ Adicionar seção", allShown:"Todas as seções estão à mostra. Oculte uma pelo X.",
+    restore:"Adicionar {s} de volta", s_id:"Cabeçalho do perfil", addBio:"Escreva uma bio", pinEmpty:"Nenhuma música fixada ainda. Abra as opções para escolher.", mixEmpty:"Nenhuma música nesta fita ainda. Abra as opções para escolher.",
+    pinCapHint:"Clique na legenda do cartão para mudar.", hiddenToast:"{s} oculta. Traga de volta em Adicionar seção.",
     demo:"Estado de demonstração:", d_full:"Perfil completo", d_empty:"Vazio", d_private:"Privado (visitante)", d_loading:"Carregando", d_error:"Não encontrado"
   }
 };
@@ -610,7 +645,7 @@ function bannerArt(kind) {
 
 /* ============ STATE ============ */
 const state = {
-  status:"loading", demo:"full", visitor:false, editing:false, draft:null, etab:"look", period:"month", view:"card",
+  status:"loading", demo:"full", visitor:false, editing:false, draft:null, pop:null, inline:null, undo:[], ckKey:null, period:"month", view:"card",
   lang: pref("ytune-lang") || (/^pt/i.test(navigator.language) ? "pt-BR" : "en"),
   settings: null, public: PROFILE.public
 };
@@ -683,8 +718,9 @@ const CARD = {
     .map(([k, l]) => `<div class="card stat"><b>${nf(d.month[k])}</b><span>${t(l)}</span></div>`).join("")}</div></section>`;
   },
   pin: () => {
-    const x = trackMap().get(cfg().pinned); if (!x) return "";
-    return `<section class="s-pin card pinned tape">${cover(x)}<div><h2>${esc(cfg().pinCap || t("obsessed"))}</h2><p class="title">${esc(x.title)}</p><p class="muted">${esc(x.artist)}</p></div>${listenBtn(x)}</section>`;
+    const x = trackMap().get(cfg().pinned);
+    if (!x) return editOn() ? `<section class="s-pin card pinned tape"><div><h2>${etext("pinCap")}</h2><p class="muted">${t("pinEmpty")}</p></div></section>` : "";
+    return `<section class="s-pin card pinned tape">${cover(x)}<div><h2>${etext("pinCap")}</h2><p class="title">${esc(x.title)}</p><p class="muted">${esc(x.artist)}</p></div>${listenBtn(x)}</section>`;
   },
   tt: d => d.month.top.length ? `<section class="s-tt card tape"><h2>${t("topTracks")}</h2><ol class="tracks">${d.month.top.slice(0, 10).map((x, i) => row(x, { num:i + 1, side:plural("plays", x.plays) })).join("")}</ol></section>` : "",
   ta: d => {
@@ -694,7 +730,8 @@ const CARD = {
   },
   rc: d => d.recent.length ? `<section class="s-rc card"><h2>${t("recent")}</h2><ul class="tracks">${d.recent.slice(0, 5).map(x => row(x, { side:lastSide(x) })).join("")}</ul></section>` : "",
   mix: () => {
-    const map = trackMap(), list = cfg().mix.map(v => map.get(v)).filter(Boolean); if (!list.length) return "";
+    const map = trackMap(), list = cfg().mix.map(v => map.get(v)).filter(Boolean);
+    if (!list.length) return editOn() ? `<section class="s-mix card"><h2>${t("mixtape")}</h2><p class="mixname">${etext("mixName")}</p><p class="muted">${t("mixEmpty")}</p></section>` : "";
     const name = cfg().mixName || t("mixDefault");
     const reel = x => `<g class="reel"><circle cx="${x}" cy="98" r="21" fill="#f3ead4" stroke="#1b2621" stroke-width="4"/><path d="M${x} 79v10M${x} 107v10M${x-19} 98h10M${x+9} 98h10M${x-13} 85l7 7M${x+6} 104l7 7M${x+13} 85l-7 7M${x-6} 104l-7 7" stroke="#1b2621" stroke-width="3"/></g>`;
     const s = cfg(), art = s.mixArt === "song" && s.mixImg
@@ -703,19 +740,19 @@ const CARD = {
       <rect x="4" y="4" width="292" height="182" rx="16" fill="#1b2621" stroke="#b9b39f" stroke-width="2"/><rect x="20" y="18" width="260" height="126" rx="8" fill="#f3ead4"/><rect x="20" y="52" width="260" height="14" style="fill:var(--accent)"/><rect x="20" y="132" width="260" height="12" fill="#c9674a"/>
       <text x="150" y="45" text-anchor="middle" fill="#1b2621" font-family="YTune Brush, cursive" font-size="${name.length > 20 ? 19 : 25}">${esc(name)}</text>
       <rect x="66" y="72" width="168" height="52" rx="26" fill="#2e4036"/>${reel(98)}${reel(202)}<path d="M62 186l14-32h148l14 32" fill="#2e4036"/><circle cx="96" cy="170" r="6" fill="#f3ead4"/><circle cx="204" cy="170" r="6" fill="#f3ead4"/></svg>`}
-      <div><h2>${t("mixtape")} <small class="muted">${t("sideA", { n: list.length })}</small></h2><ol class="tracks">${list.map((x, i) => row(x, { num:i + 1, after:listenBtn(x) })).join("")}</ol></div></section>`;
+      <div><h2>${t("mixtape")} <small class="muted">${t("sideA", { n: list.length })}</small></h2>${editOn() ? `<p class="mixname">${etext("mixName")}</p>` : ""}<ol class="tracks">${list.map((x, i) => row(x, { num:i + 1, after:listenBtn(x) })).join("")}</ol></div></section>`;
   }
 };
 function viewCard(d) {
   const s = cfg(), ids = visibleSections("card");
-  const body = ids.map(id => CARD[id](d)).join("");
-  return `<article class="card identity">
+  const body = ids.map(id => framed("card", id, CARD[id](d), GEARS[id])).join("");
+  return `${framed("card", "id", `<article class="card identity">
       <div class="banner">${bannerArt(s.banner)}</div>
       <div class="stickers">${s.stickers.map(k => STICKERS[k]).join("")}</div>
-      <div class="idbody">${avatar()}<div class="idtext"><h1>${esc(dname())}</h1><p class="since">${sinceText()}</p>${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : ""}</div>
+      <div class="idbody">${avatar()}<div class="idtext"><h1>${etext("name")}</h1><p class="since">${sinceText()}</p>${s.bio || editOn() ? `<p class="bio">${etext("bio")}</p>` : ""}</div>
       <button type="button" class="btn" data-act="share">${t("share")}</button></div>
-    </article>
-    <div class="cardgrid ${ids.includes("tt") ? "" : "no-tt"}">${body || `<p class="s-st">${t("nothing")}</p>`}</div>`;
+    </article>`, "id")}
+    <div class="cardgrid ${ids.includes("tt") ? "" : "no-tt"}">${body || `<p class="s-st">${t("nothing")}</p>`}</div>${addTray("card")}`;
 }
 
 /* ---- Recap view ---- */
@@ -730,7 +767,7 @@ function viewRecap(d) {
   const mood = hour >= 21 || hour < 5 ? "night" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
   const max = Math.max(...d.year.minutesByMonth, 1), curM = +d.month.key.slice(5) - 1;
   const ang = hour / 24 * Math.PI * 2;
-  const tile = (id, i, inner, extra = "") => `<section class="card tile s-${id} ${extra}" style="--i:${i}">${inner}</section>`;
+  const tile = (id, i, inner, extra = "") => framed("recap", id, `<section class="card tile s-${id} ${extra}" style="--i:${i}">${inner}</section>`);
   const R = {
     rmin: i => tile("rmin", i, `<svg class="deco" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="currentColor">${[48,40,32,24].map(r => `<circle cx="50" cy="50" r="${r}" stroke-width="3"/>`).join("")}<circle cx="50" cy="50" r="12" fill="currentColor"/></svg>
       <p class="k">${esc(pretty)}</p><div><p class="hero" style="${nf(minutes).length > 5 ? "font-size:clamp(68px,12vw,160px)" : ""}">${nf(minutes)}</p><p class="k">${t("minListened")}</p></div><p class="sub">${t("heroSub", { h: nf(Math.round(minutes / 60)) })}</p>`),
@@ -747,7 +784,7 @@ function viewRecap(d) {
   };
   return `<div class="recaphead"><h1>${esc(title)}</h1><div class="seg" role="group" aria-label="${t("period")}">${[["month","month"],["year","yearP"],["all","all"]]
     .map(([k, l]) => `<button type="button" data-period="${k}" data-k="p-${k}" aria-pressed="${p === k}">${t(l)}</button>`).join("")}</div></div>
-    <div class="recap">${visibleSections("recap").map((id, i) => R[id](i)).join("") || `<p>${t("nothing")}</p>`}</div>
+    <div class="recap">${visibleSections("recap").map((id, i) => R[id](i)).join("") || `<p>${t("nothing")}</p>`}</div>${addTray("recap")}
     <p class="sign">ytune · ${esc(dname())} ♪</p>`;
 }
 
@@ -787,11 +824,11 @@ function viewTimeline(d) {
     heat: () => heatmap(d),
     hist: () => history_(d)
   };
-  return `<div class="timeline"><aside class="card sidebar">${avatar()}<h1>${esc(dname())}</h1><p class="since">${sinceText()}</p>${s.bio ? `<p class="bio">${esc(s.bio)}</p>` : ""}
+  return `<div class="timeline">${framed("timeline", "id", `<aside class="card sidebar">${avatar()}<h1>${etext("name")}</h1><p class="since">${sinceText()}</p>${s.bio || editOn() ? `<p class="bio">${etext("bio")}</p>` : ""}
     <p class="hint muted" style="margin-top:14px">${t("thisMonth")}</p><div class="quick" style="margin-top:4px">${[["minutes","minutes"],["plays","plays"],["artists","artists"],["streak","streakDays"]].map(([k, l]) => `<div><b>${nf(d.month[k])}</b><small>${t(l)}</small></div>`).join("")}</div>
     ${last ? `<div class="now"><p class="lbl"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${t("lastPlayed")} · ${ago(last.ts)}</p><ul class="tracks">${row(last)}</ul></div>` : ""}
-    ${pin && !s.hidden.includes("pin") ? `<div class="now" style="margin-top:10px"><p class="lbl">${esc(s.pinCap || t("obsessed"))}</p><ul class="tracks">${row(pin)}</ul></div>` : ""}</aside>
-    <div class="tmain">${visibleSections("timeline").map(id => T[id]()).join("") || `<p>${t("nothing")}</p>`}</div></div>`;
+    ${pin && !s.hidden.includes("pin") ? `<div class="now" style="margin-top:10px"><p class="lbl">${etext("pinCap")}</p><ul class="tracks">${row(pin)}</ul></div>` : ""}</aside>`, "id")}
+    <div class="tmain">${visibleSections("timeline").map(id => framed("timeline", id, T[id]())).join("") || `<p>${t("nothing")}</p>`}${addTray("timeline")}</div></div>`;
 }
 
 /* ---- States ---- */
@@ -847,12 +884,12 @@ function renderChrome() {
   $("#main").setAttribute("aria-labelledby", "tab-" + state.view);
   document.title = state.status === "ready" && state.demo !== "error" && !(state.demo === "private") ? `${dname()} · YTune` : "YTune";
 
-  const bar = $("#ownerbar"), show = PROFILE.isOwner && state.status === "ready" && !["private","error"].includes(state.demo);
+  const bar = $("#ownerbar"), show = PROFILE.isOwner && state.status === "ready" && !["private","error"].includes(state.demo) && !editOn();
   const focused = bar.contains(document.activeElement) ? document.activeElement.dataset.act : null;
   bar.hidden = !show; bar.style.display = show ? "" : "none";
   bar.innerHTML = !show ? "" : `<span class="note">${t(state.visitor ? "visiting" : "yourPage")}</span>
     <button type="button" class="btn" data-act="visitor" aria-pressed="${state.visitor}">${t(state.visitor ? "backOwner" : "asVisitor")}</button>
-    ${state.visitor ? "" : `<button type="button" class="btn primary" data-act="edit" aria-expanded="${state.editing}" aria-controls="editor">✎ ${t(state.editing ? "closeEditor" : "editProfile")}</button>`}
+    ${state.visitor ? "" : `<button type="button" class="btn primary" data-act="edit" aria-expanded="${state.editing}" aria-controls="editbar">✎ ${t(state.editing ? "closeEditor" : "editProfile")}</button>`}
     ${!isPublic() && !state.visitor ? `<p class="privnote">🔒 ${t("privateOwner")}</p>` : ""}`;
   if (focused) $(`[data-act="${focused}"]`, bar)?.focus();
 }
@@ -873,66 +910,179 @@ function renderMain() {
   }
   if (key) $(`[data-k="${key}"]`, main)?.focus();
 }
-function render() { applyTheme(); renderChrome(); renderMain(); if (state.editing) renderEditor(); }
+function render() { applyTheme(); renderChrome(); renderMain(); renderBar(); renderPop(); }
 
-/* ============ EDITOR ============ */
-function renderEditor() {
-  const ed = $("#editor"), s = state.draft.settings;
-  const key = ed.contains(document.activeElement) ? document.activeElement.dataset.k : null;
-  const scroll = $(".ebody", ed)?.scrollTop || 0;
+/* ============ EDITOR (in place) ============ */
+const IC = {
+  pencil:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.4 19.9l1.1-4.7L16.2 4.5c.9-.9 2.4-.8 3.2.1.8.9.7 2.2-.2 3.1L8.7 18.3l-4.3 1.6z"/><path d="M14.3 6.4l3.3 3.2M5.7 15.4l2.9 2.8"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M6.4 6.2c3.8 4 7.4 8.1 11.2 12.1M17.7 5.9C13.6 9.8 10 14 6.2 18"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.3"/><path d="M12 2.8v3.1M12 18.1v3.1M2.8 12h3.1M18.1 12h3.1M5.5 5.5l2.2 2.2M16.3 16.3l2.2 2.2M18.5 5.5l-2.2 2.2M7.7 16.3l-2.2 2.2"/></svg>',
+  grip:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg>',
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19.5V5M6 11l6-6.2 6 6.2"/></svg>',
+  down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5V19M6 13l6 6.2 6-6.2"/></svg>'
+};
+const CORNER = '<path d="M2.6 24.2C2.1 16.4 2.5 8.7 3.1 3.3 9.2 2.5 16.3 2.9 24.1 2.4" fill="none" stroke="#c9674a" stroke-width="2.6" stroke-linecap="round"/>';
+const FIELDS = { name:{ max:32 }, bio:{ max:160, area:true }, pinCap:{ max:40 }, mixName:{ max:32 } };
+const GEARS = { pin:"pin", mix:"mix" };
+
+const editOn = () => state.editing && !state.visitor && state.status === "ready";
+
+/* Frame, grip, arrows, options and X for one section. Injected right after its opening tag. */
+function chrome(view, id, gear) {
+  const name = t("s_" + id), hideable = id !== "id";
+  const vis = hideable ? visibleSections(view) : [], i = vis.indexOf(id);
+  const btn = (attrs, label, icon, cls = "ebtn") => `<button type="button" class="${cls}" ${attrs} aria-label="${esc(label)}" title="${esc(label)}">${icon}</button>`;
+  return `<span class="eframe" aria-hidden="true">${[1,2,3,4].map(n => `<svg class="c${n}" viewBox="0 0 26 26">${CORNER}</svg>`).join("")}</span>`
+    + (hideable ? `<span class="etools l"><span class="ebtn grip" role="button" tabindex="0" draggable="true" data-grip="${id}" data-k="grip-${id}" aria-label="${esc(t("dragSec", { s:name }))}" title="${esc(t("dragSec", { s:name }))}">${IC.grip}</span>`
+      + btn(`data-nudge="-1" data-id="${id}" data-k="up-${id}" ${i > 0 ? "" : "disabled"}`, t("up", { s:name }), IC.up)
+      + btn(`data-nudge="1" data-id="${id}" data-k="dn-${id}" ${i >= 0 && i < vis.length - 1 ? "" : "disabled"}`, t("down", { s:name }), IC.down) + `</span>` : "")
+    + `<span class="etools r">${gear ? btn(`data-gear="${gear}" data-k="gear-${gear}" aria-haspopup="dialog" aria-controls="pop" aria-expanded="${state.pop === gear}"`, t("secOptions", { s:name }), IC.gear) : ""}`
+    + (hideable ? btn(`data-hide="${id}" data-k="hide-${id}"`, t("hideSec", { s:name }), IC.x, "ebtn x") : "") + `</span>`;
+}
+function framed(view, id, html, gear) {
+  if (!editOn() || !html) return html;
+  const m = html.match(/<(section|article|aside)\b[^>]*>/); if (!m) return html;
+  const open = m[0].replace(/^<(\w+)/, `<$1 data-sec="${id}"`);
+  return html.slice(0, m.index) + open + chrome(view, id, gear) + html.slice(m.index + m[0].length);
+}
+function addTray(view) {
+  if (!editOn()) return "";
+  const hid = orderFor(view).filter(id => cfg().hidden.includes(id));
+  return `<section class="addtray" aria-labelledby="addt-${view}"><h2 id="addt-${view}">${t("addSection")}</h2>${hid.length
+    ? `<div class="opts">${hid.map(id => `<button type="button" class="opt" data-add="${id}" data-k="add-${id}" aria-label="${esc(t("restore", { s:t("s_" + id) }))}">+ ${t("s_" + id)}</button>`).join("")}</div>`
+    : `<p class="hint">${t("allShown")}</p>`}</section>`;
+}
+
+/* Inline text: plain text for visitors, text + pencil in edit mode, input while editing that field. */
+const shownFor = f => { const s = cfg(); return { name:dname(), bio:s.bio, pinCap:s.pinCap || t("obsessed"), mixName:s.mixName || t("mixDefault") }[f]; };
+const phFor = f => ({ name:PROFILE.name, bio:t("addBio"), pinCap:t("obsessed"), mixName:t("mixDefault") }[f]);
+function etext(f) {
+  const shown = shownFor(f);
+  if (!editOn()) return esc(shown);
+  const label = t("editField", { s:t("f_" + f) });
+  if (state.inline === f) {
+    const v = state.draft.settings[f], max = FIELDS[f].max;
+    const attrs = `data-inline="${f}" data-k="in-${f}" maxlength="${max}" aria-label="${esc(t("f_" + f))}" placeholder="${esc(phFor(f))}" aria-describedby="icount-${f}" spellcheck="true"`;
+    return `<span class="ef inl" data-field="${f}">${FIELDS[f].area ? `<textarea rows="3" ${attrs}>${esc(v)}</textarea>` : `<input type="text" ${attrs} value="${esc(v)}">`}<small class="icount" id="icount-${f}" aria-live="polite">${[...v].length} / ${max}</small></span>`;
+  }
+  return `<span class="ef" data-field="${f}"><span class="etx${shown ? "" : " eph"}" data-pencil="${f}">${esc(shown || phFor(f))}</span><button type="button" class="pencil" data-pencil="${f}" data-k="pen-${f}" aria-label="${esc(label)}" title="${esc(label)}">${IC.pencil}</button></span>`;
+}
+let inlineTimer;
+function startInline(f) {
+  if (state.inline) commitInline("enter");
+  closePop(false);
+  state.inline = f; state.inlineOrig = state.draft.settings[f]; state.inlineSnap = snap();
+  renderMain();
+  const el = $(`[data-inline="${f}"]`);
+  if (el) { el.focus(); const n = el.value.length; el.setSelectionRange(n, n); }
+}
+function commitInline(how) {
+  const f = state.inline; if (!f) return;
+  const s = state.draft.settings;
+  if (how === "esc") s[f] = state.inlineOrig;
+  else if (s[f] !== state.inlineOrig) { pushUndo(state.inlineSnap); state.ckKey = null; }
+  state.inline = null;
+  renderChrome(); renderBar();
+  if (how === "blur") {
+    /* Swap only the field so a click that caused the blur still lands; refresh the rest a moment later. */
+    const w = $(`.ef[data-field="${f}"]`); if (w) w.outerHTML = etext(f);
+    clearTimeout(inlineTimer);
+    inlineTimer = setTimeout(() => { if (state.editing && !state.inline) { renderMain(); positionPop(); } }, 300);
+  } else { renderMain(); $(`[data-k="pen-${f}"]`)?.focus(); }
+}
+
+/* Undo: snapshots of the draft. A `key` merges a burst of edits (typing, color dragging) into one step. */
+const snap = () => clone({ settings: state.draft.settings, public: state.draft.public });
+function pushUndo(sn = snap()) { state.undo.push(sn); if (state.undo.length > 60) state.undo.shift(); }
+function checkpoint(key) { if (key && key === state.ckKey) return; state.ckKey = key || null; pushUndo(); }
+function undo() {
+  const sn = state.undo.pop(); if (!sn) return;
+  state.draft.settings = sn.settings; state.draft.public = sn.public;
+  state.ckKey = null; state.mixLink = null; state.mixLinkBad = false;
+  changed();
+  if (!state.undo.length) $("#editbar .lbl")?.focus();
+}
+
+function renderBar() {
+  const bar = $("#editbar"), on = editOn();
+  bar.hidden = !on;
+  if (!on) { bar.innerHTML = ""; return; }
+  const key = bar.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  const s = state.draft.settings, n = bytes(serialize(s)), big = n >= 1024, pub = state.draft.public;
+  bar.innerHTML = `<span class="lbl" id="ebl" tabindex="-1" data-k="lbl">${t("editingBar")}</span>
+    <button type="button" class="btn" data-act="undo" data-k="undo" ${state.undo.length ? "" : "disabled"}>↶ ${t("undo")}</button>
+    <span class="size${big ? " big" : ""}" aria-live="polite">${big ? t("tooBig") : t("size", { b:n })}</span>
+    <button type="button" class="opt" data-gear="priv" data-k="gear-priv" aria-haspopup="dialog" aria-controls="pop" aria-expanded="${state.pop === "priv"}">${pub ? "" : "🔒 "}${t(pub ? "public" : "privateL")}</button>
+    <span class="eseg" role="group" aria-labelledby="dvl"><span id="dvl">${t("defaultView")}</span>${VIEWS.map(v => `<button type="button" class="opt" data-set="defaultView" data-val="${v}" data-k="dv-${v}" aria-pressed="${s.defaultView === v}">${t(v)}</button>`).join("")}</span>
+    <span class="eact"><button type="button" class="btn" data-act="cancel" data-k="cancel">${t("cancel")}</button><button type="button" class="btn primary" data-act="save" data-k="save" ${big ? "disabled" : ""}>${t("save")}</button></span>`;
+  if (key) { const el = $(`[data-k="${key}"]`, bar); (el && !el.disabled ? el : $(".lbl", bar)).focus({ preventScroll:true }); }
+}
+
+/* Popovers: identity, pinned, mixtape, privacy. Anchored to their gear; a bottom sheet under 640px. */
+function popBody(kind) {
+  const s = state.draft.settings;
   const pick = (prop, val, label, inner, cls = "opt") => `<button type="button" class="${cls}" data-set="${prop}" data-val="${val}" data-k="${prop}-${val}" aria-pressed="${s[prop] === val}" ${label ? `aria-label="${label}" title="${label}"` : ""}>${inner}</button>`;
   const field = (title, body, hint) => `<fieldset class="field"><legend>${title}</legend>${hint ? `<p class="hint">${hint}</p>` : ""}${body}</fieldset>`;
   const tracks = [...trackMap().values()];
-  const effAv = s.av || (hasAvatar() ? "d" : "i");
-  let body = "";
-  if (state.etab === "look") {
-    body = field(t("accent"), `<div class="opts">${ACCENTS.map(c => `<button type="button" class="sw" style="--c:${c}" data-set="accent" data-val="${c}" data-k="ac-${c}" aria-pressed="${s.accent === c}" aria-label="${c}"></button>`).join("")}<input type="color" id="custom" data-k="custom" value="${s.accent}" aria-label="${t("custom")}" title="${t("custom")}"></div>`)
+  if (kind === "id") {
+    const effAv = s.av || (hasAvatar() ? "d" : "i");
+    return [t("s_id"), field(t("banner"), `<div class="thumbs">${BANNERS.map(b => pick("banner", b, "", bannerArt(b) + t("b_" + b))).join("")}</div>`)
+      + field(t("accent"), `<div class="opts">${ACCENTS.map(c => `<button type="button" class="sw" style="--c:${c}" data-set="accent" data-val="${c}" data-k="ac-${c}" aria-pressed="${s.accent === c}" aria-label="${c}"></button>`).join("")}<input type="color" id="custom" data-k="custom" value="${s.accent}" aria-label="${t("custom")}" title="${t("custom")}"></div>`)
       + field(t("style"), `<div class="opts">${["paper","forest"].map(v => pick("style", v, "", t(v))).join("")}</div>`)
-      + field(t("banner"), `<div class="thumbs">${BANNERS.map(b => pick("banner", b, "", bannerArt(b) + t("b_" + b))).join("")}</div>`)
       + field(t("frame"), `<div class="opts">${FRAMES.map(f => pick("frame", f, "", t("f_" + f))).join("")}</div>`)
-      + field(t("stickers"), `<div class="opts stk">${Object.keys(STICKERS).map(k => `<button type="button" class="opt" data-sticker="${k}" data-k="st-${k}" aria-pressed="${s.stickers.includes(k)}" aria-label="${t("stickerName", { n:t("k_" + k) })}" ${s.stickers.length >= 3 && !s.stickers.includes(k) ? "disabled style='opacity:.35'" : ""}>${STICKERS[k]}</button>`).join("")}</div><p class="count" aria-live="polite">${t("stickersFull", { n: s.stickers.length })}</p>`, t("stickersHint"))
-      + field(t("photo"), `<div class="opts">${["d","i"].map(v => `<button type="button" class="opt" data-av="${v}" data-k="av-${v}" aria-pressed="${effAv === v}" ${v === "d" && !hasAvatar() ? "disabled" : ""}>${t("av_" + v)}</button>`).join("")}</div>`, hasAvatar() ? "" : t("avNone"));
-  } else if (state.etab === "about") {
-    body = `<div class="field"><label class="h" for="dname">${t("dname")}</label><input type="text" id="dname" data-k="dname" maxlength="32" value="${esc(s.name)}" placeholder="${esc(PROFILE.name)}"></div>
-      <div class="field"><label class="h" for="bio">${t("bio")}</label><textarea id="bio" data-k="bio" placeholder="${t("bioPh")}" aria-describedby="count">${esc(s.bio)}</textarea><p class="count" id="count">${[...s.bio].length} / 160</p></div>
-      <div class="field"><label class="h" for="pinned">${t("pinned")}</label><select id="pinned" data-k="pinned"><option value="">${t("none")}</option>${tracks.map(x => `<option value="${esc(x.v)}" ${s.pinned === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("")}</select></div>
-      <div class="field"><label class="h" for="pinCap">${t("pinCap")}</label><input type="text" id="pinCap" data-k="pinCap" maxlength="40" value="${esc(s.pinCap)}" placeholder="${esc(t("obsessed"))}"></div>
-      <div class="field"><label class="h" for="mixName">${t("mixName")}</label><input type="text" id="mixName" data-k="mixName" maxlength="32" value="${esc(s.mixName)}" placeholder="${t("mixDefault")}"></div>`
-      + field(t("mixCover"), `<div class="opts">${[["", "mc_cas"], ["song", "mc_song"]].map(([v, l]) => `<button type="button" class="opt" data-set="mixArt" data-val="${v}" data-k="mc-${v || "cas"}" aria-pressed="${s.mixArt === v}">${t(l)}</button>`).join("")}</div>`
-        + (s.mixArt === "song" ? `<label class="h" for="mixImg" style="font:inherit;margin-top:10px;display:block">${t("mixLink")}</label><input type="text" id="mixImg" data-k="mixImg" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(state.mixLink ?? s.mixImg)}" placeholder="${t("mixLinkPh")}" aria-describedby="mixErr" aria-invalid="${!!state.mixLinkBad}"><p class="ferr" id="mixErr" aria-live="polite">${state.mixLinkBad ? t("mixLinkErr") : ""}</p>` : ""))
-      + field(`${t("mixtape")} (${s.mix.length}/5)`, `<ul class="lay">${tracks.map(x => { const n = s.mix.indexOf(x.v); return `<li><label><input type="checkbox" data-mix="${esc(x.v)}" data-k="mx-${esc(x.v)}" ${n >= 0 ? "checked" : ""} ${n < 0 && s.mix.length >= 5 ? "disabled" : ""}><span class="ell">${n >= 0 ? `<b>${n + 1}.</b> ` : ""}${esc(x.title)}</span></label></li>`; }).join("")}</ul>`, t("mixHint"));
-  } else if (state.etab === "layout") {
-    body = field(t("defaultView"), `<div class="opts">${VIEWS.map(v => pick("defaultView", v, "", t(v))).join("")}</div>`)
-      + `<p class="hint">${t("sectionsHint")}</p>` + VIEWS.map(v => { const list = orderFor(v); return field(`${t("sections")}: ${t(v)}`, `<ul class="lay" data-view="${v}">${list.map((id, i) => `<li draggable="true" data-id="${id}"><span class="grip" aria-hidden="true">⠿</span><label><input type="checkbox" data-show="${id}" data-k="sh-${id}" aria-label="${t("show", { s:t("s_" + id) })}" ${s.hidden.includes(id) ? "" : "checked"}><span class="ell">${t("s_" + id)}</span></label>
-        <button type="button" data-move="-1" data-id="${id}" data-k="up-${id}" aria-label="${t("up", { s:t("s_" + id) })}" ${i ? "" : "disabled"}>↑</button><button type="button" data-move="1" data-id="${id}" data-k="dn-${id}" aria-label="${t("down", { s:t("s_" + id) })}" ${i < list.length - 1 ? "" : "disabled"}>↓</button></li>`).join("")}</ul>`); }).join("");
-  } else {
-    const pub = state.draft.public;
-    body = field(t("t_privacy"), `<label class="switch"><input type="checkbox" role="switch" id="public" data-k="public" aria-describedby="pexp" ${pub ? "checked" : ""}>${t(pub ? "public" : "privateL")}</label><p id="pexp" style="margin-top:12px">${t(pub ? "pubExp" : "privExp")}</p>`);
+      + field(t("photo"), `<div class="opts">${["d","i"].map(v => `<button type="button" class="opt" data-av="${v}" data-k="av-${v}" aria-pressed="${effAv === v}" ${v === "d" && !hasAvatar() ? "disabled" : ""}>${t("av_" + v)}</button>`).join("")}</div>`, hasAvatar() ? "" : t("avNone"))
+      + field(t("stickers"), `<div class="opts stk">${Object.keys(STICKERS).map(k => `<button type="button" class="opt" data-sticker="${k}" data-k="st-${k}" aria-pressed="${s.stickers.includes(k)}" aria-label="${t("stickerName", { n:t("k_" + k) })}" ${s.stickers.length >= 3 && !s.stickers.includes(k) ? "disabled style='opacity:.35'" : ""}>${STICKERS[k]}</button>`).join("")}</div><p class="count" aria-live="polite">${t("stickersFull", { n: s.stickers.length })}</p>`, t("stickersHint"))];
   }
-  ed.innerHTML = `<div class="ehead"><h2 id="etitle">${t("edit")}</h2><div class="etabs" role="tablist">${["look","about","layout","privacy"].map(k => `<button type="button" role="tab" data-etab="${k}" data-k="et-${k}" aria-selected="${state.etab === k}" aria-controls="ebody" tabindex="${state.etab === k ? 0 : -1}">${t("t_" + k)}</button>`).join("")}</div></div>
-    <div class="ebody" id="ebody" role="tabpanel">${body}</div>
-    <div class="efoot"><span class="size" id="size"></span><button type="button" class="btn" data-act="cancel" data-k="cancel">${t("cancel")}</button><button type="button" class="btn primary" data-act="save" data-k="save">${t("save")}</button></div>`;
-  $(".ebody", ed).scrollTop = scroll;
-  updateSize();
-  if (key) { const el = $(`[data-k="${key}"]`, ed); (el && !el.disabled ? el : $(`[data-k="et-${state.etab}"]`, ed)).focus({ preventScroll:true }); }
+  if (kind === "pin") return [t("s_pin"), `<div class="field"><label class="h" for="pinned">${t("pinned")}</label><select id="pinned" data-k="pinned"><option value="">${t("none")}</option>${tracks.map(x => `<option value="${esc(x.v)}" ${s.pinned === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("")}</select><p class="hint" style="margin-top:8px">${t("pinCapHint")}</p></div>`];
+  if (kind === "mix") return [t("s_mix"), field(t("mixCover"), `<div class="opts">${[["", "mc_cas"], ["song", "mc_song"]].map(([v, l]) => `<button type="button" class="opt" data-set="mixArt" data-val="${v}" data-k="mc-${v || "cas"}" aria-pressed="${s.mixArt === v}">${t(l)}</button>`).join("")}</div>`
+      + (s.mixArt === "song" ? `<label class="h" for="mixImg" style="font:inherit;margin-top:10px;display:block">${t("mixLink")}</label><input type="text" id="mixImg" data-k="mixImg" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(state.mixLink ?? s.mixImg)}" placeholder="${t("mixLinkPh")}" aria-describedby="mixErr" aria-invalid="${!!state.mixLinkBad}"><p class="ferr" id="mixErr" aria-live="polite">${state.mixLinkBad ? t("mixLinkErr") : ""}</p>` : ""))
+    + field(`${t("mixtape")} (${s.mix.length}/5)`, `<ul class="lay">${tracks.map(x => { const n = s.mix.indexOf(x.v); return `<li><label><input type="checkbox" data-mix="${esc(x.v)}" data-k="mx-${esc(x.v)}" ${n >= 0 ? "checked" : ""} ${n < 0 && s.mix.length >= 5 ? "disabled" : ""}><span class="ell">${n >= 0 ? `<b>${n + 1}.</b> ` : ""}${esc(x.title)}</span></label></li>`; }).join("")}</ul>`, t("mixHint"))];
+  const pub = state.draft.public;
+  return [t("t_privacy"), `<label class="switch"><input type="checkbox" role="switch" id="public" data-k="public" aria-describedby="pexp" ${pub ? "checked" : ""}>${t(pub ? "public" : "privateL")}</label><p id="pexp" style="margin-top:12px">${t(pub ? "pubExp" : "privExp")}</p>`];
 }
-function updateSize() {
-  const n = bytes(serialize(state.draft.settings)), big = n >= 1024;
-  $("#size").textContent = big ? t("tooBig") : t("size", { b:n });
-  $('#editor [data-act="save"]').disabled = big;
+function renderPop() {
+  const pop = $("#pop");
+  if (!state.pop || !editOn()) { pop.hidden = true; pop.innerHTML = ""; return; }
+  const key = pop.contains(document.activeElement) ? document.activeElement.dataset.k : null, scroll = pop.scrollTop;
+  const [title, body] = popBody(state.pop);
+  pop.innerHTML = `<div class="phead"><h2 id="poptitle">${title}</h2><button type="button" class="ebtn x" data-act="closePop" data-k="closePop" aria-label="${t("close")}" title="${t("close")}">${IC.x}</button></div>${body}`;
+  pop.hidden = false; pop.scrollTop = scroll; positionPop();
+  if (key) { const el = $(`[data-k="${key}"]`, pop); (el && !el.disabled ? el : $('[data-k="closePop"]', pop)).focus({ preventScroll:true }); }
 }
+function positionPop() {
+  const pop = $("#pop"); if (pop.hidden) return;
+  const a = $(`[data-gear="${state.pop}"]`), sheet = innerWidth < 640 || !a;
+  pop.classList.toggle("sheet", sheet);
+  if (sheet) { pop.style.left = pop.style.top = ""; return; }
+  const r = a.getBoundingClientRect(), w = pop.offsetWidth;
+  pop.style.left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.right - w)) + scrollX + "px";
+  pop.style.top = r.bottom + 8 + scrollY + "px";
+}
+function openPop(kind) {
+  if (state.inline) commitInline("enter");
+  state.pop = kind; renderMain(); renderBar(); renderPop();
+  $('#pop [data-k]:not([data-k="closePop"]):not(:disabled)')?.focus({ preventScroll:true });
+}
+function closePop(focusBack = true) {
+  const k = state.pop; if (!k) return;
+  state.pop = null; state.mixLink = null; state.mixLinkBad = false;
+  renderPop(); renderMain(); renderBar();
+  if (focusBack) $(`[data-gear="${k}"]`)?.focus();
+}
+
 /* live preview after a draft change */
-function changed(redrawEditor = true) {
-  applyTheme(); renderChrome(); renderMain();
-  redrawEditor ? renderEditor() : updateSize();
+function changed(redrawPop = true) {
+  applyTheme(); renderChrome(); renderMain(); renderBar();
+  redrawPop ? renderPop() : positionPop();
 }
 function openEditor() {
   state.draft = { settings: clone(state.settings), public: state.public };
-  state.editing = true; state.etab = "look";
-  document.body.classList.add("editing"); $("#editor").hidden = false;
-  render(); $('[data-etab="look"]').focus({ preventScroll:true });
+  state.editing = true; state.undo = []; state.ckKey = null; state.pop = null; state.inline = null;
+  document.body.classList.add("editing");
+  render(); $("#editbar .lbl")?.focus({ preventScroll:true });
 }
 function closeEditor(save) {
+  if (state.inline) commitInline("enter");
   if (save) {
     state.settings = state.draft.settings; state.public = state.draft.public;
     const json = serialize(state.settings);
@@ -943,7 +1093,8 @@ function closeEditor(save) {
   }
   const msg = save ? t("saved", { b: bytes(serialize(state.settings)) }) : t("cancelled");
   state.editing = false; state.draft = null; state.mixLink = null; state.mixLinkBad = false;
-  document.body.classList.remove("editing"); $("#editor").hidden = true; $("#editor").innerHTML = "";
+  state.pop = null; state.inline = null; state.undo = [];
+  document.body.classList.remove("editing");
   render(); toast(msg); $('[data-act="edit"]')?.focus();
 }
 let toastTimer;
@@ -952,34 +1103,66 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
 }
 
+/* Layout: order is one flat list across views; [] means the default order. */
+function setOrder(view, list) {
+  const next = VIEWS.flatMap(v => v === view ? list : orderFor(v));
+  state.draft.settings.order = next.join() === ALL_IDS.join() ? [] : next;
+}
 function move(view, id, to) {
   const list = orderFor(view), from = list.indexOf(id);
-  if (from < 0 || to < 0 || to >= list.length) return;
+  if (from < 0 || to < 0 || to >= list.length || from === to) return false;
   list.splice(to, 0, list.splice(from, 1)[0]);
-  const s = state.draft.settings;
-  const next = VIEWS.flatMap(v => v === view ? list : orderFor(v));
-  s.order = next.join() === ALL_IDS.join() ? [] : next;
+  setOrder(view, list); return true;
+}
+/* Swap with the next visible neighbour so hidden sections never swallow a key press. */
+function nudge(id, dir) {
+  const view = state.view, vis = visibleSections(view), nb = vis[vis.indexOf(id) + dir];
+  if (!nb) return;
+  checkpoint(); move(view, id, orderFor(view).indexOf(nb)); changed();
+}
+function hideSec(id) {
+  const s = state.draft.settings; if (s.hidden.includes(id)) return;
+  checkpoint(); s.hidden = [...s.hidden, id];
+  if (state.pop === GEARS[id]) state.pop = null;
+  changed(); $(`[data-k="add-${id}"]`)?.focus();
+  toast(t("hiddenToast", { s:t("s_" + id) }));
+}
+function addSec(id) {
+  const s = state.draft.settings, view = state.view;
+  checkpoint(); s.hidden = s.hidden.filter(x => x !== id);
+  setOrder(view, [...orderFor(view).filter(x => x !== id), id]);
   changed();
+  const g = $(`[data-k="grip-${id}"]`); if (g) { g.focus({ preventScroll:true }); g.scrollIntoView({ block:"center" }); }
 }
 
 /* ============ EVENTS ============ */
 document.addEventListener("click", e => {
+  if (state.pop && e.target.isConnected && !$("#pop").contains(e.target) && !e.target.closest("[data-gear]")) closePop(false);
+  const pen = e.target.closest("[data-pencil]");
+  if (pen && editOn()) { if (state.inline !== pen.dataset.pencil) startInline(pen.dataset.pencil); return; }
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
   if (d.lang) { state.lang = d.lang; pref("ytune-lang", d.lang); render(); }
   else if (d.period) { state.period = d.period; renderMain(); }
-  else if (d.etab) { state.etab = d.etab; renderEditor(); $(".ebody").scrollTop = 0; }
-  else if (d.set) { state.draft.settings[d.set] = d.val; if (d.set === "defaultView") location.hash = d.val; changed(); }
-  else if (d.av) { const s = state.draft.settings; s.av = d.av === (hasAvatar() ? "d" : "i") ? "" : d.av; changed(); }
+  else if (d.gear) state.pop === d.gear ? closePop() : openPop(d.gear);
+  else if (d.hide) hideSec(d.hide);
+  else if (d.add) addSec(d.add);
+  else if (d.nudge) {
+    nudge(d.id, +d.nudge);
+    const el = $(`[data-k="${d.k}"]`); if (!el || el.disabled) $(`[data-k="grip-${d.id}"]`)?.focus();
+  }
+  else if (d.set) { if (state.draft.settings[d.set] === d.val) return; checkpoint(); state.draft.settings[d.set] = d.val; if (d.set === "defaultView") location.hash = d.val; changed(); }
+  else if (d.av) { checkpoint(); const s = state.draft.settings; s.av = d.av === (hasAvatar() ? "d" : "i") ? "" : d.av; changed(); }
   else if (d.sticker) {
     const s = state.draft.settings, i = s.stickers.indexOf(d.sticker);
-    i >= 0 ? s.stickers.splice(i, 1) : s.stickers.length < 3 && s.stickers.push(d.sticker);
-    if (state.view !== "card") location.hash = "card";
+    if (i < 0 && s.stickers.length >= 3) return;
+    checkpoint(); i >= 0 ? s.stickers.splice(i, 1) : s.stickers.push(d.sticker);
     changed();
   }
-  else if (d.move) { const view = b.closest("[data-view]").dataset.view; if (state.view !== view) { state.view = view; history.replaceState(null, "", "#" + view); } move(view, d.id, orderFor(view).indexOf(d.id) + +d.move); }
+  else if (d.act === "undo") undo();
+  else if (d.act === "closePop") closePop();
   else if (d.act === "visitor") { if (state.editing) { if (isDirty()) return toast(t("unsaved")); closeEditor(false); } state.visitor = !state.visitor; render(); $('[data-act="visitor"]')?.focus(); }
-  else if (d.act === "edit") { state.editing ? $("#editor [data-etab]").focus() : openEditor(); }
+  else if (d.act === "edit") { state.editing ? $("#editbar .lbl")?.focus() : openEditor(); }
   else if (d.act === "save") closeEditor(true);
   else if (d.act === "cancel") closeEditor(false);
   else if (d.act === "retry") { $("#demo").value = "full"; load("full"); }
@@ -990,56 +1173,70 @@ document.addEventListener("click", e => {
 });
 const isDirty = () => serialize(state.draft.settings) !== serialize(state.settings) || state.draft.public !== state.public;
 
-$("#editor").addEventListener("input", e => {
-  const s = state.draft.settings, el = e.target;
-  if (el.id === "bio") {
+/* inline text inputs */
+$("#main").addEventListener("input", e => {
+  const el = e.target, f = el.dataset.inline; if (!f || !state.editing) return;
+  const s = state.draft.settings, max = FIELDS[f].max;
+  // TODO moderation: filter hateful terms before saving (server side)
+  if (f === "bio") {
     const chars = [...el.value.replace(/\n+/g, " ")];
-    if (chars.length > 160) el.value = chars.slice(0, 160).join("");
-    s.bio = chars.slice(0, 160).join("");
-    $("#count").textContent = `${[...s.bio].length} / 160`; changed(false);
-  } else if (el.id === "mixName") { s.mixName = [...el.value].slice(0, 32).join(""); changed(false); }
-  else if (el.id === "dname") { s.name = [...el.value.replace(/\s+/g, " ")].slice(0, 32).join("").trim(); changed(false); }
-  else if (el.id === "pinCap") {
-    // TODO moderation: filter hateful terms before saving (server side)
-    const c = [...el.value.replace(/\s+/g, " ")].slice(0, 40).join("").trim();
-    s.pinCap = isDefaultCap(c) ? "" : c; changed(false);
-  } else if (el.id === "mixImg") {
+    if (chars.length > max || /\n/.test(el.value)) el.value = chars.slice(0, max).join("");
+    s.bio = chars.slice(0, max).join("");
+  } else {
+    const c = [...el.value.replace(/\s+/g, " ")].slice(0, max).join("");
+    s[f] = f === "mixName" ? c : c.trim();
+    if (f === "pinCap" && isDefaultCap(s.pinCap)) s.pinCap = "";
+  }
+  $(`#icount-${f}`).textContent = `${[...el.value].length} / ${max}`;
+  renderBar();
+});
+$("#main").addEventListener("focusout", e => { if (e.target.dataset?.inline) commitInline("blur"); });
+
+/* popover inputs */
+$("#pop").addEventListener("input", e => {
+  const s = state.draft.settings, el = e.target;
+  if (el.id === "mixImg") {
+    checkpoint("mixImg");
     const id = ytId(el.value), bad = !!el.value.trim() && !id;
     state.mixLink = el.value; state.mixLinkBad = bad;
     s.mixImg = id || "";
     el.setAttribute("aria-invalid", bad); $("#mixErr").textContent = bad ? t("mixLinkErr") : "";
     changed(false);
   }
-  else if (el.id === "custom") { s.accent = el.value; $$('[data-set="accent"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.val === s.accent)); changed(false); }
+  else if (el.id === "custom") { checkpoint("accent"); s.accent = el.value; $$('#pop [data-set="accent"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.val === s.accent)); changed(false); }
 });
-$("#editor").addEventListener("change", e => {
+$("#pop").addEventListener("change", e => {
   const s = state.draft.settings, el = e.target;
-  if (el.id === "pinned") { s.pinned = el.value || null; changed(); }
-  else if (el.id === "public") { state.draft.public = el.checked; changed(); }
+  if (el.id === "pinned") { checkpoint(); s.pinned = el.value || null; changed(); }
+  else if (el.id === "public") { checkpoint(); state.draft.public = el.checked; changed(); }
   else if (el.dataset.mix) {
+    checkpoint();
     el.checked ? s.mix.length < 5 && s.mix.push(el.dataset.mix) : s.mix = s.mix.filter(v => v !== el.dataset.mix);
-    changed();
-  } else if (el.dataset.show) {
-    s.hidden = el.checked ? s.hidden.filter(x => x !== el.dataset.show) : [...s.hidden, el.dataset.show];
-    const view = el.closest("[data-view]").dataset.view;
-    if (state.view !== view) { state.view = view; history.replaceState(null, "", "#" + view); }
     changed();
   }
 });
+
+/* drag to reorder: the grip starts the drag, any section of the same view is a drop target */
 let dragId = null;
-$("#editor").addEventListener("dragstart", e => { const li = e.target.closest("li[data-id]"); if (li) { dragId = li.dataset.id; e.dataTransfer.setData("text/plain", dragId); e.dataTransfer.effectAllowed = "move"; } });
-$("#editor").addEventListener("dragover", e => {
-  const li = e.target.closest("li[data-id]");
-  $$(".lay .over").forEach(x => x.classList.remove("over"));
-  if (li && dragId && SECTIONS[li.parentElement.dataset.view].includes(dragId)) { e.preventDefault(); li.classList.add("over"); }
+const clearOver = () => $$("#main .over").forEach(x => x.classList.remove("over"));
+$("#main").addEventListener("dragstart", e => {
+  const g = e.target.closest?.("[data-grip]"); if (!g) return;
+  dragId = g.dataset.grip; e.dataTransfer.setData("text/plain", dragId); e.dataTransfer.effectAllowed = "move";
+  const sec = g.closest("[data-sec]"); if (sec && e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(sec, 24, 24);
 });
-$("#editor").addEventListener("drop", e => {
-  const li = e.target.closest("li[data-id]"); if (!li || !dragId) return;
+$("#main").addEventListener("dragover", e => {
+  const sec = e.target.closest("[data-sec]"); clearOver();
+  if (sec && dragId && sec.dataset.sec !== "id" && SECTIONS[state.view].includes(sec.dataset.sec)) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; sec.classList.add("over"); }
+});
+$("#main").addEventListener("drop", e => {
+  const sec = e.target.closest("[data-sec]"), id = dragId; clearOver(); dragId = null;
+  if (!sec || !id || sec.dataset.sec === "id" || sec.dataset.sec === id) return;
   e.preventDefault();
-  const view = li.parentElement.dataset.view;
-  move(view, dragId, orderFor(view).indexOf(li.dataset.id)); dragId = null;
+  checkpoint();
+  if (move(state.view, id, orderFor(state.view).indexOf(sec.dataset.sec))) changed(); else state.undo.pop();
 });
-$("#editor").addEventListener("dragend", () => { dragId = null; $$(".lay .over").forEach(x => x.classList.remove("over")); });
+$("#main").addEventListener("dragend", () => { dragId = null; clearOver(); });
+addEventListener("resize", () => positionPop());
 
 /* keyboard: tabs, editor, heatmap */
 function arrowTabs(e, items) {
@@ -1048,7 +1245,6 @@ function arrowTabs(e, items) {
   if (n === undefined) return;
   e.preventDefault();
   const el = items[(n + items.length) % items.length]; el.focus(); el.click();
-  if (el.dataset.etab) $(`[data-etab="${el.dataset.etab}"]`).focus();
 }
 let sel = null;
 function selectDay(i, showTip) {
@@ -1059,13 +1255,25 @@ function selectDay(i, showTip) {
   if (showTip) cell.scrollIntoView({ block:"nearest", inline:"nearest" });
 }
 document.addEventListener("keydown", e => {
+  if (e.target.dataset?.inline) {
+    if (e.key === "Escape") { e.preventDefault(); commitInline("esc"); }
+    else if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commitInline("enter"); }
+    return;
+  }
+  if (e.target.dataset?.grip) {
+    const dir = { ArrowUp:-1, ArrowLeft:-1, ArrowDown:1, ArrowRight:1 }[e.key], id = e.target.dataset.grip;
+    if (dir) { e.preventDefault(); nudge(id, dir); $(`[data-k="grip-${id}"]`)?.focus(); }
+    return;
+  }
   if (e.target.matches("#tabs a")) { if (e.key === " ") { e.preventDefault(); e.target.click(); } arrowTabs(e, $$("#tabs a")); }
-  else if (e.target.matches("[data-etab]")) arrowTabs(e, $$("[data-etab]"));
   else if (e.target.matches(".heat")) {
     const step = { ArrowUp:-1, ArrowDown:1, ArrowLeft:-7, ArrowRight:7 }[e.key];
     if (step) { e.preventDefault(); selectDay((sel ?? Math.min(364, todayIndex())) + step, true); }
   }
-  if (e.key === "Escape" && state.editing && !$("#store").open) isDirty() ? toast(t("unsaved")) : closeEditor(false);
+  if (e.key === "Escape" && !$("#store").open) {
+    if (state.pop) closePop();
+    else if (state.editing) isDirty() ? toast(t("unsaved")) : closeEditor(false);
+  }
 });
 /* one delegated listener for all 365 cells */
 $("#main").addEventListener("pointerover", e => {
