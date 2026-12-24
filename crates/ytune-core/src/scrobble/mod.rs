@@ -246,6 +246,7 @@ impl Engine {
         match svc {
             Service::ListenBrainz => self.creds.listenbrainz = None,
         }
+        log("scrobble-logout", json!({ "svc": "listenbrainz", "why": "disconnect" }));
         self.creds.save(&self.creds_path);
         if let Some(_l) = self.queue.lock() {
             self.queue.reload();
@@ -339,6 +340,7 @@ impl Engine {
                         if e == LbError::Auth {
                             self.queue.items.iter_mut().for_each(|p| p.lb = false);
                             self.creds.listenbrainz = None;
+                            log("scrobble-logout", json!({ "svc": "listenbrainz", "why": "token rejected" }));
                             self.creds.save(&self.creds_path);
                             self.error(Service::ListenBrainz, ErrCode::Auth);
                             (self.ev)(AuthEvent::Disconnected(Service::ListenBrainz));
