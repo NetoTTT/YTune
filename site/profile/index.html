@@ -152,6 +152,18 @@ body[data-frame="polaroid"] .track:hover .cover{transform:rotate(3deg) scale(1.0
 .mixcover img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:4px}
 .mixcover::before{content:"";position:absolute;z-index:1;top:-11px;left:calc(50% - 46px);width:92px;height:24px;background:var(--accent);opacity:.75;transform:rotate(-3deg);clip-path:polygon(3% 0,100% 6%,96% 48%,100% 100%,2% 94%,6% 52%)}
 .mlabel{grid-column:1/-1;margin:0 0 -6px 6px;font:400 26px/1 var(--hand);color:var(--accent-ink);transform:rotate(-1.5deg);transform-origin:left}
+/* cover spotlight: the cover is the hero, the card takes its color */
+.s-spot{grid-column:span 12}
+.spot{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:30px;align-items:end;--tilt:.3deg;background:var(--grain),color-mix(in srgb,var(--mixbg,var(--card)) 40%,var(--card));transition:background .4s}
+.spotfig{margin:0;display:grid;gap:14px;justify-items:start;min-width:0}
+.spotcover{position:relative;width:100%;aspect-ratio:1;padding:14px;border-radius:6px;background:var(--mixbg,#f3ead4);box-shadow:0 6px 18px rgba(0,0,0,.24);transform:rotate(-1deg);transition:background .4s}
+.spotcover img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:4px}
+.spotcover::before{content:"";position:absolute;z-index:1;top:-12px;right:18%;width:104px;height:26px;background:var(--accent);opacity:.75;transform:rotate(4deg);clip-path:polygon(3% 0,100% 6%,96% 48%,100% 100%,2% 94%,6% 52%)}
+.spottext{min-width:0;padding-bottom:8px}
+.spotk{font:400 22px/1 var(--hand);color:var(--soft);margin:0 0 10px;transform:rotate(-1.5deg);transform-origin:left}
+.spott{font:400 clamp(40px,5.4vw,72px)/.95 var(--hand);color:var(--accent-ink);overflow-wrap:anywhere}
+.spotc{font-size:18px;margin:14px 0 0;overflow-wrap:anywhere}
+.spotempty{display:grid;justify-items:center;gap:12px;text-align:center;border:3px dashed var(--line)}
 .ferr{color:#b3412a;font-size:13px;font-weight:800;margin:6px 0 0}
 .cassette .reel{transform-box:fill-box;transform-origin:center}
 .mix:hover .reel,.mix:focus-within .reel{animation:spin 2.4s linear infinite}
@@ -372,7 +384,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
   .sidebar{position:relative;top:0;max-height:none}
   .quick{grid-template-columns:repeat(4,1fr)}
   .covergrid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .mix{grid-template-columns:minmax(0,1fr)}
+  .mix,.spot{grid-template-columns:minmax(0,1fr)}
   .cassette,.mixcover{max-width:320px;margin-inline:auto}
 }
 @media (max-width:760px){
@@ -499,8 +511,10 @@ const PROFILE = (() => {
     isOwner: true, public: true,
     settings: { accent: "#e8b86b", style: "paper", banner: "hills", frame: "tape",
       bio: "Making tea, losing umbrellas, replaying the same four songs until the neighbours learn them.",
-      pinned: T[3].v, defaultView: "card", hidden: [], order: [],
-      stickers: ["note", "leaf"], mixName: "rainy bus rides", mix: [T[9].v, T[4].v, T[7].v, T[12].v] },
+      pinned: T[3].v, defaultView: "card", hidden: [], order: ["st","spot"],
+      stickers: ["note", "leaf"], mixName: "rainy bus rides", mix: [T[9].v, T[4].v, T[7].v, T[12].v],
+      /* demo only: real profiles start with the spotlight tucked away in Add section */
+      spot: "dQw4w9WgXcQ", spotT: "the song that started it all", spotC: "Heard it on a rainy bus ride and never let go." },
     month: { key: "2026-12", minutes: monthMin, plays: Math.round(monthMin / 3.3), artists: 38,
       streak: streak(days.slice(334)), favHour: 22, newTracks: 47,
       top: tops([0,3,2,9,5,4,1,7,6,8], 41), topArtists: artists(["The Paper Lanterns","Nightjar Radio","Cedro Azul","Lua de Papel","Velvet Orchard"], monthMin) },
@@ -547,6 +561,7 @@ const STRINGS = {
     hideSec:"Hide section {s}", secOptions:"{s} options", dragSec:"Reorder {s}: drag, or use the arrow keys", addSection:"+ Add section", allShown:"Every section is showing. Hide one with its X.",
     restore:"Add {s} back", s_id:"Profile header", addBio:"Add a bio", pinEmpty:"No song pinned yet. Open the options to choose one.", mixEmpty:"No songs on this tape yet. Open the options to pick some.",
     hiddenToast:"{s} hidden. Bring it back from Add section.",
+    s_spot:"Cover spotlight", f_spotT:"title", f_spotC:"caption", spotTPh:"Write a title", spotCPh:"Why this song?", spotEmpty:"Pick one song cover to put in the spotlight.", spotPick:"Choose a song", spotHist:"Or pick from my history", spotAlt:"Cover spotlight: {t}",
     demo:"Demo state:", d_full:"Full profile", d_empty:"Empty", d_private:"Private (visitor)", d_loading:"Loading", d_error:"Not found"
   },
   "pt-BR": {
@@ -581,18 +596,19 @@ const STRINGS = {
     hideSec:"Ocultar seção {s}", secOptions:"Opções de {s}", dragSec:"Reordenar {s}: arraste ou use as setas", addSection:"+ Adicionar seção", allShown:"Todas as seções estão à mostra. Oculte uma pelo X.",
     restore:"Adicionar {s} de volta", s_id:"Cabeçalho do perfil", addBio:"Escreva uma bio", pinEmpty:"Nenhuma música fixada ainda. Abra as opções para escolher.", mixEmpty:"Nenhuma música nesta fita ainda. Abra as opções para escolher.",
     hiddenToast:"{s} oculta. Traga de volta em Adicionar seção.",
+    s_spot:"Capa em destaque", f_spotT:"título", f_spotC:"legenda", spotTPh:"Escreva um título", spotCPh:"Por que essa música?", spotEmpty:"Escolha a capa de uma música para colocar em destaque.", spotPick:"Escolher música", spotHist:"Ou escolha do meu histórico", spotAlt:"Capa em destaque: {t}",
     demo:"Estado de demonstração:", d_full:"Perfil completo", d_empty:"Vazio", d_private:"Privado (visitante)", d_loading:"Carregando", d_error:"Não encontrado"
   }
 };
 
 /* ============ CONSTANTS & STATE ============ */
 const VIEWS = ["card","recap","timeline"];
-const SECTIONS = { card:["st","pin","tt","ta","rc","mix"], recap:["rmin","rtr","rar","rhr","rnw","rsk","rch"], timeline:["grid","heat","hist"] };
+const SECTIONS = { card:["st","pin","tt","ta","rc","mix","spot"], recap:["rmin","rtr","rar","rhr","rnw","rsk","rch"], timeline:["grid","heat","hist"] };
 const ALL_IDS = Object.values(SECTIONS).flat();
 const ACCENTS = ["#e8b86b","#c9674a","#7f9c86","#d99a8b","#8fb3b8","#b5c46a"];
 const BANNERS = ["hills","waves","vinyl","sunset","quilt","stars"];
 const FRAMES = ["tape","vinyl","polaroid"];
-const DEFAULTS = { accent:"#e8b86b", style:"paper", banner:"hills", frame:"tape", bio:"", pinned:null, defaultView:"card", hidden:[], order:[], stickers:[], mix:[], mixName:"", name:"", av:"", pinCap:"", mixArt:"", mixImg:"", side:"" };
+const DEFAULTS = { accent:"#e8b86b", style:"paper", banner:"hills", frame:"tape", bio:"", pinned:null, defaultView:"card", hidden:[], order:[], stickers:[], mix:[], mixName:"", name:"", av:"", pinCap:"", mixArt:"", mixImg:"", side:"", spot:"", spotT:"", spotC:"" };
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -619,6 +635,9 @@ function normalize(raw = {}) {
   if (!["d","i"].includes(s.av)) s.av = "";
   if (s.mixArt !== "song") s.mixArt = "";
   if (!YT_ID.test(s.mixImg || "")) s.mixImg = "";
+  if (!YT_ID.test(s.spot || "")) s.spot = "";
+  s.spotT = cut(s.spotT, 40).trim();
+  s.spotC = cut(s.spotC, 140).trim();
   const list = (a, ok, max) => [...new Set(Array.isArray(a) ? a : [])].filter(ok).slice(0, max);
   s.hidden = list(s.hidden, x => ALL_IDS.includes(x), 99);
   s.order = list(s.order, x => ALL_IDS.includes(x), 99);
@@ -730,9 +749,10 @@ const row = (x, { num, side, after = "" } = {}) => `<li class="track">${num ? `<
   <span class="meta"><a class="t ell" href="${link(x.v)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small class="ell">${esc(x.artist)}</small></span>${side ? `<span class="side">${side}</span>` : ""}${after}</li>`;
 const lastSide = x => ago(x.ts);
 
+/* The spotlight is opt-in: it counts as hidden until it has a song, or the owner just added it in this edit. */
+const isHidden = id => cfg().hidden.includes(id) || (id === "spot" && !cfg().spot && !(editOn() && state.spotAdded));
 function visibleSections(view) {
-  const s = cfg();
-  return orderFor(view).filter(id => !s.hidden.includes(id));
+  return orderFor(view).filter(id => !isHidden(id));
 }
 function orderFor(view) {
   const mine = cfg().order.filter(id => SECTIONS[view].includes(id));
@@ -766,7 +786,7 @@ function tintCover(img) {
       color = `rgb(${sum.map((v, k) => Math.round(v / 64 * .7 + [243, 234, 212][k] * .3))})`;
     } catch { /* tainted canvas: keep paper */ }
     TINTS.set(id, color);
-    $$(`img[data-tint="${id}"]`).forEach(el => el.parentElement?.style.setProperty("--mixbg", color));
+    $$(`img[data-tint="${id}"]`).forEach(el => { el.parentElement?.style.setProperty("--mixbg", color); el.closest(".s-spot")?.style.setProperty("--mixbg", color); });
   };
   probe.onerror = () => TINTS.set(id, "#f3ead4");
   probe.src = img.src;
@@ -803,6 +823,16 @@ const CARD = {
       <text x="150" y="45" text-anchor="middle" fill="#1b2621" font-family="YTune Brush, cursive" font-size="${name.length > 20 ? 19 : 25}">${esc(name)}</text>
       <rect x="66" y="72" width="168" height="52" rx="26" fill="#2e4036"/>${reel(98)}${reel(202)}<path d="M62 186l14-32h148l14 32" fill="#2e4036"/><circle cx="96" cy="170" r="6" fill="#f3ead4"/><circle cx="204" cy="170" r="6" fill="#f3ead4"/></svg>`}
       <div><h2>${t("mixtape")} <small class="muted">${etext("side")} · ${nf(list.length)}</small></h2>${editOn() ? `<p class="mixname">${etext("mixName")}</p>` : ""}<ol class="tracks">${list.map((x, i) => row(x, { num:i + 1, after:listenBtn(x) })).join("")}</ol></div></section>`;
+  },
+  spot: () => {
+    const s = cfg();
+    if (!s.spot) return editOn() ? `<section class="s-spot card spotempty"><h2>${t("s_spot")}</h2><p class="muted">${t("spotEmpty")}</p><button type="button" class="btn primary" data-gear="spot" data-k="spot-pick" aria-haspopup="dialog" aria-controls="pop">${t("spotPick")}</button></section>` : "";
+    const x = trackMap().get(s.spot), title = s.spotT || x?.title || "", tint = TINTS.has(s.spot) ? ` style="--mixbg:${TINTS.get(s.spot)}"` : "";
+    const head = editOn() || title ? `<h2 class="spott">${etext("spotT")}</h2>` : "";
+    const cap = editOn() || s.spotC ? `<p class="spotc">${etext("spotC")}</p>` : "";
+    return `<section class="s-spot card spot"${tint}><div class="spotfig"><div class="spotcover" role="img" aria-label="${esc(t("spotAlt", { t: title || x?.title || t("s_spot") }))}"${tint}><img src="https://i.ytimg.com/vi/${s.spot}/maxresdefault.jpg" alt="" loading="lazy" decoding="async" data-tint="${s.spot}" onload="coverLoaded(this)" onerror="coverFallback(this)"></div>
+      ${ext({ v:s.spot, title: title || t("s_spot") }, "listen", `▶ <span>${t("listen")}</span>`)}</div>
+      <div class="spottext"><p class="spotk">${t("s_spot")}</p>${head}${cap}</div></section>`;
   }
 };
 function viewCard(d) {
@@ -984,8 +1014,8 @@ const IC = {
   down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5V19M6 13l6 6.2 6-6.2"/></svg>'
 };
 const CORNER = '<path d="M2.6 24.2C2.1 16.4 2.5 8.7 3.1 3.3 9.2 2.5 16.3 2.9 24.1 2.4" fill="none" stroke="#c9674a" stroke-width="2.6" stroke-linecap="round"/>';
-const FIELDS = { name:{ max:32 }, bio:{ max:160, area:true }, pinCap:{ max:40 }, mixName:{ max:32 }, side:{ max:16 } };
-const GEARS = { pin:"pin", mix:"mix" };
+const FIELDS = { name:{ max:32 }, bio:{ max:160, area:true }, pinCap:{ max:40 }, mixName:{ max:32 }, side:{ max:16 }, spotT:{ max:40 }, spotC:{ max:140, area:true } };
+const GEARS = { pin:"pin", mix:"mix", spot:"spot" };
 
 const editOn = () => state.editing && !state.visitor && state.status === "ready";
 
@@ -1009,15 +1039,16 @@ function framed(view, id, html, gear) {
 }
 function addTray(view) {
   if (!editOn()) return "";
-  const hid = orderFor(view).filter(id => cfg().hidden.includes(id));
+  const hid = orderFor(view).filter(isHidden);
   return `<section class="addtray" aria-labelledby="addt-${view}"><h2 id="addt-${view}">${t("addSection")}</h2>${hid.length
     ? `<div class="opts">${hid.map(id => `<button type="button" class="opt" data-add="${id}" data-k="add-${id}" aria-label="${esc(t("restore", { s:t("s_" + id) }))}">+ ${t("s_" + id)}</button>`).join("")}</div>`
     : `<p class="hint">${t("allShown")}</p>`}</section>`;
 }
 
 /* Inline text: plain text for visitors, text + pencil in edit mode, input while editing that field. */
-const shownFor = f => { const s = cfg(); return { name:dname(), bio:s.bio, pinCap:s.pinCap || t("obsessed"), mixName:s.mixName || t("mixDefault"), side:s.side || t("sideDef") }[f]; };
-const phFor = f => ({ name:PROFILE.name, bio:t("addBio"), pinCap:t("obsessed"), mixName:t("mixDefault"), side:t("sideDef") }[f]);
+const shownFor = f => { const s = cfg(); return { name:dname(), bio:s.bio, pinCap:s.pinCap || t("obsessed"), mixName:s.mixName || t("mixDefault"), side:s.side || t("sideDef"),
+  spotT:s.spotT || (editOn() ? "" : trackMap().get(s.spot)?.title || ""), spotC:s.spotC }[f]; };
+const phFor = f => ({ name:PROFILE.name, bio:t("addBio"), pinCap:t("obsessed"), mixName:t("mixDefault"), side:t("sideDef"), spotT:t("spotTPh"), spotC:t("spotCPh") }[f]);
 function etext(f) {
   const shown = shownFor(f);
   if (!editOn()) return esc(shown);
@@ -1060,7 +1091,7 @@ function checkpoint(key) { if (key && key === state.ckKey) return; state.ckKey =
 function undo() {
   const sn = state.undo.pop(); if (!sn) return;
   state.draft.settings = sn.settings; state.draft.public = sn.public;
-  state.ckKey = null; state.mixLink = null; state.mixLinkBad = false;
+  state.ckKey = null; state.mixLink = null; state.mixLinkBad = false; state.spotLink = null; state.spotLinkBad = false;
   changed();
   if (!state.undo.length) $("#editbar .lbl")?.focus();
 }
@@ -1100,6 +1131,8 @@ function popBody(kind) {
   if (kind === "mix") return [t("s_mix"), field(t("mixCover"), `<div class="opts">${[["", "mc_cas"], ["song", "mc_song"]].map(([v, l]) => `<button type="button" class="opt" data-set="mixArt" data-val="${v}" data-k="mc-${v || "cas"}" aria-pressed="${s.mixArt === v}">${t(l)}</button>`).join("")}</div>`
       + (s.mixArt === "song" ? `<label class="h" for="mixImg" style="font:inherit;margin-top:10px;display:block">${t("mixLink")}</label><input type="text" id="mixImg" data-k="mixImg" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(state.mixLink ?? s.mixImg)}" placeholder="${t("mixLinkPh")}" aria-describedby="mixErr" aria-invalid="${!!state.mixLinkBad}"><p class="ferr" id="mixErr" aria-live="polite">${state.mixLinkBad ? t("mixLinkErr") : ""}</p>` : ""))
     + field(`${t("mixtape")} (${s.mix.length}/5)`, `<ul class="lay">${tracks.map(x => { const n = s.mix.indexOf(x.v); return `<li><label><input type="checkbox" data-mix="${esc(x.v)}" data-k="mx-${esc(x.v)}" ${n >= 0 ? "checked" : ""} ${n < 0 && s.mix.length >= 5 ? "disabled" : ""}><span class="ell">${n >= 0 ? `<b>${n + 1}.</b> ` : ""}${esc(x.title)}</span></label></li>`; }).join("")}</ul>`, t("mixHint"))];
+  if (kind === "spot") return [t("s_spot"), field(t("mixLink"), `<input type="text" id="spotImg" data-k="spotImg" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(state.spotLink ?? s.spot)}" placeholder="${t("mixLinkPh")}" aria-label="${esc(t("mixLink"))}" aria-describedby="spotErr" aria-invalid="${!!state.spotLinkBad}"><p class="ferr" id="spotErr" aria-live="polite">${state.spotLinkBad ? t("mixLinkErr") : ""}</p>`)
+    + (tracks.length ? field(t("spotHist"), `<select id="spotPick" data-k="spotPick" aria-label="${esc(t("spotHist"))}"><option value="">${t("none")}</option>${tracks.map(x => `<option value="${esc(x.v)}" ${s.spot === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("")}</select>`) : "")];
   const pub = state.draft.public;
   return [t("t_privacy"), `<label class="switch"><input type="checkbox" role="switch" id="public" data-k="public" aria-describedby="pexp" ${pub ? "checked" : ""}>${t(pub ? "public" : "privateL")}</label><p id="pexp" style="margin-top:12px">${t(pub ? "pubExp" : "privExp")}</p>`];
 }
@@ -1123,12 +1156,13 @@ function positionPop() {
 }
 function openPop(kind) {
   if (state.inline) commitInline("enter");
+  if (kind === "spot") state.spotAdded = true; /* keep the card on screen while its song is cleared or changed */
   state.pop = kind; renderMain(); renderBar(); renderPop();
   $('#pop [data-k]:not([data-k="closePop"]):not(:disabled)')?.focus({ preventScroll:true });
 }
 function closePop(focusBack = true) {
   const k = state.pop; if (!k) return;
-  state.pop = null; state.mixLink = null; state.mixLinkBad = false;
+  state.pop = null; state.mixLink = null; state.mixLinkBad = false; state.spotLink = null; state.spotLinkBad = false;
   renderPop(); renderMain(); renderBar();
   if (focusBack) $(`[data-gear="${k}"]`)?.focus();
 }
@@ -1140,7 +1174,7 @@ function changed(redrawPop = true) {
 }
 function openEditor() {
   state.draft = { settings: clone(state.settings), public: state.public };
-  state.editing = true; state.undo = []; state.ckKey = null; state.pop = null; state.inline = null;
+  state.editing = true; state.undo = []; state.ckKey = null; state.pop = null; state.inline = null; state.spotAdded = false;
   document.body.classList.add("editing");
   render(); $("#editbar .lbl")?.focus({ preventScroll:true });
 }
@@ -1150,13 +1184,13 @@ function closeEditor(save) {
     state.settings = state.draft.settings; state.public = state.draft.public;
     const json = serialize(state.settings);
     /* Production: send `settings` and `public` to your API here.
-       TODO moderation: filter hateful terms before saving (server side): name, bio, pinCap, mixName. */
+       TODO moderation: filter hateful terms before saving (server side): name, bio, pinCap, mixName, side, spotT, spotC. */
     console.log("settings", json, `(${bytes(json)} bytes)`);
     console.log("public", state.public);
   }
   const msg = save ? t("saved", { b: bytes(serialize(state.settings)) }) : t("cancelled");
-  state.editing = false; state.draft = null; state.mixLink = null; state.mixLinkBad = false;
-  state.pop = null; state.inline = null; state.undo = [];
+  state.editing = false; state.draft = null; state.mixLink = null; state.mixLinkBad = false; state.spotLink = null; state.spotLinkBad = false;
+  state.pop = null; state.inline = null; state.undo = []; state.spotAdded = false;
   document.body.classList.remove("editing");
   render(); toast(msg); $('[data-act="edit"]')?.focus();
 }
@@ -1186,6 +1220,7 @@ function nudge(id, dir) {
 function hideSec(id) {
   const s = state.draft.settings; if (s.hidden.includes(id)) return;
   checkpoint(); s.hidden = [...s.hidden, id];
+  if (id === "spot") state.spotAdded = false;
   if (state.pop === GEARS[id]) state.pop = null;
   changed(); $(`[data-k="add-${id}"]`)?.focus();
   toast(t("hiddenToast", { s:t("s_" + id) }));
@@ -1193,6 +1228,7 @@ function hideSec(id) {
 function addSec(id) {
   const s = state.draft.settings, view = state.view;
   checkpoint(); s.hidden = s.hidden.filter(x => x !== id);
+  if (id === "spot") state.spotAdded = true;
   setOrder(view, [...orderFor(view).filter(x => x !== id), id]);
   changed();
   const g = $(`[data-k="grip-${id}"]`); if (g) { g.focus({ preventScroll:true }); g.scrollIntoView({ block:"center" }); }
@@ -1240,7 +1276,7 @@ const isDirty = () => serialize(state.draft.settings) !== serialize(state.settin
 $("#main").addEventListener("input", e => {
   const el = e.target, f = el.dataset.inline; if (!f || !state.editing) return;
   const s = state.draft.settings, max = FIELDS[f].max;
-  // TODO moderation: filter hateful terms before saving (server side)
+  // TODO moderation: filter hateful terms before saving (server side), spotT and spotC included
   if (f === "bio") {
     const chars = [...el.value.replace(/\n+/g, " ")];
     if (chars.length > max || /\n/.test(el.value)) el.value = chars.slice(0, max).join("");
@@ -1267,11 +1303,21 @@ $("#pop").addEventListener("input", e => {
     el.setAttribute("aria-invalid", bad); $("#mixErr").textContent = bad ? t("mixLinkErr") : "";
     changed(false);
   }
+  else if (el.id === "spotImg") {
+    checkpoint("spotImg");
+    const id = ytId(el.value), bad = !!el.value.trim() && !id;
+    state.spotLink = el.value; state.spotLinkBad = bad;
+    s.spot = id || "";
+    el.setAttribute("aria-invalid", bad); $("#spotErr").textContent = bad ? t("mixLinkErr") : "";
+    const sel = $("#spotPick"); if (sel) sel.value = [...sel.options].some(o => o.value === s.spot) ? s.spot : "";
+    changed(false);
+  }
   else if (el.id === "custom") { checkpoint("accent"); s.accent = el.value; $$('#pop [data-set="accent"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.val === s.accent)); changed(false); }
 });
 $("#pop").addEventListener("change", e => {
   const s = state.draft.settings, el = e.target;
   if (el.id === "pinned") { checkpoint(); s.pinned = el.value || null; changed(); }
+  else if (el.id === "spotPick") { checkpoint(); s.spot = el.value; state.spotLink = null; state.spotLinkBad = false; changed(); }
   else if (el.id === "public") { checkpoint(); state.draft.public = el.checked; changed(); }
   else if (el.dataset.mix) {
     checkpoint();
@@ -1363,7 +1409,7 @@ addEventListener("hashchange", () => {
   const next = VIEWS.includes(v) ? v : v === "" ? cfg().defaultView : null;
   if (!next || next === state.view) return;
   if (state.inline) commitInline("enter");
-  if (state.pop && !["priv","dv"].includes(state.pop)) { state.pop = null; state.mixLink = null; state.mixLinkBad = false; renderPop(); }
+  if (state.pop && !["priv","dv"].includes(state.pop)) { state.pop = null; state.mixLink = null; state.mixLinkBad = false; state.spotLink = null; state.spotLinkBad = false; renderPop(); }
   state.view = next; renderChrome(); renderMain(); renderBar(); scrollTo({ top:0 });
 });
 
