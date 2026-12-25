@@ -1435,3 +1435,18 @@ msgstr "Code copied"
 
 msgid "Não deu para copiar o código"
 msgstr "Couldn't copy the code"
+
+msgid "Locais"
+msgstr "Local"
+
+msgid "Músicas locais não têm letra."
+msgstr "Local songs have no lyrics."
+
+msgid "Saia da sala para tocar músicas locais"
+msgstr "Leave the room to play local songs"
+
+msgid "Só funciona com músicas do YouTube Music"
+msgstr "Only works with YouTube Music songs"
+
+msgid "Músicas locais precisam do serviço do YTune"
+msgstr "Local songs need the YTune service"

@@ -8,7 +8,7 @@ for the tray (StatusNotifierItem) and the media controls (MPRIS).
 
 Packages (Debian, Ubuntu, Mint):
 
-    sudo apt install build-essential libwebkit2gtk-4.1-dev libgtk-3-dev \
+    sudo apt install build-essential libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev \
         gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
 
 Then, from the repository root:

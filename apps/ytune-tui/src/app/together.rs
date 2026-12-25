@@ -199,6 +199,9 @@ impl State {
         }
         // on the "Ouvir junto" screen (no track list there): the playing song
         let picked = self.selection().or_else(|| if self.screen == Screen::Together && self.pages.is_empty() { self.queue.current().cloned() } else { None });
+        if id.is_none() && picked.as_ref().is_some_and(ytune_core::item::is_local) {
+            return self.youtube_only();
+        }
         let args = match id {
             Some(id) => json!({ "vid": id }),
             None => match picked.and_then(|x| ytune_core::together::send_args(&x)) {

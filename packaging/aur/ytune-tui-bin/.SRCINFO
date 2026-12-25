@@ -10,6 +10,7 @@ pkgbase = ytune-tui-bin
 	depends = gst-plugins-good
 	depends = gst-plugins-bad
 	depends = gst-libav
+	depends = alsa-lib
 	optdepends = kitty: album covers via the Kitty graphics protocol
 	optdepends = foot: album covers via Sixel
 	provides = ytune-tui

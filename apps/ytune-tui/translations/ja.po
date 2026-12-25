@@ -1435,3 +1435,18 @@ msgstr "コードをコピーしました"
 
 msgid "Não deu para copiar o código"
 msgstr "コードをコピーできませんでした"
+
+msgid "Locais"
+msgstr "ローカル"
+
+msgid "Músicas locais não têm letra."
+msgstr "ローカルの曲には歌詞がありません。"
+
+msgid "Saia da sala para tocar músicas locais"
+msgstr "ローカルの曲を再生するにはルームから退出してください"
+
+msgid "Só funciona com músicas do YouTube Music"
+msgstr "YouTube Musicの曲でのみ使えます"
+
+msgid "Músicas locais precisam do serviço do YTune"
+msgstr "ローカル曲の再生にはYTuneサービスが必要です"

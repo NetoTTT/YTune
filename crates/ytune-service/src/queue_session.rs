@@ -26,7 +26,7 @@ use ytune_core::discord::{self, Presence};
 use ytune_core::i18n::{tr, trf};
 use ytune_core::innertube::playlist::{self, PlaylistApi, Privacy};
 use ytune_core::innertube::Api;
-use ytune_core::item::{art_thumb, song_sub, track_of};
+use ytune_core::item::{art_thumb, is_local, is_local_id, listen_of, song_sub};
 use ytune_core::queue::{prep, shuffle, video_id, Queue};
 use ytune_core::scrobble::Tracker;
 
@@ -34,6 +34,8 @@ use ytune_core::scrobble::Tracker;
 #[derive(Debug)]
 pub enum QMsg {
     Player(Value),
+    /// the same from the local songs' player (its ids are paths)
+    Local(Value),
     Integration(IntegrationEv),
     /// An InnerTube request finished.
     Fetched(Fetch, Result<Value, String>),
@@ -373,6 +375,13 @@ pub struct QueueSession {
     api: Api,
     emit: player::Emit,
     player: Option<PlayerHandle>,
+    /// plays the local songs (started by the first one)
+    local: Option<PlayerHandle>,
+    /// Local songs play: the YouTube Music queue waits here, paused (a hand-over state; `loaded`:
+    /// the web player still has its track).
+    parked: Option<Value>,
+    /// local songs in a row that did not play
+    local_fails: usize,
     ready: bool,
     q: Queue,
     want: String,
@@ -567,6 +576,10 @@ fn log_ev(v: Value) {
     ytune_core::log::log("service", v);
 }
 
+fn youtube_only() -> String {
+    tr("Só funciona com músicas do YouTube Music")
+}
+
 /// Player events the front end never needs.
 fn private_event(ev: &str) -> bool {
     matches!(ev, "process-failed" | "tui-ready")
@@ -616,6 +629,9 @@ impl QueueSession {
             api: Api::new(agent),
             emit,
             player: None,
+            local: None,
+            parked: None,
+            local_fails: 0,
             ready: false,
             q,
             want: String::new(),
@@ -700,6 +716,7 @@ impl QueueSession {
             "cont": self.cont,
             "unshuffled": self.unshuffled,
             "rating": self.rating,
+            "parked": self.parked,
         })
     }
 
@@ -734,6 +751,8 @@ impl QueueSession {
         self.q.shuffle = v["shuffle"] == true;
         self.q.repeat = v["repeat"].as_u64().unwrap_or(0).min(2) as u8;
         self.restored = true;
+        self.parked = Some(v["parked"].clone()).filter(|p| p.is_object() && !items.is_empty());
+        self.web_unloaded();
         if items.is_empty() {
             log_ev(json!({ "handover_restored": "empty" }));
             return;
@@ -755,7 +774,7 @@ impl QueueSession {
         self.ended_for.clear();
         self.ended = false;
         self.started = Some(Instant::now());
-        self.tracker.start(track_of(&id, &self.q.items[i]), discord::now_secs());
+        self.track_start();
         let playing = v["playing"] == true;
         log_ev(json!({ "handover_restored": id, "t": self.t.floor(), "playing": playing }));
         if playing {
@@ -899,6 +918,9 @@ impl QueueSession {
         if cmd != "save_queue_options" && cmd != "save_queue" {
             return Ok(None);
         }
+        if self.parked.is_some() {
+            return Err(youtube_only());
+        }
         let songs = played_part(&self.q.items, self.q.idx);
         let signed_in = self.logged == Some(true);
         if cmd == "save_queue_options" {
@@ -934,6 +956,9 @@ impl QueueSession {
     fn rate(&mut self, action: &str) -> Result<(), String> {
         if self.want.is_empty() {
             return Ok(());
+        }
+        if self.parked.is_some() {
+            return Err(youtube_only());
         }
         if self.logged != Some(true) {
             self.toast = Some(tr(if action == "dislike" {
@@ -985,6 +1010,11 @@ impl QueueSession {
                     self.ai_skips = skips;
                 }
                 r
+            }
+            // the local queue ended: no radio, YouTube Music is back
+            None if self.parked.is_some() => {
+                self.unpark();
+                Ok(())
             }
             None => match self.q.current().cloned() {
                 Some(x) if !self.opts.offline || !auto => {
@@ -1219,7 +1249,7 @@ impl QueueSession {
     /// With no front end to read the cover, the service picks the badge colour itself (a small
     /// copy of the playing cover), once per cover.
     fn badge_for_cover(&mut self) {
-        if self.cfg.badge[1] != 0 || !self.cfg.discord || self.want.is_empty() {
+        if self.cfg.badge[1] != 0 || !self.cfg.discord || self.want.is_empty() || self.parked.is_some() {
             return;
         }
         let cover = now_meta(self.q.current()).2;
@@ -1277,7 +1307,110 @@ impl QueueSession {
         Ok(self.player.as_ref().unwrap())
     }
 
+    /// To the player of the current queue: the local songs' one takes the track commands meanwhile.
     fn send(&mut self, c: PCmd) -> Result<(), String> {
+        match c {
+            PCmd::Load(_) | PCmd::Reload(_) | PCmd::Cmd(_) if self.parked.is_some() => self.send_local(c),
+            c => self.send_web(c),
+        }
+    }
+
+    fn send_local(&mut self, c: PCmd) -> Result<(), String> {
+        let c = match c {
+            // the player gets the file, the front ends only its id
+            PCmd::Load(s) | PCmd::Reload(s) => PCmd::Load(s.replacen(&self.want, self.local_path(), 1)),
+            _ if self.local.is_none() => return Ok(()),
+            c => c,
+        };
+        if self.local.is_none() {
+            let tx = self.tx.clone();
+            let emit: player::Emit = std::sync::Arc::new(move |v| {
+                let _ = tx.send(QMsg::Local(v));
+            });
+            let l = if self.opts.fake { player::fake::start(emit, None) } else { crate::local::start(emit) };
+            if self.volume < 0 {
+                // no page has told its volume yet (first run): start at a new page's default
+                self.volume = 100;
+            }
+            l.send(PCmd::Cmd(format!("{{op:'setVolume',args:[{}]}}", page_volume(self.volume))));
+            if self.muted {
+                l.send(PCmd::Cmd("{op:'mute'}".into()));
+            }
+            self.local = Some(l);
+        }
+        if !self.local.as_ref().is_some_and(|l| l.send(c)) {
+            self.local = None;
+            return Err("player not running".into());
+        }
+        Ok(())
+    }
+
+    /// The file of the playing local song.
+    fn local_path(&self) -> &str {
+        self.q.current().and_then(|x| x["path"].as_str()).unwrap_or("")
+    }
+
+    /// Sets the YouTube Music queue aside, paused, for the local songs.
+    fn park(&mut self) {
+        if self.parked.is_some() {
+            return;
+        }
+        self.bridge("{op:'pauseVideo'}");
+        let loaded = self.player.is_some() && self.ready && !self.hibernated && !self.ad;
+        self.set_ad(false, false);
+        let mut v = self.handover_state();
+        v["playing"] = json!(false);
+        v["loaded"] = json!(loaded);
+        self.parked = Some(v);
+        self.local_fails = 0;
+        self.own_media();
+    }
+
+    /// Stops the local songs and brings the YouTube Music queue back, paused where it was.
+    fn unpark(&mut self) {
+        let Some(v) = self.parked.take() else { return };
+        self.local = None;
+        self.hibernated = false;
+        self.ended = false;
+        (self.t, self.dur) = (0.0, 0.0);
+        let loaded = v["loaded"] == true;
+        self.restore_own(Some(v));
+        if loaded {
+            // its page still has the track: play goes on without loading it again
+            self.hibernated = false;
+            self.sync_next();
+        }
+        // changed on the local songs meanwhile
+        self.push_volume();
+        self.bridge(if self.muted { "{op:'mute'}" } else { "{op:'unMute'}" });
+        self.own_media();
+    }
+
+    /// The web player went away while its queue is parked.
+    fn web_unloaded(&mut self) {
+        if let Some(p) = self.parked.as_mut() {
+            p["loaded"] = json!(false);
+        }
+    }
+
+    /// Windows: the web view's own media session feeds the system controls, except for local songs.
+    fn own_media(&mut self) {
+        let local = self.parked.is_some();
+        if let Some(i) = self.integ.as_mut() {
+            i.set_media_owner(!cfg!(windows) || local);
+            i.media_config(self.cfg.media_controls);
+        }
+    }
+
+    /// Counts the listening of the playing track from here.
+    fn track_start(&mut self) {
+        match self.q.current().and_then(|x| listen_of(&self.want, x)) {
+            Some(t) => self.tracker.start(t, discord::now_secs()),
+            None => self.tracker.stop(),
+        }
+    }
+
+    fn send_web(&mut self, c: PCmd) -> Result<(), String> {
         if !self.ensure_player()?.send(c) {
             self.player = None;
             return Err("player not running".into());
@@ -1317,7 +1450,7 @@ impl QueueSession {
     }
 
     fn bridge(&mut self, c: &str) {
-        if self.player.is_some() {
+        if self.player.is_some() || self.parked.is_some() {
             let _ = self.send(PCmd::Cmd(c.to_string()));
         }
     }
@@ -1325,7 +1458,7 @@ impl QueueSession {
     /// Plays items[i] from the start.
     /// Asks once whether `vid` is labelled "made with AI".
     fn want_ai(&mut self, vid: &str) {
-        if !self.cfg.ai_scan || vid.is_empty() || self.ai.contains_key(vid) || !self.ai_pending.insert(vid.to_string()) {
+        if !self.cfg.ai_scan || vid.is_empty() || is_local_id(vid) || self.ai.contains_key(vid) || !self.ai_pending.insert(vid.to_string()) {
             return;
         }
         self.fetch(Fetch::Ai { vid: vid.to_string() });
@@ -1392,8 +1525,8 @@ impl QueueSession {
         self.rating = x["rating"].as_str().unwrap_or("none").to_string();
         self.hibernated = false;
         self.idle.reset();
-        self.tracker.start(track_of(&id, &x), discord::now_secs());
-        if self.logged == Some(true) {
+        self.track_start();
+        if self.logged == Some(true) && self.parked.is_none() {
             self.fetch(Fetch::Rating { vid: id.clone() });
         }
         self.send(PCmd::Load(if start > 1.0 { format!("{id}&t={}s", start as u64) } else { id }))?;
@@ -1430,7 +1563,7 @@ impl QueueSession {
 
     /// The account changed: the page plays the current track again with the new session.
     fn reload_want(&mut self) {
-        if self.want.is_empty() || self.hibernated || self.player.is_none() {
+        if self.want.is_empty() || self.hibernated || self.player.is_none() || self.parked.is_some() {
             return;
         }
         let id = if self.t > 1.0 { format!("{}&t={}s", self.want, self.t as u64) } else { self.want.clone() };
@@ -1513,11 +1646,21 @@ impl QueueSession {
             PCmd::Cmd(_) | PCmd::Eval(_) | PCmd::SetAd(_) | PCmd::SkipAd if self.player.is_none() => return Ok(Value::Null),
             _ => {}
         }
-        self.send(c)?;
+        self.send_web(c)?;
         Ok(Value::Null)
     }
 
     fn run_cmd(&mut self, cmd: &str, a: &Value) -> Result<Value, String> {
+        // a room (its guests, the relay) only plays YouTube Music
+        let files = is_local(&a["x"]) || is_local(&a["song"]) || a["tracks"].as_array().is_some_and(|l| l.iter().any(is_local));
+        if files && self.room.is_some() {
+            return Err(tr("Saia da sala para tocar músicas locais"));
+        }
+        match cmd {
+            "radio" | "play_list" if files => return Err(youtube_only()),
+            "radio" | "play_list" | "play_query" | "together_create" | "together_join" => self.unpark(),
+            _ => {}
+        }
         // in a room, the host's (and a DJ's) song or list click asks first: play now (everyone
         // follows), play next or add to the queue; the front end answers `together_host_pick`
         if matches!(cmd, "play_tracks" | "play_list") && !self.pick_now && (self.hosting() || self.is_dj()) {
@@ -1546,6 +1689,15 @@ impl QueueSession {
                     return Err("no tracks".into());
                 }
                 let mut i = (a["i"].as_u64().unwrap_or(0) as usize).min(tracks.len() - 1);
+                // local songs and YouTube Music never share a queue: the picked one's kind stays
+                let local = is_local(&tracks[i]);
+                i = tracks[..i].iter().filter(|x| is_local(x) == local).count();
+                tracks.retain(|x| is_local(x) == local);
+                if local {
+                    self.park();
+                } else {
+                    self.unpark();
+                }
                 if a["shuffled"] == true {
                     // "shuffle play": the whole list shuffled, from its top
                     shuffle(&mut tracks);
@@ -1577,6 +1729,12 @@ impl QueueSession {
             "queue_set" => {
                 // the front end edited the queue (more tracks, reorder, shuffle): no restart
                 let tracks = Self::items_arg(a, "tracks")?;
+                if files && (self.parked.is_none() || !tracks.iter().all(is_local)) {
+                    return Err(youtube_only());
+                }
+                if !files {
+                    self.unpark();
+                }
                 let hint = a["idx"].as_u64().map(|i| i as usize);
                 let want = self.want.clone();
                 self.q.replace_keep(tracks, &want, hint);
@@ -1654,6 +1812,13 @@ impl QueueSession {
             }
             "queue_add" | "queue_next" => {
                 let x = Self::item_arg(a)?;
+                match (is_local(&x), self.parked.is_some()) {
+                    // each kind only goes into its own queue
+                    (true, false) => return self.run_cmd("play_tracks", &json!({ "tracks": [x] })),
+                    (false, true) if self.parked_add(&x, cmd == "queue_next") => return Ok(self.parts().snapshot()),
+                    (false, true) => self.unpark(),
+                    _ => {}
+                }
                 let was_empty = self.q.idx.is_none();
                 self.q.add(x, cmd == "queue_next");
                 if let Some(u) = self.unshuffled.as_mut() {
@@ -1678,6 +1843,7 @@ impl QueueSession {
                 }
                 self.sync_next();
             }
+            "queue_clear" if self.parked.is_some() => self.unpark(),
             "queue_clear" => {
                 self.q.clear();
                 self.cont = None;
@@ -1697,6 +1863,7 @@ impl QueueSession {
                     self.toast = Some(tr("Nenhum anúncio tocando"));
                 }
             }
+            "rating" if self.parked.is_some() => {}
             "rating" => {
                 // the front end rated the track itself (likes through its own InnerTube)
                 let prev = std::mem::replace(&mut self.rating, a["r"].as_str().unwrap_or("none").to_string());
@@ -1725,7 +1892,9 @@ impl QueueSession {
                 if self.login_open {
                     return Ok(self.parts().snapshot());
                 }
-                self.hibernated = false;
+                if self.parked.is_none() {
+                    self.hibernated = false;
+                }
                 self.idle.reset();
                 self.send(PCmd::Login)?;
             }
@@ -1790,6 +1959,76 @@ impl QueueSession {
         }
         // the badge is part of the presence
         self.presence = None;
+    }
+
+    /// Adds a YouTube Music track to its parked queue; false when that one is empty.
+    fn parked_add(&mut self, x: &Value, next: bool) -> bool {
+        let Some(p) = self.parked.as_mut() else { return false };
+        let idx = p["idx"].as_u64().map(|i| i as usize);
+        let (Some(items), Some(i)) = (p["items"].as_array_mut(), idx) else { return false };
+        let at = if next { (i + 1).min(items.len()) } else { items.len() };
+        items.insert(at, x.clone());
+        if let Some(u) = p["unshuffled"].as_array_mut() {
+            u.push(x.clone());
+        }
+        true
+    }
+
+    /// The web player's events while local songs play: only the ones about the session count.
+    fn on_parked_player(&mut self, v: Value) {
+        match v["ev"].as_str().unwrap_or("") {
+            // it was told to pause (or a front end's player link started it): one sound at a time
+            "yt-time" | "yt-state" if v["p"]["s"] == 1 => {
+                let _ = self.send_web(PCmd::Cmd("{op:'pauseVideo'}".into()));
+            }
+            "yt-time" | "yt-state" | "yt-ad" | "yt-ad-stale" | "yt-error" | "yt-foreign" => {}
+            "yt-ready" => {
+                self.ready = true;
+                let _ = self.send(PCmd::Cookies);
+            }
+            "process-failed" => {
+                self.player = None;
+                self.ready = false;
+                self.web_unloaded();
+            }
+            _ => self.on_player(v),
+        }
+    }
+
+    fn on_local(&mut self, mut v: Value) {
+        if self.parked.is_none() {
+            return;
+        }
+        match v["ev"].as_str().unwrap_or("") {
+            "tui-player-error" => {
+                self.playing = false;
+                self.toast = Some(trf("Player indisponível: {}", &[v["p"]["e"].as_str().unwrap_or("?")]));
+                return;
+            }
+            ev @ ("yt-time" | "yt-state" | "yt-error") => {
+                // a late report of the song before this one
+                if v["p"]["id"].as_str() != Some(self.local_path()) {
+                    return;
+                }
+                if ev == "yt-error" {
+                    self.toast = Some(tr("Faixa indisponível, pulando…"));
+                    self.local_fails += 1;
+                    if self.local_fails < self.q.items.len() {
+                        let _ = self.next(false);
+                    } else {
+                        // none of them plays (the disk is gone)
+                        self.unpark();
+                    }
+                    return;
+                }
+                if v["p"]["s"] == 1 {
+                    self.local_fails = 0;
+                }
+                v["p"]["id"] = json!(self.want);
+            }
+            _ => return,
+        }
+        self.on_player(v);
     }
 
     fn on_player(&mut self, v: Value) {
@@ -2004,11 +2243,12 @@ impl QueueSession {
         if self.want.is_empty() {
             return None;
         }
+        let track = listen_of(&self.want, x)?;
         Some(Presence {
-            video_id: self.want.clone(),
-            title: x["title"].as_str().unwrap_or("").into(),
+            video_id: track.video_id,
+            title: track.title,
             artist: song_sub(x),
-            thumb: art_thumb(x),
+            thumb: if self.parked.is_some() { String::new() } else { art_thumb(x) },
             playing: self.playing && !self.ad,
             start: discord::now_secs() - self.t.max(0.0) as i64,
             d: self.dur,
@@ -2955,7 +3195,9 @@ impl Session for QueueSession {
 
     fn message(&mut self, m: QMsg) {
         match m {
+            QMsg::Player(v) if self.parked.is_some() => self.on_parked_player(v),
             QMsg::Player(v) => self.on_player(v),
+            QMsg::Local(v) => self.on_local(v),
             QMsg::Integration(e) => self.on_integration(e),
             QMsg::Fetched(f, r) => self.on_fetched(f, r),
             QMsg::Together(gen, e) => self.on_together(gen, e),
@@ -2971,9 +3213,11 @@ impl Session for QueueSession {
             match a {
                 IdleAction::ClearPresence => self.presence_off = true,
                 IdleAction::Hibernate => {
-                    if self.player.is_some() {
+                    if self.player.is_some() || self.local.is_some() {
                         ytune_core::log::log("service", json!({ "hibernate": true }));
                         self.player = None;
+                        self.local = None;
+                        self.web_unloaded();
                         self.ready = false;
                         self.hibernated = true;
                     }
@@ -3032,7 +3276,8 @@ impl Session for QueueSession {
             title: x["title"].as_str().unwrap_or("").to_string(),
             artist: song_sub(x),
             album: x["album"]["name"].as_str().or(x["album"].as_str()).map(String::from),
-            cover_url: art_thumb(x),
+            // a local song's cover is inside its file
+            cover_url: if self.parked.is_some() { String::new() } else { art_thumb(x) },
             duration: self.dur,
             playing: self.playing && !self.ad,
             position: self.t,
@@ -3085,6 +3330,7 @@ impl Session for QueueSession {
         // closes the room (guests of a host get `closed`)
         self.room = None;
         self.player = None;
+        self.local = None;
         if let Some(i) = self.integ.as_mut() {
             i.presence(Presence::default());
         }
@@ -3248,6 +3494,110 @@ mod tests {
         s.handle("repeat", &json!({ "r": 2 })).0.unwrap();
         assert_eq!(s.parts().queue["repeat"], 2);
         assert!(s.handle("nope", &json!({})).0.is_err());
+    }
+
+    fn file(n: &str, tagged: bool) -> Value {
+        json!({ "kind": "song", "videoId": format!("local-{n}"), "path": format!("/secret/{n}.m4a"), "thumb": format!("local:/secret/{n}.m4a"),
+            "title": n, "artist": "Me & You", "tagged": tagged, "duration": "3:00" })
+    }
+
+    /// YouTube Music plays yt-a at 60 s, then local songs a and b (b without tags).
+    fn local_session() -> (QueueSession, std::sync::mpsc::Receiver<QMsg>) {
+        let (mut s, rx) = session();
+        s.handle("play_tracks", &json!({ "tracks": [song("a0000000000"), song("b0000000000")] })).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.ready && s.playing));
+        s.t = 60.0;
+        s.handle("play_tracks", &json!({ "tracks": [file("a", true), song("c0000000000"), file("b", false)], "i": 0 })).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.playing && s.t > 0.0 && s.t < 60.0));
+        (s, rx)
+    }
+
+    #[test]
+    fn local_songs_play_here_and_youtube_music_comes_back() {
+        let (mut s, rx) = local_session();
+        let p = s.parts();
+        assert_eq!((p.now["want"].as_str(), p.queue["items"].as_array().unwrap().len()), (Some("local-a"), 2), "one kind per queue");
+        assert!(p.now["volume"].as_i64() > Some(0), "a first run shows the volume it plays at");
+        // the same commands (media keys, `ytune pause`) reach it, not the web player
+        s.handle("pause", &json!({})).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| !s.playing));
+        s.handle("toggle", &json!({})).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.playing));
+        // each kind only goes into its own queue
+        s.handle("queue_add", &json!({ "x": song("d0000000000") })).0.unwrap();
+        assert_eq!(s.q.items.len(), 2);
+        // YouTube Music only
+        assert!(s.handle("like", &json!({})).0.is_err() && s.save_request("save_queue_options", &json!({})).is_err());
+        // the web player says something: neither the track nor the queue move
+        s.message(QMsg::Player(json!({ "ev": "yt-state", "p": { "s": 0, "id": "a0000000000" } })));
+        s.message(QMsg::Player(json!({ "ev": "yt-foreign", "p": { "id": "zzzzzzzzzzz" } })));
+        assert_eq!(s.want, "local-a");
+        // the end of the local queue: no radio; the other queue, paused at the same second
+        s.handle("vol", &json!({ "v": 30 })).0.unwrap();
+        ends(&mut s);
+        assert_eq!(s.want, "local-b");
+        ends(&mut s);
+        assert_eq!((s.want.as_str(), s.t, s.playing, s.q.items.len(), s.volume), ("a0000000000", 60.0, false, 3, 30));
+        assert!(s.parked.is_none() && s.local.is_none());
+        s.handle("play", &json!({})).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.playing));
+    }
+
+    #[test]
+    fn picking_youtube_music_or_a_room_ends_the_local_songs() {
+        let (mut s, _rx) = local_session();
+        s.handle("queue_set", &json!({ "tracks": [song("e0000000000")], "new": true })).0.unwrap();
+        assert!(s.parked.is_none(), "another front end's list");
+        s.handle("play_tracks", &json!({ "tracks": [file("a", true)] })).0.unwrap();
+        s.handle("radio", &json!({ "song": song("f0000000000") })).0.unwrap();
+        assert_eq!((s.want.as_str(), s.local.is_none()), ("f0000000000", true));
+        s.handle("play_tracks", &json!({ "tracks": [file("a", true)] })).0.unwrap();
+        s.open_room(Role::Host, None, "x");
+        s.unpark();
+        for (c, a) in [("play_tracks", json!({ "tracks": [file("a", true)] })), ("queue_add", json!({ "x": file("a", true) })), ("queue_set", json!({ "tracks": [file("a", true)] }))] {
+            assert!(s.handle(c, &a).0.is_err(), "{c} in a room");
+        }
+        assert_eq!(s.want, "f0000000000");
+    }
+
+    #[test]
+    fn local_songs_only_tell_their_tags() {
+        let (mut s, _rx) = local_session();
+        let p = s.presence_now().unwrap();
+        assert_eq!((p.title.as_str(), p.artist.as_str(), p.video_id.as_str(), p.thumb.as_str()), ("a", "Me & You", "", ""));
+        let now = Instant::now();
+        let mut evs = vec![];
+        for i in 0..100 {
+            evs.extend(s.tracker.tick(i as f64, 180.0, true, false, now + Duration::from_secs(i)));
+        }
+        assert_eq!(evs.len(), 1, "it was announced when it started, now it is a listen");
+        assert!(matches!(&evs[0], ytune_core::scrobble::TrackerEv::Scrobble(l) if l.track.title == "a" && l.track.artist == "Me & You"));
+        assert!(!format!("{evs:?}{p:?}").contains("secret") && !format!("{evs:?}{p:?}").contains("local-"));
+        // no title or artist in the file: nothing leaves
+        s.handle("next", &json!({})).0.unwrap();
+        assert!(s.presence_now().is_none());
+        assert!(s.tracker.tick(100.0, 180.0, true, false, now).is_empty());
+    }
+
+    #[test]
+    fn local_songs_survive_a_restart_and_a_missing_disk() {
+        let (mut s, rx) = local_session();
+        s.t = 42.0;
+        let v = s.handover_state();
+        let (mut n, rx2) = session();
+        n.restore(&v);
+        assert!(pump(&mut n, &rx2, &|s| s.playing));
+        assert!(n.want == "local-a" && n.local.is_some() && n.player.is_none());
+        n.unpark();
+        assert_eq!((n.want.as_str(), n.t, n.hibernated), ("a0000000000", 60.0, true), "its page is gone: loaded again on play");
+        // none of the files can be read: every one is tried once, then YouTube Music is back
+        s.handle("repeat", &json!({ "r": 1 })).0.unwrap();
+        for n in ["a", "b"] {
+            assert_eq!(s.want, format!("local-{n}"));
+            s.message(QMsg::Local(json!({ "ev": "yt-error", "p": { "id": format!("/secret/{n}.m4a") } })));
+        }
+        assert!(s.parked.is_none() && s.want == "a0000000000");
+        drop(rx);
     }
 
     #[test]

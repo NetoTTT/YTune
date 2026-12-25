@@ -2,6 +2,7 @@
 // (InnerTube calls, player commands, cover downloads, config saves) and feeds results back as Msg.
 pub mod actions;
 pub mod extensions;
+pub mod local;
 pub mod settings;
 pub mod playback;
 pub mod queue;
@@ -129,6 +130,8 @@ pub enum Req {
     Suggest { seq: u64, q: String },
     Page { seq: u64, x: Value },
     Library { tab: usize },
+    /// the songs in `local_dir`
+    Local { dir: String },
     Radio { gen: u64, song: Value },
     List { gen: u64, x: Value },
     More { gen: u64, vid: String, cont: String },
@@ -426,6 +429,8 @@ pub struct State {
     pub home: ListView,
     pub search: SearchState,
     pub library: LibState,
+    /// scanned once per run (None: not yet)
+    pub local_songs: Option<Vec<Value>>,
     pub queue: Queue,
     pub qsel: usize,
     pub qoff: Cell<usize>,
@@ -561,6 +566,7 @@ impl State {
             home: ListView { loading: true, ..Default::default() },
             search: SearchState::default(),
             library: LibState::default(),
+            local_songs: None,
             queue,
             qsel: 0,
             qoff: Cell::new(0),

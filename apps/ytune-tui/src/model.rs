@@ -177,13 +177,16 @@ pub const SEARCH_FILTERS: [(&str, &str); 6] =
     [("", "Tudo"), ("songs", "Músicas"), ("videos", "Vídeos"), ("albums", "Álbuns"), ("artists", "Artistas"), ("playlists", "Playlists")];
 
 /// Library tabs: browse id and label (same as the GUI).
-pub const LIB_TABS: [(&str, &str); 5] = [
+pub const LIB_TABS: [(&str, &str); 6] = [
     ("FEmusic_liked_playlists", "Playlists"),
     ("VLLM", "Músicas curtidas"),
     ("FEmusic_liked_albums", "Álbuns"),
     ("FEmusic_library_corpus_artists", "Artistas"),
     ("FEmusic_history", "Histórico"),
+    ("", "Locais"),
 ];
+/// The local songs' tab (the last one), shown only with `local_dir` set.
+pub const LIB_LOCAL: usize = LIB_TABS.len() - 1;
 
 /// Search "All": top result, then sections by type in YouTube Music's own order.
 pub fn group_all(shelves: Vec<Value>) -> Vec<Value> {

@@ -13,7 +13,7 @@ fn anim_frame(period_ms: u128) -> usize {
 }
 use crate::app::{CoverSlot, Focus, Overlay, Screen, State};
 use crate::input::keymap::Action;
-use crate::model::{kind_tag, row_sub, ListView, Row, LIB_TABS, SEARCH_FILTERS};
+use crate::model::{kind_tag, row_sub, ListView, Row, SEARCH_FILTERS};
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -868,29 +868,38 @@ fn tab_strip(f: &mut Frame, r: Rect, names: &[String], active: usize, focused: b
     areas.iter().enumerate().filter(|(_, (o, w))| o + w <= r.width).map(|(i, (o, w))| (Rect { x: r.x + o, y: r.y, width: *w, height: 1 }, i)).collect()
 }
 
+fn login_hint(f: &mut Frame, r: Rect, th: &Theme) {
+    let msg = vec![
+        Line::from(Span::styled(tr("Sua biblioteca precisa de uma conta do YouTube Music."), Style::default().fg(th.fg))),
+        Line::from(Span::styled(tr("Use :login para entrar (a sessão do app de desktop é compartilhada)."), Style::default().fg(th.dim))),
+    ];
+    put(f, r, Paragraph::new(msg));
+}
+
 fn library(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     st.library.list.two_line.set(true);
     let inner = panel(f, r, st, th, Focus::Main, title_line(ptitle(&tr("Biblioteca"), st.focus == Focus::Main, st, th), false), counter(r, st, &st.library.list));
     if inner.height == 0 {
         return;
     }
-    if !st.logged {
-        let msg = vec![
-            Line::from(Span::styled(tr("Sua biblioteca precisa de uma conta do YouTube Music."), Style::default().fg(th.fg))),
-            Line::from(Span::styled(tr("Use :login para entrar (a sessão do app de desktop é compartilhada)."), Style::default().fg(th.dim))),
-        ];
-        put(f, inner, Paragraph::new(msg));
+    let login = !st.logged && !st.on_local_tab();
+    if login && st.cfg.local_dir.is_empty() {
+        login_hint(f, inner, th);
         return;
     }
-    let names: Vec<String> = LIB_TABS.iter().map(|(_, l)| tr(l)).collect();
+    let names: Vec<String> = st.lib_tabs().iter().map(|(_, l)| tr(l)).collect();
     let mut used = inner.x;
     for (cr, i) in tab_strip(f, row(Rect { x: inner.x + 1, width: inner.width.saturating_sub(1), ..inner }, 0), &names, st.library.tab, st.focus == Focus::Main, th, tier(st)) {
         used = used.max(cr.right());
         st.hits.borrow_mut().lib_tabs.push((cr, i));
     }
     let mut top = 1;
-    if st.library.tab == 0 {
-        // the playlist search: right of the tabs when it fits, else on a line of its own
+    if login {
+        login_hint(f, below(inner, 2), th);
+        return;
+    }
+    if st.library.tab == 0 || st.on_local_tab() {
+        // the playlist / local song search: right of the tabs when it fits, else on a line of its own
         let want = 30.min(inner.width.saturating_sub(2));
         let avail = inner.right().saturating_sub(used + 2);
         let fr = if avail >= 20 {
@@ -915,7 +924,7 @@ fn lib_filter(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     let icon = format!(" {} ", glyphs::SEARCH.get(tier(st)));
     let room = (r.width as usize).saturating_sub(icon.width() + 1);
     let (text, fg) = if l.filter.text.is_empty() && !editing {
-        (format!("{} (Ctrl+F)", tr("Buscar playlist")), th.dim)
+        (format!("{} (Ctrl+F)", tr(if st.on_local_tab() { "Buscar" } else { "Buscar playlist" })), th.dim)
     } else {
         (l.filter.text.clone(), th.fg)
     };
@@ -989,7 +998,7 @@ pub fn side(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     let count_w = count.as_ref().filter(|c| (c.width() as u16 + 6) < r.width).map(|c| c.width() as u16 + 1).unwrap_or(0);
     let body = panel(f, r, st, th, tab, title, count);
     // "Salvar [S]": at the right end of the header, before the counter (over the rule's tail)
-    if tab == Focus::Queue && st.remote {
+    if tab == Focus::Queue && st.remote && !st.playing_local() {
         let mut b = components::pill(&tr("Salvar"), th.on(th.panel), th.panel, th.side, t, false);
         b.spans.push(Span::styled(" ", Style::default().bg(th.side)));
         let k = components::key("S", th.dim, t);

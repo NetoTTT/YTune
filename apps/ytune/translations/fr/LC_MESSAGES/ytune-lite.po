@@ -1340,3 +1340,9 @@ msgstr "Nouveau code de récupération créé. L'ancien ne fonctionne plus"
 
 msgid "Código de recuperação (guarde num lugar seguro): {}"
 msgstr "Code de récupération (garde-le en lieu sûr) : {}"
+
+msgid "Saia da sala para tocar músicas locais"
+msgstr "Quittez le salon pour lire des titres locaux"
+
+msgid "Só funciona com músicas do YouTube Music"
+msgstr "Fonctionne uniquement avec les titres de YouTube Music"

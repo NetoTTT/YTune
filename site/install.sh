@@ -60,21 +60,23 @@ if [ $deps = 1 ]; then
     if command -v apt-get >/dev/null; then
         say "installing libraries (apt)"
         pk="libwebkit2gtk-4.1-0 libgtk-3-0 gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav"
+        # ALSA (local songs): renamed in Debian 13 / Ubuntu 24.04
+        if apt-cache show libasound2t64 >/dev/null 2>&1; then pk="$pk libasound2t64"; else pk="$pk libasound2"; fi
         [ $want_lite = 1 ] && pk="$pk libayatana-appindicator3-1"
         $SUDO apt-get install -y $pk
     elif command -v dnf >/dev/null; then
         say "installing libraries (dnf)"
-        pk="webkit2gtk4.1 gtk3 gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugin-libav"
+        pk="webkit2gtk4.1 gtk3 gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugin-libav alsa-lib"
         [ $want_lite = 1 ] && pk="$pk libayatana-appindicator-gtk3"
         $SUDO dnf install -y $pk
     elif command -v pacman >/dev/null; then
         say "installing libraries (pacman)"
-        pk="webkit2gtk-4.1 gtk3 gst-plugins-good gst-plugins-bad gst-libav"
+        pk="webkit2gtk-4.1 gtk3 gst-plugins-good gst-plugins-bad gst-libav alsa-lib"
         [ $want_lite = 1 ] && pk="$pk libayatana-appindicator"
         $SUDO pacman -S --needed --noconfirm $pk
     elif command -v zypper >/dev/null; then
         say "installing libraries (zypper)"
-        pk="libwebkit2gtk-4_1-0 gtk3 gstreamer-plugins-good gstreamer-plugins-bad gstreamer-plugins-libav"
+        pk="libwebkit2gtk-4_1-0 gtk3 gstreamer-plugins-good gstreamer-plugins-bad gstreamer-plugins-libav libasound2"
         [ $want_lite = 1 ] && pk="$pk libayatana-appindicator3-1"
         $SUDO zypper --non-interactive install $pk
     else

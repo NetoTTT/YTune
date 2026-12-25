@@ -139,6 +139,9 @@ impl SaveDlg {
 impl State {
     /// The "Salvar" button, `S` on the queue panel, `:save`: opens the overlay and asks the service for its contents.
     pub fn open_save(&mut self) -> Vec<Effect> {
+        if self.playing_local() {
+            return self.youtube_only();
+        }
         if !self.remote {
             self.toast(tr("Salvar a fila precisa do serviço do YTune"));
             return vec![];

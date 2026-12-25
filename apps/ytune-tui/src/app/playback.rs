@@ -354,6 +354,9 @@ impl State {
         if !song["videoId"].is_string() {
             return vec![];
         }
+        if ytune_core::item::is_local(&song) {
+            return self.play_local(vec![song], 0);
+        }
         if self.remote {
             if self.together.asks_pick() {
                 return self.ask_pick(song.clone(), "radio", json!({ "song": song }));
@@ -517,6 +520,9 @@ impl State {
         if self.now.want.is_empty() {
             return vec![];
         }
+        if self.playing_local() {
+            return self.youtube_only();
+        }
         if !self.logged {
             self.toast(tr(if action == "dislike" {
                 "Entre na sua conta do YouTube Music para marcar como não curti."
@@ -551,6 +557,10 @@ impl State {
             return vec![];
         }
         if self.lyrics.vid == vid {
+            return vec![];
+        }
+        if self.playing_local() {
+            self.lyrics = Lyrics { vid, msg: tr("Músicas locais não têm letra."), ..Default::default() };
             return vec![];
         }
         self.lyrics = Lyrics { vid: vid.clone(), msg: tr("Carregando letra…"), ..Default::default() };
@@ -633,6 +643,9 @@ impl State {
 
     /// "Add to queue" (`next` = "Play next"); an empty queue starts the song's radio.
     pub fn enqueue(&mut self, x: Value, next: bool) -> Vec<Effect> {
+        if ytune_core::item::is_local(&x) && !self.playing_local() {
+            return self.play_local(vec![x], 0);
+        }
         let title = x["title"].as_str().unwrap_or("").to_string();
         if self.queue.items.is_empty() {
             return self.start_radio(x);
@@ -720,6 +733,11 @@ impl State {
     }
 
     pub fn reload(&mut self) -> Vec<Effect> {
+        if self.view == View::Browse && self.screen == Screen::Library && self.pages.is_empty() && self.on_local_tab() {
+            self.local_songs = None;
+            self.library.loaded_for = None;
+            return self.load_library();
+        }
         if self.now.want.is_empty() {
             return if self.headless { vec![] } else { vec![Effect::Fetch(Req::Home)] };
         }

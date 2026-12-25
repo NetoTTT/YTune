@@ -77,6 +77,26 @@ pub fn track_of(vid: &str, x: &Value) -> Track {
     Track { video_id: vid.to_string(), title: x["title"].as_str().unwrap_or("").to_string(), artist, album, duration: parse_dur(x["duration"].as_str().unwrap_or("")) }
 }
 
+/// Ids of the user's own files (`local_dir`): "local-" and a hash, never the path, so what a front end
+/// does with an id cannot send the path anywhere. The path is the item's `path`.
+pub fn is_local_id(vid: &str) -> bool {
+    vid.starts_with("local-")
+}
+
+pub fn is_local(x: &Value) -> bool {
+    x["videoId"].as_str().is_some_and(is_local_id)
+}
+
+/// The metadata of a playing item that may leave the computer (scrobbles, bot history, Discord). A
+/// local song only has its tags, with no id; None when they lack the title or the artist (its
+/// `title` is then the file name).
+pub fn listen_of(vid: &str, x: &Value) -> Option<Track> {
+    if !is_local(x) {
+        return Some(track_of(vid, x));
+    }
+    (x["tagged"] == true).then(|| Track { video_id: String::new(), artist: song_sub(x), ..track_of(vid, x) })
+}
+
 /// Lower case without accents, for the playlist searches (save-queue dialog, Library > Playlists).
 pub fn fold(s: &str) -> String {
     s.to_lowercase()
@@ -131,5 +151,11 @@ mod tests {
         assert_eq!(art_thumb(&clip), "s");
         let t = track_of("id", &json!({ "title": "T", "artist": "A, B • Album", "duration": "3:00" }));
         assert_eq!((t.artist.as_str(), t.duration), ("A", 180.0));
+        // a file: its tags only, never an id or the path; without tags nothing
+        let mut f = json!({ "videoId": "local-1f", "path": "/home/me/x.mp3", "title": "T", "artist": "A & B", "album": "L", "tagged": true });
+        let t = listen_of("local-1f", &f).unwrap();
+        assert_eq!((t.video_id.as_str(), t.artist.as_str(), t.album.as_str()), ("", "A & B", "L"));
+        f["tagged"] = json!(false);
+        assert!(listen_of("local-1f", &f).is_none());
     }
 }

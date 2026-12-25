@@ -1340,3 +1340,9 @@ msgstr "新しい復旧コードを作成しました。以前のコードは無
 
 msgid "Código de recuperação (guarde num lugar seguro): {}"
 msgstr "復旧コード(安全な場所に保管してください): {}"
+
+msgid "Saia da sala para tocar músicas locais"
+msgstr "ローカルの曲を再生するにはルームから退出してください"
+
+msgid "Só funciona com músicas do YouTube Music"
+msgstr "YouTube Musicの曲でのみ使えます"

@@ -1340,3 +1340,9 @@ msgstr "已生成新的恢复码。旧的已失效"
 
 msgid "Código de recuperação (guarde num lugar seguro): {}"
 msgstr "恢复码(请妥善保存):{}"
+
+msgid "Saia da sala para tocar músicas locais"
+msgstr "退出房间后才能播放本地歌曲"
+
+msgid "Só funciona com músicas do YouTube Music"
+msgstr "仅适用于 YouTube Music 的歌曲"
