@@ -8,7 +8,6 @@ mod effects;
 mod fontsetup;
 mod icons_install;
 mod input;
-mod local;
 mod model;
 use ytune_service::player;
 mod scheme;
@@ -570,7 +569,7 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
             st.begin_batch();
             // drain what is already queued before drawing again
             while let Some(m) = next.take().or_else(|| rx.try_recv().ok()) {
-                if let Msg::Player(v) | Msg::Local(v) = &m {
+                if let Msg::Player(v) = &m {
                     if v["ev"] == "tui-cookies" {
                         // whether the shared profile had a session: names and values are never logged
                         let n = v["p"]["cookies"].as_object().map(|o| o.len()).unwrap_or(0);
@@ -588,7 +587,7 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
                 }
                 let is_key = matches!(m, Msg::Key(_));
                 let player_ev = match &m {
-                    Msg::Player(v) | Msg::Local(v) if v["ev"] == "yt-time" || v["ev"] == "yt-state" => Some(v["ev"].as_str().unwrap_or("").to_string()),
+                    Msg::Player(v) if v["ev"] == "yt-time" || v["ev"] == "yt-state" => Some(v["ev"].as_str().unwrap_or("").to_string()),
                     _ => None,
                 };
                 fx.extend(st.update(m));
@@ -623,7 +622,7 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
         std::thread::sleep(Duration::from_millis(200));
     }
     ytune_core::log::log("quit", json!({}));
-    if !standalone && st.parked.is_none() && result.is_ok() && !self_update::requested() {
+    if !standalone && result.is_ok() && !self_update::requested() {
         // closing the UI leaves the service playing: say how to stop it
         let cmd = if cfg!(windows) && !cmd_install::installed() { "ytune-tui off" } else { "ytune off" };
         println!("{}", ytune_core::i18n::trf("A música continua em segundo plano. Para parar: {}", &[&cmd]));

@@ -11,8 +11,6 @@ pub struct Runner {
     pub agent: ureq::Agent,
     pub tx: Sender<Msg>,
     pub player: Option<PlayerHandle>,
-    /// plays the local songs (started by the first one)
-    pub local: Option<PlayerHandle>,
     /// inside the service: no covers, browsing or setup; config writes only playback settings
     pub headless: bool,
     /// InnerTube requests fail at once (tests)
@@ -43,7 +41,7 @@ impl Runner {
             let _ = etx.lock().map(|t| t.send(m));
         });
         let integrations = ytune_service::integrations::Integrations::new(emit, ytune_media::Config { dbus_name: "ytune_tui", display_name: "YTune TUI" });
-        Runner { api: Api::new(agent.clone()), agent, tx, player: None, local: None, headless: false, offline: false, persist: true, fake_player: false, journal: None, remote: None, integrations }
+        Runner { api: Api::new(agent.clone()), agent, tx, player: None, headless: false, offline: false, persist: true, fake_player: false, journal: None, remote: None, integrations }
     }
 
     /// The process that plays (service or --standalone): Discord, scrobbler and media controls as
@@ -71,8 +69,8 @@ pub fn agent() -> ureq::Agent {
 
 /// A cover from the CDN, or the one inside a local song.
 fn cover(agent: &ureq::Agent, url: &str, px: u32) -> Result<ytune_core::covers::Picture, String> {
-    match url.strip_prefix(crate::local::COVER) {
-        Some(path) => crate::local::cover(path, px),
+    match url.strip_prefix(ytune_service::local::COVER) {
+        Some(path) => ytune_service::local::cover(path, px),
         None => ytune_core::covers::fetch(agent, url, px),
     }
 }
@@ -88,7 +86,7 @@ pub fn run_req(api: &Api, req: &Req) -> Result<Value, String> {
         Req::Suggest { q, .. } => api.suggest(q).map(|v| json!(v)),
         Req::Page { x, .. } => api.page(x["browseId"].as_str().ok_or("no id")?),
         Req::Library { tab } => api.page(crate::model::LIB_TABS[*tab].0),
-        Req::Local { dir } => crate::local::scan(dir),
+        Req::Local { dir } => ytune_service::local::scan(dir),
         Req::Radio { song, .. } => api.next(song["videoId"].as_str(), None, None),
         Req::List { x, .. } => api.list_queue(x),
         Req::More { vid, cont, .. } => api.next(Some(vid), None, Some(cont)),
@@ -160,18 +158,6 @@ impl Runner {
                         p.send(c);
                     }
                 }
-                Effect::Local(c) => {
-                    ytune_core::log::log("fx-local", json!({ "c": format!("{c:?}").chars().take(120).collect::<String>() }));
-                    let (tx, fake) = (&self.tx, self.fake_player);
-                    let p = self.local.get_or_insert_with(|| {
-                        let tx = tx.clone();
-                        let emit: player::Emit = Arc::new(move |v| {
-                            let _ = tx.send(Msg::Local(v));
-                        });
-                        if fake { player::fake::start(emit, None) } else { crate::local::start(emit) }
-                    });
-                    p.send(c);
-                }
                 Effect::StartPlayer => {
                     let tx = self.tx.clone();
                     let emit: player::Emit = Arc::new(move |v| {
@@ -202,7 +188,7 @@ impl Runner {
                 Effect::Thumb(url) => {
                     let (agent, tx) = (self.agent.clone(), self.tx.clone());
                     std::thread::spawn(move || {
-                        let r = cover(&agent, &url, crate::app::THUMB_PX).map(Arc::new);
+                        let r = ytune_core::covers::fetch(&agent, &url, crate::app::THUMB_PX).map(Arc::new);
                         let _ = tx.send(Msg::Cover(url, r));
                     });
                 }

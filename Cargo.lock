@@ -9406,8 +9406,11 @@ dependencies = [
 name = "ytune-service"
 version = "0.1.0"
 dependencies = [
+ "dirs 6.0.0",
  "gtk",
  "libc",
+ "lofty",
+ "rodio",
  "serde_json",
  "tao",
  "ureq",
@@ -9439,10 +9442,8 @@ version = "0.3.4"
 dependencies = [
  "dirs 6.0.0",
  "image",
- "lofty",
  "ratatui",
  "ratatui-image",
- "rodio",
  "serde",
  "serde_json",
  "toml 0.9.12+spec-1.1.0",

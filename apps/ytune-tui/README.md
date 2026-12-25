@@ -35,8 +35,10 @@ album; Enter plays the list as shown. No account is needed.
 
 - Local songs have their own queue. YouTube Music pauses while they play and comes back, paused, when
   the local queue ends; playing something from it stops the local songs.
-- They play in the terminal UI, not in the service: they stop when it closes, and `ytune` commands and
-  media keys still control YouTube Music.
+- They play in the service, so they go on after the terminal closes, and `ytune` commands and media
+  keys control them. `--standalone` does not play them.
+- ListenBrainz and the Discord presence get the title, artist and album of songs that have at least a
+  title and an artist in their tags. The file's name and path are never sent.
 - No likes, lyrics, radio or listen together. The folder is read once per run; `:reload` on the tab
   reads it again.
 

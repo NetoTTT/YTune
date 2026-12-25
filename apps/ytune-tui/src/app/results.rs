@@ -410,7 +410,7 @@ impl State {
     pub fn lib_refilter(&mut self) {
         let lib = &mut self.library;
         if lib.tab == crate::model::LIB_LOCAL {
-            let mut found: Vec<_> = self.local_songs.iter().flatten().filter_map(|x| Some((crate::local::rank(x, &lib.filter.text)?, x))).collect();
+            let mut found: Vec<_> = self.local_songs.iter().flatten().filter_map(|x| Some((ytune_service::local::rank(x, &lib.filter.text)?, x))).collect();
             found.sort_by_key(|(inside, _)| *inside);
             let songs: Vec<Value> = found.into_iter().map(|(_, x)| x.clone()).collect();
             lib.list.set(vec![json!({ "items": songs })]);

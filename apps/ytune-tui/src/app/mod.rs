@@ -96,8 +96,6 @@ pub enum Msg {
     Tick,
     /// `{ev, p}` from the player thread (bridge events and the TUI's own player events)
     Player(Value),
-    /// the same from the local songs' player
-    Local(Value),
     Loaded(Req, Result<Value, String>),
     Cover(String, Result<Arc<Picture>, String>),
     /// update check: the newest version on the feed, when newer than this build
@@ -154,8 +152,6 @@ pub enum Req {
 pub enum Effect {
     Fetch(Req),
     Player(PCmd),
-    /// the same for the local songs' player
-    Local(PCmd),
     StartPlayer,
     Cover(String),
     /// the playing track's cover at Now Playing size (HIRES_PX)
@@ -435,8 +431,6 @@ pub struct State {
     pub library: LibState,
     /// scanned once per run (None: not yet)
     pub local_songs: Option<Vec<Value>>,
-    /// local songs play: the YouTube Music session waits here (see app::local)
-    pub parked: Option<Box<local::Session>>,
     pub queue: Queue,
     pub qsel: usize,
     pub qoff: Cell<usize>,
@@ -573,7 +567,6 @@ impl State {
             search: SearchState::default(),
             library: LibState::default(),
             local_songs: None,
-            parked: None,
             queue,
             qsel: 0,
             qoff: Cell::new(0),
@@ -897,12 +890,9 @@ impl State {
                 vec![]
             }
             Msg::Tick => self.on_tick(),
-            Msg::Player(v) => self.on_youtube(|s| s.on_player(v)),
-            Msg::Local(v) if self.parked.is_some() => self.on_player(v),
-            Msg::Local(_) => vec![],
-            Msg::Remote(v) => self.on_youtube(|s| s.on_remote(v)),
+            Msg::Player(v) => self.on_player(v),
+            Msg::Remote(v) => self.on_remote(v),
             Msg::Media(c) => self.media_cmd(c),
-            Msg::Loaded(req, r) if local::playback_req(&req) => self.on_youtube(|s| s.on_loaded(req, r)),
             Msg::Loaded(req, r) => self.on_loaded(req, r),
             Msg::Cover(url, r) => self.on_cover(url, r),
             Msg::Badge(url, r) => self.on_badge(url, r),
@@ -1040,7 +1030,7 @@ impl State {
             Ok(p) if p.side < have => {}
             Ok(p) => {
                 if url == self.cover_url {
-                    if self.service_plays() {
+                    if self.remote {
                         // the service owns Discord: hand it the colour picked from the cover the UI shows
                         let hue = ytune_core::discord::badge_pick(ytune_core::color::two_colours(&p.rgba));
                         let sent = matches!(&self.badge_sent, Some((u, h)) if u == &url && *h == hue);
@@ -1197,7 +1187,7 @@ impl State {
     }
 
     pub fn presence_fx(&mut self, rgba: Option<&[u8]>) -> Vec<Effect> {
-        if !self.cfg.discord_presence || self.remote || self.parked.is_some() {
+        if !self.cfg.discord_presence || self.remote {
             return vec![];
         }
         let mut fx = self.badge_fetch_fx();

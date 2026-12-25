@@ -549,7 +549,7 @@ impl State {
             }
             Action::Dislike => self.rate("dislike"),
             Action::Radio => match self.selection() {
-                Some(x) if crate::local::is_local(&x) => self.youtube_only(),
+                Some(x) if ytune_core::item::is_local(&x) => self.youtube_only(),
                 Some(x) if x["kind"] == "song" => self.start_radio(x),
                 Some(x) if x["kind"] != "action" => self.play_list(x),
                 _ => vec![],
@@ -586,7 +586,7 @@ impl State {
             Action::Redraw => vec![Effect::Clear],
             Action::Quit => {
                 // client mode: the service keeps playing after the terminal closes
-                if self.now.playing && !self.service_plays() {
+                if self.now.playing && !self.remote {
                     self.overlay = Overlay::ConfirmQuit;
                 } else {
                     self.quit = true;
@@ -690,8 +690,8 @@ impl State {
             }
             return self.page_action(&act);
         }
-        if crate::local::is_local(&x) {
-            // the list as shown (searched or whole) becomes the local queue
+        if ytune_core::item::is_local(&x) {
+            // the list as shown (searched or whole) becomes the queue
             let at = self.current_list().and_then(|l| Some((l.shelf_items(l.selected_pos()?.0), l.selected_pos()?.1)));
             return match at.filter(|(songs, i)| songs.get(*i) == Some(&x)) {
                 Some((songs, i)) => self.play_local(songs, i),

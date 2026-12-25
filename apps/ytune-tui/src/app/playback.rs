@@ -45,7 +45,7 @@ impl State {
                 fx.push(Effect::Fetch(Req::Home));
                 self.library = LibState::default();
                 if !self.now.want.is_empty() {
-                    fx.push(self.player_fx(PCmd::Reload(self.now.want.clone())));
+                    fx.push(Effect::Player(PCmd::Reload(self.now.want.clone())));
                 }
                 self.toast(if p["ok"] == true { "Signed out".to_string() } else { format!("Sign out failed: {}", p["e"].as_str().unwrap_or("?")) });
             }
@@ -58,7 +58,7 @@ impl State {
                     self.login_open = false;
                     fx.push(Effect::Player(PCmd::Cookies));
                     if !self.now.want.is_empty() {
-                        fx.push(self.player_fx(PCmd::Reload(self.now.want.clone())));
+                        fx.push(Effect::Player(PCmd::Reload(self.now.want.clone())));
                     }
                 }
                 _ => self.toast(format!("Sign in: {}", p["e"].as_str().unwrap_or("error"))),
@@ -234,7 +234,7 @@ impl State {
                 self.now.stale_check = None;
                 let moving = self.now.playing && !self.now.ad && (self.now.t - t).abs() > 1.0;
                 if self.now.want == want && !moving {
-                    fx.push(self.player_fx(load_cmd(&want)));
+                    fx.push(Effect::Player(load_cmd(&want)));
                 }
             }
         }
@@ -252,29 +252,23 @@ impl State {
 
     pub fn volume_fx(&self) -> Effect {
         let f = self.now.volume as f32 / 100.0;
-        self.player_fx(PCmd::Cmd(format!("{{op:'setVolume',args:[{}]}}", (f * f * 100.0).round())))
+        Effect::Player(PCmd::Cmd(format!("{{op:'setVolume',args:[{}]}}", (f * f * 100.0).round())))
     }
 
     pub fn set_volume(&mut self, v: i32) -> Vec<Effect> {
         self.now.volume = v.clamp(0, 100) as u8;
-        if self.parked.is_some() {
-            // one volume for both players
-            let mut fx = vec![self.volume_fx()];
-            fx.extend(self.on_youtube(|s| s.set_volume(v)));
-            return fx;
-        }
-        if self.service_plays() {
+        if self.remote {
             return self.rc("vol", json!({ "v": self.now.volume }));
         }
         vec![self.volume_fx(), self.save_cfg()]
     }
 
     pub fn sync_next(&self) -> Vec<Effect> {
-        if self.player != PlayerState::Ready || self.service_plays() {
+        if self.player != PlayerState::Ready || self.remote {
             return vec![];
         }
         let id = self.queue.next_id();
-        vec![self.player_fx(PCmd::Cmd(format!("{{op:'setNext',id:{}}}", serde_json::to_string(&id).unwrap())))]
+        vec![Effect::Player(PCmd::Cmd(format!("{{op:'setNext',id:{}}}", serde_json::to_string(&id).unwrap())))]
     }
 
     pub fn apply_cookies(&mut self, c: ytune_core::player::Cookies) -> Vec<Effect> {
@@ -302,7 +296,7 @@ impl State {
 
     /// Plays queue[i]: now-playing state, cover, and the hidden player.
     pub fn play_index(&mut self, i: usize) -> Vec<Effect> {
-        if self.service_plays() {
+        if self.remote {
             return self.rc("play_index", json!({ "i": i }));
         }
         let Some(x) = self.queue.items.get(i).cloned() else { return vec![] };
@@ -333,11 +327,11 @@ impl State {
             // a card's small cover may be cached: shown until the big one is here
             fx.extend(self.want_cover(&thumb, crate::app::HIRES_PX));
         }
-        if self.logged && self.parked.is_none() {
+        if self.logged {
             fx.push(Effect::Fetch(Req::Rating { vid: vid.clone() }));
         }
         match &self.player {
-            PlayerState::Ready => fx.push(self.player_fx(PCmd::Load(vid))),
+            PlayerState::Ready => fx.push(Effect::Player(PCmd::Load(vid))),
             PlayerState::Starting => {}
             PlayerState::Off => fx.extend(self.wake_player()),
             PlayerState::BrowseOnly(r) => {
@@ -360,13 +354,10 @@ impl State {
         if !song["videoId"].is_string() {
             return vec![];
         }
-        if crate::local::is_local(&song) {
+        if ytune_core::item::is_local(&song) {
             return self.play_local(vec![song], 0);
         }
-        if self.parked.is_some() {
-            return self.back_to_youtube(|s| s.start_radio(song));
-        }
-        if self.service_plays() {
+        if self.remote {
             if self.together.asks_pick() {
                 return self.ask_pick(song.clone(), "radio", json!({ "song": song }));
             }
@@ -381,16 +372,13 @@ impl State {
     }
 
     pub fn play_list(&mut self, x: Value) -> Vec<Effect> {
-        if self.parked.is_some() {
-            return self.back_to_youtube(|s| s.play_list(x));
-        }
         if self.remote && self.together.asks_pick() {
             let args = json!({ "x": x });
             return self.ask_pick(x, "play_list", args);
         }
         self.queue.gen += 1;
         self.toast(ytune_core::i18n::trf("Abrindo {}…", &[x["title"].as_str().unwrap_or("")]));
-        if self.service_plays() {
+        if self.remote {
             return self.rc("play_list", json!({ "x": x }));
         }
         vec![Effect::Fetch(Req::List { gen: self.queue.gen, x })]
@@ -398,10 +386,7 @@ impl State {
 
     /// Queue = a page's tracks starting at `i`.
     pub fn play_tracks(&mut self, tracks: Vec<Value>, i: usize, shuffled: bool) -> Vec<Effect> {
-        if self.parked.is_some() {
-            return self.back_to_youtube(|s| s.play_tracks(tracks, i, shuffled));
-        }
-        if self.service_plays() {
+        if self.remote {
             let a = json!({ "tracks": tracks, "i": i, "shuffled": shuffled });
             if self.together.asks_pick() {
                 if let Some(x) = ytune_core::together::pick_item("play_tracks", &a) {
@@ -426,7 +411,7 @@ impl State {
     }
 
     pub fn maybe_more(&mut self) -> Vec<Effect> {
-        if self.service_plays() {
+        if self.remote {
             return vec![];
         }
         match self.queue.wants_more() {
@@ -440,20 +425,18 @@ impl State {
 
     /// Next (+1) / previous (-1); `auto` = the track ended by itself.
     pub fn go(&mut self, d: isize, auto: bool) -> Vec<Effect> {
-        if self.service_plays() {
+        if self.remote {
             return self.rc(if d > 0 { "next" } else { "back" }, json!({}));
         }
         match self.queue.step(d, auto) {
             Step::Play(j) => self.play_index(j),
-            // the local queue ended: no radio, the YouTube Music session comes back (paused)
-            Step::Radio(_) if self.parked.is_some() => self.leave_local(),
             Step::Radio(x) => self.start_radio(x),
             Step::Nothing => vec![],
         }
     }
 
     pub fn prev(&mut self) -> Vec<Effect> {
-        if self.service_plays() {
+        if self.remote {
             return self.rc("prev", json!({}));
         }
         if self.now.pos() > 3.0 {
@@ -472,14 +455,14 @@ impl State {
         self.now.playing = !self.now.playing;
         self.now.t = self.now.pos();
         self.now.t_at = Some(Instant::now());
-        if self.service_plays() {
+        if self.remote {
             return self.rc("toggle", json!({}));
         }
         if self.hibernating && self.player == PlayerState::Off {
             // the player comes back on this track; `resume` seeks to where it was
             return if self.now.playing { self.wake_player() } else { vec![] };
         }
-        vec![self.player_fx(PCmd::Cmd(cmd_str(op, "")))]
+        vec![Effect::Player(PCmd::Cmd(cmd_str(op, "")))]
     }
 
     /// Starts the web player (first play, or waking from hibernation); `tui-ready` loads `want`.
@@ -506,7 +489,7 @@ impl State {
         self.now.t = t;
         self.now.t_at = Some(Instant::now());
         self.now.seek_hold = Some((t, Instant::now()));
-        if self.service_plays() {
+        if self.remote {
             return self.rc("seek", json!({ "t": t }));
         }
         if self.hibernating && self.player == PlayerState::Off {
@@ -514,13 +497,13 @@ impl State {
             self.now.resume = Some((self.now.want.clone(), t));
             return vec![];
         }
-        vec![self.player_fx(PCmd::Cmd(format!("{{op:'seek',t:{t}}}")))]
+        vec![Effect::Player(PCmd::Cmd(format!("{{op:'seek',t:{t}}}")))]
     }
 
     /// `S` / `:skip`: only presses YouTube's own Skip button, and only once YouTube offers it.
     pub fn skip_ad(&mut self) -> Vec<Effect> {
         if self.now.ad && self.now.can_skip {
-            if self.service_plays() {
+            if self.remote {
                 return self.rc("skip_ad", json!({}));
             }
             vec![Effect::Player(PCmd::SkipAd)]
@@ -537,7 +520,7 @@ impl State {
         if self.now.want.is_empty() {
             return vec![];
         }
-        if self.parked.is_some() {
+        if self.playing_local() {
             return self.youtube_only();
         }
         if !self.logged {
@@ -555,7 +538,7 @@ impl State {
             _ => "none",
         }
         .into();
-        if self.service_plays() {
+        if self.remote {
             return self.rc("rate", json!({ "action": action }));
         }
         let mut fx = vec![Effect::Fetch(Req::Rate { vid: self.now.want.clone(), action: action.into(), undo })];
@@ -576,7 +559,7 @@ impl State {
         if self.lyrics.vid == vid {
             return vec![];
         }
-        if self.parked.is_some() {
+        if self.playing_local() {
             self.lyrics = Lyrics { vid, msg: tr("Músicas locais não têm letra."), ..Default::default() };
             return vec![];
         }
@@ -624,28 +607,26 @@ impl State {
 
     pub fn mute(&mut self) -> Vec<Effect> {
         self.now.muted = !self.now.muted;
-        if self.service_plays() {
+        if self.remote {
             return self.rc("mute", json!({ "on": self.now.muted }));
         }
-        vec![self.player_fx(PCmd::Cmd(cmd_str(if self.now.muted { "mute" } else { "unMute" }, "")))]
+        vec![Effect::Player(PCmd::Cmd(cmd_str(if self.now.muted { "mute" } else { "unMute" }, "")))]
     }
 
     pub fn shuffle(&mut self) -> Vec<Effect> {
-        if self.service_plays() {
+        if self.remote {
             return self.rc("shuffle", json!({}));
         }
         self.queue.toggle_shuffle();
         self.toast(format!("{}: {}", tr("Aleatório"), if self.queue.shuffle { "on" } else { "off" }));
         let mut fx = self.sync_next();
-        if self.parked.is_none() {
-            fx.push(self.save_cfg());
-        }
+        fx.push(self.save_cfg());
         fx
     }
 
     /// `None` cycles off / all / one.
     pub fn repeat(&mut self, r: Option<u8>) -> Vec<Effect> {
-        if self.service_plays() {
+        if self.remote {
             return self.rc("repeat", json!({ "r": r }));
         }
         match r {
@@ -656,19 +637,14 @@ impl State {
             }
         }
         let mut fx = self.sync_next();
-        if self.parked.is_none() {
-            fx.push(self.save_cfg());
-        }
+        fx.push(self.save_cfg());
         fx
     }
 
     /// "Add to queue" (`next` = "Play next"); an empty queue starts the song's radio.
     pub fn enqueue(&mut self, x: Value, next: bool) -> Vec<Effect> {
-        match (crate::local::is_local(&x), self.parked.is_some()) {
-            // each kind only goes into its own queue
-            (true, false) => return self.play_local(vec![x], 0),
-            (false, true) => return self.on_youtube(|s| s.enqueue(x, next)),
-            _ => {}
+        if ytune_core::item::is_local(&x) && !self.playing_local() {
+            return self.play_local(vec![x], 0);
         }
         let title = x["title"].as_str().unwrap_or("").to_string();
         if self.queue.items.is_empty() {
@@ -679,7 +655,7 @@ impl State {
         } else if self.queue.items.iter().all(|y| y["videoId"] != x["videoId"]) {
             self.toast(ytune_core::i18n::trf("Adicionada à fila: {}", &[&title]));
         }
-        if self.service_plays() {
+        if self.remote {
             return self.rc(if next { "queue_next" } else { "queue_add" }, json!({ "x": x }));
         }
         if next {
@@ -695,7 +671,7 @@ impl State {
             self.toast(tr("A música tocando fica na fila"));
             return vec![];
         }
-        if self.service_plays() {
+        if self.remote {
             return self.rc("queue_remove", json!({ "i": i }));
         }
         if !self.queue.remove(i) {
@@ -713,7 +689,7 @@ impl State {
             return vec![];
         }
         self.qsel = to;
-        if self.service_plays() {
+        if self.remote {
             return self.rc("queue_move", json!({ "from": from, "to": to }));
         }
         self.queue.move_item(from, to);
@@ -722,7 +698,7 @@ impl State {
 
     pub fn queue_clear(&mut self) -> Vec<Effect> {
         self.qsel = 0;
-        if self.service_plays() {
+        if self.remote {
             return self.rc("queue_clear", json!({}));
         }
         self.queue.clear();
@@ -731,10 +707,7 @@ impl State {
 
     /// Searches songs for `q` and plays the first one with its radio.
     pub fn play_query(&mut self, q: String) -> Vec<Effect> {
-        if self.parked.is_some() {
-            return self.back_to_youtube(|s| s.play_query(q));
-        }
-        if self.service_plays() {
+        if self.remote {
             return self.rc("play_query", json!({ "q": q }));
         }
         self.queue.gen += 1;
@@ -768,10 +741,10 @@ impl State {
         if self.now.want.is_empty() {
             return if self.headless { vec![] } else { vec![Effect::Fetch(Req::Home)] };
         }
-        if self.service_plays() {
+        if self.remote {
             return self.rc("reload", json!({}));
         }
-        vec![self.player_fx(PCmd::Reload(self.now.want.clone()))]
+        vec![Effect::Player(PCmd::Reload(self.now.want.clone()))]
     }
 
     /// Pause (or play) only when it is not already in that state.
@@ -814,8 +787,7 @@ impl State {
             title: x["title"].as_str().unwrap_or("").into(),
             artist: crate::model::song_sub(x),
             album: x["album"].as_str().filter(|a| !a.is_empty()).map(String::from),
-            // a local song's cover has no URL the system could load
-            cover_url: if crate::local::is_local(x) { String::new() } else { crate::model::art_thumb(x) },
+            cover_url: crate::model::art_thumb(x),
             duration: self.now.dur,
             playing: self.now.playing && !self.now.ad,
             position: self.now.pos(),

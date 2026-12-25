@@ -10,6 +10,10 @@ ytune-media = { path = "../ytune-media" }
 serde_json = "1"
 ureq = "3"
 ytune-together = { path = "../ytune-together" }
+dirs = "6"
+# local songs: tags and covers, then decoding and audio output
+lofty = "0.26"
+rodio = { version = "0.23", default-features = false, features = ["playback", "mp3", "mp4", "flac", "vorbis", "wav"] }
 
 [target.'cfg(windows)'.dependencies]
 tao = "0.38"

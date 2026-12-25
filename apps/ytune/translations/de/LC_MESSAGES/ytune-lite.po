@@ -1341,12 +1341,6 @@ msgstr "Neuer Wiederherstellungscode erstellt. Der alte gilt nicht mehr"
 msgid "Código de recuperação (guarde num lugar seguro): {}"
 msgstr "Wiederherstellungscode (sicher aufbewahren): {}"
 
-msgid "Locais"
-msgstr "Lokal"
-
-msgid "Músicas locais não têm letra."
-msgstr "Lokale Titel haben keinen Songtext."
-
 msgid "Saia da sala para tocar músicas locais"
 msgstr "Verlasse den Raum, um lokale Titel abzuspielen"
 

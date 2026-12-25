@@ -60,7 +60,7 @@ if [ $deps = 1 ]; then
     if command -v apt-get >/dev/null; then
         say "installing libraries (apt)"
         pk="libwebkit2gtk-4.1-0 libgtk-3-0 gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav"
-        # ALSA (the TUI's local songs): renamed in Debian 13 / Ubuntu 24.04
+        # ALSA (local songs): renamed in Debian 13 / Ubuntu 24.04
         if apt-cache show libasound2t64 >/dev/null 2>&1; then pk="$pk libasound2t64"; else pk="$pk libasound2"; fi
         [ $want_lite = 1 ] && pk="$pk libayatana-appindicator3-1"
         $SUDO apt-get install -y $pk

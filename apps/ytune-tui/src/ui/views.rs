@@ -998,7 +998,7 @@ pub fn side(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
     let count_w = count.as_ref().filter(|c| (c.width() as u16 + 6) < r.width).map(|c| c.width() as u16 + 1).unwrap_or(0);
     let body = panel(f, r, st, th, tab, title, count);
     // "Salvar [S]": at the right end of the header, before the counter (over the rule's tail)
-    if tab == Focus::Queue && st.service_plays() {
+    if tab == Focus::Queue && st.remote && !st.playing_local() {
         let mut b = components::pill(&tr("Salvar"), th.on(th.panel), th.panel, th.side, t, false);
         b.spans.push(Span::styled(" ", Style::default().bg(th.side)));
         let k = components::key("S", th.dim, t);

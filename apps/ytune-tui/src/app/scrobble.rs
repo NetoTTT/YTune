@@ -50,7 +50,7 @@ pub fn err_text(e: ErrCode) -> String {
 impl State {
     /// This process plays and scrobbling is on.
     fn scrobbling(&self) -> bool {
-        self.cfg.scrobble && !self.remote && self.parked.is_none()
+        self.cfg.scrobble && !self.remote
     }
 
     fn scrobble_clock(&self) -> Instant {

@@ -1,6 +1,6 @@
-// Local songs (Library > Local, `local_dir` in tui.toml): the folder scan, embedded covers and the
+// The user's own songs (`local_dir` of a front end): the folder scan, search, embedded covers and the
 // audio player. The player speaks the web player's protocol (PCmd in, `{ev, p}` out), so the
-// playback code in app/playback.rs drives both.
+// session drives both the same way; its ids are the files' paths.
 use crate::player::fake::{num_after, op_of};
 use crate::player::{Emit, PCmd, PlayerHandle};
 use lofty::config::ParseOptions;
@@ -9,6 +9,7 @@ use lofty::probe::Probe;
 use lofty::tag::ItemKey;
 use rodio::Source;
 use serde_json::{json, Value};
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
@@ -18,10 +19,6 @@ use std::time::Duration;
 const EXTS: [&str; 6] = ["mp3", "m4a", "flac", "ogg", "wav", "aac"];
 /// Cover "URLs" of local songs: this, then the song's path.
 pub const COVER: &str = "local:";
-
-pub fn is_local(x: &Value) -> bool {
-    x["local"] == true
-}
 
 /// `local_dir` as a path ("~/" is the home folder).
 fn expand(dir: &str) -> PathBuf {
@@ -55,15 +52,17 @@ pub fn scan(dir: &str) -> Result<Value, String> {
         jobs.into_iter().flat_map(|j| j.join().unwrap_or_default()).collect()
     });
     let key = |x: &Value, k: &str| ytune_core::item::fold(x[k].as_str().unwrap_or(""));
-    songs.sort_by_cached_key(|x| (key(x, "artist"), key(x, "title"), key(x, "videoId")));
+    songs.sort_by_cached_key(|x| (key(x, "artist"), key(x, "title"), key(x, "path")));
     Ok(Value::Array(songs))
 }
 
 /// None: a broken file (an unfinished download), or a path that is not valid Unicode (it could not
-/// be a queue item's id).
+/// be sent as JSON).
 fn song(p: &Path) -> Option<Value> {
     let path = p.to_str()?;
-    let mut x = json!({ "kind": "song", "local": true, "videoId": path, "title": p.file_stem()?.to_str()?, "artist": "", "thumb": format!("{COVER}{path}") });
+    let mut h = std::hash::DefaultHasher::new();
+    path.hash(&mut h);
+    let mut x = json!({ "kind": "song", "videoId": format!("local-{:016x}", h.finish()), "path": path, "title": p.file_stem()?.to_str()?, "artist": "", "thumb": format!("{COVER}{path}") });
     let f = match Probe::open(p).map_err(|e| e.to_string()).and_then(|f| f.options(ParseOptions::new().read_cover_art(false)).read().map_err(|e| e.to_string())) {
         Ok(f) => f,
         Err(e) => {
@@ -73,9 +72,11 @@ fn song(p: &Path) -> Option<Value> {
     };
     let secs = f.properties().duration().as_secs_f64();
     if secs > 0.0 {
-        x["duration"] = json!(crate::model::fmt_t(secs));
+        x["duration"] = json!(format!("{}:{:02}", secs as u64 / 60, secs as u64 % 60));
     }
     if let Some(t) = f.primary_tag().or(f.first_tag()) {
+        // both tags are there: it may be scrobbled and shown on Discord (item::listen_of)
+        x["tagged"] = json!([ItemKey::TrackTitle, ItemKey::TrackArtist].iter().all(|k| t.get_string(*k).is_some_and(|v| !v.trim().is_empty())));
         for (k, tag) in [("title", ItemKey::TrackTitle), ("artist", ItemKey::TrackArtist), ("album", ItemKey::AlbumTitle)] {
             if let Some(v) = t.get_string(tag).map(str::trim).filter(|v| !v.is_empty()) {
                 x[k] = json!(v);
@@ -188,8 +189,11 @@ impl Local {
         }
     }
 
+    /// `id`: the path, with "&t=<seconds>s" to start there (as the web player's).
     fn load(&mut self, id: String, emit: &Emit) {
         self.song = None;
+        let at = id.rsplit_once("&t=").and_then(|(p, t)| Some((p.to_string(), t.strip_suffix('s')?.parse::<u64>().ok()?)));
+        let (id, at) = at.unwrap_or((id, 0));
         self.id = id;
         if self.broken.swap(false, Ordering::Relaxed) {
             self.out = None;
@@ -208,6 +212,9 @@ impl Local {
                 let s = rodio::Player::connect_new(out.mixer());
                 s.set_volume(if self.muted { 0.0 } else { self.vol });
                 s.append(src);
+                if at > 0 {
+                    let _ = s.try_seek(Duration::from_secs(at));
+                }
                 self.song = Some(s);
             }
             Err(e) => {
@@ -262,7 +269,9 @@ mod tests {
         let titles: Vec<&str> = v.as_array().unwrap().iter().map(|x| x["title"].as_str().unwrap()).collect();
         assert_eq!(titles, ["Alpha", "Beta Canção"]);
         assert_eq!(v[0]["duration"], "0:01");
-        assert!(is_local(&v[0]));
+        assert!(ytune_core::item::is_local(&v[0]) && v[0]["path"].as_str().unwrap().ends_with("Alpha.WAV"));
+        assert!(!v[0]["videoId"].as_str().unwrap().contains("Alpha"), "the id never tells the path");
+        assert_ne!(v[0]["tagged"], true, "the title is only the file name");
         assert_eq!((rank(&v[1], "cancao BETA"), rank(&v[1], "beta gamma")), (Some(false), None));
         let r = |t: &str, q: &str| rank(&serde_json::json!({ "title": t, "artist": "Eminem" }), q);
         assert_eq!((r("Lose Yourself", "eminem lose"), r("Cleanin' Out My Closet", "eminem lose")), (Some(false), Some(true)));

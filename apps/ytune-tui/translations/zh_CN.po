@@ -1435,3 +1435,18 @@ msgstr "代码已复制"
 
 msgid "Não deu para copiar o código"
 msgstr "无法复制代码"
+
+msgid "Locais"
+msgstr "本地"
+
+msgid "Músicas locais não têm letra."
+msgstr "本地歌曲没有歌词。"
+
+msgid "Saia da sala para tocar músicas locais"
+msgstr "退出房间后才能播放本地歌曲"
+
+msgid "Só funciona com músicas do YouTube Music"
+msgstr "仅适用于 YouTube Music 的歌曲"
+
+msgid "Músicas locais precisam do serviço do YTune"
+msgstr "播放本地歌曲需要 YTune 服务"
