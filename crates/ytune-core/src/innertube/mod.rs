@@ -1,7 +1,34 @@
 // Blocking InnerTube client (music.youtube.com/youtubei/v1, WEB_REMIX). Requests carry the cookie
 // jar + SAPISIDHASH when signed in.
+#[cfg(feature = "diag")]
+mod diagx;
 pub mod parse;
 pub mod playlist;
+
+/// A new diagnostic request id (0 in builds without the `diag` feature).
+pub fn diag_next_id() -> u64 {
+    #[cfg(feature = "diag")]
+    if crate::diag::on() {
+        return diagx::next_id();
+    }
+    0
+}
+
+/// Tags every InnerTube request this thread makes from now on with `id` (`it-req` "parent"), so a
+/// caller's own event (`svc-fetch`, `tui-fetch`) joins the requests it caused. No-op without `diag`.
+pub fn diag_set_parent(id: u64) {
+    #[cfg(feature = "diag")]
+    diagx::set_parent(id);
+    let _ = id;
+}
+
+/// Current observed cookie-jar generation (diag builds; 0 otherwise).
+pub fn diag_jar_gen() -> u64 {
+    #[cfg(feature = "diag")]
+    return diagx::jar_gen();
+    #[allow(unreachable_code)]
+    0
+}
 
 use serde_json::{json, Value};
 use sha1::{Digest, Sha1};
@@ -105,6 +132,8 @@ impl Api {
             req = req.header("X-Goog-Visitor-Id", v);
         }
         let cookies = self.cookies.lock().unwrap().clone();
+        #[cfg(feature = "diag")]
+        let dg = diagx::Req::start(endpoint, "WEB_REMIX", &body, extra_query, &cfg, Some(&cookies));
         if !cookies.is_empty() {
             let c = cookies.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("; ");
             req = req.header("Cookie", &c).header("X-Goog-AuthUser", "0");
@@ -112,12 +141,38 @@ impl Api {
                 req = req.header("Authorization", &a);
             }
         }
-        let mut resp = req.send_json(&body).map_err(|e| e.to_string())?;
-        let v: Value = resp.body_mut().with_config().limit(32 << 20).read_json().map_err(|e| e.to_string())?;
+        let mut resp = match req.send_json(&body) {
+            Ok(r) => r,
+            Err(e) => {
+                #[cfg(feature = "diag")]
+                if let Some(d) = dg {
+                    let (st, k) = diagx::err_kind(&e);
+                    d.fail(st, k);
+                }
+                return Err(e.to_string());
+            }
+        };
+        let v: Value = match resp.body_mut().with_config().limit(32 << 20).read_json() {
+            Ok(v) => v,
+            Err(e) => {
+                #[cfg(feature = "diag")]
+                if let Some(d) = dg {
+                    d.fail(Some(200), if e.to_string().to_ascii_lowercase().contains("limit") { "body-limit" } else { "json" });
+                }
+                return Err(e.to_string());
+            }
+        };
+        #[cfg(feature = "diag")]
+        if let Some(d) = dg {
+            d.done(&v);
+        }
         // Anonymous continuations come back empty without a visitor id: keep the first one we get.
         if cfg.visitor_data.is_none() {
             if let Some(vd) = v["responseContext"]["visitorData"].as_str() {
-                self.cfg.lock().unwrap().visitor_data.get_or_insert_with(|| vd.to_string());
+                let mut c = self.cfg.lock().unwrap();
+                c.visitor_data.get_or_insert_with(|| vd.to_string());
+                #[cfg(feature = "diag")]
+                diagx::cfg_seen(&c, "response");
             }
         }
         Ok(v)
@@ -128,17 +183,27 @@ impl Api {
     pub fn home(&self, pages: usize) -> Result<Vec<Value>, String> {
         let raw = self.call("browse", json!({ "browseId": "FEmusic_home" }))?;
         let (mut out, mut tok) = parse::sections(&raw);
-        for _ in 0..pages {
+        for _page in 0..pages {
             let Some(t) = tok.take() else { break };
             let q = format!("&ctoken={t}&continuation={t}&type=next");
             match self.call_q("browse", json!({ "continuation": t }), &q) {
                 Ok(raw) => {
                     let (more, next) = parse::sections(&raw);
+                    #[cfg(feature = "diag")]
+                    diagx::continuation("browse", _page + 1, &t, more.len(), next.is_some(), None);
                     out.extend(more);
                     tok = next;
                 }
-                Err(_) => break,
+                Err(_e) => {
+                    #[cfg(feature = "diag")]
+                    diagx::continuation("browse", _page + 1, &t, 0, false, Some("err"));
+                    break;
+                }
             }
+        }
+        #[cfg(feature = "diag")]
+        if out.is_empty() {
+            diagx::empty("home", Some("FEmusic_home"), Some(&raw), 0, 0);
         }
         Ok(out)
     }
@@ -168,7 +233,10 @@ impl Api {
         }
         let q = format!("&ctoken={token}&continuation={token}&type=next");
         let raw = self.call_q(endpoint, json!({ "continuation": token }), &q)?;
-        Ok(parse::more(&raw))
+        let m = parse::more(&raw);
+        #[cfg(feature = "diag")]
+        diagx::continuation(endpoint, 0, token, m["items"].as_array().map(|a| a.len()).unwrap_or(0), m["continuation"].is_string() || m["cont"].is_string(), None);
+        Ok(m)
     }
 
     /// Lyrics browse id of a track (the "Letra" tab of `next`), None when it has no lyrics.
@@ -232,13 +300,29 @@ impl Api {
         body["context"] = json!({ "client": { "clientName": "ANDROID_MUSIC", "clientVersion": MOBILE_VERSION,
             "androidSdkVersion": 34, "hl": hl, "gl": gl }, "user": {} });
         let ua = format!("com.google.android.apps.youtube.music/{MOBILE_VERSION} (Linux; U; Android 14) gzip");
-        let mut resp = self
-            .agent
-            .post(&format!("{ORIGIN}/youtubei/v1/{endpoint}?alt=json&prettyPrint=false"))
-            .header("User-Agent", &ua)
-            .send_json(&body)
-            .map_err(|e| e.to_string())?;
-        resp.body_mut().with_config().limit(32 << 20).read_json().map_err(|e| e.to_string())
+        #[cfg(feature = "diag")]
+        let dg = diagx::Req::start(endpoint, "ANDROID_MUSIC", &body, "", &YtCfg { client_version: Some(MOBILE_VERSION.into()), visitor_data: None, hl: None, gl: None }, None);
+        let sent = self.agent.post(&format!("{ORIGIN}/youtubei/v1/{endpoint}?alt=json&prettyPrint=false")).header("User-Agent", &ua).send_json(&body);
+        let mut resp = match sent {
+            Ok(r) => r,
+            Err(e) => {
+                #[cfg(feature = "diag")]
+                if let Some(d) = dg {
+                    let (st, k) = diagx::err_kind(&e);
+                    d.fail(st, k);
+                }
+                return Err(e.to_string());
+            }
+        };
+        let r: Result<Value, String> = resp.body_mut().with_config().limit(32 << 20).read_json().map_err(|e| e.to_string());
+        #[cfg(feature = "diag")]
+        if let Some(d) = dg {
+            match &r {
+                Ok(v) => d.done(v),
+                Err(_) => d.fail(Some(200), "json"),
+            }
+        }
+        r
     }
 
     /// Queue from `next`: track radio (RDAMVM<id>) or a playlist. Returns {queue, continuation}.
@@ -265,14 +349,34 @@ impl Api {
         let hl = self.cfg.lock().unwrap().hl.clone().unwrap_or_else(|| crate::i18n::hl());
         let body = json!({ "videoId": video_id, "context": { "client": {
             "clientName": "WEB", "clientVersion": format!("2.{}.00.00", today()), "hl": hl, "gl": "US" } } });
-        let mut resp = self
-            .agent
-            .post("https://www.youtube.com/youtubei/v1/next?prettyPrint=false")
-            .header("Origin", "https://www.youtube.com")
-            .header("User-Agent", UA)
-            .send_json(&body)
-            .map_err(|e| e.to_string())?;
-        let v: Value = resp.body_mut().with_config().limit(32 << 20).read_json().map_err(|e| e.to_string())?;
+        #[cfg(feature = "diag")]
+        let dg = diagx::Req::start("next", "WEB", &body, "", &YtCfg { client_version: Some(format!("2.{}.00.00", today())), visitor_data: None, hl: Some(hl.clone()), gl: Some("US".into()) }, None);
+        let sent = self.agent.post("https://www.youtube.com/youtubei/v1/next?prettyPrint=false").header("Origin", "https://www.youtube.com").header("User-Agent", UA).send_json(&body);
+        let mut resp = match sent {
+            Ok(r) => r,
+            Err(e) => {
+                #[cfg(feature = "diag")]
+                if let Some(d) = dg {
+                    let (st, k) = diagx::err_kind(&e);
+                    d.fail(st, k);
+                }
+                return Err(e.to_string());
+            }
+        };
+        let v: Value = match resp.body_mut().with_config().limit(32 << 20).read_json() {
+            Ok(v) => v,
+            Err(e) => {
+                #[cfg(feature = "diag")]
+                if let Some(d) = dg {
+                    d.fail(Some(200), "json");
+                }
+                return Err(e.to_string());
+            }
+        };
+        #[cfg(feature = "diag")]
+        if let Some(d) = dg {
+            d.done(&v);
+        }
         if v["engagementPanels"].is_null() && v["contents"].is_null() {
             return Err("empty answer".into());
         }
@@ -292,8 +396,24 @@ impl Api {
 
     /// Signed-in account: {name, handle, photo} (Err when anonymous).
     pub fn account(&self) -> Result<Value, String> {
-        let raw = self.call("account/account_menu", json!({}))?;
-        let h = find_key(&raw, "activeAccountHeaderRenderer").ok_or("sem conta")?;
+        #[cfg(feature = "diag")]
+        let t0 = std::time::Instant::now();
+        let raw = match self.call("account/account_menu", json!({})) {
+            Ok(r) => r,
+            Err(e) => {
+                #[cfg(feature = "diag")]
+                diagx::account(&Err(e.clone()), None, t0.elapsed().as_millis() as u64);
+                return Err(e);
+            }
+        };
+        let r = Self::account_of(&raw);
+        #[cfg(feature = "diag")]
+        diagx::account(&r, Some(&raw), t0.elapsed().as_millis() as u64);
+        r
+    }
+
+    fn account_of(raw: &Value) -> Result<Value, String> {
+        let h = find_key(raw, "activeAccountHeaderRenderer").ok_or("sem conta")?;
         let text = |v: &Value| -> String {
             v["simpleText"].as_str().map(String::from).unwrap_or_else(|| {
                 v["runs"].as_array().map(|a| a.iter().filter_map(|r| r["text"].as_str()).collect::<String>()).unwrap_or_default()
@@ -324,6 +444,8 @@ impl Api {
             }
         }
         if page_songs.is_empty() {
+            #[cfg(feature = "diag")]
+            diagx::empty("list_queue", x["browseId"].as_str().or(x["playlistId"].as_str()), None, 0, 0);
             Err("no tracks".into())
         } else {
             Ok(json!({ "queue": page_songs, "cont": null }))
@@ -339,7 +461,16 @@ impl Api {
     /// Album / playlist / artist page: {header, shelves}.
     pub fn page(&self, browse_id: &str) -> Result<Value, String> {
         let raw = self.call("browse", json!({ "browseId": browse_id }))?;
-        Ok(parse::page(&raw))
+        let p = parse::page(&raw);
+        #[cfg(feature = "diag")]
+        {
+            let sh = p["shelves"].as_array().map(|a| a.len()).unwrap_or(0);
+            let items: usize = p["shelves"].as_array().into_iter().flatten().map(|s| s["items"].as_array().map(|a| a.len()).unwrap_or(0)).sum();
+            if items == 0 {
+                diagx::empty("page", Some(browse_id), Some(&raw), sh, 0);
+            }
+        }
+        Ok(p)
     }
 }
 
