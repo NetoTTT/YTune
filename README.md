@@ -203,6 +203,14 @@ Settings (such as popup position and preferences) are stored only locally on you
 
 - [YouTube Music InnerTube API notes](docs/ytmusic-api.md): endpoints, auth and parsers used by the Rust workspace, and how to re-capture them when YouTube changes something.
 
+## Contributors
+
+Thanks to everyone who helps make YTune better.
+
+- [qx5f90](https://github.com/qx5f90): Local file playback in YTune TUI (#9)
+
+Contributors are also on the site's [Crew section](https://netottt.github.io/YTune/#crew). If you open a pull request, you can add yourself to `site/contributors.json` in it.
+
 ## License
 
 [GPL-3.0](LICENSE)
