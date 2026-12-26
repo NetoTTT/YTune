@@ -4,6 +4,7 @@
 mod app;
 mod cmd_install;
 mod config;
+mod diag;
 mod effects;
 mod fontsetup;
 mod icons_install;
@@ -393,6 +394,9 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
         link.send(json!({ "cmd": "config", "args": service::client::service_config(&st.cfg) }));
         Some(link)
     };
+    if ytune_core::diag::on() {
+        diag::mode(&st, standalone);
+    }
     if st.cfg.icons == "auto" && !unicode {
         icon_font_setup(&mut st);
     }

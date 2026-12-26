@@ -138,8 +138,15 @@ impl Runner {
                 }
                 Effect::Fetch(req) => {
                     let (api, tx) = (self.api.clone(), self.tx.clone());
+                    let diag = if ytune_core::diag::on() { crate::diag::fetch_start(&api, &req) } else { None };
                     std::thread::spawn(move || {
+                        if let Some(d) = &diag {
+                            ytune_core::innertube::diag_set_parent(d.id);
+                        }
                         let r = run_req(&api, &req);
+                        if let Some(d) = diag {
+                            crate::diag::fetch_done(d, &req, &r);
+                        }
                         let _ = tx.send(Msg::Loaded(req, r));
                     });
                 }
@@ -226,8 +233,17 @@ impl Runner {
                         ytune_core::log::log("error", json!({ "where": "config-save", "e": e }));
                     }
                 }
-                Effect::SetCookies(c) => *self.api.cookies.lock().unwrap() = c,
+                Effect::SetCookies(c) => {
+                    let mut jar = self.api.cookies.lock().unwrap();
+                    if ytune_core::diag::on() {
+                        crate::diag::set_cookies(&jar, &c);
+                    }
+                    *jar = c;
+                }
                 Effect::YtCfg(p) => {
+                    if ytune_core::diag::on() {
+                        crate::diag::ytcfg(&p);
+                    }
                     let mut c = self.api.cfg.lock().unwrap();
                     c.client_version = p["clientVersion"].as_str().map(String::from).or(c.client_version.take());
                     c.visitor_data = p["visitorData"].as_str().map(String::from).or(c.visitor_data.take());

@@ -193,8 +193,14 @@ impl State {
                                 p.retried = true;
                                 p.list.more_loading = true;
                                 p.retry_at = Some(std::time::Instant::now() + std::time::Duration::from_millis(1500));
+                                if ytune_core::diag::on() {
+                                    crate::diag::page_retry(p.seq, "scheduled", Some(1500));
+                                }
                                 return fx;
                             } else {
+                                if ytune_core::diag::on() {
+                                    crate::diag::page_retry(p.seq, "failed", None);
+                                }
                                 p.list.more = None;
                                 p.list.msg = tr("Não foi possível carregar as faixas — volte (Esc) e abra de novo.");
                                 return fx;
@@ -225,6 +231,9 @@ impl State {
             Req::Library { tab } => {
                 if tab != self.library.tab {
                     return fx;
+                }
+                if ytune_core::diag::on() {
+                    crate::diag::library(tab, &r, r.as_ref().map(|pg| library_shelves(pg).len()).unwrap_or(0));
                 }
                 match r {
                     Ok(pg) => {
@@ -365,6 +374,10 @@ impl State {
                 }
             }
             Req::NavPlaylists => {
+                if ytune_core::diag::on() {
+                    let n = r.as_ref().map(|pg| library_shelves(pg).iter().map(|sh| sh["items"].as_array().map_or(0, |a| a.len())).sum()).unwrap_or(0);
+                    crate::diag::nav_playlists(r.is_ok(), n);
+                }
                 if let Ok(pg) = r {
                     self.nav_playlists = library_shelves(&pg)
                         .iter()
@@ -374,6 +387,9 @@ impl State {
                 }
             }
             Req::Account => {
+                if ytune_core::diag::on() {
+                    crate::diag::account(self, &r);
+                }
                 if let Ok(a) = r {
                     self.account = a["name"].as_str().unwrap_or("").to_string();
                 }

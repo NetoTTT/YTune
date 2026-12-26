@@ -650,7 +650,11 @@ impl State {
     }
 
     pub fn toast(&mut self, s: impl Into<String>) {
-        self.toast = Some((s.into(), Instant::now()));
+        let s = s.into();
+        if ytune_core::diag::on() {
+            crate::diag::toast(&s);
+        }
+        self.toast = Some((s, Instant::now()));
     }
 
     pub fn layout_mode(&self) -> LayoutMode {
@@ -929,7 +933,13 @@ impl State {
         let mut fx = vec![];
         if self.remote && self.logged && self.cookies_asked.elapsed() >= COOKIES_REASK {
             self.cookies_asked = Instant::now();
+            if ytune_core::diag::on() {
+                crate::diag::reask(self);
+            }
             fx.extend(self.rc("get_cookies", json!({})));
+        }
+        if ytune_core::diag::on() && ytune_core::diag::every!(300_000) {
+            crate::diag::heartbeat(self);
         }
         if self.expire_thumbs() {
             self.dirty = true;
@@ -953,6 +963,9 @@ impl State {
         for p in self.pages.iter_mut() {
             if p.retry_at.is_some_and(|t| Instant::now() >= t) {
                 p.retry_at = None;
+                if ytune_core::diag::on() {
+                    crate::diag::page_retry(p.seq, if p.list.more.is_some() { "fired" } else { "no-token" }, None);
+                }
                 match p.list.more.clone() {
                     Some(token) => fx.push(Effect::Fetch(Req::ListMore { target: MoreTarget::Page(p.seq), endpoint: "browse", token })),
                     None => p.list.more_loading = false,
