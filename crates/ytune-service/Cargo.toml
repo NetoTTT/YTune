@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2021"
 description = "YTune background service: local IPC transport, the front-end neutral protocol, the service loop, the hidden official web player, its integrations (Discord, media controls, scrobbling) and detached start. Front ends plug their session in."
 
+[features]
+diag = ["ytune-core/diag"]
+
 [dependencies]
 ytune-core = { path = "../ytune-core" }
 ytune-media = { path = "../ytune-media" }

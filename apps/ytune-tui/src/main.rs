@@ -49,7 +49,10 @@ fn main() {
         println!("ytune-tui {}", env!("CARGO_PKG_VERSION"));
         return;
     }
-    ytune_core::log::init(&ytune_core::log::arg("log", ""));
+    // the service subcommand logs as "service" (always, to logs/); the TUI itself only with --log=path
+    // (test driver) or in a diag build with diagnostic.json on
+    let as_service = args.iter().skip(1).find(|a| !a.starts_with("--")).is_some_and(|a| a == "service");
+    ytune_core::log::init_auto(if as_service { "service" } else { "tui" }, env!("CARGO_PKG_VERSION"));
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!("{}
 
@@ -134,7 +137,11 @@ fn main() {
 {}", service::cli::USAGE);
             std::process::exit(2);
         }
-        Ok(Some(service::cli::Cli::Service)) => std::process::exit(run_service()),
+        Ok(Some(service::cli::Cli::Service)) => {
+            let code = run_service();
+            ytune_core::log::flush();
+            std::process::exit(code);
+        }
         Ok(Some(service::cli::Cli::Ext(c))) => {
             let mut ask = |q: &str| -> bool {
                 use std::io::Write;
@@ -575,7 +582,7 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
                         let n = v["p"]["cookies"].as_object().map(|o| o.len()).unwrap_or(0);
                         let logged = serde_json::from_value::<ytune_core::player::Cookies>(v["p"]["cookies"].clone()).map(|c| ytune_core::player::is_logged(&c)).unwrap_or(false);
                         ytune_core::log::log("p:tui-cookies", json!({ "ok": v["p"]["ok"], "count": n, "logged": logged, "e": v["p"]["e"] }));
-                    } else if v["ev"] != "yt-time" || v["p"]["t"].as_f64().map_or(false, |t| t.fract() < 0.26) {
+                    } else if v["ev"] != "yt-time" || (if logging { v["p"]["t"].as_f64().is_some_and(|t| t.fract() < 0.26) } else { ytune_core::diag::every!(30_000) }) {
                         ytune_core::log::log(&format!("p:{}", v["ev"].as_str().unwrap_or("?")), v["p"].clone());
                     }
                 }
@@ -592,7 +599,9 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
                 };
                 fx.extend(st.update(m));
                 // what the Tocando view will show after each player event
-                if let Some(ev) = player_ev {
+                // after every yt-time only for the test driver (--log); otherwise state changes
+                // and one yt-time every 30 s
+                if let Some(ev) = player_ev.filter(|e| logging || e != "yt-time" || ytune_core::diag::every!(30_000)) {
                     let (t, d) = st.time_text();
                     ytune_core::log::log(
                         "now",
@@ -622,6 +631,7 @@ fn run(cfg: config::Config, cfg_err: Option<String>, unicode: bool, standalone: 
         std::thread::sleep(Duration::from_millis(200));
     }
     ytune_core::log::log("quit", json!({}));
+    ytune_core::log::flush();
     if !standalone && result.is_ok() && !self_update::requested() {
         // closing the UI leaves the service playing: say how to stop it
         let cmd = if cfg!(windows) && !cmd_install::installed() { "ytune-tui off" } else { "ytune off" };

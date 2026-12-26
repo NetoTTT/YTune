@@ -1,9 +1,11 @@
 // Starting the service detached from the terminal: this same executable with `service`, no console
-// window on Windows, its own session on unix; output goes to service.log in the data folder.
+// window on Windows, its own session on unix. The service logs into <data>/logs/service-<pid>.<n>.log
+// by itself (ytune_core::log::init_auto: rotation and a size cap, nothing is deleted at spawn).
 use std::process::{Command, Stdio};
 
+/// Where the service's logs are (a folder: one file set per service process).
 pub fn log_path() -> std::path::PathBuf {
-    ytune_core::paths::data_dir().join("service.log")
+    ytune_core::diag::logs_dir()
 }
 
 pub fn spawn_detached() -> Result<(), String> {
@@ -14,12 +16,10 @@ pub fn spawn_detached() -> Result<(), String> {
         eprintln!("YTune: no graphical session (DISPLAY / WAYLAND_DISPLAY not set): the player cannot start, so nothing will play. Run it from the desktop, or set DISPLAY=:0.");
     }
     let _ = std::fs::create_dir_all(ytune_core::paths::data_dir());
-    // the log is appended to: start over once it gets big
-    if std::fs::metadata(log_path()).map(|m| m.len() > 4 << 20).unwrap_or(false) {
-        let _ = std::fs::remove_file(log_path());
-    }
+    // no --log here: the service picks its own rotating file (an older front end still passing
+    // --log=<data>/service.log lands in the same place, see init_auto)
     let mut c = Command::new(exe);
-    c.arg("service").arg(format!("--log={}", log_path().display()));
+    c.arg("service");
     c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     if let Ok(e) = std::env::var("YTUNE_IPC") {
         c.env("YTUNE_IPC", e);

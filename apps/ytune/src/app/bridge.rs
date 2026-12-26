@@ -173,8 +173,11 @@ impl App {
             },
             _ => {}
         }
-        // yt-time is logged too (once per second): the test driver reads playback progress from it.
-        log(ev, p.clone());
+        // yt-time comes about 4 times a second: every one only for the test driver's --log file
+        // (it reads playback progress from it), otherwise once every 30 s
+        if ytune_core::log::active() && (ev != "yt-time" || ytune_core::log::verbose() || ytune_core::diag::every!(30_000)) {
+            log(ev, p.clone());
+        }
     }
 
     /// The track ended by itself: local mode moves on here; in client mode the service does

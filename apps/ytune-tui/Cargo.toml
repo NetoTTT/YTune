@@ -4,6 +4,9 @@ version = "0.3.4"
 edition = "2021"
 description = "YTune for the terminal: YouTube Music through the official web player"
 
+[features]
+diag = ["ytune-core/diag", "ytune-service/diag"]
+
 [dependencies]
 ytune-core = { path = "../../crates/ytune-core" }
 ytune-media = { path = "../../crates/ytune-media" }

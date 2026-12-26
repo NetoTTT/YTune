@@ -35,7 +35,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 service not running.
   `{"id", "ok", "data" | "error"}`. `{"cmd": "subscribe"}` answers the hello (with `proto`, the
   protocol version) and then streams events: `state` (full snapshot), then `now`, `time` (at most
   4 per second), `queue`, `session` and `toast`.
-- The service log is `service.log` in the data folder. Cookies are kept in memory only and never
+- The service log is `logs/service-*.log` in the data folder. Cookies are kept in memory only and never
   logged; the terminal UI asks for them (`get_cookies`) to browse with the signed-in account.
 - Ads play normally. Skip only presses YouTube's own Skip button, after YouTube offers it (on
   request, or automatically with the opt-in setting).
@@ -71,7 +71,7 @@ off-screen window that is never shown.
 `cargo build --release -p ytune-tui`.
 
 **Use**: `ytune on` starts the service, `ytune off` stops it; `ytune` opens the terminal UI. The
-data folder is `~/.local/share/io.github.netottt.ytune-lite/` (`service.log`, `webview/`), the
+data folder is `~/.local/share/io.github.netottt.ytune-lite/` (`logs/`, `webview/`), the
 socket `$XDG_RUNTIME_DIR/ytune.sock`.
 
 **Icon font**: `ytune-tui --install-icons` copies the font to `~/.local/share/fonts/` and runs
@@ -84,7 +84,7 @@ when the terminal supports them, else with half blocks.
 
 - Playback needs a graphical session (X11 or Wayland): the service must be started from it, or
   with `DISPLAY` / `WAYLAND_DISPLAY` (and `XDG_RUNTIME_DIR`, `DBUS_SESSION_BUS_ADDRESS`) set. From a
-  plain SSH shell the service starts but the player fails (`tui-player-error` in `service.log`);
+  plain SSH shell the service starts but the player fails (`tui-player-error` in `logs/service-*.log`);
   browsing still works.
 - Audio goes through GStreamer: without the plugins above, tracks load but stay silent or stall.
 - Running the desktop app and the service at the same time plays two players on one profile; stop

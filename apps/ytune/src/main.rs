@@ -25,17 +25,22 @@ fn main() {
     i18n::init();
     // which YTune joins listen-together rooms (the service runs in this binary too)
     ytune_service::together::set_app("lite");
-    // --log=path, or YTUNE_LITE_LOG=path (a developer's own machine: nothing is logged otherwise)
-    log::init(&log::arg("log", &std::env::var("YTUNE_LITE_LOG").unwrap_or_default()));
+    let as_service = std::env::args().skip(1).any(|a| a == "service" || a == "--service");
+    // --log=path or YTUNE_LITE_LOG=path (test driver); the service always logs to logs/, the app
+    // only in a diag build with diagnostic.json on (see ytune_core::log::init_auto)
+    log::init_auto(if as_service { "service" } else { "lite" }, env!("CARGO_PKG_VERSION"));
     // the background service (started detached in client mode): no window, no Slint
-    if std::env::args().skip(1).any(|a| a == "service" || a == "--service") {
-        std::process::exit(app::service::run_service());
+    if as_service {
+        let code = app::service::run_service();
+        log::flush();
+        std::process::exit(code);
     }
     #[cfg(debug_assertions)]
     if let Some(dir) = std::env::args().find_map(|a| a.strip_prefix("--preview-icons=").map(std::path::PathBuf::from)) {
         return preview::run(dir);
     }
     player::select_backend();
-    log::log("start", serde_json::json!({ "pid": std::process::id(), "args": std::env::args().collect::<Vec<_>>() }));
+    // flag names only: the full argument list can hold paths and deep links
+    log::log("start", serde_json::json!({ "pid": std::process::id(), "flags": ytune_core::diag::redact::arg_names(std::env::args()) }));
     app::run();
 }
