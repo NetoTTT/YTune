@@ -1370,3 +1370,6 @@ msgstr "設定を保存できませんでした"
 
 msgid "Não deu para criar o arquivo de diagnóstico"
 msgstr "診断ファイルを作成できませんでした"
+
+msgid "Versão de diagnóstico: atualize manualmente"
+msgstr "診断版: 手動で更新してください"

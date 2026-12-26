@@ -17,6 +17,11 @@ impl App {
 
     /// Background check (start + every 6 h): silent unless a new version exists.
     pub(super) fn update_auto(&self) {
+        // diagnostic builds never update on their own: the normal release would silently drop the
+        // diagnostic log (see docs/DIAG.md)
+        if ytune_core::diag::is_diag_build() {
+            return;
+        }
         if self.ui.get_upd_state() >= 3 {
             return;
         }
@@ -25,6 +30,11 @@ impl App {
     }
 
     pub fn update_check(&self) {
+        if ytune_core::diag::is_diag_build() {
+            self.ui.set_upd_state(2);
+            self.ui.set_upd_text(tr("Versão de diagnóstico: atualize manualmente").into());
+            return;
+        }
         self.ui.set_upd_state(1);
         self.ui.set_upd_text(tr("Procurando…").into());
         let url = self.update_url();
@@ -103,7 +113,7 @@ impl App {
             if let Ok(p) = &r {
                 // no local paths in the log (the user name is in them)
                 let p = ytune_core::diag::redact::path(p);
-                let _ = slint::invoke_from_event_loop(move || log("update-verified", json!({ "path": p })));
+                let _ = slint::invoke_from_event_loop(move || log("update-verified", json!({ "path": p }))); // diag-ok: redact::path
             }
             // The service may run from this very executable (`ytune-lite service`): it saves its
             // playback state and stops before the installer replaces the files; the relaunched app

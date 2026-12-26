@@ -205,6 +205,12 @@ impl Runner {
                     let (agent, tx) = (self.agent.clone(), self.tx.clone());
                     std::thread::spawn(move || {
                         // the TUI's own releases (tui-v*), not the desktop app's update feed
+                        // diagnostic builds never offer an update: the normal release would silently
+                        // drop the diagnostic log (see docs/DIAG.md); testers update by hand
+                        if ytune_core::diag::is_diag_build() {
+                            let _ = tx.send(Msg::Update(Ok(None)));
+                            return;
+                        }
                         let r = tui_latest(&agent).map(|v| v.filter(|v| ytune_core::updater::is_newer(v, env!("CARGO_PKG_VERSION"))));
                         let _ = tx.send(Msg::Update(r));
                     });

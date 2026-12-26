@@ -1370,3 +1370,6 @@ msgstr "无法保存设置"
 
 msgid "Não deu para criar o arquivo de diagnóstico"
 msgstr "无法创建诊断文件"
+
+msgid "Versão de diagnóstico: atualize manualmente"
+msgstr "诊断版本：请手动更新"

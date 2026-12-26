@@ -1370,3 +1370,6 @@ msgstr "Impossible d'enregistrer le réglage"
 
 msgid "Não deu para criar o arquivo de diagnóstico"
 msgstr "Impossible de créer le fichier de diagnostic"
+
+msgid "Versão de diagnóstico: atualize manualmente"
+msgstr "Version de diagnostic : mettez à jour manuellement"

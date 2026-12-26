@@ -1370,3 +1370,6 @@ msgstr "Einstellung konnte nicht gespeichert werden"
 
 msgid "Não deu para criar o arquivo de diagnóstico"
 msgstr "Diagnosedatei konnte nicht erstellt werden"
+
+msgid "Versão de diagnóstico: atualize manualmente"
+msgstr "Diagnoseversion: manuell aktualisieren"

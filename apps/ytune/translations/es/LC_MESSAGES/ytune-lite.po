@@ -1370,3 +1370,6 @@ msgstr "No se pudo guardar la configuración"
 
 msgid "Não deu para criar o arquivo de diagnóstico"
 msgstr "No se pudo crear el archivo de diagnóstico"
+
+msgid "Versão de diagnóstico: atualize manualmente"
+msgstr "Versión de diagnóstico: actualiza manualmente"

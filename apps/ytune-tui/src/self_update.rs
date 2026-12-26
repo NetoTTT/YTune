@@ -195,6 +195,10 @@ fn update_binary(v: &str, exe: &Path) -> Result<(), String> {
 
 pub fn main(args: &[String]) -> i32 {
     let check = args.iter().any(|a| a == "--check");
+    if ytune_core::diag::is_diag_build() {
+        println!("This is a diagnostic build: it does not update itself. Download the next diagnostic build by hand, or install the normal release to leave diagnostic mode.");
+        return 0;
+    }
     // YTUNE_UPDATE_FROM: pretend to be an older version (tests the whole update path)
     let from = std::env::var("YTUNE_UPDATE_FROM").ok();
     let cur = from.as_deref().unwrap_or(env!("CARGO_PKG_VERSION"));
