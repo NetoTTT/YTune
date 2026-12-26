@@ -173,6 +173,20 @@ pub fn tr(pt: &str) -> String {
     cats.get(i - 1).and_then(|c| c.get(pt)).cloned().unwrap_or_else(|| pt.to_string())
 }
 
+/// The Portuguese msgid a rendered `tr` text came from, when it is a whole catalog string (None for
+/// formatted or unknown texts). For diagnostics: logs carry the msgid, never the rendered text.
+pub fn msgid_of(rendered: &str) -> Option<String> {
+    let cats = CATALOGS.get_or_init(|| PO.get().map(|v| v.iter().map(|p| parse(p)).collect()).unwrap_or_default());
+    let i = THREAD.with(|t| t.get()).unwrap_or_else(|| CUR.load(Ordering::Relaxed));
+    if let Some(c) = i.checked_sub(1).and_then(|i| cats.get(i)) {
+        if let Some((k, _)) = c.iter().find(|(k, v)| !k.is_empty() && v.as_str() == rendered) {
+            return Some(k.clone());
+        }
+    }
+    // Portuguese, or a text the catalog leaves untranslated: the rendered text is the msgid itself
+    cats.iter().find_map(|c| c.get_key_value(rendered)).map(|(k, _)| k.clone()).filter(|k| !k.is_empty())
+}
+
 /// `tr` and then each `{}` filled in order.
 pub fn trf(pt: &str, args: &[&str]) -> String {
     let mut s = tr(pt);

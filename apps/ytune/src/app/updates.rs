@@ -17,6 +17,11 @@ impl App {
 
     /// Background check (start + every 6 h): silent unless a new version exists.
     pub(super) fn update_auto(&self) {
+        // diagnostic builds never update on their own: the normal release would silently drop the
+        // diagnostic log (see docs/DIAG.md)
+        if ytune_core::diag::is_diag_build() {
+            return;
+        }
         if self.ui.get_upd_state() >= 3 {
             return;
         }
@@ -25,6 +30,11 @@ impl App {
     }
 
     pub fn update_check(&self) {
+        if ytune_core::diag::is_diag_build() {
+            self.ui.set_upd_state(2);
+            self.ui.set_upd_text(tr("Versão de diagnóstico: atualize manualmente").into());
+            return;
+        }
         self.ui.set_upd_state(1);
         self.ui.set_upd_text(tr("Procurando…").into());
         let url = self.update_url();
@@ -49,6 +59,9 @@ impl App {
                     self.toast(&trf("YTune Lite {} disponível: Configurações › Sobre", &[&u.version]));
                 }
                 log("update-found", json!({ "version": u.version, "url": u.url, "signed": !u.signature.is_empty() }));
+                if ytune_core::diag::on() {
+                    diag::update("found", None);
+                }
                 let notes = u.notes.lines().next().unwrap_or("").trim().to_string();
                 self.ui.set_upd_text(if notes.is_empty() { trf("Versão {} disponível", &[&u.version]) } else { trf("Versão {} disponível: {}", &[&u.version, &notes]) }.into());
                 self.ui.set_upd_state(3);
@@ -60,7 +73,10 @@ impl App {
                 self.ui.set_upd_state(2);
             }
             Err(e) => {
-                log("update-error", json!({ "stage": "check", "e": e }));
+                log("update-error", json!({ "stage": "check", "e": ytune_core::diag::redact::mask_str(&e).unwrap_or_else(|| e.clone()) }));
+                if ytune_core::diag::on() {
+                    diag::update("check-error", None);
+                }
                 self.ui.set_upd_text(trf("Não deu para procurar: {}", &[&e]).into());
                 self.ui.set_upd_state(5);
             }
@@ -95,8 +111,9 @@ impl App {
         std::thread::spawn(move || {
             let r = crate::updater::download(&Self::upd_agent(), &u, crate::updater::pubkey());
             if let Ok(p) = &r {
-                let p = p.to_string_lossy().to_string();
-                let _ = slint::invoke_from_event_loop(move || log("update-verified", json!({ "path": p })));
+                // no local paths in the log (the user name is in them)
+                let p = ytune_core::diag::redact::path(p);
+                let _ = slint::invoke_from_event_loop(move || log("update-verified", json!({ "path": p }))); // diag-ok: redact::path
             }
             // The service may run from this very executable (`ytune-lite service`): it saves its
             // playback state and stops before the installer replaces the files; the relaunched app
@@ -111,11 +128,17 @@ impl App {
             let r = r.and_then(|p| crate::updater::launch(&p).map(|_| p));
             let _ = slint::invoke_from_event_loop(move || with_app(|a| match r {
                 Ok(p) => {
-                    log("update-launch", json!({ "path": p.to_string_lossy() }));
+                    log("update-launch", json!({ "path": ytune_core::diag::redact::path(&p) }));
+                    if ytune_core::diag::on() {
+                        diag::update("launch", Some(p.as_path()));
+                    }
                     quit_as(true);
                 }
                 Err(e) => {
-                    log("update-error", json!({ "stage": "install", "e": e }));
+                    log("update-error", json!({ "stage": "install", "e": ytune_core::diag::redact::mask_str(&e).unwrap_or_else(|| e.clone()) }));
+                    if ytune_core::diag::on() {
+                        diag::update("install-error", None);
+                    }
                     // a 404 right after a release: the friendly message alone, not "refused"
                     let text = if e == fresh { e } else { trf("Atualização recusada: {}", &[&e]) };
                     a.ui.set_upd_text(text.into());

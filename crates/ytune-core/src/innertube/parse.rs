@@ -287,7 +287,7 @@ fn walk(v: &Value, out: &mut Vec<Value>) {
     }
 }
 
-fn logged_in(raw: &Value) -> Option<bool> {
+pub(crate) fn logged_in(raw: &Value) -> Option<bool> {
     raw["responseContext"]["serviceTrackingParams"]
         .as_array()?
         .iter()

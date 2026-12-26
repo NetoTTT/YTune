@@ -72,6 +72,9 @@ impl State {
     }
 
     pub fn go_screen(&mut self, s: Screen) -> Vec<Effect> {
+        if ytune_core::diag::on() && s != self.screen {
+            crate::diag::screen(self, s);
+        }
         self.view = View::Browse;
         self.pages.clear();
         self.screen = s;

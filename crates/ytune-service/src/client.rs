@@ -221,7 +221,9 @@ pub fn check_hello(hello: &Value, caps: &[&str]) -> Result<(), String> {
 /// stopped and started again, so there is always exactly one service (and one player). Blocking.
 pub fn ensure_service(ep: &str, spawn: &dyn Fn() -> Result<(), String>, caps: &[&str]) -> Result<Value, String> {
     let start = || -> Result<Value, String> {
-        spawn()?;
+        let r = spawn();
+        ytune_core::diag::ev!("svc-spawn", { "reason": "none-running", "ok": r.is_ok(), "err": r.as_ref().err(), "client_version": crate::proto::hello_caps(&[])["version"], "flavor": ytune_core::diag::FLAVOR, "ytune_ipc": std::env::var_os("YTUNE_IPC").is_some() });
+        r?;
         if !ipc::wait_until(|| ipc::alive(ep).is_some(), Duration::from_secs(15)) {
             return Err("service did not start".into());
         }
@@ -231,7 +233,9 @@ pub fn ensure_service(ep: &str, spawn: &dyn Fn() -> Result<(), String>, caps: &[
         Some(h) => h,
         None => start()?,
     };
-    if check_hello(&hello, caps).is_ok() {
+    let ok = check_hello(&hello, caps);
+    ytune_core::diag::ev!("svc-spawn", { "reason": "link", "service_version": hello["version"], "service_proto": hello["proto"], "service_pid": hello["pid"], "client_version": crate::proto::hello_caps(&[])["version"], "compatible": ok.is_ok() });
+    if ok.is_ok() {
         return Ok(hello);
     }
     ytune_core::log::log("service", json!({ "replace": hello }));

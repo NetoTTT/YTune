@@ -41,6 +41,11 @@ pub fn login_code(session: &Value) -> u8 {
 
 /// Signed-out cookies from the service are not trusted while it only remembers a signed-in
 /// account (its player has not read the profile yet): the app keeps showing the account.
+/// The service's last reported sign-in code (diagnostics).
+pub fn login_state() -> u8 {
+    LOGIN.load(Ordering::SeqCst)
+}
+
 pub fn ignore_signed_out_cookies() -> bool {
     LOGIN.load(Ordering::SeqCst) == LOGIN_REMEMBERED
 }
@@ -268,6 +273,9 @@ impl App {
             return;
         }
         log("service-fallback", json!({}));
+        if ytune_core::diag::on() {
+            super::diag::link("fallback", json!({}));
+        }
         let w = Rc::downgrade(self);
         self.svc_watch.start(slint::TimerMode::Repeated, WATCH_EVERY, move || {
             let Some(a) = w.upgrade() else { return };
@@ -344,6 +352,9 @@ impl App {
         self.set_playing(false);
         let wait = if restarting { client::RESTART_WAIT } else { GONE_WAIT };
         log("service-await", json!({ "restarting": restarting, "wait_s": wait.as_secs() }));
+        if ytune_core::diag::on() {
+            super::diag::link("gone", json!({ "restarting": restarting, "wait_s": wait.as_secs() }));
+        }
         std::thread::spawn(move || {
             let ep = ipc::endpoint();
             ipc::wait_until(|| ipc::alive(&ep).is_some(), wait);
@@ -362,6 +373,9 @@ impl App {
             client::resume_plan(&st.queue, st.idx, st.shuffle, st.t)
         };
         log("service-relink", json!({ "resume_steps": plan.len() }));
+        if ytune_core::diag::on() {
+            super::diag::link("relink", json!({ "resume_steps": plan.len() }));
+        }
         *self.svc_resume.borrow_mut() = plan;
         self.spawn_player("");
     }
@@ -379,6 +393,9 @@ impl App {
     pub(super) fn spawn_player(self: &Rc<Self>, first: &str) {
         let Some(m) = self.on_msg.borrow().clone() else { return };
         let (p, link) = start_player(first, m);
+        if ytune_core::diag::on() {
+            super::diag::link("spawn", json!({ "linked": link.is_some(), "first": !first.is_empty() }));
+        }
         if let Some(l) = &link {
             let w = Rc::downgrade(self);
             l.on_service(Rc::new(move |v| {
@@ -448,6 +465,16 @@ impl App {
         let code = login_code(d);
         let before = LOGIN.swap(code, Ordering::SeqCst);
         let logged = self.st.borrow().logged;
+        if ytune_core::diag::on() && code != before {
+            let action = if code == LOGIN_REMEMBERED && !logged {
+                "show_remembered"
+            } else if code == LOGIN_IN && before != LOGIN_IN && !logged {
+                "service_cookies"
+            } else {
+                "none"
+            };
+            super::diag::service_session(d, before, code, logged, action);
+        }
         if code == LOGIN_REMEMBERED && !logged {
             self.ui.set_logged(true);
             if let Some(n) = d["account"].as_str().filter(|n| !n.is_empty()) {
@@ -461,6 +488,10 @@ impl App {
 
     pub(super) fn service_event(self: &Rc<Self>, v: Value) {
         let d = &v["data"];
+        // "state" is split into queue/now/session below and those come back through here
+        if ytune_core::diag::on() {
+            super::diag::service_ev(v["ev"].as_str().unwrap_or(""), d);
+        }
         if v["ev"] == "session" {
             self.mirror_login(d);
             self.mirror_together(&d["together"]);
@@ -482,7 +513,10 @@ impl App {
             "hello" => {
                 let q = client::has_cap(d, proto::CAP_QUEUE);
                 QUEUE_HOST.store(q, Ordering::SeqCst);
-                log("service-link", json!({ "hello": d, "queue_host": q }));
+                log("service-link", json!({ "version": d["version"], "caps": d["caps"], "queue_host": q }));
+                if ytune_core::diag::on() {
+                    super::diag::link("hello", json!({ "queue_host": q }));
+                }
                 self.push_service_config();
             }
             "state" => {

@@ -186,4 +186,44 @@ impl App {
         self.set_setting("player_gpu_off", json!(on));
         log("gpu", json!({ "off": on, "running_off": pl::GPU_OFF.load(std::sync::atomic::Ordering::Relaxed) }));
     }
+
+    /// "Log de diagnóstico" (diag build only): writes diagnostic.json; the writer follows it at the
+    /// next start.
+    pub fn set_diag(&self, on: bool) {
+        if !ytune_core::diag::is_diag_build() {
+            return;
+        }
+        match ytune_core::diag::flag::set_enabled(on) {
+            Ok(_) => {
+                self.ui.set_diag_on(on);
+                self.ui.set_diag_text(tr("Vale a partir da próxima abertura do YTune.").into());
+            }
+            Err(_) => self.toast(&tr("Não deu para salvar a configuração")),
+        }
+        log("diag-switch", json!({ "on": on }));
+    }
+
+    /// "Exportar log de diagnóstico": the zip is built off the UI thread, then the folder opens.
+    pub fn diag_export(&self) {
+        if !ytune_core::diag::is_diag_build() || self.ui.get_diag_busy() {
+            return;
+        }
+        self.ui.set_diag_busy(true);
+        std::thread::spawn(|| {
+            let r = ytune_core::diag::export::export("lite", crate::updater::VERSION, &[], None);
+            let _ = slint::invoke_from_event_loop(move || {
+                with_app(|a| {
+                    a.ui.set_diag_busy(false);
+                    match r {
+                        Ok(x) => {
+                            let p = x.path.display().to_string();
+                            a.ui.set_diag_text(trf("Salvo em {}", &[&p]).into());
+                            ytune_core::diag::export::reveal(&x.path);
+                        }
+                        Err(_) => a.ui.set_diag_text(tr("Não deu para criar o arquivo de diagnóstico").into()),
+                    }
+                })
+            });
+        });
+    }
 }

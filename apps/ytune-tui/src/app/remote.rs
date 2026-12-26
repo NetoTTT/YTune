@@ -7,6 +7,9 @@ impl State {
     pub fn on_remote(&mut self, v: Value) -> Vec<Effect> {
         let d = &v["data"];
         let mut fx = vec![];
+        if ytune_core::diag::on() {
+            crate::diag::remote(v["ev"].as_str().unwrap_or(""), d);
+        }
         match v["ev"].as_str().unwrap_or("") {
             "state" => {
                 fx.extend(self.mirror_session(&d["session"]));
@@ -40,8 +43,18 @@ impl State {
                     fx.push(Effect::YtCfg(d["ytcfg"].clone()));
                 }
                 let c: ytune_core::player::Cookies = serde_json::from_value(d["cookies"].clone()).unwrap_or_default();
-                // no cookies yet behind a remembered sign-in: keep showing it until the player read them
-                if !(self.logged_remembered && !ytune_core::player::is_logged(&c)) {
+                // no cookies yet behind a remembered sign-in: keep showing it until the player read them,
+                // and ask again shortly (the service's player is still starting) instead of browsing
+                // signed out until the next periodic ask
+                if self.logged_remembered && !ytune_core::player::is_logged(&c) {
+                    self.cookies_asked = Instant::now() - COOKIES_REASK + COOKIES_RETRY;
+                    if ytune_core::diag::on() {
+                        crate::diag::cookies_skipped(self, d);
+                    }
+                } else {
+                    if ytune_core::diag::on() {
+                        crate::diag::note_cookie_src(&d["diag"]);
+                    }
                     fx.extend(self.apply_cookies(c));
                 }
             }

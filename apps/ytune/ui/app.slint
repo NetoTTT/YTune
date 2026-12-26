@@ -278,6 +278,13 @@ export component AppWindow inherits Window {
     callback set-skip-ai(bool);
     in property <bool> ai-scan;             // "Detectar músicas feitas com IA (alpha)": badges + skip need it
     callback set-ai-scan(bool);
+    // diagnostic build only: "Log de diagnóstico" switch and "Exportar log de diagnóstico"
+    in property <bool> diag-build;
+    in property <bool> diag-on;
+    in property <string> diag-text;         // where the last export was saved / "vale na próxima abertura"
+    in property <bool> diag-busy;
+    callback set-diag(bool);
+    callback diag-export();
     in property <bool> room-likes: true;    // "Mostrar minhas curtidas na sala" (listen together, v5)
     callback set-room-likes(bool);
     callback lb-connect(string);
@@ -910,6 +917,19 @@ export component AppWindow inherits Window {
                                     }
                                     if root.client-mode && root.ai-scan: SettingRow { label: @tr("Pular músicas feitas com IA"); hint: @tr("Quando a fila ou o rádio chega numa música marcada como feita com IA"); soon: false;
                                         Toggle { on: root.skip-ai; toggled(v) => { root.set-skip-ai(v); } }
+                                    }
+                                    if root.diag-build: SettingRow { label: @tr("Log de diagnóstico"); soon: false;
+                                        hint: root.diag-on ? @tr("Ligado. Grava detalhes técnicos para o desenvolvedor, sem senhas nem cookies.") : @tr("Desligado. Vale a partir da próxima abertura do YTune.");
+                                        if root.diag-on: Rectangle {
+                                            width: dg.preferred-width + 16px; height: 22px; border-radius: 11px; background: Theme.a1;
+                                            border-width: 2px; border-color: Theme.edge;
+                                            dg := Text { text: "DIAG"; color: Theme.onacc; font-size: 11px; font-weight: 800; }
+                                        }
+                                        Toggle { on: root.diag-on; toggled(v) => { root.set-diag(v); } }
+                                    }
+                                    if root.diag-build: SettingRow { label: @tr("Exportar log de diagnóstico"); soon: false;
+                                        hint: root.diag-text != "" ? root.diag-text : @tr("Cria um arquivo .zip na pasta Downloads para enviar ao desenvolvedor");
+                                        Btn { label: root.diag-busy ? @tr("Exportando…") : @tr("Exportar"); enabled: !root.diag-busy; clicked => { root.diag-export(); } }
                                     }
                                 }
                             }

@@ -24,7 +24,8 @@ impl App {
     }
 
     pub fn toast(&self, msg: &str) {
-        log("toast", json!({ "msg": msg }));
+        // msgid only (the rendered text can carry a title or a name)
+        log("toast", json!({ "msgid": ytune_core::i18n::msgid_of(msg), "len": msg.chars().count() }));
         self.ui.set_toast(msg.into());
         self.toast_t.start(TimerMode::SingleShot, Duration::from_millis(4500), || with_app(|a| a.ui.set_toast("".into())));
     }

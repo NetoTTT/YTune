@@ -30,7 +30,11 @@ impl App {
         self.ui.set_lib_msg(tr("Carregando…").into());
         let api = self.api.clone();
         let t0 = Instant::now();
-        bg(move || api.page(id), move |app, r| {
+        let rid = crate::innertube::diag_next_id();
+        bg(move || {
+            crate::innertube::diag_set_parent(rid);
+            api.page(id)
+        }, move |app, r| {
             if app.st.borrow().lib_tab != tab {
                 return;
             }
@@ -38,6 +42,10 @@ impl App {
                 Ok(pg) => {
                     let shelves = library_shelves(&pg, grid);
                     let n: usize = shelves.iter().map(|x| x["items"].as_array().map(|a| a.len()).unwrap_or(0)).sum();
+                    if ytune_core::diag::on() {
+                        let msg = (n == 0).then_some("nothing_saved");
+                        diag::page("library", Some(id), rid, t0.elapsed().as_millis(), Ok((shelves.len(), n, pg["loggedIn"].as_bool())), app.st.borrow().logged, msg);
+                    }
                     log("library", json!({ "tab": tab, "ms": t0.elapsed().as_millis(), "shelves": shelves.len(), "items": n, "loggedIn": pg["loggedIn"] }));
                     app.st.borrow_mut().lib_all = shelves;
                     if n == 0 {
@@ -49,6 +57,9 @@ impl App {
                 }
                 Err(e) => {
                     log("error", json!({ "where": "library", "e": e }));
+                    if ytune_core::diag::on() {
+                        diag::page("library", Some(id), rid, t0.elapsed().as_millis(), Err(e.as_str()), app.st.borrow().logged, Some("load_failed"));
+                    }
                     app.ui.set_lib_msg(tr("Não deu para carregar a biblioteca.").into());
                 }
             }

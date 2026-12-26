@@ -166,7 +166,10 @@ impl App {
         let panel = (h - 92.0 - 60.0 - 56.0).max(200.0);
         let y = if cur < 0 { 0.0 } else { -(LYR_PAD + heights - panel * 0.33).max(0.0) };
         self.ui.set_lyrics_y(y);
-        log("lyric-line", json!({ "i": cur, "ms": ms, "y": y }));
+        // per line change: only for the test driver's --log file
+        if ytune_core::log::verbose() {
+            log("lyric-line", json!({ "i": cur, "ms": ms, "y": y }));
+        }
     }
 }
 

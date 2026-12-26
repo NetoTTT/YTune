@@ -159,8 +159,19 @@ impl App {
         self.ui.set_loading(true);
         let api = self.api.clone();
         let t0 = Instant::now();
-        bg(move || api.home(4), move |app, r| {
+        let rid = crate::innertube::diag_next_id();
+        bg(move || {
+            crate::innertube::diag_set_parent(rid);
+            api.home(4)
+        }, move |app, r| {
             app.ui.set_loading(false);
+            if ytune_core::diag::on() {
+                let res = match &r {
+                    Ok(sh) => Ok((sh.len(), sh.iter().map(|x| x["items"].as_array().map(|a| a.len()).unwrap_or(0)).sum::<usize>(), None)),
+                    Err(e) => Err(e.as_str()),
+                };
+                diag::page("home", None, rid, t0.elapsed().as_millis(), res, app.st.borrow().logged, None);
+            }
             match r {
                 Ok(sh) => {
                     log("home", json!({ "ms": t0.elapsed().as_millis(), "shelves": sh.len(),

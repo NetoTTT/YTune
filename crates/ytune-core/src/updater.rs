@@ -58,9 +58,17 @@ pub fn parse_latest(j: &Value, local: &str) -> Result<Option<Update>, String> {
 
 /// Reads the feed and compares it with `local` (the running app's version).
 pub fn check(agent: &ureq::Agent, url: &str, local: &str) -> Result<Option<Update>, String> {
-    let mut r = agent.get(url).call().map_err(|e| trf("falha ao buscar {}: {}", &[url, &e.to_string()]))?;
-    let j: Value = r.body_mut().read_json().map_err(|e| trf("latest.json inválido: {}", &[&e.to_string()]))?;
-    parse_latest(&j, local)
+    let r = (|| {
+        let mut r = agent.get(url).call().map_err(|e| trf("falha ao buscar {}: {}", &[url, &e.to_string()]))?;
+        let j: Value = r.body_mut().read_json().map_err(|e| trf("latest.json inválido: {}", &[&e.to_string()]))?;
+        parse_latest(&j, local)
+    })();
+    crate::diag::ev!("update-check", {
+        "feed": crate::diag::redact::url_lite(url), "ok": r.is_ok(), "newer": matches!(&r, Ok(Some(_))),
+        "remote": r.as_ref().ok().and_then(|u| u.as_ref()).map(|u| u.version.clone()), "local": local,
+        "flavor": crate::diag::FLAVOR, "err": r.as_ref().err().map(|e| e.chars().take(120).collect::<String>()),
+    });
+    r
 }
 
 /// Accepts the key/signature either as the base64 Tauri stores, or as the raw minisign text.
@@ -108,7 +116,9 @@ pub fn download(agent: &ureq::Agent, up: &Update, pubkey: &str) -> Result<PathBu
     let mut r = agent.get(&up.url).call().map_err(|e| if is_not_found(&e) { just_released(&up.version) } else { trf("falha no download: {}", &[&e.to_string()]) })?;
     let mut data = Vec::new();
     r.body_mut().with_config().limit(300 << 20).reader().read_to_end(&mut data).map_err(|e| trf("falha no download: {}", &[&e.to_string()]))?;
-    verify(&data, &up.signature, pubkey)?;
+    let sig = verify(&data, &up.signature, pubkey);
+    crate::diag::ev!("update-install", { "step": "download", "asset": crate::diag::redact::url_lite(up.url.rsplit('/').next().unwrap_or("")), "bytes": data.len(), "signature_ok": sig.is_ok(), "version": up.version });
+    sig?;
     let name = up.url.rsplit('/').next().filter(|n| n.ends_with(".exe") || n.ends_with(".msi")).unwrap_or("ytune-lite-setup.exe");
     let path = std::env::temp_dir().join(format!("ytune-lite-update-{}", up.version)).join(name);
     std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;

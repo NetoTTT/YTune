@@ -47,6 +47,7 @@ mod save;
 mod news;
 mod extensions;
 mod instance;
+mod diag;
 use crate::os::{autostart_on, compact_heap_soon, data_dir, set_autostart, set_clipboard};
 
 use script::run_script;
@@ -820,6 +821,8 @@ pub fn run() {
     cb!(on_set_room_likes, |a, v: bool| a.set_room_likes(v));
     cb!(on_set_skip_ai, |a, v: bool| a.set_skip_ai(v));
     cb!(on_set_ai_scan, |a, v: bool| a.set_ai_scan(v));
+    cb!(on_set_diag, |a, v: bool| a.set_diag(v));
+    cb!(on_diag_export, |a| a.diag_export());
     cb!(on_set_lyrics_fallback, |a, v: bool| a.set_lyrics_fallback(v));
     cb!(on_copy_title, |a| a.copy_title());
     cb!(on_lb_connect, |a, t: SharedString| a.lb_connect(t.to_string()));
@@ -844,6 +847,8 @@ pub fn run() {
     app.wire_news();
     app.wire_extensions();
     app.ui.set_app_version(crate::updater::VERSION.into());
+    app.ui.set_diag_build(ytune_core::diag::is_diag_build());
+    app.ui.set_diag_on(ytune_core::diag::is_diag_build() && ytune_core::diag::flag::read().is_some_and(|f| f.enabled));
 
     // Close button -> tray (the app keeps playing). Quit lives in the tray menu.
     app.ui.window().on_close_requested(|| {
@@ -962,6 +967,7 @@ pub fn run() {
     app.link_service();
     // "O que há de novo": once after an update
     app.news_start(&settings);
+    diag::start_heartbeat();
     // updates: checked quietly 20 s after start, then every 6 hours
     Timer::single_shot(Duration::from_secs(20), || with_app(|a| a.update_auto()));
     {

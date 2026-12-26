@@ -3,6 +3,9 @@ name: Publish YTune TUI
 # YTune TUI (apps/ytune-tui) releases: push a tag like `tui-v0.1.0` (same version as
 # apps/ytune-tui/Cargo.toml). Builds Windows (zip) and Linux (tar.gz + .deb) and publishes a separate
 # release that is never marked "Latest".
+# Each target also has a `diag` leg: the same commit built with `--features diag` (docs/DIAG.md), assets
+# named DIAGNOSTIC-DO-NOT-INSTALL-* and published as a separate pre-release `tui-v<ver>-diag` (no .deb,
+# no package channel dispatch). tui_latest skips tags with a suffix, so the updaters never see it.
 on:
   push:
     tags:
@@ -28,11 +31,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            target: windows
-          - os: ubuntu-22.04
-            target: linux
+          - { os: windows-latest, target: windows, flavor: normal }
+          - { os: ubuntu-22.04, target: linux, flavor: normal }
+          - { os: windows-latest, target: windows, flavor: diag }
+          - { os: ubuntu-22.04, target: linux, flavor: diag }
     runs-on: ${{ matrix.os }}
+    env:
+      FEATURES: ${{ matrix.flavor == 'diag' && '--features diag' || '' }}
+      PREFIX: ${{ matrix.flavor == 'diag' && 'DIAGNOSTIC-DO-NOT-INSTALL-' || '' }}
     defaults:
       run:
         shell: bash
@@ -52,7 +58,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: .
-          key: tui
+          key: tui-${{ matrix.flavor }}
 
       - name: Check the tag matches Cargo.toml
         run: |
@@ -62,13 +68,13 @@ jobs:
           echo "VERSION=$V" >> "$GITHUB_ENV"
 
       - name: Build
-        run: cargo build --release --locked -p ytune-tui
+        run: cargo build --release --locked -p ytune-tui $FEATURES
 
       - name: Package (Windows)
         if: matrix.target == 'windows'
         shell: pwsh
         run: |
-          $d = "ytune-tui_$($env:VERSION)_windows_x64"
+          $d = "$($env:PREFIX)ytune-tui_$($env:VERSION)_windows_x64"
           New-Item -ItemType Directory -Force "out/$d" | Out-Null
           Copy-Item target/release/ytune-tui.exe "out/$d/ytune-tui.exe"
           Copy-Item apps/ytune-tui/README.md "out/$d/README.md"
@@ -86,12 +92,14 @@ jobs:
       - name: Package (Linux)
         if: matrix.target == 'linux'
         run: |
-          d="ytune-tui_${VERSION}_linux_x86_64"
+          d="${PREFIX}ytune-tui_${VERSION}_linux_x86_64"
           mkdir -p "out/$d"
           install -m755 target/release/ytune-tui "out/$d/ytune-tui"
           cp apps/ytune-tui/README.md "out/$d/README.md"
           tar -C out -czf "out/$d.tar.gz" "$d"
           rm -rf "out/$d"
+          # the diagnostic build ships as a tarball only: a .deb would look like a normal install
+          [ "${{ matrix.flavor }}" = normal ] || { ls -l out; exit 0; }
 
           p=pkg
           mkdir -p $p/DEBIAN $p/usr/bin $p/usr/share/doc/ytune-tui
@@ -118,7 +126,7 @@ jobs:
 
       - uses: actions/upload-artifact@v6
         with:
-          name: ytune-tui-${{ matrix.target }}
+          name: ytune-tui-${{ matrix.target }}-${{ matrix.flavor }}
           path: out/*
 
   release:
@@ -128,7 +136,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
+          pattern: ytune-tui-*-normal
           path: out
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: ytune-tui-*-diag
+          path: diag
           merge-multiple: true
 
       - name: Publish the release
@@ -141,6 +156,17 @@ jobs:
           V="${GITHUB_REF_NAME#tui-v}"
           gh release create "$GITHUB_REF_NAME" out/* --latest=false --title "YTune TUI ${V}" \
             --notes "YTune TUI ${V}: Windows zip, Linux tar.gz and .deb (installs ytune-tui with ytune and yt aliases)."
+
+      # separate pre-release for the diagnostic build, same commit, never "Latest"
+      - name: Publish the diagnostic pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -l diag
+          if ls diag | grep -v '^DIAGNOSTIC-DO-NOT-INSTALL-'; then echo "unprefixed file in the diag release"; exit 1; fi
+          V="${GITHUB_REF_NAME#tui-v}"
+          gh release create "tui-v${V}-diag" diag/* --target "$GITHUB_SHA" --prerelease --latest=false             --title "YTune TUI ${V} (DIAGNOSTIC, do not install)"             --notes "DO NOT INSTALL THIS VERSION unless a developer asked you to. It records detailed activity logs for debugging (see docs/DIAG.md). It does not update itself: install the normal YTune TUI ${V} release to leave it."
 
       - name: Tell the package channels (APT/pacman repo, Scoop bucket) to update now
         if: env.DRY_RUN != 'true'

@@ -1,8 +1,11 @@
 [package]
 description = "YTune Lite: lightweight YouTube Music player"
 name = "ytune-lite"
-version = "0.3.4"
+version = "0.3.5"
 edition = "2021"
+
+[features]
+diag = ["ytune-core/diag", "ytune-service/diag"]
 
 [dependencies]
 ytune-core = { path = "../../crates/ytune-core" }

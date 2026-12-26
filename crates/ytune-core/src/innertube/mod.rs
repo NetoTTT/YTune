@@ -1,17 +1,70 @@
 // Blocking InnerTube client (music.youtube.com/youtubei/v1, WEB_REMIX). Requests carry the cookie
 // jar + SAPISIDHASH when signed in.
+#[cfg(feature = "diag")]
+mod diagx;
 pub mod parse;
 pub mod playlist;
+
+/// A new diagnostic request id (0 in builds without the `diag` feature).
+pub fn diag_next_id() -> u64 {
+    #[cfg(feature = "diag")]
+    if crate::diag::on() {
+        return diagx::next_id();
+    }
+    0
+}
+
+/// Tags every InnerTube request this thread makes from now on with `id` (`it-req` "parent"), so a
+/// caller's own event (`svc-fetch`, `tui-fetch`) joins the requests it caused. No-op without `diag`.
+pub fn diag_set_parent(id: u64) {
+    #[cfg(feature = "diag")]
+    diagx::set_parent(id);
+    let _ = id;
+}
+
+/// Current observed cookie-jar generation (diag builds; 0 otherwise).
+pub fn diag_jar_gen() -> u64 {
+    #[cfg(feature = "diag")]
+    return diagx::jar_gen();
+    #[allow(unreachable_code)]
+    0
+}
 
 use serde_json::{json, Value};
 use sha1::{Digest, Sha1};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const ORIGIN: &str = "https://music.youtube.com";
 const MOBILE_VERSION: &str = "7.27.52";
 const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+
+/// Last WEB_REMIX version known to work: used only when neither the player page, the site nor the
+/// saved copy gave one. A made-up version (e.g. today's date) makes YouTube answer signed-in
+/// requests (library, liked songs, playlists) with empty pages while anonymous ones still work.
+const KNOWN_VERSION: &str = "1.20261213.16.00";
+/// Between two failed tries to read the version from the site.
+const PROBE_EVERY: Duration = Duration::from_secs(600);
+static PROBED: Mutex<Option<Instant>> = Mutex::new(None);
+static SAVED: Mutex<Option<String>> = Mutex::new(None);
+
+fn version_file() -> std::path::PathBuf {
+    crate::paths::data_dir().join("client_version.txt")
+}
+
+/// A WEB_REMIX version as the page reports it: "1.YYYYMMDD.NN.NN".
+fn valid_version(v: &str) -> bool {
+    v.starts_with("1.") && v.len() <= 24 && v.split('.').count() == 4 && v.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+}
+
+/// The version inside the music.youtube.com page (`"INNERTUBE_CLIENT_VERSION":"1.2026…"`).
+fn version_in_page(html: &str) -> Option<String> {
+    let key = "\"INNERTUBE_CLIENT_VERSION\":\"";
+    let at = html.find(key)? + key.len();
+    let v = &html[at..at + html[at..].find('"')?];
+    valid_version(v).then(|| v.to_string())
+}
 
 /// Client context reported by the player page's `ytcfg` (preferred over the built-in fallback).
 #[derive(Default, Clone, Debug)]
@@ -78,6 +131,53 @@ impl Api {
         Api { agent, cfg: Default::default(), cookies: Default::default() }
     }
 
+    /// The page's version when known; else the site's (read once, anonymously), the saved one, or
+    /// KNOWN_VERSION. Never a made-up one.
+    fn client_version(&self, cfg: &YtCfg) -> String {
+        if let Some(v) = cfg.client_version.as_deref().filter(|v| valid_version(v)) {
+            Self::save_version(v);
+            return v.to_string();
+        }
+        if let Some(v) = self.probe_version() {
+            self.cfg.lock().unwrap().client_version.get_or_insert_with(|| v.clone());
+            Self::save_version(&v);
+            return v;
+        }
+        let saved = if cfg!(test) { None } else { std::fs::read_to_string(version_file()).ok() };
+        saved.map(|s| s.trim().to_string()).filter(|v| valid_version(v)).unwrap_or_else(|| KNOWN_VERSION.into())
+    }
+
+    /// Reads the version from music.youtube.com (no cookies); at most once per PROBE_EVERY.
+    fn probe_version(&self) -> Option<String> {
+        if cfg!(test) {
+            return None;
+        }
+        {
+            let mut at = PROBED.lock().unwrap();
+            if at.is_some_and(|t| t.elapsed() < PROBE_EVERY) {
+                return None;
+            }
+            *at = Some(Instant::now());
+        }
+        let mut resp = self.agent.get(ORIGIN).header("User-Agent", UA).header("Accept-Language", "en").call().ok()?;
+        let html = resp.body_mut().with_config().limit(8 << 20).read_to_string().ok()?;
+        let v = version_in_page(&html);
+        crate::log::log("client-version", json!({ "from": "site", "ok": v.is_some() }));
+        v
+    }
+
+    /// Keeps the last good version for the next start (written only when it changes).
+    fn save_version(v: &str) {
+        if cfg!(test) {
+            return;
+        }
+        let mut saved = SAVED.lock().unwrap();
+        if saved.as_deref() != Some(v) {
+            *saved = Some(v.to_string());
+            let _ = std::fs::write(version_file(), v);
+        }
+    }
+
     pub fn call(&self, endpoint: &str, body: Value) -> Result<Value, String> {
         self.call_q(endpoint, body, "")
     }
@@ -87,7 +187,7 @@ impl Api {
         let cfg = self.cfg.lock().unwrap().clone();
         let mut client = json!({
             "clientName": "WEB_REMIX",
-            "clientVersion": cfg.client_version.clone().unwrap_or_else(|| format!("1.{}.01.00", today())),
+            "clientVersion": self.client_version(&cfg),
             "hl": cfg.hl.clone().unwrap_or_else(|| crate::i18n::hl()),
             "gl": cfg.gl.clone().unwrap_or_else(|| "BR".into()),
         });
@@ -105,6 +205,8 @@ impl Api {
             req = req.header("X-Goog-Visitor-Id", v);
         }
         let cookies = self.cookies.lock().unwrap().clone();
+        #[cfg(feature = "diag")]
+        let dg = diagx::Req::start(endpoint, "WEB_REMIX", &body, extra_query, &cfg, Some(&cookies));
         if !cookies.is_empty() {
             let c = cookies.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("; ");
             req = req.header("Cookie", &c).header("X-Goog-AuthUser", "0");
@@ -112,12 +214,38 @@ impl Api {
                 req = req.header("Authorization", &a);
             }
         }
-        let mut resp = req.send_json(&body).map_err(|e| e.to_string())?;
-        let v: Value = resp.body_mut().with_config().limit(32 << 20).read_json().map_err(|e| e.to_string())?;
+        let mut resp = match req.send_json(&body) {
+            Ok(r) => r,
+            Err(e) => {
+                #[cfg(feature = "diag")]
+                if let Some(d) = dg {
+                    let (st, k) = diagx::err_kind(&e);
+                    d.fail(st, k);
+                }
+                return Err(e.to_string());
+            }
+        };
+        let v: Value = match resp.body_mut().with_config().limit(32 << 20).read_json() {
+            Ok(v) => v,
+            Err(e) => {
+                #[cfg(feature = "diag")]
+                if let Some(d) = dg {
+                    d.fail(Some(200), if e.to_string().to_ascii_lowercase().contains("limit") { "body-limit" } else { "json" });
+                }
+                return Err(e.to_string());
+            }
+        };
+        #[cfg(feature = "diag")]
+        if let Some(d) = dg {
+            d.done(&v);
+        }
         // Anonymous continuations come back empty without a visitor id: keep the first one we get.
         if cfg.visitor_data.is_none() {
             if let Some(vd) = v["responseContext"]["visitorData"].as_str() {
-                self.cfg.lock().unwrap().visitor_data.get_or_insert_with(|| vd.to_string());
+                let mut c = self.cfg.lock().unwrap();
+                c.visitor_data.get_or_insert_with(|| vd.to_string());
+                #[cfg(feature = "diag")]
+                diagx::cfg_seen(&c, "response");
             }
         }
         Ok(v)
@@ -128,17 +256,27 @@ impl Api {
     pub fn home(&self, pages: usize) -> Result<Vec<Value>, String> {
         let raw = self.call("browse", json!({ "browseId": "FEmusic_home" }))?;
         let (mut out, mut tok) = parse::sections(&raw);
-        for _ in 0..pages {
+        for _page in 0..pages {
             let Some(t) = tok.take() else { break };
             let q = format!("&ctoken={t}&continuation={t}&type=next");
             match self.call_q("browse", json!({ "continuation": t }), &q) {
                 Ok(raw) => {
                     let (more, next) = parse::sections(&raw);
+                    #[cfg(feature = "diag")]
+                    diagx::continuation("browse", _page + 1, &t, more.len(), next.is_some(), None);
                     out.extend(more);
                     tok = next;
                 }
-                Err(_) => break,
+                Err(_e) => {
+                    #[cfg(feature = "diag")]
+                    diagx::continuation("browse", _page + 1, &t, 0, false, Some("err"));
+                    break;
+                }
             }
+        }
+        #[cfg(feature = "diag")]
+        if out.is_empty() {
+            diagx::empty("home", Some("FEmusic_home"), Some(&raw), 0, 0);
         }
         Ok(out)
     }
@@ -168,7 +306,10 @@ impl Api {
         }
         let q = format!("&ctoken={token}&continuation={token}&type=next");
         let raw = self.call_q(endpoint, json!({ "continuation": token }), &q)?;
-        Ok(parse::more(&raw))
+        let m = parse::more(&raw);
+        #[cfg(feature = "diag")]
+        diagx::continuation(endpoint, 0, token, m["items"].as_array().map(|a| a.len()).unwrap_or(0), m["continuation"].is_string() || m["cont"].is_string(), None);
+        Ok(m)
     }
 
     /// Lyrics browse id of a track (the "Letra" tab of `next`), None when it has no lyrics.
@@ -232,13 +373,29 @@ impl Api {
         body["context"] = json!({ "client": { "clientName": "ANDROID_MUSIC", "clientVersion": MOBILE_VERSION,
             "androidSdkVersion": 34, "hl": hl, "gl": gl }, "user": {} });
         let ua = format!("com.google.android.apps.youtube.music/{MOBILE_VERSION} (Linux; U; Android 14) gzip");
-        let mut resp = self
-            .agent
-            .post(&format!("{ORIGIN}/youtubei/v1/{endpoint}?alt=json&prettyPrint=false"))
-            .header("User-Agent", &ua)
-            .send_json(&body)
-            .map_err(|e| e.to_string())?;
-        resp.body_mut().with_config().limit(32 << 20).read_json().map_err(|e| e.to_string())
+        #[cfg(feature = "diag")]
+        let dg = diagx::Req::start(endpoint, "ANDROID_MUSIC", &body, "", &YtCfg { client_version: Some(MOBILE_VERSION.into()), visitor_data: None, hl: None, gl: None }, None);
+        let sent = self.agent.post(&format!("{ORIGIN}/youtubei/v1/{endpoint}?alt=json&prettyPrint=false")).header("User-Agent", &ua).send_json(&body);
+        let mut resp = match sent {
+            Ok(r) => r,
+            Err(e) => {
+                #[cfg(feature = "diag")]
+                if let Some(d) = dg {
+                    let (st, k) = diagx::err_kind(&e);
+                    d.fail(st, k);
+                }
+                return Err(e.to_string());
+            }
+        };
+        let r: Result<Value, String> = resp.body_mut().with_config().limit(32 << 20).read_json().map_err(|e| e.to_string());
+        #[cfg(feature = "diag")]
+        if let Some(d) = dg {
+            match &r {
+                Ok(v) => d.done(v),
+                Err(_) => d.fail(Some(200), "json"),
+            }
+        }
+        r
     }
 
     /// Queue from `next`: track radio (RDAMVM<id>) or a playlist. Returns {queue, continuation}.
@@ -265,14 +422,34 @@ impl Api {
         let hl = self.cfg.lock().unwrap().hl.clone().unwrap_or_else(|| crate::i18n::hl());
         let body = json!({ "videoId": video_id, "context": { "client": {
             "clientName": "WEB", "clientVersion": format!("2.{}.00.00", today()), "hl": hl, "gl": "US" } } });
-        let mut resp = self
-            .agent
-            .post("https://www.youtube.com/youtubei/v1/next?prettyPrint=false")
-            .header("Origin", "https://www.youtube.com")
-            .header("User-Agent", UA)
-            .send_json(&body)
-            .map_err(|e| e.to_string())?;
-        let v: Value = resp.body_mut().with_config().limit(32 << 20).read_json().map_err(|e| e.to_string())?;
+        #[cfg(feature = "diag")]
+        let dg = diagx::Req::start("next", "WEB", &body, "", &YtCfg { client_version: Some(format!("2.{}.00.00", today())), visitor_data: None, hl: Some(hl.clone()), gl: Some("US".into()) }, None);
+        let sent = self.agent.post("https://www.youtube.com/youtubei/v1/next?prettyPrint=false").header("Origin", "https://www.youtube.com").header("User-Agent", UA).send_json(&body);
+        let mut resp = match sent {
+            Ok(r) => r,
+            Err(e) => {
+                #[cfg(feature = "diag")]
+                if let Some(d) = dg {
+                    let (st, k) = diagx::err_kind(&e);
+                    d.fail(st, k);
+                }
+                return Err(e.to_string());
+            }
+        };
+        let v: Value = match resp.body_mut().with_config().limit(32 << 20).read_json() {
+            Ok(v) => v,
+            Err(e) => {
+                #[cfg(feature = "diag")]
+                if let Some(d) = dg {
+                    d.fail(Some(200), "json");
+                }
+                return Err(e.to_string());
+            }
+        };
+        #[cfg(feature = "diag")]
+        if let Some(d) = dg {
+            d.done(&v);
+        }
         if v["engagementPanels"].is_null() && v["contents"].is_null() {
             return Err("empty answer".into());
         }
@@ -292,8 +469,24 @@ impl Api {
 
     /// Signed-in account: {name, handle, photo} (Err when anonymous).
     pub fn account(&self) -> Result<Value, String> {
-        let raw = self.call("account/account_menu", json!({}))?;
-        let h = find_key(&raw, "activeAccountHeaderRenderer").ok_or("sem conta")?;
+        #[cfg(feature = "diag")]
+        let t0 = std::time::Instant::now();
+        let raw = match self.call("account/account_menu", json!({})) {
+            Ok(r) => r,
+            Err(e) => {
+                #[cfg(feature = "diag")]
+                diagx::account(&Err(e.clone()), None, t0.elapsed().as_millis() as u64);
+                return Err(e);
+            }
+        };
+        let r = Self::account_of(&raw);
+        #[cfg(feature = "diag")]
+        diagx::account(&r, Some(&raw), t0.elapsed().as_millis() as u64);
+        r
+    }
+
+    fn account_of(raw: &Value) -> Result<Value, String> {
+        let h = find_key(raw, "activeAccountHeaderRenderer").ok_or("sem conta")?;
         let text = |v: &Value| -> String {
             v["simpleText"].as_str().map(String::from).unwrap_or_else(|| {
                 v["runs"].as_array().map(|a| a.iter().filter_map(|r| r["text"].as_str()).collect::<String>()).unwrap_or_default()
@@ -324,6 +517,8 @@ impl Api {
             }
         }
         if page_songs.is_empty() {
+            #[cfg(feature = "diag")]
+            diagx::empty("list_queue", x["browseId"].as_str().or(x["playlistId"].as_str()), None, 0, 0);
             Err("no tracks".into())
         } else {
             Ok(json!({ "queue": page_songs, "cont": null }))
@@ -339,7 +534,16 @@ impl Api {
     /// Album / playlist / artist page: {header, shelves}.
     pub fn page(&self, browse_id: &str) -> Result<Value, String> {
         let raw = self.call("browse", json!({ "browseId": browse_id }))?;
-        Ok(parse::page(&raw))
+        let p = parse::page(&raw);
+        #[cfg(feature = "diag")]
+        {
+            let sh = p["shelves"].as_array().map(|a| a.len()).unwrap_or(0);
+            let items: usize = p["shelves"].as_array().into_iter().flatten().map(|s| s["items"].as_array().map(|a| a.len()).unwrap_or(0)).sum();
+            if items == 0 {
+                diagx::empty("page", Some(browse_id), Some(&raw), sh, 0);
+            }
+        }
+        Ok(p)
     }
 }
 
@@ -355,5 +559,25 @@ fn arr(v: Value) -> Vec<Value> {
     match v {
         Value::Array(a) => a,
         _ => vec![],
+    }
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_page_version_and_rejects_made_up_ones() {
+        let page = r#"..ytcfg.set({"INNERTUBE_API_VERSION":"v1","INNERTUBE_CLIENT_VERSION":"1.20261213.16.00","X":1});.."#;
+        assert_eq!(version_in_page(page).as_deref(), Some("1.20261213.16.00"));
+        assert_eq!(version_in_page("no version here"), None);
+        assert_eq!(version_in_page(r#""INNERTUBE_CLIENT_VERSION":"<script>""#), None);
+        assert!(valid_version(KNOWN_VERSION));
+        assert!(!valid_version("1.2026") && !valid_version("2.20261213.00.00") && !valid_version("1.a.b.c"));
+        // without a page version, tests fall back to the known one (no network, no files)
+        let api = Api::new(ureq::Agent::new_with_defaults());
+        assert_eq!(api.client_version(&YtCfg::default()), KNOWN_VERSION);
+        let cfg = YtCfg { client_version: Some("1.20270101.01.00".into()), ..Default::default() };
+        assert_eq!(api.client_version(&cfg), "1.20270101.01.00");
     }
 }

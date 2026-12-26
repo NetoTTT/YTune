@@ -4,6 +4,9 @@ name: Publish YTune Lite
 # apps/ytune/Cargo.toml and Packager.toml).
 # Builds the Windows installer, signs it for the in-app updater (minisign, same key as YTune),
 # publishes it as a release (never "Latest", which stays YTune's) and refreshes `lite-updater/latest.json`, which the app checks.
+# Every job also has a `diag` leg: the same commit built with `--features diag` (docs/DIAG.md), named
+# DIAGNOSTIC-DO-NOT-INSTALL-* and published as a separate pre-release `lite-v<ver>-diag`. The diag leg
+# never signs, never touches lite-updater/latest.json and never tells the package channels.
 on:
   push:
     tags:
@@ -27,6 +30,15 @@ env:
 jobs:
   publish:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [normal, diag]
+    env:
+      FLAVOR: ${{ matrix.flavor }}
+      FEATURES: ${{ matrix.flavor == 'diag' && '--features diag' || '' }}
+      # asset prefix and release tag suffix of the diag leg
+      PREFIX: ${{ matrix.flavor == 'diag' && 'DIAGNOSTIC-DO-NOT-INSTALL-' || '' }}
     defaults:
       run:
         shell: bash
@@ -40,6 +52,7 @@ jobs:
         with:
           # one Cargo workspace at the repo root: the build output is <root>/target
           workspaces: .
+          key: ${{ matrix.flavor }}
 
       - uses: taiki-e/install-action@v2
         with:
@@ -54,20 +67,21 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then T="${GITHUB_REF_NAME#lite-v}"; else T="$V"; fi
           if [ "$V" != "$T" ] || [ "$P" != "$T" ]; then echo "tag $T, Cargo.toml $V, Packager.toml $P"; exit 1; fi
           echo "VERSION=$V" >> "$GITHUB_ENV"
+          if [ "$FLAVOR" = diag ]; then echo "REL_TAG=lite-v$V-diag" >> "$GITHUB_ENV"; else echo "REL_TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"; fi
 
       - name: Build
-        run: cargo build --release --locked
+        run: cargo build --release --locked $FEATURES
 
       - name: Installer
         run: |
           cargo packager --release -f nsis -c Packager.toml
           mkdir -p out
-          cp "$(ls ../../target/packages/*-setup.exe | head -1)" "out/ytune-lite_${VERSION}_x64-setup.exe"
+          cp "$(ls ../../target/packages/*-setup.exe | head -1)" "out/${PREFIX}ytune-lite_${VERSION}_x64-setup.exe"
 
       # signed with Tauri's own signer: it reads YTune's key secrets exactly as publish.yml does
       # (cargo-packager's signer rejects that key's empty password)
       - name: Sign for the updater
-        if: env.DRY_RUN != 'true'
+        if: env.DRY_RUN != 'true' && matrix.flavor == 'normal'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -76,7 +90,7 @@ jobs:
           ls -l out
 
       - name: latest.json for the in-app updater
-        if: env.DRY_RUN != 'true'
+        if: env.DRY_RUN != 'true' && matrix.flavor == 'normal'
         run: |
           node -e '
             const fs = require("fs"), v = process.env.VERSION;
@@ -91,16 +105,18 @@ jobs:
               } },
             }, null, 2));'
           cat out/latest.json
+          # the updater feed must never point at a diagnostic build
+          if grep -q 'DIAGNOSTIC\|-diag' out/latest.json; then echo "diag asset in latest.json"; exit 1; fi
 
       - name: Upload artifacts (dry run)
         if: env.DRY_RUN == 'true'
         uses: actions/upload-artifact@v6
         with:
-          name: ytune-lite-windows
+          name: ytune-lite-windows-${{ matrix.flavor }}
           path: apps/ytune/out/*
 
       - name: Publish the release
-        if: env.DRY_RUN != 'true'
+        if: env.DRY_RUN != 'true' && matrix.flavor == 'normal'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -108,9 +124,18 @@ jobs:
             --latest=false --title "YTune Lite ${VERSION}" \
             --notes "YTune Lite ${VERSION} (Windows 10/11). Download \`ytune-lite_${VERSION}_x64-setup.exe\` below. Windows SmartScreen may warn because the installer is new and unsigned: More info > Run anyway."
 
+      # separate pre-release for the diagnostic build, on the same commit; never "Latest", never in
+      # latest.json, so neither the in-app updater nor the site picks it up
+      - name: Publish the diagnostic pre-release
+        if: env.DRY_RUN != 'true' && matrix.flavor == 'diag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$REL_TAG" "out/${PREFIX}ytune-lite_${VERSION}_x64-setup.exe"             --target "$GITHUB_SHA" --prerelease --latest=false --title "YTune Lite ${VERSION} (DIAGNOSTIC, do not install)"             --notes "DO NOT INSTALL THIS VERSION unless a developer asked you to. It records detailed activity logs for debugging (see docs/DIAG.md). It does not update itself: install the normal YTune Lite ${VERSION} release to leave it."
+
       # fixed tag the app reads: lite-updater/latest.json (a pre-release, so it never becomes "Latest")
       - name: Refresh lite-updater/latest.json
-        if: env.DRY_RUN != 'true'
+        if: env.DRY_RUN != 'true' && matrix.flavor == 'normal'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -122,6 +147,14 @@ jobs:
   linux:
     runs-on: ubuntu-22.04
     needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [normal, diag]
+    env:
+      FLAVOR: ${{ matrix.flavor }}
+      FEATURES: ${{ matrix.flavor == 'diag' && '--features diag' || '' }}
+      PREFIX: ${{ matrix.flavor == 'diag' && 'DIAGNOSTIC-DO-NOT-INSTALL-' || '' }}
     defaults:
       run:
         shell: bash
@@ -139,6 +172,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: .
+          key: ${{ matrix.flavor }}
 
       - uses: taiki-e/install-action@v2
         with:
@@ -151,9 +185,10 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then T="${GITHUB_REF_NAME#lite-v}"; else T="$V"; fi
           if [ "$V" != "$T" ] || [ "$P" != "$T" ]; then echo "tag $T, Cargo.toml $V, Packager-linux.toml $P"; exit 1; fi
           echo "VERSION=$V" >> "$GITHUB_ENV"
+          if [ "$FLAVOR" = diag ]; then echo "REL_TAG=lite-v$V-diag" >> "$GITHUB_ENV"; else echo "REL_TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"; fi
 
       - name: Build
-        run: cargo build --release --locked -p ytune-lite
+        run: cargo build --release --locked -p ytune-lite $FEATURES
 
       - name: Packages
         run: |
@@ -162,10 +197,10 @@ jobs:
           mkdir -p out
           # cargo-packager names the package "y-tune" without a Maintainer: rename it to ytune-lite
           # (taking over an installed y-tune) and fill in Maintainer and Description
-          bash tools/fix-deb.sh "$(ls ../../target/packages/*.deb | head -1)" "out/ytune-lite_${VERSION}_amd64.deb"
+          bash tools/fix-deb.sh "$(ls ../../target/packages/*.deb | head -1)" "out/${PREFIX}ytune-lite_${VERSION}_amd64.deb"
           # the same files as a tarball, for other distros (site/install.sh installs it under ~/.local)
-          D="ytune-lite_${VERSION}_linux_x86_64"
-          dpkg-deb -x "out/ytune-lite_${VERSION}_amd64.deb" "out/$D"
+          D="${PREFIX}ytune-lite_${VERSION}_linux_x86_64"
+          dpkg-deb -x "out/${PREFIX}ytune-lite_${VERSION}_amd64.deb" "out/$D"
           tar -C out -czf "out/$D.tar.gz" "$D"
           rm -rf "out/$D"
           ls -l out
@@ -174,17 +209,17 @@ jobs:
         if: env.DRY_RUN == 'true'
         uses: actions/upload-artifact@v6
         with:
-          name: ytune-lite-linux
+          name: ytune-lite-linux-${{ matrix.flavor }}
           path: apps/ytune/out/*
 
       - name: Attach to the release
         if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" out/ytune-lite_${VERSION}_amd64.deb out/ytune-lite_${VERSION}_linux_x86_64.tar.gz --clobber
+        run: gh release upload "$REL_TAG" "out/${PREFIX}ytune-lite_${VERSION}_amd64.deb" "out/${PREFIX}ytune-lite_${VERSION}_linux_x86_64.tar.gz" --clobber
 
       - name: Tell the package channels (APT/pacman repo, Scoop bucket) to update now
-        if: env.DRY_RUN != 'true'
+        if: env.DRY_RUN != 'true' && matrix.flavor == 'normal'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.CHANNELS_TOKEN }}
