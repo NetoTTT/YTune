@@ -272,6 +272,9 @@ impl State {
     }
 
     pub fn apply_cookies(&mut self, c: ytune_core::player::Cookies) -> Vec<Effect> {
+        if ytune_core::diag::on() {
+            crate::diag::cookies_applied(self, &c);
+        }
         let logged = ytune_core::player::is_logged(&c);
         // a remembered sign-in had no cookies: the first real ones count as a change (home, library)
         let was = self.logged && !std::mem::take(&mut self.logged_remembered);

@@ -1,8 +1,11 @@
 [package]
 name = "ytune-tui"
-version = "0.3.4"
+version = "0.3.5"
 edition = "2021"
 description = "YTune for the terminal: YouTube Music through the official web player"
+
+[features]
+diag = ["ytune-core/diag", "ytune-service/diag"]
 
 [dependencies]
 ytune-core = { path = "../../crates/ytune-core" }

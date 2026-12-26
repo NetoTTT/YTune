@@ -138,8 +138,15 @@ impl Runner {
                 }
                 Effect::Fetch(req) => {
                     let (api, tx) = (self.api.clone(), self.tx.clone());
+                    let diag = if ytune_core::diag::on() { crate::diag::fetch_start(&api, &req) } else { None };
                     std::thread::spawn(move || {
+                        if let Some(d) = &diag {
+                            ytune_core::innertube::diag_set_parent(d.id);
+                        }
                         let r = run_req(&api, &req);
+                        if let Some(d) = diag {
+                            crate::diag::fetch_done(d, &req, &r);
+                        }
                         let _ = tx.send(Msg::Loaded(req, r));
                     });
                 }
@@ -194,10 +201,23 @@ impl Runner {
                         let _ = tx.send(Msg::Badge(url, r));
                     });
                 }
+                Effect::DiagExport => {
+                    let tx = self.tx.clone();
+                    std::thread::spawn(move || {
+                        let r = ytune_core::diag::export::export("tui", env!("CARGO_PKG_VERSION"), &[crate::config::path()], None).map(|x| x.path).map_err(|e| e.to_string());
+                        let _ = tx.send(Msg::DiagExported(r));
+                    });
+                }
                 Effect::CheckUpdate => {
                     let (agent, tx) = (self.agent.clone(), self.tx.clone());
                     std::thread::spawn(move || {
                         // the TUI's own releases (tui-v*), not the desktop app's update feed
+                        // diagnostic builds never offer an update: the normal release would silently
+                        // drop the diagnostic log (see docs/DIAG.md); testers update by hand
+                        if ytune_core::diag::is_diag_build() {
+                            let _ = tx.send(Msg::Update(Ok(None)));
+                            return;
+                        }
                         let r = tui_latest(&agent).map(|v| v.filter(|v| ytune_core::updater::is_newer(v, env!("CARGO_PKG_VERSION"))));
                         let _ = tx.send(Msg::Update(r));
                     });
@@ -226,8 +246,17 @@ impl Runner {
                         ytune_core::log::log("error", json!({ "where": "config-save", "e": e }));
                     }
                 }
-                Effect::SetCookies(c) => *self.api.cookies.lock().unwrap() = c,
+                Effect::SetCookies(c) => {
+                    let mut jar = self.api.cookies.lock().unwrap();
+                    if ytune_core::diag::on() {
+                        crate::diag::set_cookies(&jar, &c);
+                    }
+                    *jar = c;
+                }
                 Effect::YtCfg(p) => {
+                    if ytune_core::diag::on() {
+                        crate::diag::ytcfg(&p);
+                    }
                     let mut c = self.api.cfg.lock().unwrap();
                     c.client_version = p["clientVersion"].as_str().map(String::from).or(c.client_version.take());
                     c.visitor_data = p["visitorData"].as_str().map(String::from).or(c.visitor_data.take());

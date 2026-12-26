@@ -13,26 +13,35 @@ impl App {
     pub(super) fn apply_cookies(self: &Rc<Self>, c: HashMap<String, String>, reload_home: bool) {
         let logged = pl::is_logged(&c);
         log("auth", json!({ "logged": logged, "cookies": c.len() }));
+        if ytune_core::diag::on() {
+            diag::cookies_apply(&c, self.st.borrow().logged, reload_home);
+        }
         *self.api.cookies.lock().unwrap() = if logged { c } else { HashMap::new() };
         self.st.borrow_mut().logged = logged;
         self.ui.set_logged(logged);
         self.set_setting("logged", json!(logged));
         if logged {
             let api = self.api.clone();
-            bg(move || api.account(), |app, r| match r {
-                Ok(a) => {
-                    ACCOUNT_RETRY.store(0, Ordering::SeqCst);
-                    log("account", json!({ "has_name": a["name"].as_str().map(|n| !n.is_empty()), "has_photo": a["photo"].as_str().map(|n| !n.is_empty()) }));
-                    app.ui.set_account_name(s(&a["name"]));
-                    app.ui.set_account_handle(s(&a["handle"]));
-                    let photo = a["photo"].as_str().unwrap_or("").to_string();
-                    *app.account_photo.borrow_mut() = photo.clone();
-                    app.ui.set_account_img(app.img(&photo, AVATAR));
+            let t0 = Instant::now();
+            bg(move || api.account(), move |app, r| {
+                if ytune_core::diag::on() {
+                    diag::account(t0.elapsed().as_millis(), &r, ACCOUNT_RETRY.load(Ordering::SeqCst));
                 }
-                Err(e) => {
-                    log("error", json!({ "where": "account", "e": e }));
-                    if e == "sem conta" {
-                        app.account_missing();
+                match r {
+                    Ok(a) => {
+                        ACCOUNT_RETRY.store(0, Ordering::SeqCst);
+                        log("account", json!({ "has_name": a["name"].as_str().map(|n| !n.is_empty()), "has_photo": a["photo"].as_str().map(|n| !n.is_empty()) }));
+                        app.ui.set_account_name(s(&a["name"]));
+                        app.ui.set_account_handle(s(&a["handle"]));
+                        let photo = a["photo"].as_str().unwrap_or("").to_string();
+                        *app.account_photo.borrow_mut() = photo.clone();
+                        app.ui.set_account_img(app.img(&photo, AVATAR));
+                    }
+                    Err(e) => {
+                        log("error", json!({ "where": "account", "e": e }));
+                        if e == "sem conta" {
+                            app.account_missing();
+                        }
                     }
                 }
             });
@@ -60,6 +69,7 @@ impl App {
         log("account-missing", json!({ "try": n }));
         if n >= 2 {
             ACCOUNT_RETRY.store(0, Ordering::SeqCst);
+            diag::caller("account-expired");
             self.apply_cookies(HashMap::new(), true);
             self.toast(&tr("Sua sessão expirou. Entre na conta de novo."));
             return;
@@ -75,7 +85,10 @@ impl App {
                 let Some(p) = a.player.borrow().clone() else { return a.probe_cookies() };
                 p.cookies(Box::new(|r| {
                     with_app(|a| match r {
-                        Ok(c) => a.apply_cookies(c, false),
+                        Ok(c) => {
+                            diag::caller("account-retry");
+                            a.apply_cookies(c, false)
+                        }
                         Err(e) => log("error", json!({ "where": "account-retry", "e": e })),
                     })
                 }));
@@ -102,11 +115,17 @@ impl App {
                 pl::get_cookies(wv, move |r| {
                     with_app(|a| {
                         log("probe", json!({ "ms": t0.elapsed().as_millis(), "ok": r.is_ok() }));
+                        if ytune_core::diag::on() {
+                            diag::probe("probe", t0.elapsed().as_millis(), &r, 0, false);
+                        }
                         // Never destroy a WebView2 inside one of its own callbacks.
                         let p = a.probe.borrow_mut().take();
                         Timer::single_shot(Duration::from_millis(200), move || drop(p));
                         match r {
-                            Ok(c) => a.apply_cookies(c, true),
+                            Ok(c) => {
+                                diag::caller("probe");
+                                a.apply_cookies(c, true)
+                            }
                             Err(e) => {
                                 log("error", json!({ "where": "probe", "e": e }));
                                 a.load_home();
@@ -134,11 +153,18 @@ impl App {
         p.cookies(Box::new(move |r| {
             with_app(|a| {
                 log("probe", json!({ "ms": t0.elapsed().as_millis(), "ok": r.is_ok(), "via": "service" }));
+                if ytune_core::diag::on() {
+                    let ignored = matches!(&r, Ok(c) if !pl::is_logged(c) && service::ignore_signed_out_cookies());
+                    diag::probe("service", t0.elapsed().as_millis(), &r, tries, ignored);
+                }
                 match r {
                     // the service's player has not read the profile yet but remembers a signed-in
                     // account: keep showing it (the cookies come once `logged_live` turns true)
                     Ok(c) if !pl::is_logged(&c) && service::ignore_signed_out_cookies() => a.load_home(),
-                    Ok(c) => a.apply_cookies(c, true),
+                    Ok(c) => {
+                        diag::caller("service_cookies");
+                        a.apply_cookies(c, true)
+                    }
                     Err(e) if tries > 0 => {
                         log("error", json!({ "where": "probe", "e": e, "retry": true }));
                         Timer::single_shot(Duration::from_secs(3), move || with_app(|a| a.service_cookies(tries - 1)));
@@ -168,6 +194,7 @@ impl App {
                     with_app(|a| match r {
                         Ok(c) if pl::is_logged(&c) && !a.st.borrow().logged => {
                             log("login", json!({ "done": true, "via": "service" }));
+                            diag::caller("service-login");
                             a.apply_cookies(c, true);
                             a.toast(&tr("Conectado à sua conta."));
                         }
@@ -217,6 +244,7 @@ impl App {
                         Ok(c) if pl::is_logged(&c) => {
                             log("login", json!({ "done": true }));
                             a.close_login();
+                            diag::caller("login");
                             a.apply_cookies(c, true);
                             a.reload_player();
                             a.toast(&tr("Conectado à sua conta."));
@@ -284,6 +312,9 @@ impl App {
         Timer::single_shot(Duration::from_millis(200), move || drop(old));
         let (want, t) = { let st = self.st.borrow(); (st.want.clone(), st.t) };
         log("player-recover", json!({ "id": want, "t": t }));
+        if ytune_core::diag::on() {
+            diag::webview("recover", p);
+        }
         // the service is gone for good: this app plays, with its own integrations
         self.fall_back();
         if want.is_empty() {
@@ -325,6 +356,7 @@ impl App {
             let sent = self.svc("logout", json!({}));
             log("logout", json!({ "sent": sent, "via": "service" }));
             self.api.cfg.lock().unwrap().visitor_data = None;
+            diag::caller("logout");
             self.apply_cookies(HashMap::new(), true);
             self.toast(&tr("Você saiu da conta."));
             return;
@@ -352,6 +384,7 @@ impl App {
             }
         }
         self.api.cfg.lock().unwrap().visitor_data = None;
+        diag::caller("logout");
         self.apply_cookies(HashMap::new(), true);
         self.reload_player();
         self.toast(&tr("Você saiu da conta."));
@@ -364,6 +397,10 @@ impl App {
         }
         if let Some(p) = self.player.borrow().as_ref() {
             p.cookies(Box::new(|r| {
+                if ytune_core::diag::on() {
+                    let applied = matches!(&r, Ok(c) if pl::is_logged(c));
+                    diag::cookie_refresh(if service::client() { "yt-ready-service" } else { "yt-ready" }, &r, applied);
+                }
                 if let Ok(c) = r {
                     with_app(|a| {
                         if pl::is_logged(&c) {

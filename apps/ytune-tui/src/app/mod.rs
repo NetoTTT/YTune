@@ -111,6 +111,8 @@ pub enum Msg {
     NewsImage(String, Option<news::NewsPic>),
     /// Configurações > Extensões: the store, the catalog or an action's result
     Ext(extensions::ExtMsg),
+    /// diag build: the export zip was written (its path) or failed
+    DiagExported(Result<std::path::PathBuf, String>),
 }
 
 /// Which list a ListMore page goes to (stale answers are dropped).
@@ -183,6 +185,8 @@ pub enum Effect {
     Clipboard(String),
     /// Configurações > Extensões (answered with Msg::Ext)
     Ext(extensions::ExtOp),
+    /// diag build: write the diagnostic zip off the UI thread (answered with Msg::DiagExported)
+    DiagExport,
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -652,7 +656,11 @@ impl State {
     }
 
     pub fn toast(&mut self, s: impl Into<String>) {
-        self.toast = Some((s.into(), Instant::now()));
+        let s = s.into();
+        if ytune_core::diag::on() {
+            crate::diag::toast(&s);
+        }
+        self.toast = Some((s, Instant::now()));
     }
 
     pub fn layout_mode(&self) -> LayoutMode {
@@ -894,6 +902,13 @@ impl State {
             Msg::Badge(url, r) => self.on_badge(url, r),
             Msg::News(doc) => self.on_news(doc),
             Msg::Ext(m) => self.on_ext(m),
+            Msg::DiagExported(r) => {
+                self.settings.diag_note = match r {
+                    Ok(p) => ytune_core::i18n::trf("Salvo em {}", &[&p.display().to_string()]),
+                    Err(_) => ytune_core::i18n::tr("Não deu para criar o arquivo de diagnóstico"),
+                };
+                vec![]
+            }
             Msg::NewsImage(url, pic) => {
                 self.news_pics.insert(url, pic);
                 vec![]
@@ -931,7 +946,13 @@ impl State {
         let mut fx = vec![];
         if self.remote && self.logged && self.cookies_asked.elapsed() >= COOKIES_REASK {
             self.cookies_asked = Instant::now();
+            if ytune_core::diag::on() {
+                crate::diag::reask(self);
+            }
             fx.extend(self.rc("get_cookies", json!({})));
+        }
+        if ytune_core::diag::on() && ytune_core::diag::every!(300_000) {
+            crate::diag::heartbeat(self);
         }
         if self.expire_thumbs() {
             self.dirty = true;
@@ -955,6 +976,9 @@ impl State {
         for p in self.pages.iter_mut() {
             if p.retry_at.is_some_and(|t| Instant::now() >= t) {
                 p.retry_at = None;
+                if ytune_core::diag::on() {
+                    crate::diag::page_retry(p.seq, if p.list.more.is_some() { "fired" } else { "no-token" }, None);
+                }
                 match p.list.more.clone() {
                     Some(token) => fx.push(Effect::Fetch(Req::ListMore { target: MoreTarget::Page(p.seq), endpoint: "browse", token })),
                     None => p.list.more_loading = false,

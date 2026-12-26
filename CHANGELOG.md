@@ -1,5 +1,13 @@
 # Changelog
 
+## YTune Lite 0.3.5 / YTune TUI 0.3.5
+
+### Fixed
+- YTune TUI: the account name showed but Liked songs, playlists and the library were empty and Home was the generic one. When the TUI started the background service, nothing had loaded the YouTube Music page yet, so requests went out with a made-up client version that YouTube answers with empty pages for signed-in content. YTune now reads the real version from the site, keeps the last good one, and never makes one up. The TUI also asks the service for cookies again within seconds when it had none yet.
+
+### Improved
+- Logs: one rotating, size-capped log writer for every app (no more service.log being wiped at 4 MB or a lite.log growing past 18 MB), with secrets, account names and file paths masked.
+- Diagnostic builds: a separate "DIAGNOSTIC - DO NOT INSTALL" pre-release that records detailed events to help find hard bugs, with `ytune diag export` (and a Settings button) to save a zip to send us. Normal builds are unchanged. See docs/DIAG.md.
 ## YTune Lite 0.3.4 / YTune TUI 0.3.4
 
 ### Fixed

@@ -1435,3 +1435,33 @@ msgstr "Code kopiert"
 
 msgid "Não deu para copiar o código"
 msgstr "Code konnte nicht kopiert werden"
+
+msgid "Log de diagnóstico"
+msgstr "Diagnoseprotokoll"
+
+msgid "Ligado. Grava detalhes técnicos para o desenvolvedor, sem senhas nem cookies."
+msgstr "An. Speichert technische Details für den Entwickler, ohne Passwörter oder Cookies."
+
+msgid "Desligado. Vale a partir da próxima abertura do YTune."
+msgstr "Aus. Gilt ab dem nächsten Start von YTune."
+
+msgid "Exportar log de diagnóstico"
+msgstr "Diagnoseprotokoll exportieren"
+
+msgid "Cria um arquivo .zip na pasta Downloads para enviar ao desenvolvedor"
+msgstr "Erstellt eine .zip-Datei im Download-Ordner, die du dem Entwickler schicken kannst"
+
+msgid "Exportar"
+msgstr "Exportieren"
+
+msgid "Exportando…"
+msgstr "Exportiere…"
+
+msgid "Vale a partir da próxima abertura do YTune."
+msgstr "Gilt ab dem nächsten Start von YTune."
+
+msgid "Não deu para salvar a configuração"
+msgstr "Einstellung konnte nicht gespeichert werden"
+
+msgid "Não deu para criar o arquivo de diagnóstico"
+msgstr "Diagnosedatei konnte nicht erstellt werden"

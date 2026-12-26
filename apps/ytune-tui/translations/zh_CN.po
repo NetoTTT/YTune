@@ -1435,3 +1435,33 @@ msgstr "代码已复制"
 
 msgid "Não deu para copiar o código"
 msgstr "无法复制代码"
+
+msgid "Log de diagnóstico"
+msgstr "诊断日志"
+
+msgid "Ligado. Grava detalhes técnicos para o desenvolvedor, sem senhas nem cookies."
+msgstr "已开启。为开发者记录技术细节，不含密码或 Cookie。"
+
+msgid "Desligado. Vale a partir da próxima abertura do YTune."
+msgstr "已关闭。下次打开 YTune 时生效。"
+
+msgid "Exportar log de diagnóstico"
+msgstr "导出诊断日志"
+
+msgid "Cria um arquivo .zip na pasta Downloads para enviar ao desenvolvedor"
+msgstr "在“下载”文件夹中创建一个 .zip 文件，用于发送给开发者"
+
+msgid "Exportar"
+msgstr "导出"
+
+msgid "Exportando…"
+msgstr "正在导出…"
+
+msgid "Vale a partir da próxima abertura do YTune."
+msgstr "下次打开 YTune 时生效。"
+
+msgid "Não deu para salvar a configuração"
+msgstr "无法保存设置"
+
+msgid "Não deu para criar o arquivo de diagnóstico"
+msgstr "无法创建诊断文件"

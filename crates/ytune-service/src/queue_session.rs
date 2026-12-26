@@ -407,6 +407,8 @@ pub struct QueueSession {
     /// when the cookies were last read from the player: Google rotates session cookies, so a copy
     /// older than COOKIES_FRESH is read again on the next `get_cookies`
     cookies_at: Option<Instant>,
+    /// why the last cookie read was asked for (diagnostics: `svc-cookies-read` trigger)
+    cookie_trigger: &'static str,
     account: String,
     /// the account's profile photo (shared with a v5 room)
     account_photo: String,
@@ -567,6 +569,32 @@ fn log_ev(v: Value) {
     ytune_core::log::log("service", v);
 }
 
+/// Name of a fetch kind for `svc-fetch` (no ids, no query text).
+#[cfg(feature = "diag")]
+fn fetch_kind(f: &Fetch) -> &'static str {
+    match f {
+        Fetch::Radio { .. } => "Radio",
+        Fetch::List { .. } => "List",
+        Fetch::Query { .. } => "Query",
+        Fetch::More { .. } => "More",
+        Fetch::Rate { .. } => "Rate",
+        Fetch::Rating { .. } => "Rating",
+        Fetch::Account => "Account",
+        Fetch::Badge { .. } => "Badge",
+        Fetch::PickList { .. } => "PickList",
+        Fetch::Liked { .. } => "Liked",
+        Fetch::Ai { .. } => "Ai",
+        Fetch::SaveOptions { .. } => "SaveOptions",
+        Fetch::Save { .. } => "Save",
+    }
+}
+
+/// Items in a fetch answer (queue / list / account), for `svc-fetch`.
+#[cfg(feature = "diag")]
+fn fetch_items(v: &Value) -> Option<usize> {
+    v["queue"].as_array().or(v["items"].as_array()).or(v.as_array()).map(|a| a.len())
+}
+
 /// Player events the front end never needs.
 fn private_event(ev: &str) -> bool {
     matches!(ev, "process-failed" | "tui-ready")
@@ -644,6 +672,7 @@ impl QueueSession {
             login_open: false,
             logged: None,
             cookies_at: None,
+            cookie_trigger: "",
             account: String::new(),
             account_photo: String::new(),
             rated: HashMap::new(),
@@ -712,6 +741,7 @@ impl QueueSession {
         let tmp = path.with_extension("tmp");
         let ok = std::fs::write(&tmp, self.handover_state().to_string()).and_then(|_| std::fs::rename(&tmp, path));
         log_ev(json!({ "handover_saved": ok.is_ok(), "want": self.want, "t": self.t.floor() }));
+        ytune_core::diag::ev!("svc-handover", { "what": "saved", "ok": ok.is_ok(), "logged": self.logged, "known_account": self.known_account.is_some(), "version": crate::proto::hello_caps(&[])["version"] });
     }
 
     /// At start: resumes the state a stopping service handed over (if any, and fresh).
@@ -758,6 +788,7 @@ impl QueueSession {
         self.tracker.start(track_of(&id, &self.q.items[i]), discord::now_secs());
         let playing = v["playing"] == true;
         log_ev(json!({ "handover_restored": id, "t": self.t.floor(), "playing": playing }));
+        ytune_core::diag::ev!("svc-handover", { "what": "restored", "playing": playing, "logged": self.logged, "known_account": self.known_account.is_some(), "version": crate::proto::hello_caps(&[])["version"] });
         if playing {
             let load = if self.t > 1.0 { format!("{id}&t={}s", self.t as u64) } else { id };
             if self.send(PCmd::Load(load)).is_ok() {
@@ -780,13 +811,29 @@ impl QueueSession {
         }
         let api = self.api.clone();
         let agent = self.agent.clone();
+        #[cfg(feature = "diag")]
+        let logged = self.logged;
         let _ = std::thread::Builder::new().name("ytune-fetch".into()).spawn(move || {
+            #[cfg(feature = "diag")]
+            let (rid, t0) = {
+                let id = ytune_core::innertube::diag_next_id();
+                ytune_core::innertube::diag_set_parent(id);
+                (id, Instant::now())
+            };
             let r = match &f {
                 Fetch::Badge { url } => ytune_core::covers::fetch(&agent, url, BADGE_PX)
                     .map(|p| json!(discord::badge_pick(ytune_core::color::two_colours(&p.rgba))))
                     .map_err(|e| e.to_string()),
                 _ => run_fetch(&api, &f),
             };
+            ytune_core::diag::ev!("svc-fetch", {
+                "req_id": rid, "kind": fetch_kind(&f), "ok": r.is_ok(),
+                "err": r.as_ref().err().map(|e| e.chars().take(80).collect::<String>()),
+                "items": r.as_ref().ok().and_then(fetch_items),
+                "page": if let Fetch::Liked { page, .. } = &f { Some(*page) } else { None },
+                "cont": r.as_ref().ok().map(|v| v["continuation"].is_string() || v["cont"].is_string()),
+                "ms": t0.elapsed().as_millis() as u64, "logged": logged,
+            });
             let _ = tx.send(QMsg::Fetched(f, r));
         });
     }
@@ -804,6 +851,11 @@ impl QueueSession {
             }
             let _ = std::fs::write(p, json!({ "logged": now.0, "account": now.1 }).to_string());
         }
+        ytune_core::diag::ev!("svc-login-change", {
+            "what": "account-file", "old_logged": self.known_account.as_ref().map(|k| k.0), "new_logged": now.0,
+            "name_present": !now.1.is_empty(), "had_name": self.known_account.as_ref().is_some_and(|k| !k.1.is_empty()),
+            "written": self.opts.account_file.is_some(),
+        });
         self.known_account = Some(now);
     }
 
@@ -1245,19 +1297,54 @@ impl QueueSession {
     fn cookies_answer(&mut self) -> Value {
         // also when hibernated (a paused queue restored at start): the player comes up on
         // about:blank, reads the cookies on `tui-ready` and loads nothing until a play
+        #[cfg(feature = "diag")]
+        let before = (self.player.is_some(), self.ready, self.hibernated);
+        let branch;
         if self.logged.is_none() {
             if self.player.is_none() {
+                branch = "unknown-start-player";
                 let _ = self.ensure_player();
             } else if self.ready {
+                branch = "unknown-read";
+                self.cookie_trigger = "get_cookies";
                 let _ = self.send(PCmd::Cookies);
+            } else {
+                branch = "unknown-wait";
             }
         } else if self.ready && self.player.is_some() && self.cookies_at.is_none_or(|t| t.elapsed() >= COOKIES_FRESH) {
             // the answer below is this copy; the fresh one comes with the front end's next ask
+            branch = "stale-refresh";
+            self.cookie_trigger = "get_cookies-refresh";
             let _ = self.send(PCmd::Cookies);
+        } else if self.player.is_none() {
+            // known sign-in but no player (hibernated / off): this copy may be hours old
+            branch = "known-no-player";
+        } else {
+            branch = "fresh";
         }
         let c = self.api.cookies.lock().unwrap().clone();
         let cfg = self.api.cfg.lock().unwrap().clone();
-        json!({ "cookies": c, "ytcfg": { "clientVersion": cfg.client_version, "visitorData": cfg.visitor_data } })
+        let mut out = json!({ "cookies": c, "ytcfg": { "clientVersion": cfg.client_version, "visitorData": cfg.visitor_data } });
+        // diagnostics: the TUI logs this tag next to its apply, so both sides join without clocks
+        if ytune_core::diag::on() {
+            let rid = ytune_core::innertube::diag_next_id();
+            out["diag"] = json!({ "rid": rid, "branch": branch, "logged": self.logged });
+            #[cfg(feature = "diag")]
+            {
+                static DEDUP: ytune_core::diag::Dedup = ytune_core::diag::Dedup::new();
+                let logged_now = ytune_core::player::is_logged(&c);
+                let key = ytune_core::diag::sample::key_of(&format!("{branch}|{:?}|{logged_now}|{}|{before:?}|{}", self.logged, c.len(), cfg.client_version.is_some()));
+                if let Some(rep) = DEDUP.check(key, 600_000) {
+                    ytune_core::log::log("svc-get-cookies", json!({
+                        "rid": rid, "branch": branch, "logged": self.logged, "ready": before.1, "player": before.0, "hibernated": before.2,
+                        "age_s": self.cookies_at.map(|t| t.elapsed().as_secs()), "refresh_sent": branch == "stale-refresh" || branch == "unknown-read",
+                        "n": c.len(), "is_logged": logged_now, "has_ytcfg": cfg.client_version.is_some(), "repeats": rep,
+                    }));
+                }
+            }
+        }
+        let _ = branch;
+        out
     }
 
     pub fn queue(&self) -> &Queue {
@@ -1273,12 +1360,14 @@ impl QueueSession {
             let h = if self.opts.fake { player::fake::start(self.emit.clone(), None) } else { player::start(ytune_core::paths::webview_dir(), player::gpu_off_setting(), self.emit.clone())? };
             self.ready = false;
             self.player = Some(h);
+            ytune_core::diag::ev!("svc-player", { "what": "start", "fake": self.opts.fake, "hibernated": self.hibernated, "want": !self.want.is_empty(), "logged": self.logged });
         }
         Ok(self.player.as_ref().unwrap())
     }
 
     fn send(&mut self, c: PCmd) -> Result<(), String> {
         if !self.ensure_player()?.send(c) {
+            ytune_core::diag::ev!("svc-player", { "what": "exit", "logged": self.logged });
             self.player = None;
             return Err("player not running".into());
         }
@@ -1444,6 +1533,7 @@ impl QueueSession {
         }
         self.hibernated = false;
         self.idle.reset();
+        ytune_core::diag::ev!("svc-player", { "what": "wake", "want": !self.want.is_empty(), "logged": self.logged });
         if self.want.is_empty() {
             return Ok(());
         }
@@ -1733,6 +1823,7 @@ impl QueueSession {
                 let (tx, rx) = std::sync::mpsc::channel();
                 self.send(PCmd::DeleteCookies(tx))?;
                 rx.recv_timeout(Duration::from_secs(5)).map_err(|e| e.to_string())??;
+                ytune_core::diag::ev!("svc-login-change", { "what": "logged", "reason": "logout", "old": self.logged, "new": false, "account_cleared": true, "api_jar_cleared": true });
                 self.logged = Some(false);
                 self.account.clear();
                 self.remember_account();
@@ -1802,7 +1893,9 @@ impl QueueSession {
                 self.ready = true;
                 // the web view is up (about:blank before any track): the session cookies can be
                 // read now, a front end may be browsing anonymously until they come
+                ytune_core::diag::ev!("svc-player", { "what": "ready-blank", "logged": self.logged });
                 if self.logged.is_none() {
+                    self.cookie_trigger = "tui-ready";
                     let _ = self.send(PCmd::Cookies);
                 }
             }
@@ -1811,19 +1904,34 @@ impl QueueSession {
                 Some("closed") => {
                     self.login_open = false;
                     // read the session the window left (the front ends get the cookies too)
+                    self.cookie_trigger = "login-closed";
                     let _ = self.send(PCmd::Cookies);
                     self.reload_want();
                 }
                 _ => self.login_open = false,
             },
             "tui-cookies" => {
+                let trigger = std::mem::take(&mut self.cookie_trigger);
+                let _ = trigger;
+                if p["ok"] != true {
+                    // a failed read changes nothing (it used to leave no trace)
+                    ytune_core::diag::ev!("svc-cookies-read", { "trigger": trigger, "ok": false, "err": p["e"].as_str().or(p["error"].as_str()).map(|e| e.chars().take(80).collect::<String>()), "was": self.logged });
+                }
                 if p["ok"] == true {
                     let c: ytune_core::player::Cookies = serde_json::from_value(p["cookies"].clone()).unwrap_or_default();
                     let logged = ytune_core::player::is_logged(&c);
                     let was = self.logged;
+                    ytune_core::diag::ev!("svc-cookies-read", {
+                        "trigger": trigger, "ok": true, "jar": ytune_core::diag::redact::cookie_summary(&c), "was": was,
+                        "prev_age_s": self.cookies_at.map(|t| t.elapsed().as_secs()), "player": self.player.is_some(), "ready": self.ready,
+                    });
+                    if was != Some(logged) {
+                        ytune_core::diag::ev!("svc-login-change", { "what": "logged", "reason": "cookie-read", "trigger": trigger, "old": was, "new": logged, "account_cleared": !logged, "api_jar_cleared": !logged });
+                    }
                     self.logged = Some(logged);
                     self.cookies_at = Some(Instant::now());
                     *self.api.cookies.lock().unwrap() = if logged { c } else { Default::default() };
+                    ytune_core::diag::ev!("svc-set-cookies", { "is_logged": logged, "n": self.api.cookies.lock().unwrap().len(), "emptied": !logged });
                     if !logged {
                         self.account.clear();
                         self.remember_account();
@@ -1846,6 +1954,7 @@ impl QueueSession {
             }
             "process-failed" => {
                 // the browser process died: rebuild the web view on the same track
+                ytune_core::diag::ev!("svc-player", { "what": "process-failed", "kind": p["kind"], "recreate": self.player.is_some(), "logged": self.logged });
                 if let Some(h) = &self.player {
                     self.ready = false;
                     h.send(PCmd::Recreate(self.want.clone()));
@@ -1853,7 +1962,9 @@ impl QueueSession {
             }
             "yt-ready" => {
                 self.ready = true;
+                ytune_core::diag::ev!("svc-player", { "what": "ready-page", "logged": self.logged });
                 // who is signed in on the profile (front ends browse with these cookies)
+                self.cookie_trigger = "yt-ready";
                 let _ = self.send(PCmd::Cookies);
                 self.push_volume();
                 // a track picked while the page was still loading
@@ -2973,6 +3084,7 @@ impl Session for QueueSession {
                 IdleAction::Hibernate => {
                     if self.player.is_some() {
                         ytune_core::log::log("service", json!({ "hibernate": true }));
+                        ytune_core::diag::ev!("svc-player", { "what": "hibernate", "logged": self.logged, "cookies_age_s": self.cookies_at.map(|t| t.elapsed().as_secs()), "idle_minutes": self.cfg.idle_minutes });
                         self.player = None;
                         self.ready = false;
                         self.hibernated = true;
@@ -2982,6 +3094,18 @@ impl Session for QueueSession {
         }
         if active {
             self.presence_off = false;
+        }
+        #[cfg(feature = "diag")]
+        if ytune_core::diag::on() && ytune_core::diag::every!(600_000) {
+            let (logged_shown, _) = self.login_status();
+            ytune_core::log::log("diag-heartbeat", json!({
+                "logged": self.logged, "logged_shown": logged_shown, "account_present": !self.account.is_empty(),
+                "known_account": self.known_account.as_ref().map(|k| k.0), "cookies_age_s": self.cookies_at.map(|t| t.elapsed().as_secs()),
+                "jar_n": self.api.cookies.lock().unwrap().len(), "jar_gen": ytune_core::innertube::diag_jar_gen(),
+                "hibernated": self.hibernated, "player": self.player.is_some(), "ready": self.ready, "playing": self.playing,
+                "liked_music": self.liked_music.len(), "queue": self.q.items.len(), "login_open": self.login_open,
+                "masked": ytune_core::diag::redact::HITS.load(std::sync::atomic::Ordering::Relaxed),
+            }));
         }
         self.room_idle_start();
         self.host_send_state(false);

@@ -178,6 +178,8 @@ pub fn run<S: Session>(opts: ServeOpts, make: impl FnOnce(Sender<S::Msg>) -> S) 
                 if cmd != "get_cookies" {
                     ytune_core::log::log("ipc", json!({ "cmd": cmd }));
                 }
+                #[cfg(feature = "diag")]
+                let t0 = std::time::Instant::now();
                 // built in, for every session: who is subscribed (front ends decide on quit with it)
                 // (a front end that just quit must not count: its subscription is probed first)
                 if cmd == "clients" {
@@ -198,13 +200,18 @@ pub fn run<S: Session>(opts: ServeOpts, make: impl FnOnce(Sender<S::Msg>) -> S) 
                     let _ = reply.send(r);
                 })) {
                     let (result, quit) = st.handle(&cmd, &args);
+                    #[cfg(feature = "diag")]
+                    ipc_diag(&cmd, &args, Some(result.as_ref().map(|_| ()).map_err(|e| e.as_str())), t0.elapsed().as_millis() as u64);
                     reply(result);
                     quit
                 } else {
+                    #[cfg(feature = "diag")]
+                    ipc_diag(&cmd, &args, None, t0.elapsed().as_millis() as u64);
                     false
                 }
             }
             Ok(In::Sub(s, info)) => {
+                ytune_core::diag::ev!("svc-sub", { "what": "subscribe", "client": info["client"].as_str().map(|c| c.chars().take(24).collect::<String>()), "client_pid": info["pid"], "count": subs.len() + 1 });
                 if s.send(Out::Line(proto::event("state", st.parts().snapshot()))).is_ok() {
                     subs.push((s, info));
                 }
@@ -231,7 +238,13 @@ pub fn run<S: Session>(opts: ServeOpts, make: impl FnOnce(Sender<S::Msg>) -> S) 
         st.sync();
         out.extend(diff.events(&st.parts()));
         if !out.is_empty() {
+            #[cfg(feature = "diag")]
+            let before = subs.len();
             subs.retain(|(s, _)| out.iter().all(|l| s.send(Out::Line(l.clone())).is_ok()));
+            #[cfg(feature = "diag")]
+            if subs.len() != before {
+                ytune_core::diag::ev!("svc-sub", { "what": "unsubscribe", "gone": before - subs.len(), "count": subs.len() });
+            }
             // the last UI left: from now on the service picks the badge colour itself
             st.ui_connected(!subs.is_empty());
         }
@@ -249,6 +262,56 @@ pub fn run<S: Session>(opts: ServeOpts, make: impl FnOnce(Sender<S::Msg>) -> S) 
     // Discord bot history: best-effort upload before the daemon ends (no-op unless linked)
     ytune_core::discord_sync::flush_on_close();
     Ok(())
+}
+
+/// Argument names whose (scalar) values are safe to log in `svc-ipc`: never ids typed by the
+/// user, queries, titles, urls, codes or cookies.
+#[cfg(feature = "diag")]
+const IPC_SAFE_ARGS: &[&str] = &["op", "action", "i", "idx", "on", "save", "volume", "shuffle", "repeat", "page", "tab", "how", "mode", "pid", "client"];
+
+/// `svc-ipc`: one front-end command. Polling commands are sampled (once a minute per command,
+/// with how many were skipped); the rest are written each time. `res`: None for deferred replies.
+#[cfg(feature = "diag")]
+fn ipc_diag(cmd: &str, args: &Value, res: Option<Result<(), &str>>, ms: u64) {
+    use ytune_core::diag::Sampler;
+    if !ytune_core::diag::on() {
+        return;
+    }
+    static STATUS: Sampler = Sampler::new();
+    static QUEUE: Sampler = Sampler::new();
+    static CLIENTS: Sampler = Sampler::new();
+    static COOKIES: Sampler = Sampler::new();
+    static OTHER_POLL: Sampler = Sampler::new();
+    let poll = match cmd {
+        "status" => Some(&STATUS),
+        "queue" => Some(&QUEUE),
+        "clients" => Some(&CLIENTS),
+        "get_cookies" => Some(&COOKIES),
+        "hello" | "ext_state" | "ping" => Some(&OTHER_POLL),
+        _ => None,
+    };
+    let failed = matches!(res, Some(Err(_)));
+    let skipped = match poll {
+        // errors are always written
+        Some(s) if !failed && !s.ready(60_000) => return,
+        Some(s) => s.take_skipped(),
+        None => 0,
+    };
+    let mut safe = serde_json::Map::new();
+    let mut names = Vec::new();
+    if let Some(m) = args.as_object() {
+        for (k, v) in m {
+            names.push(k.clone());
+            if IPC_SAFE_ARGS.contains(&k.as_str()) && (v.is_boolean() || v.is_number() || (v.is_string() && v.as_str().is_some_and(|s| s.len() <= 24))) {
+                safe.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    ytune_core::log::log(
+        "svc-ipc",
+        json!({ "cmd": cmd, "ok": res.map(|r| r.is_ok()), "err": res.and_then(|r| r.err()).map(|e| e.chars().take(60).collect::<String>()),
+                "ms": ms, "arg_names": names, "safe_args": safe, "skipped": skipped }),
+    );
 }
 
 /// The `clients` answer: `{count, clients: [{pid, client}]}` (gone subscribers already pruned).

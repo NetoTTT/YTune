@@ -191,7 +191,7 @@ pub(super) fn run_script(app: Rc<App>, steps: Rc<Vec<String>>, i: usize) {
                 app.cycle_repeat();
             }
         }
-        "qdump" => log("qdump", json!({ "idx": app.st.borrow().idx, "shuffle": app.st.borrow().shuffle, "repeat": app.st.borrow().repeat,
+        "qdump" => log("qdump", json!({ "idx": app.st.borrow().idx, "shuffle": app.st.borrow().shuffle, "repeat": app.st.borrow().repeat, // diag-ok: truncated public titles, script-only
             "q": app.st.borrow().queue.iter().map(|x| x["title"].as_str().unwrap_or("").chars().take(24).collect::<String>()).collect::<Vec<_>>() })),
         "mini" => {
             // mini:1 = open pinned (stays open without focus, for screenshots), mini:0 = close.
