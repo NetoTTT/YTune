@@ -47,6 +47,7 @@ mod save;
 mod news;
 mod extensions;
 mod instance;
+mod diag;
 use crate::os::{autostart_on, compact_heap_soon, data_dir, set_autostart, set_clipboard};
 
 use script::run_script;
@@ -962,6 +963,7 @@ pub fn run() {
     app.link_service();
     // "O que há de novo": once after an update
     app.news_start(&settings);
+    diag::start_heartbeat();
     // updates: checked quietly 20 s after start, then every 6 hours
     Timer::single_shot(Duration::from_secs(20), || with_app(|a| a.update_auto()));
     {

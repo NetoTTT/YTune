@@ -36,11 +36,26 @@ impl App {
         let api = self.api.clone();
         let t0 = Instant::now();
         let id2 = id.clone();
-        bg(move || api.page(&id2), move |app, r| {
+        let rid = crate::innertube::diag_next_id();
+        bg(move || {
+            crate::innertube::diag_set_parent(rid);
+            api.page(&id2)
+        }, move |app, r| {
             if app.detail_meta.borrow()["browseId"].as_str() != Some(&id) {
                 return;
             }
             app.ui.set_loading(false);
+            if ytune_core::diag::on() {
+                let res = match &r {
+                    Ok(pg) => {
+                        let sh = pg["shelves"].as_array();
+                        let items = sh.map(|a| a.iter().map(|x| x["items"].as_array().map(|i| i.len()).unwrap_or(0)).sum()).unwrap_or(0);
+                        Ok((sh.map(|a| a.len()).unwrap_or(0), items, pg["loggedIn"].as_bool()))
+                    }
+                    Err(e) => Err(e.as_str()),
+                };
+                diag::page("detail", Some(id.as_str()), rid, t0.elapsed().as_millis(), res, app.st.borrow().logged, None);
+            }
             match r {
                 Ok(pg) => app.show_page(pg, artist, t0),
                 Err(e) => {

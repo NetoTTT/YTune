@@ -8,7 +8,12 @@ impl App {
         let ev = v["ev"].as_str().unwrap_or("?");
         let p = &v["p"];
         match ev {
-            "process-failed" => self.recover_player(p),
+            "process-failed" => {
+                if ytune_core::diag::on() {
+                    diag::webview("process-failed", p);
+                }
+                self.recover_player(p)
+            }
             // client mode: the sign-in window lives in the service
             "tui-login" => self.service_login_event(p),
             "yt-time" => {
@@ -148,6 +153,9 @@ impl App {
             }
             "yt-error" => {
                 let id = p["id"].as_str().unwrap_or("").to_string();
+                if ytune_core::diag::on() {
+                    diag::bridge_error(ev, p, id == self.st.borrow().want);
+                }
                 if id == self.st.borrow().want {
                     // The player sometimes reports an error and then plays fine: only skip if the track
                     // really did not move, and never leave the notice on screen.
