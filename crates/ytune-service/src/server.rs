@@ -416,7 +416,7 @@ mod tests {
         }
         fn tick(&mut self) {}
         fn parts(&self) -> proto::Parts {
-            proto::Parts { now: json!({ "n": self.n }), time: json!({ "t": 0.0, "dur": 0.0, "playing": false }), queue: json!({}), session: json!({}) }
+            proto::Parts { now: json!({ "n": self.n }), time: json!({ "t": 0.0, "dur": 0.0, "playing": false }), queue: json!({}).into(), session: json!({}) }
         }
         fn take_toast(&mut self) -> Option<String> {
             self.toast.take()

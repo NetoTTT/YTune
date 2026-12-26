@@ -101,17 +101,20 @@ pub fn parse_response(line: &str) -> Result<Value, String> {
 
 /// The four parts every client mirrors. Built by the session (the app state behind the service);
 /// plain JSON so no front-end type (Slint, ratatui) ever reaches the wire. Shapes: PROTOCOL.md.
+/// `queue` is shared: a session keeps the last one it built (it can be a whole music folder) and
+/// hands out the same `Arc` until the queue changes, so an unchanged queue costs no copy and no
+/// comparison here.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Parts {
     pub now: Value,
     pub time: Value,
-    pub queue: Value,
+    pub queue: std::sync::Arc<Value>,
     pub session: Value,
 }
 
 impl Parts {
     pub fn snapshot(&self) -> Value {
-        json!({ "now": self.now, "time": self.time, "queue": self.queue, "session": self.session })
+        json!({ "now": self.now, "time": self.time, "queue": *self.queue, "session": self.session })
     }
 }
 
@@ -119,7 +122,7 @@ impl Parts {
 #[derive(Default)]
 pub struct Diff {
     now: Value,
-    queue: Value,
+    queue: std::sync::Arc<Value>,
     session: Value,
     time: Value,
     time_at: Option<std::time::Instant>,
@@ -130,11 +133,20 @@ pub const TIME_EVERY: std::time::Duration = std::time::Duration::from_millis(250
 impl Diff {
     pub fn events(&mut self, p: &Parts) -> Vec<String> {
         let mut out = vec![];
-        for (name, part, last) in [("session", &p.session, &mut self.session), ("queue", &p.queue, &mut self.queue), ("now", &p.now, &mut self.now)] {
-            if part != last {
-                out.push(event(name, part.clone()));
-                *last = part.clone();
+        if p.session != self.session {
+            out.push(event("session", p.session.clone()));
+            self.session = p.session.clone();
+        }
+        // the same Arc is the same queue: no deep comparison every loop
+        if !std::sync::Arc::ptr_eq(&p.queue, &self.queue) {
+            if *p.queue != *self.queue {
+                out.push(format!("{{\"ev\":\"queue\",\"data\":{}}}", p.queue));
             }
+            self.queue = p.queue.clone();
+        }
+        if p.now != self.now {
+            out.push(event("now", p.now.clone()));
+            self.now = p.now.clone();
         }
         let t = p.time.clone();
         let changed_state = t["playing"] != self.time["playing"] || t["dur"] != self.time["dur"];
@@ -168,7 +180,7 @@ mod tests {
 
     #[test]
     fn diff_sends_only_changes() {
-        let mut p = Parts { now: json!({ "volume": 50 }), time: json!({ "t": 0.0, "dur": 0.0, "playing": false }), queue: json!({}), session: json!({}) };
+        let mut p = Parts { now: json!({ "volume": 50 }), time: json!({ "t": 0.0, "dur": 0.0, "playing": false }), queue: json!({}).into(), session: json!({}) };
         let mut d = Diff::default();
         let first = d.events(&p);
         assert_eq!(first.len(), 4);
@@ -179,5 +191,12 @@ mod tests {
         assert!(ev[0].contains("\"now\""));
         p.time["playing"] = json!(true);
         assert!(d.events(&p).iter().any(|e| e.contains("\"time\"")), "play state goes out at once");
+        // a new but equal queue is not sent; a changed one is, as a normal event line
+        p.queue = json!({}).into();
+        assert!(d.events(&p).is_empty());
+        p.queue = json!({ "idx": 1 }).into();
+        let ev = d.events(&p);
+        let e: Value = serde_json::from_str(&ev[0]).unwrap();
+        assert_eq!((ev.len(), e["ev"].as_str(), e["data"]["idx"].as_i64()), (1, Some("queue"), Some(1)));
     }
 }

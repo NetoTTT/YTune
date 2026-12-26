@@ -5,7 +5,7 @@ use crate::item::{is_video, norm_key};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default)]
 pub struct Queue {
     pub items: Vec<Value>,
     pub idx: Option<usize>,
@@ -14,6 +14,16 @@ pub struct Queue {
     pub repeat: u8,
     /// Bumped on every new queue (a replaced list, not an edit).
     pub gen: u64,
+    /// Bumped on every change of the list or its modes (items, order, shuffle, repeat, gen), not of
+    /// `idx`: who sends the queue rebuilds its JSON only when this moved. The methods here bump it;
+    /// code that writes the fields itself calls `touch`. Not part of the JSON nor of `==`.
+    pub rev: u64,
+}
+
+impl PartialEq for Queue {
+    fn eq(&self, o: &Self) -> bool {
+        (&self.items, self.idx, self.shuffle, self.repeat, self.gen) == (&o.items, o.idx, o.shuffle, o.repeat, o.gen)
+    }
 }
 
 pub fn video_id(x: &Value) -> &str {
@@ -85,6 +95,12 @@ impl Queue {
         self.idx = (!items.is_empty()).then(|| idx.min(items.len() - 1));
         self.items = items;
         self.gen += 1;
+        self.touch();
+    }
+
+    /// The list or a mode changed (see `rev`).
+    pub fn touch(&mut self) {
+        self.rev = self.rev.wrapping_add(1);
     }
 
     /// The same queue edited elsewhere (reordered, grown, shuffled): the playing track keeps
@@ -100,6 +116,7 @@ impl Queue {
             None => hint.filter(|i| *i < items.len()),
         };
         self.items = items;
+        self.touch();
     }
 
     pub fn current(&self) -> Option<&Value> {
@@ -144,6 +161,7 @@ impl Queue {
         if self.idx.is_none() {
             self.idx = Some(self.items.len() - 1);
         }
+        self.touch();
     }
 
     /// Removes items[i] (never the playing one). False when nothing changed.
@@ -152,6 +170,7 @@ impl Queue {
             return false;
         }
         self.items.remove(i);
+        self.touch();
         if let Some(c) = self.idx {
             if i < c {
                 self.idx = Some(c - 1);
@@ -168,6 +187,7 @@ impl Queue {
         }
         let x = self.items.remove(from);
         self.items.insert(to, x);
+        self.touch();
         if let Some(i) = self.idx {
             self.idx = Some(if i == from {
                 to
@@ -186,6 +206,7 @@ impl Queue {
         self.items.clear();
         self.idx = None;
         self.gen += 1;
+        self.touch();
     }
 
     /// The protocol's `queue` part.
@@ -201,6 +222,7 @@ impl Queue {
             shuffle: v["shuffle"] == true,
             repeat: v["repeat"].as_u64().unwrap_or(0).min(2) as u8,
             gen: v["gen"].as_u64().unwrap_or(0),
+            rev: 0,
         }
     }
 }
@@ -247,4 +269,31 @@ mod tests {
         x.clear();
         assert_eq!(x.idx, None);
     }
+
+    #[test]
+    fn rev_moves_with_the_list_not_the_index() {
+        let mut x = Queue::default();
+        let mut last = x.rev;
+        let mut moved = |x: &Queue| {
+            let m = x.rev != last;
+            last = x.rev;
+            m
+        };
+        x.set(q(&["a", "b", "c"]), 0);
+        assert!(moved(&x));
+        x.idx = Some(1);
+        assert!(!moved(&x), "the index alone is not a revision");
+        x.add(json!({ "videoId": "d" }), true);
+        assert!(moved(&x));
+        assert!(x.move_item(0, 3) && moved(&x));
+        assert!(!x.move_item(0, 0) && !moved(&x), "no change, no revision");
+        assert!(x.remove(3) && moved(&x));
+        x.replace_keep(q(&["c", "b"]), "b", None);
+        assert!(moved(&x));
+        x.clear();
+        assert!(moved(&x));
+        let y = Queue { rev: 99, ..x.clone() };
+        assert_eq!(x, y, "rev is not part of ==");
+    }
+
 }
