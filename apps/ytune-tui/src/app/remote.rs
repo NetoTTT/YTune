@@ -40,8 +40,12 @@ impl State {
                     fx.push(Effect::YtCfg(d["ytcfg"].clone()));
                 }
                 let c: ytune_core::player::Cookies = serde_json::from_value(d["cookies"].clone()).unwrap_or_default();
-                // no cookies yet behind a remembered sign-in: keep showing it until the player read them
-                if !(self.logged_remembered && !ytune_core::player::is_logged(&c)) {
+                // no cookies yet behind a remembered sign-in: keep showing it until the player read them,
+                // and ask again shortly (the service's player is still starting) instead of browsing
+                // signed out until the next periodic ask
+                if self.logged_remembered && !ytune_core::player::is_logged(&c) {
+                    self.cookies_asked = Instant::now() - COOKIES_REASK + COOKIES_RETRY;
+                } else {
                     fx.extend(self.apply_cookies(c));
                 }
             }

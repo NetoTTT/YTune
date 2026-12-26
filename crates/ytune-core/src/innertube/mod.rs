@@ -7,11 +7,37 @@ use serde_json::{json, Value};
 use sha1::{Digest, Sha1};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const ORIGIN: &str = "https://music.youtube.com";
 const MOBILE_VERSION: &str = "7.27.52";
 const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+
+/// Last WEB_REMIX version known to work: used only when neither the player page, the site nor the
+/// saved copy gave one. A made-up version (e.g. today's date) makes YouTube answer signed-in
+/// requests (library, liked songs, playlists) with empty pages while anonymous ones still work.
+const KNOWN_VERSION: &str = "1.20261213.16.00";
+/// Between two failed tries to read the version from the site.
+const PROBE_EVERY: Duration = Duration::from_secs(600);
+static PROBED: Mutex<Option<Instant>> = Mutex::new(None);
+static SAVED: Mutex<Option<String>> = Mutex::new(None);
+
+fn version_file() -> std::path::PathBuf {
+    crate::paths::data_dir().join("client_version.txt")
+}
+
+/// A WEB_REMIX version as the page reports it: "1.YYYYMMDD.NN.NN".
+fn valid_version(v: &str) -> bool {
+    v.starts_with("1.") && v.len() <= 24 && v.split('.').count() == 4 && v.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+}
+
+/// The version inside the music.youtube.com page (`"INNERTUBE_CLIENT_VERSION":"1.2026…"`).
+fn version_in_page(html: &str) -> Option<String> {
+    let key = "\"INNERTUBE_CLIENT_VERSION\":\"";
+    let at = html.find(key)? + key.len();
+    let v = &html[at..at + html[at..].find('"')?];
+    valid_version(v).then(|| v.to_string())
+}
 
 /// Client context reported by the player page's `ytcfg` (preferred over the built-in fallback).
 #[derive(Default, Clone, Debug)]
@@ -78,6 +104,53 @@ impl Api {
         Api { agent, cfg: Default::default(), cookies: Default::default() }
     }
 
+    /// The page's version when known; else the site's (read once, anonymously), the saved one, or
+    /// KNOWN_VERSION. Never a made-up one.
+    fn client_version(&self, cfg: &YtCfg) -> String {
+        if let Some(v) = cfg.client_version.as_deref().filter(|v| valid_version(v)) {
+            Self::save_version(v);
+            return v.to_string();
+        }
+        if let Some(v) = self.probe_version() {
+            self.cfg.lock().unwrap().client_version.get_or_insert_with(|| v.clone());
+            Self::save_version(&v);
+            return v;
+        }
+        let saved = if cfg!(test) { None } else { std::fs::read_to_string(version_file()).ok() };
+        saved.map(|s| s.trim().to_string()).filter(|v| valid_version(v)).unwrap_or_else(|| KNOWN_VERSION.into())
+    }
+
+    /// Reads the version from music.youtube.com (no cookies); at most once per PROBE_EVERY.
+    fn probe_version(&self) -> Option<String> {
+        if cfg!(test) {
+            return None;
+        }
+        {
+            let mut at = PROBED.lock().unwrap();
+            if at.is_some_and(|t| t.elapsed() < PROBE_EVERY) {
+                return None;
+            }
+            *at = Some(Instant::now());
+        }
+        let mut resp = self.agent.get(ORIGIN).header("User-Agent", UA).header("Accept-Language", "en").call().ok()?;
+        let html = resp.body_mut().with_config().limit(8 << 20).read_to_string().ok()?;
+        let v = version_in_page(&html);
+        crate::log::log("client-version", json!({ "from": "site", "ok": v.is_some() }));
+        v
+    }
+
+    /// Keeps the last good version for the next start (written only when it changes).
+    fn save_version(v: &str) {
+        if cfg!(test) {
+            return;
+        }
+        let mut saved = SAVED.lock().unwrap();
+        if saved.as_deref() != Some(v) {
+            *saved = Some(v.to_string());
+            let _ = std::fs::write(version_file(), v);
+        }
+    }
+
     pub fn call(&self, endpoint: &str, body: Value) -> Result<Value, String> {
         self.call_q(endpoint, body, "")
     }
@@ -87,7 +160,7 @@ impl Api {
         let cfg = self.cfg.lock().unwrap().clone();
         let mut client = json!({
             "clientName": "WEB_REMIX",
-            "clientVersion": cfg.client_version.clone().unwrap_or_else(|| format!("1.{}.01.00", today())),
+            "clientVersion": self.client_version(&cfg),
             "hl": cfg.hl.clone().unwrap_or_else(|| crate::i18n::hl()),
             "gl": cfg.gl.clone().unwrap_or_else(|| "BR".into()),
         });
@@ -355,5 +428,25 @@ fn arr(v: Value) -> Vec<Value> {
     match v {
         Value::Array(a) => a,
         _ => vec![],
+    }
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_page_version_and_rejects_made_up_ones() {
+        let page = r#"..ytcfg.set({"INNERTUBE_API_VERSION":"v1","INNERTUBE_CLIENT_VERSION":"1.20261213.16.00","X":1});.."#;
+        assert_eq!(version_in_page(page).as_deref(), Some("1.20261213.16.00"));
+        assert_eq!(version_in_page("no version here"), None);
+        assert_eq!(version_in_page(r#""INNERTUBE_CLIENT_VERSION":"<script>""#), None);
+        assert!(valid_version(KNOWN_VERSION));
+        assert!(!valid_version("1.2026") && !valid_version("2.20261213.00.00") && !valid_version("1.a.b.c"));
+        // without a page version, tests fall back to the known one (no network, no files)
+        let api = Api::new(ureq::Agent::new_with_defaults());
+        assert_eq!(api.client_version(&YtCfg::default()), KNOWN_VERSION);
+        let cfg = YtCfg { client_version: Some("1.20270101.01.00".into()), ..Default::default() };
+        assert_eq!(api.client_version(&cfg), "1.20270101.01.00");
     }
 }

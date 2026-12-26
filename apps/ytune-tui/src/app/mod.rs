@@ -535,7 +535,9 @@ pub fn cmd_str(op: &str, extra: &str) -> String {
 }
 
 /// Client mode: how often the service's session cookies are fetched again.
-const COOKIES_REASK: Duration = Duration::from_secs(600);
+pub const COOKIES_REASK: Duration = Duration::from_secs(600);
+/// Client mode: how soon to ask again when the service had no cookies yet behind a remembered sign-in.
+pub const COOKIES_RETRY: Duration = Duration::from_secs(3);
 
 impl State {
     pub fn new(cfg: Config, browse_only: Option<String>) -> (State, Vec<String>) {
