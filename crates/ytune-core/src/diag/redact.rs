@@ -43,7 +43,7 @@ pub const COOKIE_NAMES: &[&str] = &[
 pub const YTCFG_SECRETS: &[&str] = &["INNERTUBE_API_KEY", "VISITOR_DATA", "DELEGATED_SESSION_ID", "ID_TOKEN", "SESSION_INDEX", "DATASYNC_ID", "USER_SESSION_ID"];
 
 /// Exact keys whose string values are personal (account name, typed text, Discord ids, args).
-const PERSONAL_KEYS: &[&str] = &["account", "account_name", "email", "handle", "username", "user", "photo", "query", "q", "search", "text_typed", "discord_id", "user_id", "lastfm_user", "session_key", "args", "argv", "room", "code"];
+const PERSONAL_KEYS: &[&str] = &["account", "account_name", "email", "handle", "username", "user", "photo", "query", "q", "search", "text_typed", "discord_id", "user_id", "lastfm_user", "session_key", "pageId", "page_id_raw", "args", "argv", "room", "code"];
 
 /// Display keys of the older `log()` sites that carry titles and names (tracks, playlists, pages,
 /// and the user's own playlists or uploads, whose titles and artist/author can be the account

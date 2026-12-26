@@ -127,6 +127,7 @@ impl Req {
             "client_version": cfg.client_version, "version_fallback": cfg.client_version.is_none(),
             "hl": cfg.hl, "gl": cfg.gl, "auth_mode": mode, "cookie_count": count, "jar_gen": gen,
             "visitor_h8": cfg.visitor_data.as_deref().map(redact::h8),
+            "auth_user": cfg.auth_user.as_deref().unwrap_or("0"), "page_id": cfg.page_id.is_some(),
         });
         Some(Req { id, parent, t0: Instant::now(), p, auth })
     }
@@ -143,7 +144,16 @@ impl Req {
     }
 
     pub fn done(self, v: &Value) {
+        self.done_at(v, None)
+    }
+
+    /// `date`: the response's Date header; the gap to this PC's clock is logged (a wrong clock makes
+    /// the SAPISIDHASH signature stale, and Google then answers signed out).
+    pub fn done_at(self, v: &Value, date: Option<&str>) {
         let mut p = self.p;
+        if let Some(skew) = date.and_then(http_date).map(|t| t - now_secs()) {
+            p["clock_skew_s"] = json!(skew);
+        }
         let li = super::parse::logged_in(v);
         p["ms"] = json!(self.t0.elapsed().as_millis() as u64);
         p["status"] = json!(200);
@@ -152,6 +162,35 @@ impl Req {
         if self.auth && li == Some(false) {
             crate::log::log("it-auth-mismatch", json!({ "req_id": self.id, "parent": self.parent, "endpoint": p["endpoint"], "status": 200, "logged_in": false }));
         }
+    }
+}
+
+fn now_secs() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+/// "Fri, 26 Dec 2026 19:00:30 GMT" -> unix seconds.
+fn http_date(s: &str) -> Option<i64> {
+    let f: Vec<&str> = s.split_whitespace().collect();
+    let (d, mon, y, hms) = (f.get(1)?.parse::<i64>().ok()?, *f.get(2)?, f.get(3)?.parse::<i64>().ok()?, *f.get(4)?);
+    let m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].iter().position(|x| *x == mon)? as i64 + 1;
+    let t: Vec<i64> = hms.split(':').map(|x| x.parse().ok()).collect::<Option<_>>()?;
+    let (yy, mm) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
+    let era = yy.div_euclid(400);
+    let yoe = yy - era * 400;
+    let doy = (153 * mm + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146097 + doe - 719468;
+    Some(days * 86400 + t.first()? * 3600 + t.get(1)? * 60 + t.get(2)?)
+}
+
+#[cfg(test)]
+mod date_tests {
+    #[test]
+    fn parses_http_dates() {
+        assert_eq!(super::http_date("Thu, 01 Jan 1970 00:00:00 GMT"), Some(0));
+        assert_eq!(super::http_date("Sat, 26 Dec 2026 19:00:30 GMT"), Some(1798311630));
+        assert_eq!(super::http_date("garbage"), None);
     }
 }
 

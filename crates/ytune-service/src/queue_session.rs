@@ -1354,7 +1354,7 @@ impl QueueSession {
         }
         let c = self.api.cookies.lock().unwrap().clone();
         let cfg = self.api.cfg.lock().unwrap().clone();
-        let mut out = json!({ "cookies": c, "ytcfg": { "clientVersion": cfg.client_version, "visitorData": cfg.visitor_data } });
+        let mut out = json!({ "cookies": c, "ytcfg": { "clientVersion": cfg.client_version, "visitorData": cfg.visitor_data, "authUser": cfg.auth_user, "pageId": cfg.page_id } });
         // diagnostics: the TUI logs this tag next to its apply, so both sides join without clocks
         if ytune_core::diag::on() {
             let rid = ytune_core::innertube::diag_next_id();
@@ -2187,9 +2187,7 @@ impl QueueSession {
                 }
             }
             "yt-cfg" => {
-                let mut c = self.api.cfg.lock().unwrap();
-                c.client_version = p["clientVersion"].as_str().map(String::from).or(c.client_version.take());
-                c.visitor_data = p["visitorData"].as_str().map(String::from).or(c.visitor_data.take());
+                self.api.cfg.lock().unwrap().apply(&p);
             }
             "process-failed" => {
                 // the browser process died: rebuild the web view on the same track

@@ -73,6 +73,28 @@ pub struct YtCfg {
     pub visitor_data: Option<String>,
     pub hl: Option<String>,
     pub gl: Option<String>,
+    /// The page's SESSION_INDEX: which signed-in Google account to act as (X-Goog-AuthUser).
+    /// None: "0". With several accounts signed in, "0" can be one without YouTube Music access,
+    /// and every signed-in request then comes back signed out.
+    pub auth_user: Option<String>,
+    /// The page's DELEGATED_SESSION_ID: a brand account / channel (X-Goog-PageId).
+    pub page_id: Option<String>,
+}
+
+impl YtCfg {
+    /// Applies a `yt-cfg` payload from the player page (or the service's `ytcfg`); absent fields stay.
+    pub fn apply(&mut self, p: &Value) {
+        let s = |k: &str| p[k].as_str().filter(|v| !v.is_empty()).map(String::from);
+        self.client_version = s("clientVersion").or(self.client_version.take());
+        self.visitor_data = s("visitorData").or(self.visitor_data.take());
+        if let Some(a) = s("authUser").filter(|a| a.len() <= 3 && a.bytes().all(|b| b.is_ascii_digit())) {
+            self.auth_user = Some(a);
+        }
+        // a page without a delegated session clears it (switched back to the main account)
+        if p.get("authUser").is_some() {
+            self.page_id = s("pageId").filter(|v| v.len() <= 64 && v.bytes().all(|b| b.is_ascii_alphanumeric()));
+        }
+    }
 }
 
 /// Cheap to clone; shared by worker threads.
@@ -209,7 +231,10 @@ impl Api {
         let dg = diagx::Req::start(endpoint, "WEB_REMIX", &body, extra_query, &cfg, Some(&cookies));
         if !cookies.is_empty() {
             let c = cookies.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("; ");
-            req = req.header("Cookie", &c).header("X-Goog-AuthUser", "0");
+            req = req.header("Cookie", &c).header("X-Goog-AuthUser", cfg.auth_user.as_deref().unwrap_or("0"));
+            if let Some(pg) = &cfg.page_id {
+                req = req.header("X-Goog-PageId", pg);
+            }
             if let Some(a) = auth_header(&cookies) {
                 req = req.header("Authorization", &a);
             }
@@ -237,7 +262,7 @@ impl Api {
         };
         #[cfg(feature = "diag")]
         if let Some(d) = dg {
-            d.done(&v);
+            d.done_at(&v, resp.headers().get("date").and_then(|h| h.to_str().ok()));
         }
         // Anonymous continuations come back empty without a visitor id: keep the first one we get.
         if cfg.visitor_data.is_none() {
@@ -374,7 +399,7 @@ impl Api {
             "androidSdkVersion": 34, "hl": hl, "gl": gl }, "user": {} });
         let ua = format!("com.google.android.apps.youtube.music/{MOBILE_VERSION} (Linux; U; Android 14) gzip");
         #[cfg(feature = "diag")]
-        let dg = diagx::Req::start(endpoint, "ANDROID_MUSIC", &body, "", &YtCfg { client_version: Some(MOBILE_VERSION.into()), visitor_data: None, hl: None, gl: None }, None);
+        let dg = diagx::Req::start(endpoint, "ANDROID_MUSIC", &body, "", &YtCfg { client_version: Some(MOBILE_VERSION.into()), ..Default::default() }, None);
         let sent = self.agent.post(&format!("{ORIGIN}/youtubei/v1/{endpoint}?alt=json&prettyPrint=false")).header("User-Agent", &ua).send_json(&body);
         let mut resp = match sent {
             Ok(r) => r,
@@ -423,7 +448,7 @@ impl Api {
         let body = json!({ "videoId": video_id, "context": { "client": {
             "clientName": "WEB", "clientVersion": format!("2.{}.00.00", today()), "hl": hl, "gl": "US" } } });
         #[cfg(feature = "diag")]
-        let dg = diagx::Req::start("next", "WEB", &body, "", &YtCfg { client_version: Some(format!("2.{}.00.00", today())), visitor_data: None, hl: Some(hl.clone()), gl: Some("US".into()) }, None);
+        let dg = diagx::Req::start("next", "WEB", &body, "", &YtCfg { client_version: Some(format!("2.{}.00.00", today())), hl: Some(hl.clone()), gl: Some("US".into()), ..Default::default() }, None);
         let sent = self.agent.post("https://www.youtube.com/youtubei/v1/next?prettyPrint=false").header("Origin", "https://www.youtube.com").header("User-Agent", UA).send_json(&body);
         let mut resp = match sent {
             Ok(r) => r,

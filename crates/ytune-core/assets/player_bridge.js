@@ -198,7 +198,11 @@
     try {
       const y = window.ytcfg;
       if (!y || !y.get) return;
-      emit('yt-cfg', { clientVersion: y.get('INNERTUBE_CLIENT_VERSION'), visitorData: y.get('VISITOR_DATA'), hl: y.get('HL'), gl: y.get('GL') });
+      // SESSION_INDEX: which signed-in Google account the page uses (X-Goog-AuthUser);
+      // DELEGATED_SESSION_ID: the brand account / channel acting (X-Goog-PageId)
+      const si = y.get('SESSION_INDEX'), pg = y.get('DELEGATED_SESSION_ID');
+      emit('yt-cfg', { clientVersion: y.get('INNERTUBE_CLIENT_VERSION'), visitorData: y.get('VISITOR_DATA'), hl: y.get('HL'), gl: y.get('GL'),
+        authUser: si == null ? null : String(si), pageId: pg ? String(pg) : null });
     } catch (e) {}
   }
 
