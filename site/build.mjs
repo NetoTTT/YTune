@@ -45,7 +45,9 @@ if (token) {
     for (const p of people) {
       const q = encodeURIComponent(`repo:${repo} is:pr is:merged author:${p.login}`);
       const prs = await gh(`search/issues?q=${q}&sort=created&order=asc&per_page=1`);
-      stats[p.login] = { commits: commits.get(p.login.toLowerCase()) ?? 0, prs: prs.total_count, since: prs.items[0]?.created_at?.slice(0, 7) ?? null };
+      await new Promise(r => setTimeout(r, 2200)); // search API: 30 requests a minute
+      const open = await gh(`search/issues?q=${encodeURIComponent(`repo:${repo} is:pr is:open author:${p.login}`)}&per_page=1`);
+      stats[p.login] = { commits: commits.get(p.login.toLowerCase()) ?? 0, prs: prs.total_count, review: open.total_count, since: prs.items[0]?.created_at?.slice(0, 7) ?? null };
       await new Promise(r => setTimeout(r, 2200)); // search API: 30 requests a minute
     }
   } catch (e) {

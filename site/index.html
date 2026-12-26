@@ -1594,6 +1594,7 @@ const DEMO_PROFILE_ID = "929052615273250896";
     tip.innerHTML = `<div class="t"><img src="${av(p.login, 88)}" alt=""><div><b>${esc(p.login)}</b><div class="r">${esc(p.role)}</div></div></div>
       <div class="w">${esc(p.what)}</div>
       <div class="s"><div><strong>${n(s.commits)}</strong><span>commits</span></div><div><strong>${n(s.prs)}</strong><span>merged PRs</span></div></div>
+      ${s.review ? `<div class="d">${s.review} ${s.review > 1 ? "PRs" : "PR"} in review</div>` : ""}
       ${s.since ? `<div class="d">contributing since ${month(s.since)}</div>` : ""}`;
     const r = el.getBoundingClientRect(), w = 250;
     let x = r.right + 12; if (x + w > innerWidth - 8) x = r.left - w - 12;
