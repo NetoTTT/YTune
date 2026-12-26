@@ -665,6 +665,34 @@
     #bot .emb { padding: 8px 10px 12px; } #bot .emb-f { grid-template-columns: 1fr 1fr; }
     #bot .dc-log { min-height: 0; }
   }
+
+  /* Crew: polaroids in a scrolling board, a card with the numbers on hover/focus */
+  #crew .crew-sub { color: var(--muted); max-width: 640px; margin: 6px 0 28px; }
+  .crew-board { max-height: 560px; overflow-y: auto; border-radius: 16px; background: rgba(27,38,33,.55); box-shadow: inset 0 0 0 2px rgba(255,255,255,.06); padding: 26px 12px; scrollbar-width: thin; }
+  .crew-wall { display: flex; flex-wrap: wrap; gap: 30px 22px; justify-content: center; }
+  .pola { position: relative; display: block; width: 150px; background: #fbf6ea; color: var(--ink); padding: 9px 9px 12px; text-decoration: none; box-shadow: 0 12px 26px rgba(0,0,0,.45); transition: transform .2s; }
+  .pola:nth-child(odd) { transform: rotate(-3deg); } .pola:nth-child(even) { transform: rotate(2.5deg); }
+  .pola:hover, .pola:focus-visible { transform: rotate(0) scale(1.05); z-index: 2; outline: none; }
+  .pola:focus-visible { box-shadow: 0 0 0 3px var(--amber), 0 12px 26px rgba(0,0,0,.45); }
+  .pola::before { content: ""; position: absolute; top: -10px; left: 50%; width: 64px; height: 20px; transform: translateX(-50%) rotate(-2deg); background: rgba(232,184,107,.75); }
+  .pola img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #2e4036; }
+  .pola b { display: block; margin-top: 9px; text-align: center; font: 400 21px/1.05 "YTune Brush", cursive; overflow-wrap: anywhere; }
+  .crew-cta { margin-top: 22px; color: var(--muted); }
+  .crew-cta span:not(:empty)::after { content: " · "; }
+  .crew-cta a { color: var(--amber); font-weight: 800; }
+  .crew-tip { position: fixed; z-index: 30; width: 250px; background: var(--paper); color: var(--ink); border-radius: 12px; padding: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.6); pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .12s, transform .12s; }
+  .crew-tip.on { opacity: 1; transform: none; }
+  .crew-tip .t { display: flex; gap: 10px; align-items: center; }
+  .crew-tip img { width: 44px; height: 44px; border-radius: 50%; }
+  .crew-tip b { font: 400 22px/1 "YTune Brush", cursive; }
+  .crew-tip .r { font: 500 11.5px "JetBrains Mono", monospace; color: #9f4830; }
+  .crew-tip .w { margin: 10px 0 8px; font-size: 14px; }
+  .crew-tip .s { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; text-align: center; }
+  .crew-tip .s div { background: rgba(27,38,33,.06); border-radius: 8px; padding: 6px 2px; }
+  .crew-tip .s strong { display: block; font: 800 17px Nunito, sans-serif; color: var(--clay); }
+  .crew-tip .s span { font-size: 11px; color: #5a6157; }
+  .crew-tip .d { margin-top: 8px; font-size: 12px; color: #5a6157; text-align: center; }
+  @media (prefers-reduced-motion: reduce) { .pola, .crew-tip { transition: none; } }
 </style>
 </head>
 <body>
@@ -675,7 +703,7 @@
 <ol class="index" id="index">
   <li class="rail"><b id="railFill"></b></li>
   <li><a href="#faixas"><i>01</i><span>Features</span></a></li><li><a href="#tui"><i>02</i><span>Terminal</span></a></li>
-  <li><a href="#discord"><i>03</i><span>Discord</span></a></li><li><a href="#bot"><i>04</i><span>Bot</span></a></li><li><a href="#baixar"><i>05</i><span>Download</span></a></li><li><a href="#faq"><i>06</i><span>FAQ</span></a></li>
+  <li><a href="#discord"><i>03</i><span>Discord</span></a></li><li><a href="#bot"><i>04</i><span>Bot</span></a></li><li><a href="#baixar"><i>05</i><span>Download</span></a></li><li><a href="#crew"><i>06</i><span>Crew</span></a></li><li><a href="#faq"><i>07</i><span>FAQ</span></a></li>
 </ol>
 <div class="page" id="page">
 <div class="float back" id="floatBack"></div>
@@ -683,7 +711,7 @@
 <div class="wrap">
   <nav class="navbar">
     <a class="logo brush" href="#"><img class="mark" src="art/logo-mark.svg" alt="">YTune</a>
-    <ul><li><a href="#faixas">Features</a></li><li><a href="#tui">Terminal</a></li><li><a href="#discord">Discord</a></li><li><a href="#bot">Bot</a></li><li><a href="#faq">FAQ</a></li><li><a href="changelog.html">Changelog</a></li></ul>
+    <ul><li><a href="#faixas">Features</a></li><li><a href="#tui">Terminal</a></li><li><a href="#discord">Discord</a></li><li><a href="#bot">Bot</a></li><li><a href="#crew">Crew</a></li><li><a href="#faq">FAQ</a></li><li><a href="changelog.html">Changelog</a></li></ul>
     <a class="gh" href="https://github.com/NetoTTT/YTune" aria-label="Source code on GitHub" title="Source code on GitHub">
       <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
     </a>
@@ -938,7 +966,17 @@
   </div></div>
 </section>
 
-<section id="faq" class="paper kraft" data-side="VI"><div class="sheet">
+<section id="crew" class="loose" data-side="VI" aria-labelledby="crewTitle">
+  <div class="wrap">
+    <h2 class="brush" id="crewTitle">Hands that helped</h2>
+    <p class="crew-sub">YTune is made by one person and everyone who chipped in. Each photo is someone who put a piece of it out there.</p>
+    <div class="crew-board"><div class="crew-wall" id="crewWall"><p class="crew-sub">Loading…</p></div></div>
+    <p class="crew-cta"><span id="crewCount"></span><a href="https://github.com/NetoTTT/YTune/pulls">be the next one</a></p>
+  </div>
+  <div class="crew-tip" id="crewTip" role="tooltip"></div>
+</section>
+
+<section id="faq" class="paper kraft" data-side="VII"><div class="sheet">
   <div class="wrap">
     <h2 class="brush">FAQ</h2>
     <details><summary>Is it free?</summary><p>Yes. Free, and the source code is open on GitHub.</p></details>
@@ -1533,6 +1571,43 @@ const DEMO_PROFILE_ID = "929052615273250896";
   const io = new IntersectionObserver(es => { if (es[0].isIntersecting) { io.disconnect(); play(); } }, { threshold: .35 });
   io.observe(chat);
   replay.addEventListener('click', () => { play(); replay.blur(); });
+})();
+</script>
+<script>
+// Crew: contributors.json (written by hand) + contributors-stats.json (commits, merged PRs, first PR month;
+// written by the Pages workflow). The photos come straight from GitHub.
+(async () => {
+  const wall = document.getElementById("crewWall"), tip = document.getElementById("crewTip");
+  // the card lives on <body>: the page's sections are transformed/faded while scrolling
+  document.body.appendChild(tip);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  let people = [], stats = {};
+  try { people = (await (await fetch("contributors.json")).json()).people || []; } catch { wall.innerHTML = ""; return; }
+  try { stats = (await (await fetch("contributors-stats.json")).json()).stats || {}; } catch {}
+  const av = (l, s) => `https://github.com/${encodeURIComponent(l)}.png?size=${s}`;
+  wall.innerHTML = people.map((p, i) => `<a class="pola" href="https://github.com/${encodeURIComponent(p.login)}" data-i="${i}" aria-describedby="crewTip"><img src="${av(p.login, 300)}" alt="" loading="lazy" width="132" height="132"><b>${esc(p.login)}</b></a>`).join("");
+  document.getElementById("crewCount").textContent = people.length > 1 ? `${people.length} people helped` : "";
+  const month = ym => { if (!ym) return ""; const [y, m] = ym.split("-"); return new Date(+y, +m - 1).toLocaleDateString("en", { month: "short", year: "numeric" }); };
+  const show = el => {
+    const p = people[+el.dataset.i], s = stats[p.login] || {};
+    const n = v => v == null ? "–" : v;
+    tip.innerHTML = `<div class="t"><img src="${av(p.login, 88)}" alt=""><div><b>${esc(p.login)}</b><div class="r">${esc(p.role)}</div></div></div>
+      <div class="w">${esc(p.what)}</div>
+      <div class="s"><div><strong>${n(s.commits)}</strong><span>commits</span></div><div><strong>${n(s.prs)}</strong><span>merged PRs</span></div></div>
+      ${s.since ? `<div class="d">contributing since ${month(s.since)}</div>` : ""}`;
+    const r = el.getBoundingClientRect(), w = 250;
+    let x = r.right + 12; if (x + w > innerWidth - 8) x = r.left - w - 12;
+    tip.style.left = Math.max(8, x) + "px";
+    tip.classList.add("on");
+    tip.style.top = Math.min(innerHeight - tip.offsetHeight - 8, Math.max(8, r.top)) + "px";
+  };
+  const hide = () => tip.classList.remove("on");
+  wall.addEventListener("mouseover", e => { const el = e.target.closest(".pola"); if (el) show(el); });
+  wall.addEventListener("mouseout", e => { if (!e.relatedTarget?.closest?.(".pola")) hide(); });
+  wall.addEventListener("focusin", e => { const el = e.target.closest(".pola"); if (el) show(el); });
+  wall.addEventListener("focusout", hide);
+  document.querySelector(".crew-board").addEventListener("scroll", hide, { passive: true });
+  addEventListener("scroll", hide, { passive: true });
 })();
 </script>
 </body>

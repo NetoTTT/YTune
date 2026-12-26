@@ -11,6 +11,9 @@ on:
   # rebuild when a release is published, so the version shown on the site follows it
   release:
     types: [published]
+  # refresh the Crew section numbers (commits, merged PRs) once a week
+  schedule:
+    - cron: '17 6 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -32,6 +35,8 @@ jobs:
           node-version: 24
       # static site: no dependencies, the build only copies files and writes in the app version
       - run: node site/build.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -1,0 +1,7 @@
+{
+  "_comment": "People in the site's Crew section. Add yourself in the same PR as your contribution: login (GitHub), role (code, translation, design, docs, testing...) and what you did, in English. Commit and PR counts are filled in by the Pages workflow.",
+  "people": [
+    { "login": "NetoTTT", "role": "creator", "what": "YTune, YTune TUI, the Discord bot and this site" },
+    { "login": "qx5f90", "role": "code", "what": "Local songs in YTune TUI" }
+  ]
+}
