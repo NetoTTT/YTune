@@ -84,7 +84,7 @@ pub fn export(proc: &str, version: &str, extra: &[PathBuf], out_dir: Option<Path
     let mut z = Zip::default();
     let mut report = Report::default();
 
-    // logs: logs/*.log(.gz) of all processes, plus legacy files in the data folder
+    // logs: logs/*.log(.gz) of all processes, plus the legacy graphics log
     let mut logs: Vec<(PathBuf, String)> = Vec::new();
     if let Ok(rd) = std::fs::read_dir(super::logs_dir()) {
         for e in rd.flatten() {
@@ -94,7 +94,8 @@ pub fn export(proc: &str, version: &str, extra: &[PathBuf], out_dir: Option<Path
             }
         }
     }
-    for legacy in ["service.log", "tui-gfx.log"] {
+    // the old service.log predates the masking writer and holds weeks of played titles: left out
+    for legacy in ["tui-gfx.log"] {
         let p = data.join(legacy);
         if p.is_file() {
             logs.push((p, format!("legacy/{legacy}")));

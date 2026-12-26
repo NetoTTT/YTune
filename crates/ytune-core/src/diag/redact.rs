@@ -51,7 +51,9 @@ const PERSONAL_KEYS: &[&str] = &["account", "account_name", "email", "handle", "
 /// the explicit `--log` test driver is writing (`crate::log::verbose()`), which reads them back.
 /// "artist"/"author"/"channel"/"owner"/"subtitle" are included because on user uploads and user
 /// playlists they are the account's own display name.
-const HASHED_KEYS: &[&str] = &["title", "name", "artist", "artists", "author", "channel", "owner", "subtitle", "album", "playlist_title", "page_title"];
+const HASHED_KEYS: &[&str] = &["title", "name", "artist", "artists", "author", "channel", "owner", "subtitle", "album", "playlist_title", "page_title",
+    // the Discord presence line logs the playing track as "set"
+    "set"];
 
 /// Keys holding a local file (PR #9 local songs): never written in clear, not even for `--log`.
 const FILE_KEYS: &[&str] = &["file", "filename", "file_path", "local_file"];
@@ -575,6 +577,7 @@ mod tests {
             "name": "SENTINEL_NAME_Someone",
             "artists": ["SENTINEL_ARTIST_a", "SENTINEL_ARTIST_b"],
             "author": { "name": "SENTINEL_AUTHOR_c" },
+            "set": "SENTINEL_SET_Song - Artist",
             "kind": "playlist",
             "len": 3,
         });
