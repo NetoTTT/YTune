@@ -184,6 +184,8 @@ pub struct QueueCfg {
     pub skip_ai: bool,
     /// "Detectar músicas feitas com IA (alpha)": off = no "made with AI" requests at all (no badge, no skip)
     pub ai_scan: bool,
+    /// the front end's music folder (`local_dir`): the only place local songs are played from
+    pub local_dir: String,
 }
 
 impl Default for QueueCfg {
@@ -203,6 +205,7 @@ impl Default for QueueCfg {
             room_likes: true,
             skip_ai: false,
             ai_scan: false,
+            local_dir: String::new(),
         }
     }
 }
@@ -212,7 +215,7 @@ impl QueueCfg {
         json!({ "discord": self.discord, "discord_bar": self.discord_bar, "badge": self.badge, "badge_hue": self.badge_hue,
             "scrobble": self.scrobble, "auto_skip_ads": self.auto_skip_ads, "idle_minutes": self.idle_minutes, "media_controls": self.media_controls,
             "prefer_video": self.prefer_video, "language": self.language, "together_relay": self.together_relay,
-            "room_likes": self.room_likes, "skip_ai": self.skip_ai, "ai_scan": self.ai_scan })
+            "room_likes": self.room_likes, "skip_ai": self.skip_ai, "ai_scan": self.ai_scan, "local_dir": self.local_dir })
     }
 
     /// Applies the keys present in `a`; errors leave everything as it was.
@@ -257,6 +260,13 @@ impl QueueCfg {
                 return Err("'together_relay' must be an http(s) URL".into());
             }
             c.together_relay = if u.is_empty() { ytune_core::together::DEFAULT_RELAY.into() } else { u.to_string() };
+        }
+        if let Some(v) = a.get("local_dir").filter(|v| !v.is_null()) {
+            let d = v.as_str().ok_or("'local_dir' must be text")?.trim();
+            if d.len() > 4096 {
+                return Err("'local_dir' is too long".into());
+            }
+            c.local_dir = d.to_string();
         }
         if let Some(v) = a.get("discord_bar").filter(|v| !v.is_null()) {
             c.discord_bar = discord::Bar::from_str(v.as_str().ok_or("'discord_bar' must be text")?).as_str().to_string();
@@ -384,6 +394,8 @@ pub struct QueueSession {
     local_fails: usize,
     ready: bool,
     q: Queue,
+    /// The last `queue` part built: (q.rev, q.idx, JSON). Rebuilt only when either moved.
+    queue_part: std::sync::Mutex<Option<(u64, Option<usize>, std::sync::Arc<Value>)>>,
     want: String,
     /// end already handled for this load
     ended_for: String,
@@ -662,6 +674,7 @@ impl QueueSession {
             local_fails: 0,
             ready: false,
             q,
+            queue_part: Default::default(),
             want: String::new(),
             ended_for: String::new(),
             started: None,
@@ -780,6 +793,7 @@ impl QueueSession {
         }
         self.q.shuffle = v["shuffle"] == true;
         self.q.repeat = v["repeat"].as_u64().unwrap_or(0).min(2) as u8;
+        self.q.touch();
         self.restored = true;
         self.parked = Some(v["parked"].clone()).filter(|p| p.is_object() && !items.is_empty());
         self.web_unloaded();
@@ -941,6 +955,7 @@ impl QueueSession {
             return;
         }
         self.q.shuffle = on;
+        self.q.touch();
         if self.q.items.is_empty() {
             return;
         }
@@ -953,6 +968,7 @@ impl QueueSession {
             }
             self.unshuffled = Some(items);
             self.q.items = nq;
+            self.q.touch();
         } else if let Some(orig) = self.unshuffled.take() {
             let have: HashSet<&str> = items.iter().map(video_id).collect();
             let mut nq: Vec<Value> = orig.into_iter().filter(|x| have.contains(video_id(x))).collect();
@@ -1131,6 +1147,7 @@ impl QueueSession {
                 self.set_list(items, 0, cont);
                 // same list, filled in: front ends keep their place
                 self.q.gen = gen;
+                self.q.touch();
                 self.sync_next();
                 self.maybe_more();
             }
@@ -1191,6 +1208,7 @@ impl QueueSession {
                         u.extend(more.iter().cloned());
                     }
                     self.q.items.extend(more);
+                    self.q.touch();
                     self.cont = info["continuation"].as_str().map(String::from);
                     self.sync_next();
                 }
@@ -1381,6 +1399,19 @@ impl QueueSession {
         &self.q
     }
 
+    /// The `queue` part: the one built before while the queue (its revision and index) is the same.
+    fn queue_part(&self) -> std::sync::Arc<Value> {
+        let mut c = self.queue_part.lock().unwrap();
+        match c.as_ref() {
+            Some((rev, idx, v)) if *rev == self.q.rev && *idx == self.q.idx => v.clone(),
+            _ => {
+                let v = std::sync::Arc::new(self.q.to_json());
+                *c = Some((self.q.rev, self.q.idx, v.clone()));
+                v
+            }
+        }
+    }
+
     pub fn cfg(&self) -> &QueueCfg {
         &self.cfg
     }
@@ -1405,6 +1436,14 @@ impl QueueSession {
 
     fn send_local(&mut self, c: PCmd) -> Result<(), String> {
         let c = match c {
+            // only a song inside the configured `local_dir`: anything else fails like a broken file
+            // (skipped), so a front end cannot have the service open any file it names
+            PCmd::Load(_) | PCmd::Reload(_) if !crate::local::inside(self.local_path(), &self.cfg.local_dir) => {
+                ytune_core::log::log("local-refused", json!({ "file": self.local_path() }));
+                self.toast = Some(tr("Arquivo fora da pasta de músicas locais"));
+                let _ = self.tx.send(QMsg::Local(json!({ "ev": "yt-error", "p": { "id": self.local_path() } })));
+                return Ok(());
+            }
             // the player gets the file, the front ends only its id
             PCmd::Load(s) | PCmd::Reload(s) => PCmd::Load(s.replacen(&self.want, self.local_path(), 1)),
             _ if self.local.is_none() => return Ok(()),
@@ -1444,14 +1483,26 @@ impl QueueSession {
             return;
         }
         self.bridge("{op:'pauseVideo'}");
-        let loaded = self.player.is_some() && self.ready && !self.hibernated && !self.ad;
         self.set_ad(false, false);
         let mut v = self.handover_state();
         v["playing"] = json!(false);
-        v["loaded"] = json!(loaded);
+        // the web player hibernates meanwhile (two browser processes, ~200 MB): its queue comes
+        // back paused on the same track and position, loaded again on play
+        v["loaded"] = json!(false);
         self.parked = Some(v);
+        self.drop_web_player("park");
         self.local_fails = 0;
         self.own_media();
+    }
+
+    /// Closes the web player while its queue is parked (the cookies stay in `api`, `logged` as it was).
+    fn drop_web_player(&mut self, why: &str) {
+        if self.player.take().is_some() {
+            let _ = why;
+            ytune_core::diag::ev!("svc-player", { "what": "hibernate", "why": why, "logged": self.logged });
+        }
+        self.ready = false;
+        self.web_unloaded();
     }
 
     /// Stops the local songs and brings the YouTube Music queue back, paused where it was.
@@ -1830,9 +1881,11 @@ impl QueueSession {
                 self.q.replace_keep(tracks, &want, hint);
                 if let Some(s) = a["shuffle"].as_bool() {
                     self.q.shuffle = s;
+                    self.q.touch();
                 }
                 if a["new"] == true {
                     self.q.gen += 1;
+                    self.q.touch();
                     // a front end's own list: its radio continuation is its business
                     self.req_gen += 1;
                     self.cont = None;
@@ -1898,6 +1951,7 @@ impl QueueSession {
                     Some(r) => r.min(2) as u8,
                     None => (self.q.repeat + 1) % 3,
                 };
+                self.q.touch();
                 self.sync_next();
             }
             "queue_add" | "queue_next" => {
@@ -2070,7 +2124,9 @@ impl QueueSession {
         match v["ev"].as_str().unwrap_or("") {
             // it was told to pause (or a front end's player link started it): one sound at a time
             "yt-time" | "yt-state" if v["p"]["s"] == 1 => {
-                let _ = self.send_web(PCmd::Cmd("{op:'pauseVideo'}".into()));
+                if self.player.is_some() {
+                    let _ = self.send_web(PCmd::Cmd("{op:'pauseVideo'}".into()));
+                }
             }
             "yt-time" | "yt-state" | "yt-ad" | "yt-ad-stale" | "yt-error" | "yt-foreign" => {}
             "yt-ready" => {
@@ -2081,6 +2137,14 @@ impl QueueSession {
                 self.player = None;
                 self.ready = false;
                 self.web_unloaded();
+            }
+            // started meanwhile for the session only (sign-in, a front end's get_cookies): once the
+            // cookies are read and no sign-in window is open it goes away again
+            "tui-cookies" => {
+                self.on_player(v);
+                if !self.login_open {
+                    self.drop_web_player("parked-cookies");
+                }
             }
             _ => self.on_player(v),
         }
@@ -2985,6 +3049,7 @@ impl QueueSession {
         self.q.set(items, i);
         // same list, filled in: front ends keep their place
         self.q.gen = gen;
+        self.q.touch();
     }
 
     /// Host: shares its queue window when it changed (a track added, moved or removed, a radio
@@ -3414,6 +3479,8 @@ impl Session for QueueSession {
     fn parts(&self) -> proto::Parts {
         let player = match (&self.player, self.ready) {
             _ if self.hibernated => "hibernating",
+            // local songs: theirs is the player that counts (the web one is closed meanwhile)
+            _ if self.parked.is_some() && self.local.is_some() => "ready",
             (None, _) => "off",
             (Some(_), false) => "starting",
             (Some(_), true) => "ready",
@@ -3425,7 +3492,7 @@ impl Session for QueueSession {
                 "ad": self.ad, "can_skip": self.can_skip, "ad_cd": self.ad_cd, "ad_pos": [self.ad_pos[0].round(), self.ad_pos[1].round()],
                 "volume": self.volume.max(0), "muted": self.muted, "ai": self.cfg.ai_scan && self.ai.get(&self.want) == Some(&true), "ai_ids": self.ai_ids() }),
             time: json!({ "t": self.t, "dur": self.dur, "playing": self.playing }),
-            queue: self.q.to_json(),
+            queue: self.queue_part(),
             session: json!({ "player": player, "reason": "", "host": "queue", "ended": self.ended, "idle_minutes": self.cfg.idle_minutes,
                 "login_open": self.login_open, "logged": logged, "logged_live": self.logged, "account": account, "scrobble": self.scrobble_status,
                 "restored": self.restored, "together": self.together_part() }),
@@ -3595,6 +3662,26 @@ mod tests {
     }
 
     #[test]
+    fn the_queue_part_is_built_again_only_when_the_queue_changed() {
+        let (mut s, _rx) = session();
+        s.handle("play_tracks", &json!({ "tracks": [song("a0000000000"), song("b0000000000")], "i": 0 })).0.unwrap();
+        let a = s.parts().queue;
+        assert!(std::sync::Arc::ptr_eq(&a, &s.parts().queue), "unchanged: the same part, no copy");
+        s.handle("play_index", &json!({ "i": 1 })).0.unwrap();
+        let b = s.parts().queue;
+        assert!(!std::sync::Arc::ptr_eq(&a, &b) && b["idx"] == 1);
+        s.handle("repeat", &json!({ "r": 1 })).0.unwrap();
+        let c = s.parts().queue;
+        assert!(!std::sync::Arc::ptr_eq(&b, &c) && c["repeat"] == 1);
+        s.handle("shuffle", &json!({ "on": true })).0.unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&c, &s.parts().queue));
+        let d = s.parts().queue;
+        s.handle("queue_add", &json!({ "x": song("c0000000000") })).0.unwrap();
+        assert_eq!(s.parts().queue["items"].as_array().unwrap().len(), 3);
+        assert!(!std::sync::Arc::ptr_eq(&d, &s.parts().queue));
+    }
+
+    #[test]
     fn owns_the_queue_and_advances() {
         let (mut s, rx) = session();
         s.handle("play_tracks", &json!({ "tracks": [song("a0000000000"), song("b0000000000")], "i": 0 })).0.unwrap();
@@ -3620,14 +3707,36 @@ mod tests {
         assert!(s.handle("nope", &json!({})).0.is_err());
     }
 
+    /// The test's music folder (`local_dir`), with the songs a and b (the fake player plays them).
+    fn music_dir() -> String {
+        let d = std::env::temp_dir().join(format!("ytune-secret-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        for n in ["a", "b"] {
+            std::fs::write(d.join(format!("{n}.m4a")), b"x").unwrap();
+        }
+        d.to_str().unwrap().to_string()
+    }
+
+    fn file_path(n: &str) -> String {
+        std::path::Path::new(&music_dir()).join(format!("{n}.m4a")).to_str().unwrap().to_string()
+    }
+
     fn file(n: &str, tagged: bool) -> Value {
-        json!({ "kind": "song", "videoId": format!("local-{n}"), "path": format!("/secret/{n}.m4a"), "thumb": format!("local:/secret/{n}.m4a"),
+        let p = file_path(n);
+        json!({ "kind": "song", "videoId": format!("local-{n}"), "path": p, "thumb": format!("local:{p}"),
             "title": n, "artist": "Me & You", "tagged": tagged, "duration": "3:00" })
+    }
+
+    /// A session that plays local songs from `music_dir`.
+    fn local_ok_session() -> (QueueSession, std::sync::mpsc::Receiver<QMsg>) {
+        let (mut s, rx) = session();
+        s.cfg.local_dir = music_dir();
+        (s, rx)
     }
 
     /// YouTube Music plays yt-a at 60 s, then local songs a and b (b without tags).
     fn local_session() -> (QueueSession, std::sync::mpsc::Receiver<QMsg>) {
-        let (mut s, rx) = session();
+        let (mut s, rx) = local_ok_session();
         s.handle("play_tracks", &json!({ "tracks": [song("a0000000000"), song("b0000000000")] })).0.unwrap();
         assert!(pump(&mut s, &rx, &|s| s.ready && s.playing));
         s.t = 60.0;
@@ -3685,6 +3794,48 @@ mod tests {
     }
 
     #[test]
+    fn parked_web_player_hibernates_and_comes_back() {
+        let (mut s, rx) = local_session();
+        // the local songs play with no web player (and no web view process) behind them
+        assert!(s.player.is_none() && !s.ready && s.local.is_some());
+        assert_eq!(s.parts().session["player"], "ready", "the local songs' player");
+        // a late event of the closed page does not start it again
+        s.message(QMsg::Player(json!({ "ev": "yt-time", "p": { "s": 1, "id": "a0000000000" } })));
+        assert!(s.player.is_none());
+        // the queue ends: YouTube Music is back paused, same track and second, loaded on play
+        s.handle("queue_clear", &json!({})).0.unwrap();
+        assert_eq!((s.want.as_str(), s.t, s.playing, s.hibernated), ("a0000000000", 60.0, false, true));
+        assert_eq!(s.parts().session["player"], "hibernating");
+        s.handle("play", &json!({})).0.unwrap();
+        assert!(s.player.is_some());
+        assert!(pump(&mut s, &rx, &|s| s.playing && s.ready));
+    }
+
+    #[test]
+    fn local_songs_only_from_the_music_folder() {
+        let (mut s, rx) = session();
+        // no local_dir: nothing plays, the song is skipped and YouTube Music stays as it was
+        s.handle("play_tracks", &json!({ "tracks": [file("a", true)] })).0.unwrap();
+        assert_eq!(s.take_toast().as_deref(), Some("Arquivo fora da pasta de músicas locais"));
+        assert!(pump(&mut s, &rx, &|s| s.parked.is_none()));
+        assert!(s.local.is_none(), "no file was opened");
+        // a path outside local_dir (here through ..) is refused the same way
+        s.cfg.local_dir = std::path::Path::new(&music_dir()).join("sub").to_str().unwrap().into();
+        std::fs::create_dir_all(&s.cfg.local_dir).unwrap();
+        let mut x = file("a", true);
+        x["path"] = json!(format!("{}/../a.m4a", s.cfg.local_dir));
+        s.handle("play_tracks", &json!({ "tracks": [x] })).0.unwrap();
+        assert!(s.take_toast().is_some() && s.local.is_none());
+        // inside it: plays
+        s.cfg.local_dir = music_dir();
+        s.handle("play_tracks", &json!({ "tracks": [file("a", true)] })).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.playing && s.local.is_some()));
+        // the service learns the folder from a front end's config
+        assert!(s.cfg.apply(&json!({ "local_dir": "~/Music" })).is_ok() && s.cfg.local_dir == "~/Music");
+        assert!(s.cfg.apply(&json!({ "local_dir": 3 })).is_err());
+    }
+
+    #[test]
     fn local_songs_only_tell_their_tags() {
         let (mut s, _rx) = local_session();
         let p = s.presence_now().unwrap();
@@ -3708,7 +3859,7 @@ mod tests {
         let (mut s, rx) = local_session();
         s.t = 42.0;
         let v = s.handover_state();
-        let (mut n, rx2) = session();
+        let (mut n, rx2) = local_ok_session();
         n.restore(&v);
         assert!(pump(&mut n, &rx2, &|s| s.playing));
         assert!(n.want == "local-a" && n.local.is_some() && n.player.is_none());
@@ -3718,7 +3869,7 @@ mod tests {
         s.handle("repeat", &json!({ "r": 1 })).0.unwrap();
         for n in ["a", "b"] {
             assert_eq!(s.want, format!("local-{n}"));
-            s.message(QMsg::Local(json!({ "ev": "yt-error", "p": { "id": format!("/secret/{n}.m4a") } })));
+            s.message(QMsg::Local(json!({ "ev": "yt-error", "p": { "id": file_path(n) } })));
         }
         assert!(s.parked.is_none() && s.want == "a0000000000");
         drop(rx);
@@ -4230,6 +4381,7 @@ mod tests {
         let (mut h, hr, mut g, gr) = host_and_guest(&relay, &["a0000000000", "b0000000000", "c0000000000"], "g0000000000");
         // the host's queue item says it is liked (InnerTube's rating); its photo is shared too
         h.q.items[1]["rating"] = json!("like");
+        h.q.touch();
         // both signed in (the fake player's own cookies say signed out)
         h.logged = Some(true);
         g.logged = Some(true);

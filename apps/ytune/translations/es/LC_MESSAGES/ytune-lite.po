@@ -1379,3 +1379,6 @@ msgstr "No se pudo crear el archivo de diagnóstico"
 
 msgid "Versão de diagnóstico: atualize manualmente"
 msgstr "Versión de diagnóstico: actualiza manualmente"
+
+msgid "Arquivo fora da pasta de músicas locais"
+msgstr "Archivo fuera de la carpeta de música local"

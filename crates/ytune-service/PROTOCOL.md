@@ -65,7 +65,10 @@ On subscribe the service sends `state` (all four parts), then only what changed:
   `muted`
 - `time`: `t`, `dur`, `playing` (at most every 250 ms, at once on play state changes and jumps)
 - `queue`: `items` (InnerTube item objects), `idx`, `shuffle`, `repeat` (0 off, 1 all, 2 one), `gen`
-  (bumped on every new list, not on edits)
+  (bumped on every new list, not on edits). Sent whole when any of these changed, `idx` included
+  (front ends read the playing index from it). The service keeps the last one it built and builds
+  it again only when the queue changed (`ytune_core::queue::Queue::rev`, plus `idx`), so an
+  unchanged queue costs nothing per loop however long it is.
 - `session`: `player` (`off` | `starting` | `ready` | `hibernating`; the player starts on demand, a
   front end may treat `off` and `hibernating` as `ready`), `reason`, `host: "queue"`, `ended` (the
   queue ran out and no radio could follow), `idle_minutes`, `login_open`, `logged` (signed in: what the
@@ -143,7 +146,7 @@ Any of `discord` (bool), `discord_bar` (`full` / `elapsed` / `none`), `badge` ([
 (bool), `auto_skip_ads` (bool: press YouTube's Skip once offered, never anything else),
 `idle_minutes` (0..1440, 0 = never hibernate), `media_controls` (bool), `prefer_video` (bool: lists
 built by the service prefer the clip over the song version), `language` (code of the service's own
-texts; empty = the system's), `together_relay` (http(s) base URL of the listen-together relay), `room_likes` (bool, default true: share which of a room's songs this account liked, v5), `skip_ai` (bool, default false: when the queue or radio moves on by itself onto a track YouTube labels "made with AI", it is skipped; at most 30 in a row; a picked track always plays), `ai_scan` (bool, default false, alpha: checks each track for the "made with AI" label; off = no such requests, `ai` false, `ai_ids` empty, nothing skipped; turning it off forgets the ids found). Absent keys stay; no args only reads; a bad value changes nothing.
+texts; empty = the system's), `together_relay` (http(s) base URL of the listen-together relay), `room_likes` (bool, default true: share which of a room's songs this account liked, v5), `skip_ai` (bool, default false: when the queue or radio moves on by itself onto a track YouTube labels "made with AI", it is skipped; at most 30 in a row; a picked track always plays), `ai_scan` (bool, default false, alpha: checks each track for the "made with AI" label; off = no such requests, `ai` false, `ai_ids` empty, nothing skipped; turning it off forgets the ids found), `local_dir` (text, default empty: the front end's music folder, "~/" is the home folder; the only folder local songs are played from, see Local songs). Absent keys stay; no args only reads; a bad value changes nothing.
 Answers every setting. Persisted in `service.json` in the data folder (shared by every binary).
 Front ends push theirs when they link up and when the user changes one (desktop: from
 settings.json; TUI: from tui.toml); with two front ends open the last change wins.
@@ -420,9 +423,21 @@ Songs from the user's own files play in the service too (`src/local.rs`), so eve
 media keys work on them. An item is `{kind: "song", videoId: "local-<hash of the path>", path,
 thumb: "local:<path>", title, artist, album, duration, tagged}`.
 
+- `videoId` is `local-` and the first 16 hex digits of the SHA-256 of `path` (stable across
+  machines and builds; `ytune_core::item::local_id`).
+- Only files inside the `local_dir` a front end set with `config` play: the service resolves
+  `path` (links, `..`) and the folder and refuses a song that is not a file of a known kind inside
+  it, with the toast "Arquivo fora da pasta de músicas locais", skipping it like a broken file. A
+  front end that never sends `local_dir` (older TUIs) cannot play local songs on a newer service.
+  The TUI sends its `local_dir` with every `config`.
 - They have their own queue. `play_tracks` with a local song at `i` keeps only the local songs of the
-  list and sets the YouTube Music queue aside, paused. That queue is back, still paused, when the local
-  one ends or with `queue_clear`; playing anything from YouTube Music also ends the local songs.
+  list and sets the YouTube Music queue aside, paused. Meanwhile the web player is closed (it
+  hibernates; `session.player` reports the local songs' player; the cookies stay with the service, `logged` does not
+  change; a sign-in or a `get_cookies` that needs a read starts it, and it closes again once the
+  cookies are read). That queue is back, still paused on the same track and second, when the local
+  one ends or with `queue_clear`, and is loaded again on play; playing anything from YouTube Music
+  also ends the local songs.
+- Logs never hold a path: it goes under a `file` key, which the log writes hashed.
 - `queue_add` / `queue_next` put an item into the queue of its kind.
 - Errors: `radio`, `rate`, likes and saving the queue for a local song; local songs in a room.
 - The path never leaves the computer. ListenBrainz and the Discord presence get title, artist

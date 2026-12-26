@@ -1480,3 +1480,6 @@ msgstr "No se pudo guardar la configuración"
 
 msgid "Não deu para criar o arquivo de diagnóstico"
 msgstr "No se pudo crear el archivo de diagnóstico"
+
+msgid "Arquivo fora da pasta de músicas locais"
+msgstr "Archivo fuera de la carpeta de música local"

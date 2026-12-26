@@ -9,7 +9,6 @@ use lofty::probe::Probe;
 use lofty::tag::ItemKey;
 use rodio::Source;
 use serde_json::{json, Value};
-use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
@@ -26,6 +25,19 @@ fn expand(dir: &str) -> PathBuf {
         (Some(rest), Some(home)) => home.join(rest),
         _ => PathBuf::from(dir),
     }
+}
+
+/// Whether the service may play `path`: an existing song file (one of `EXTS`) whose real path
+/// (links and `..` resolved) is inside the real `local_dir`. Anything else a front end sends as a
+/// local song is refused, so the service never opens a file outside the user's music folder.
+pub fn inside(path: &str, dir: &str) -> bool {
+    let dir = dir.trim();
+    if dir.is_empty() || path.is_empty() {
+        return false;
+    }
+    let (Ok(p), Ok(d)) = (std::fs::canonicalize(path), std::fs::canonicalize(expand(dir))) else { return false };
+    let song = p.extension().and_then(|x| x.to_str()).is_some_and(|x| EXTS.contains(&x.to_lowercase().as_str()));
+    song && p.is_file() && p.starts_with(&d)
 }
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
@@ -60,13 +72,12 @@ pub fn scan(dir: &str) -> Result<Value, String> {
 /// be sent as JSON).
 fn song(p: &Path) -> Option<Value> {
     let path = p.to_str()?;
-    let mut h = std::hash::DefaultHasher::new();
-    path.hash(&mut h);
-    let mut x = json!({ "kind": "song", "videoId": format!("local-{:016x}", h.finish()), "path": path, "title": p.file_stem()?.to_str()?, "artist": "", "thumb": format!("{COVER}{path}") });
+    let mut x = json!({ "kind": "song", "videoId": ytune_core::item::local_id(path), "path": path, "title": p.file_stem()?.to_str()?, "artist": "", "thumb": format!("{COVER}{path}") });
     let f = match Probe::open(p).map_err(|e| e.to_string()).and_then(|f| f.options(ParseOptions::new().read_cover_art(false)).read().map_err(|e| e.to_string())) {
         Ok(f) => f,
         Err(e) => {
-            ytune_core::log::log("local-skip", json!({ "file": path, "e": e }));
+            // "file" is always written hashed (diag::redact FILE_KEYS); the error may quote the path too
+            ytune_core::log::log("local-skip", json!({ "file": path, "e": e.replace(path, "<file>") }));
             return None;
         }
     };
@@ -218,7 +229,7 @@ impl Local {
                 self.song = Some(s);
             }
             Err(e) => {
-                ytune_core::log::log("error", json!({ "where": "local-load", "e": e }));
+                ytune_core::log::log("error", json!({ "where": "local-load", "file": self.id, "e": e.replace(self.id.as_str(), "<file>") }));
                 emit(json!({ "ev": "yt-error", "p": { "id": self.id } }));
             }
         }
@@ -277,5 +288,36 @@ mod tests {
         assert_eq!((r("Lose Yourself", "eminem lose"), r("Cleanin' Out My Closet", "eminem lose")), (Some(false), Some(true)));
         assert_eq!(r("恋愛サーキュレーション", "サーキュ"), Some(true));
         assert!(scan("/no/such/folder").is_err());
+    }
+
+    #[test]
+    fn plays_only_songs_inside_the_folder() {
+        let base = std::env::temp_dir().join(format!("ytune-inside-{}", std::process::id()));
+        let (music, other) = (base.join("Music"), base.join("Other"));
+        std::fs::create_dir_all(music.join("sub")).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        for f in [music.join("sub/a.mp3"), music.join("notes.txt"), other.join("b.mp3")] {
+            std::fs::write(f, b"x").unwrap();
+        }
+        let s = |p: &Path| p.to_str().unwrap().to_string();
+        let dir = s(&music);
+        assert!(inside(&s(&music.join("sub/a.mp3")), &dir));
+        assert!(inside(&s(&music.join("sub/a.mp3")), &format!("{dir}/")), "a trailing slash is the same folder");
+        assert!(!inside(&s(&other.join("b.mp3")), &dir), "another folder");
+        assert!(!inside(&s(&music.join("sub/../../Other/b.mp3")), &dir), "out through ..");
+        assert!(!inside(&s(&music.join("notes.txt")), &dir), "not a song");
+        assert!(!inside(&s(&music.join("sub/none.mp3")), &dir), "missing");
+        assert!(!inside(&s(&music.join("sub")), &dir), "a folder");
+        assert!(!inside(&s(&music.join("sub/a.mp3")), ""), "no local_dir: nothing plays");
+        // a folder whose name starts like the music folder's is not inside it
+        std::fs::create_dir_all(base.join("Music2")).unwrap();
+        std::fs::write(base.join("Music2/c.mp3"), b"x").unwrap();
+        assert!(!inside(&s(&base.join("Music2/c.mp3")), &dir));
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(other.join("b.mp3"), music.join("link.mp3")).unwrap();
+            assert!(!inside(&s(&music.join("link.mp3")), &dir), "a link out of the folder");
+        }
+        std::fs::remove_dir_all(&base).unwrap();
     }
 }

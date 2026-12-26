@@ -83,6 +83,14 @@ pub fn is_local_id(vid: &str) -> bool {
     vid.starts_with("local-")
 }
 
+/// The id of a local song: "local-" and the first 16 hex digits of the SHA-256 of its path, the
+/// same on every machine and in every build (std's hasher is neither).
+pub fn local_id(path: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let d = Sha256::digest(path.as_bytes());
+    format!("local-{}", d[..8].iter().map(|b| format!("{b:02x}")).collect::<String>())
+}
+
 pub fn is_local(x: &Value) -> bool {
     x["videoId"].as_str().is_some_and(is_local_id)
 }
@@ -138,6 +146,17 @@ pub fn filter_shelves(shelves: &[Value], q: &str) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_ids_are_stable_and_hide_the_path() {
+        let id = local_id("/home/me/Music/a.mp3");
+        // SHA-256("/home/me/Music/a.mp3"), first 8 bytes: fixed forever (saved queues, hand-overs)
+        assert_eq!(id, local_id("/home/me/Music/a.mp3"));
+        assert!(is_local_id(&id) && id.len() == "local-".len() + 16 && !id.contains("Music"));
+        assert!(id["local-".len()..].chars().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(id, local_id("/home/me/Music/b.mp3"));
+        assert_eq!(local_id(""), "local-e3b0c44298fc1c14");
+    }
     use serde_json::json;
 
     #[test]

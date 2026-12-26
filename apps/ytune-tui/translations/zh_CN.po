@@ -1480,3 +1480,6 @@ msgstr "无法保存设置"
 
 msgid "Não deu para criar o arquivo de diagnóstico"
 msgstr "无法创建诊断文件"
+
+msgid "Arquivo fora da pasta de músicas locais"
+msgstr "文件不在本地音乐文件夹中"

@@ -1379,3 +1379,6 @@ msgstr "无法创建诊断文件"
 
 msgid "Versão de diagnóstico: atualize manualmente"
 msgstr "诊断版本：请手动更新"
+
+msgid "Arquivo fora da pasta de músicas locais"
+msgstr "文件不在本地音乐文件夹中"

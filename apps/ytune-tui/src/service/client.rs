@@ -44,6 +44,8 @@ pub fn service_config(c: &crate::config::Config) -> Value {
         "room_likes": c.room_likes,
         "skip_ai": c.skip_ai,
         "ai_scan": c.ai_scan,
+        // the only folder the service plays local songs from
+        "local_dir": c.local_dir,
     })
 }
 
@@ -61,5 +63,8 @@ mod tests {
         cfg.apply(&v).unwrap();
         assert_eq!(cfg.idle_minutes, 30);
         assert!(!cfg.discord);
+        let v = service_config(&crate::config::Config { local_dir: "~/Music".into(), ..Default::default() });
+        cfg.apply(&v).unwrap();
+        assert_eq!(cfg.local_dir, "~/Music");
     }
 }

@@ -1379,3 +1379,6 @@ msgstr "Couldn't create the diagnostic file"
 
 msgid "Versão de diagnóstico: atualize manualmente"
 msgstr "Diagnostic build: update manually"
+
+msgid "Arquivo fora da pasta de músicas locais"
+msgstr "File outside the local music folder"

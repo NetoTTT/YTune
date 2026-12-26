@@ -1480,3 +1480,6 @@ msgstr "Impossible d'enregistrer le réglage"
 
 msgid "Não deu para criar o arquivo de diagnóstico"
 msgstr "Impossible de créer le fichier de diagnostic"
+
+msgid "Arquivo fora da pasta de músicas locais"
+msgstr "Fichier en dehors du dossier de musique locale"
