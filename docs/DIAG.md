@@ -48,7 +48,16 @@ DELEGATED_SESSION_ID, ID_TOKEN), account names, Discord ids, local file paths, s
 
 Helpers (crates/ytune-core/src/diag/redact.rs): `h8` (salted 8-char hash), `token` (length +
 hash), `cookie_summary` (names present and counts only), `path` (no user folder), `browse_id`
-(system ids clear, user ids hashed), `url_lite`, `arg_names`. Every line also goes through
+(system ids such as FE*, LM, VLLM, RDCLAK*, MPRE* clear; user playlists and UC channel ids
+hashed), `url_lite`, `arg_names`, `hashed_path`.
+
+Masking pass details: the display keys `title`, `name`, `artist(s)`, `author`, `channel`, `owner`,
+`subtitle`, `album`, `playlist_title`, `page_title` become `h:<h8>` (artist/author/channel are
+included because on user uploads and user playlists they are the account name); only the explicit
+`--log` test driver keeps them clear. `file` / `filename` / `file_path` / `local_file` values are
+always `[path:<h8>].ext`. Paths under the data folder or home become `%DATA%` / `~` (matched
+case-insensitively for Windows paths); any other absolute path (`C:\`, `\server`, `/a/b`)
+becomes `[path:<h8>].ext`. Toasts log the msgid and length, never the rendered text. Every line also goes through
 `mask_value` / `mask_str` (denied keys and secret-looking strings), and the export masks plain
 `.log` files again.
 

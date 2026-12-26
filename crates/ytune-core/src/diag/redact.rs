@@ -45,6 +45,17 @@ pub const YTCFG_SECRETS: &[&str] = &["INNERTUBE_API_KEY", "VISITOR_DATA", "DELEG
 /// Exact keys whose string values are personal (account name, typed text, Discord ids, args).
 const PERSONAL_KEYS: &[&str] = &["account", "account_name", "email", "handle", "username", "user", "photo", "query", "q", "search", "text_typed", "discord_id", "user_id", "lastfm_user", "session_key", "args", "argv", "room", "code"];
 
+/// Display keys of the older `log()` sites that carry titles and names (tracks, playlists, pages,
+/// and the user's own playlists or uploads, whose titles and artist/author can be the account
+/// name). Their string values become `h:<h8>` (equal titles stay comparable within one log) unless
+/// the explicit `--log` test driver is writing (`crate::log::verbose()`), which reads them back.
+/// "artist"/"author"/"channel"/"owner"/"subtitle" are included because on user uploads and user
+/// playlists they are the account's own display name.
+const HASHED_KEYS: &[&str] = &["title", "name", "artist", "artists", "author", "channel", "owner", "subtitle", "album", "playlist_title", "page_title"];
+
+/// Keys holding a local file (PR #9 local songs): never written in clear, not even for `--log`.
+const FILE_KEYS: &[&str] = &["file", "filename", "file_path", "local_file"];
+
 /// A key whose string/array/object value must not be written.
 pub fn key_denied(k: &str) -> bool {
     if COOKIE_NAMES.contains(&k) || YTCFG_SECRETS.contains(&k) || PERSONAL_KEYS.contains(&k) {
@@ -90,6 +101,12 @@ fn mask_rec(v: &mut Value, depth: u32) -> u64 {
                 if key_denied(k) && !(x.is_boolean() || x.is_number() || x.is_null()) {
                     *x = Value::String(MASK.into());
                     n += 1;
+                } else if FILE_KEYS.contains(&k.as_str()) && x.is_string() {
+                    let f = x.as_str().unwrap_or("");
+                    *x = Value::String(if f.is_empty() { String::new() } else { hashed_path(f) });
+                    n += 1;
+                } else if HASHED_KEYS.contains(&k.as_str()) && !crate::log::verbose() {
+                    n += hash_strings(x, depth + 1);
                 } else {
                     n += mask_rec(x, depth + 1);
                 }
@@ -104,6 +121,23 @@ fn mask_rec(v: &mut Value, depth: u32) -> u64 {
             }
             None => 0,
         },
+        _ => 0,
+    }
+}
+
+/// Every string inside `v` becomes `h:<h8>` (title arrays, `{"name": ..}` objects).
+fn hash_strings(v: &mut Value, depth: u32) -> u64 {
+    if depth > 32 {
+        *v = Value::String(MASK.into());
+        return 1;
+    }
+    match v {
+        Value::String(s) if !s.is_empty() => {
+            *s = format!("h:{}", h8(s));
+            1
+        }
+        Value::Array(a) => a.iter_mut().map(|x| hash_strings(x, depth + 1)).sum(),
+        Value::Object(m) => m.values_mut().map(|x| hash_strings(x, depth + 1)).sum(),
         _ => 0,
     }
 }
@@ -214,25 +248,108 @@ fn places() -> &'static Places {
     })
 }
 
-/// Data folder -> `%DATA%`, home -> `~`, and the user name inside path-like strings.
+/// Data folder -> `%DATA%`, home -> `~`, the user name inside path-like strings, and any other
+/// absolute path -> `[path:<h8>].ext`.
 fn mask_paths(s: &str) -> String {
-    let p = places();
+    mask_paths_in(s, places())
+}
+
+/// `needle` replaced in `hay`, ASCII case-insensitive when `ci` (Windows paths: `c:\users` is
+/// `C:\Users`). ASCII lowercasing keeps byte offsets, so indices map back to `hay`.
+fn replace_ci(hay: &str, needle: &str, with: &str, ci: bool) -> String {
+    if !ci {
+        return hay.replace(needle, with);
+    }
+    let (lh, ln) = (hay.to_ascii_lowercase(), needle.to_ascii_lowercase());
+    let mut out = String::with_capacity(hay.len());
+    let mut from = 0;
+    while let Some(i) = lh[from..].find(&ln) {
+        out.push_str(&hay[from..from + i]);
+        out.push_str(with);
+        from += i + ln.len();
+    }
+    out.push_str(&hay[from..]);
+    out
+}
+
+/// Windows-shaped (drive letter or backslash): compared case-insensitively on every OS.
+fn windowsy(p: &str) -> bool {
+    cfg!(windows) || p.contains('\\') || p.as_bytes().get(1) == Some(&b':')
+}
+
+fn mask_paths_in(s: &str, p: &Places) -> String {
     let mut out = s.to_string();
     for d in &p.data {
-        if out.contains(d.as_str()) {
-            out = out.replace(d.as_str(), "%DATA%");
-        }
+        out = replace_ci(&out, d, "%DATA%", windowsy(d));
     }
     for h in &p.home {
-        if out.contains(h.as_str()) {
-            out = out.replace(h.as_str(), "~");
-        }
+        out = replace_ci(&out, h, "~", windowsy(h));
     }
     if let Some(u) = &p.user {
-        if (out.contains('\\') || out.contains('/') || out.contains("pipe")) && out.contains(u.as_str()) {
-            out = out.replace(u.as_str(), "<user>");
+        if out.contains('\\') || out.contains('/') || out.contains("pipe") {
+            out = replace_ci(&out, u, "<user>", cfg!(windows));
         }
     }
+    mask_abs_paths(&out)
+}
+
+/// Where an absolute path starts at byte `i`: `C:\`, `C:/`, `\\server`, or `/a/b` (two segments,
+/// so routes like `/watch` and URL paths stay).
+fn abs_path_at(b: &[u8], i: usize) -> bool {
+    let at_start = i == 0 || matches!(b[i - 1], b' ' | b'\t' | b'\n' | b'"' | b'\'' | b'=' | b'(' | b'[' | b',' | b';' | b'<' | b'>');
+    if !at_start {
+        return false;
+    }
+    if b.len() >= i + 3 && b[i].is_ascii_alphabetic() && b[i + 1] == b':' && matches!(b[i + 2], b'\\' | b'/') {
+        return !(b.len() > i + 3 && b[i + 3] == b'/'); // not `x://`
+    }
+    if b.len() >= i + 3 && b[i] == b'\\' && b[i + 1] == b'\\' {
+        return !b[i..].starts_with(b"\\\\.\\pipe\\"); // named pipes stay (user name already masked)
+    }
+    if b[i] == b'/' && b.len() > i + 1 && b[i + 1] != b'/' {
+        let end = b[i..].iter().position(|c| c.is_ascii_whitespace() || matches!(c, b'"' | b'\'')).map_or(b.len(), |e| i + e);
+        return b[i + 1..end].contains(&b'/');
+    }
+    false
+}
+
+/// `C:\Music\Some Artist\song.flac` -> `[path:1a2b3c4d].flac`: the extension shows the kind of
+/// file, the hash shows whether two lines name the same one.
+pub fn hashed_path(p: &str) -> String {
+    let last = p.rsplit(['/', '\\']).next().unwrap_or(p);
+    let ext = last.rsplit_once('.').map(|(_, e)| e).filter(|e| !e.is_empty() && e.len() <= 5 && e.chars().all(|c| c.is_ascii_alphanumeric()));
+    match ext {
+        Some(e) => format!("[path:{}].{}", h8(p), e.to_ascii_lowercase()),
+        None => format!("[path:{}]", h8(p)),
+    }
+}
+
+/// Absolute paths left after the `%DATA%` / `~` substitution are hashed. A string that starts with
+/// one is a path to its end (`C:\Program Files\..` has spaces); inside free text a path ends at
+/// whitespace or a quote.
+fn mask_abs_paths(s: &str) -> String {
+    let b = s.as_bytes();
+    if !b.iter().any(|c| matches!(c, b'/' | b'\\')) {
+        return s.to_string();
+    }
+    if abs_path_at(b, 0) {
+        return hashed_path(s);
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    let mut last = 0;
+    while i < b.len() {
+        if abs_path_at(b, i) {
+            let end = b[i..].iter().position(|c| c.is_ascii_whitespace() || matches!(c, b'"' | b'\'' | b',' | b';' | b')' | b']' | b'>')).map_or(b.len(), |e| i + e);
+            out.push_str(&s[last..i]);
+            out.push_str(&hashed_path(&s[i..end]));
+            i = end;
+            last = end;
+        } else {
+            i += 1;
+        }
+    }
+    out.push_str(&s[last..]);
     out
 }
 
@@ -268,9 +385,12 @@ pub fn path(p: &std::path::Path) -> String {
     mask_paths(&p.display().to_string())
 }
 
-/// A browse id: system ids (FEmusic_*, LM, VLLM...) clear, user playlist ids hashed.
+/// A browse id: system ids (FEmusic_*, LM, VLLM, RDCLAK*, MPRE*...) clear, user playlists and
+/// channels (UC..) hashed.
 pub fn browse_id(id: &str) -> String {
-    let system = id.starts_with("FE") || id == "LM" || id == "VLLM" || id.starts_with("VLRDCLAK") || id.starts_with("RDCLAK") || id.starts_with("MPRE") || id.starts_with("UC");
+    // channel ids (UC..) are hashed too: the user's own channel is one of them
+    const SYSTEM: &[&str] = &["FE", "VLRDCLAK", "RDCLAK", "MPRE", "MPLA", "MPSP", "VLOLAK5uy", "OLAK5uy"];
+    let system = id == "LM" || id == "VLLM" || SYSTEM.iter().any(|p| id.starts_with(p));
     if system {
         id.to_string()
     } else {
@@ -441,5 +561,82 @@ mod tests {
     fn diag_redaction_browse_ids() {
         assert_eq!(browse_id("FEmusic_liked_videos"), "FEmusic_liked_videos");
         assert!(browse_id("VLPLuserplaylist123").starts_with("h:"));
+        assert!(browse_id("UCSENTINELchannel0123456").starts_with("h:"));
+        for id in ["LM", "VLLM", "RDCLAKabc", "VLRDCLAKabc", "MPREb_abc", "FEmusic_home"] {
+            assert_eq!(browse_id(id), id);
+        }
+    }
+
+    #[test]
+    fn diag_redaction_titles_and_names_hashed() {
+        // the older log() sites: page/track/playlist titles and names (crate::log::verbose() is off)
+        let mut v = json!({
+            "title": "SENTINEL_TITLE_My Playlist",
+            "name": "SENTINEL_NAME_Someone",
+            "artists": ["SENTINEL_ARTIST_a", "SENTINEL_ARTIST_b"],
+            "author": { "name": "SENTINEL_AUTHOR_c" },
+            "kind": "playlist",
+            "len": 3,
+        });
+        mask_value(&mut v);
+        let s = v.to_string();
+        assert!(!s.contains("SENTINEL"), "{s}");
+        assert!(v["title"].as_str().unwrap().starts_with("h:"));
+        assert_eq!(v["kind"], "playlist");
+        assert_eq!(v["len"], 3);
+        // the same title hashes the same (comparable within a log)
+        let mut w = json!({ "title": "SENTINEL_TITLE_My Playlist" });
+        mask_value(&mut w);
+        assert_eq!(v["title"], w["title"]);
+    }
+
+    fn test_places() -> Places {
+        Places {
+            data: vec!["C:\\Users\\Someone\\AppData\\Local\\ytune".into(), "/home/someone/.local/share/ytune".into()],
+            home: vec!["C:\\Users\\Someone".into(), "/home/someone".into()],
+            user: Some("Someone".into()),
+        }
+    }
+
+    #[test]
+    fn diag_redaction_windows_paths_case_insensitive() {
+        let p = test_places();
+        assert_eq!(mask_paths_in("c:\\users\\someone\\appdata\\local\\ytune\\logs\\a.log", &p), "%DATA%\\logs\\a.log");
+        assert_eq!(mask_paths_in("C:\\USERS\\SOMEONE\\Desktop\\x.txt", &p), "~\\Desktop\\x.txt");
+        let m = mask_paths_in("D:\\Music\\SENTINEL_Artist\\song.FLAC", &p);
+        assert!(m.starts_with("[path:") && m.ends_with("].flac") && !m.contains("SENTINEL"), "{m}");
+        let m = mask_paths_in("C:\\Program Files\\SENTINEL App\\a.exe", &p);
+        assert!(!m.contains("SENTINEL") && m.ends_with(".exe"), "{m}");
+        let m = mask_paths_in("open failed: E:/SENTINEL_dir/b.mp3 (denied)", &p);
+        assert!(m.starts_with("open failed: [path:") && m.ends_with(".mp3 (denied)"), "{m}");
+        let m = mask_paths_in("\\\\server\\SENTINEL_share\\c.ogg", &p);
+        assert!(!m.contains("SENTINEL"), "{m}");
+        // URLs and named pipes are not file paths
+        assert_eq!(mask_paths_in("https://music.youtube.com/watch", &p), "https://music.youtube.com/watch");
+        assert_eq!(mask_paths_in("\\\\.\\pipe\\ytune-svc", &p), "\\\\.\\pipe\\ytune-svc");
+    }
+
+    #[test]
+    fn diag_redaction_linux_paths() {
+        let p = test_places();
+        assert_eq!(mask_paths_in("/home/someone/.local/share/ytune/logs/a.log", &p), "%DATA%/logs/a.log");
+        assert_eq!(mask_paths_in("/home/someone/Music/x.mp3", &p), "~/Music/x.mp3");
+        let m = mask_paths_in("/mnt/SENTINEL_disk/songs/y.opus", &p);
+        assert!(m.starts_with("[path:") && m.ends_with("].opus"), "{m}");
+        let m = mask_paths_in("e=no such file /srv/SENTINEL/z", &p);
+        assert!(!m.contains("SENTINEL") && m.starts_with("e=no such file [path:"), "{m}");
+        assert_eq!(mask_paths_in("/watch", &p), "/watch");
+        assert_eq!(mask_paths_in("a/b and 1/2", &p), "a/b and 1/2");
+    }
+
+    #[test]
+    fn diag_redaction_file_key_never_clear() {
+        // PR #9 local songs: {"file": <path>} is hashed even under the home or data folder
+        for f in ["C:\\Users\\x\\Music\\SENTINEL_song.mp3", "/home/x/SENTINEL_song.mp3", "SENTINEL_song.mp3"] {
+            let mut v = json!({ "ev": "local-play", "file": f });
+            mask_value(&mut v);
+            let s = v["file"].as_str().unwrap();
+            assert!(!s.contains("SENTINEL") && s.starts_with("[path:") && s.ends_with(".mp3"), "{s}");
+        }
     }
 }

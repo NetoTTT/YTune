@@ -393,13 +393,10 @@ impl State {
                     vec![Effect::CheckUpdate]
                 }
                 "news" => self.open_news(),
-                // a few MB at most: done here, the page shows the result on the next draw
+                // written on a background thread; Msg::DiagExported puts the result in the note
                 "diag_export" => {
-                    self.settings.diag_note = match ytune_core::diag::export::export("tui", env!("CARGO_PKG_VERSION"), &[crate::config::path()], None) {
-                        Ok(x) => ytune_core::i18n::trf("Salvo em {}", &[&x.path.display().to_string()]),
-                        Err(_) => tr("Não deu para criar o arquivo de diagnóstico"),
-                    };
-                    vec![]
+                    self.settings.diag_note.clear();
+                    vec![Effect::DiagExport]
                 }
                 "listenbrainz" => self.listenbrainz_button(),
                 "account" => self.run_command(if self.logged { Command::Logout } else { Command::Login }),

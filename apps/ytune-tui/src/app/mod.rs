@@ -111,6 +111,8 @@ pub enum Msg {
     NewsImage(String, Option<news::NewsPic>),
     /// Configurações > Extensões: the store, the catalog or an action's result
     Ext(extensions::ExtMsg),
+    /// diag build: the export zip was written (its path) or failed
+    DiagExported(Result<std::path::PathBuf, String>),
 }
 
 /// Which list a ListMore page goes to (stale answers are dropped).
@@ -183,6 +185,8 @@ pub enum Effect {
     Clipboard(String),
     /// Configurações > Extensões (answered with Msg::Ext)
     Ext(extensions::ExtOp),
+    /// diag build: write the diagnostic zip off the UI thread (answered with Msg::DiagExported)
+    DiagExport,
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -896,6 +900,13 @@ impl State {
             Msg::Badge(url, r) => self.on_badge(url, r),
             Msg::News(doc) => self.on_news(doc),
             Msg::Ext(m) => self.on_ext(m),
+            Msg::DiagExported(r) => {
+                self.settings.diag_note = match r {
+                    Ok(p) => ytune_core::i18n::trf("Salvo em {}", &[&p.display().to_string()]),
+                    Err(_) => ytune_core::i18n::tr("Não deu para criar o arquivo de diagnóstico"),
+                };
+                vec![]
+            }
             Msg::NewsImage(url, pic) => {
                 self.news_pics.insert(url, pic);
                 vec![]

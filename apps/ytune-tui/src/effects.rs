@@ -201,6 +201,13 @@ impl Runner {
                         let _ = tx.send(Msg::Badge(url, r));
                     });
                 }
+                Effect::DiagExport => {
+                    let tx = self.tx.clone();
+                    std::thread::spawn(move || {
+                        let r = ytune_core::diag::export::export("tui", env!("CARGO_PKG_VERSION"), &[crate::config::path()], None).map(|x| x.path).map_err(|e| e.to_string());
+                        let _ = tx.send(Msg::DiagExported(r));
+                    });
+                }
                 Effect::CheckUpdate => {
                     let (agent, tx) = (self.agent.clone(), self.tx.clone());
                     std::thread::spawn(move || {
