@@ -2,6 +2,7 @@
 // the flag file reader (flag.rs) and the per-call-site samplers (sample.rs). Only builds with the
 // `diag` cargo feature turn the detailed events on: without it `ev!` expands to nothing, so the
 // payload expressions are never evaluated and normal users run no extra code.
+pub mod export;
 pub mod flag;
 pub mod redact;
 pub mod sample;

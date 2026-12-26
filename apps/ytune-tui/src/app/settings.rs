@@ -10,6 +10,23 @@ pub struct SettingsState {
     /// cursor: index into the selectable rows
     pub sel: usize,
     pub update_note: String,
+    /// diag build: where the last export was saved (or why it failed)
+    pub diag_note: String,
+}
+
+/// diagnostic.json "enabled" as last read or set here: 0 not read yet, 1 off, 2 on (rows() runs on
+/// every draw, so the file is read once).
+static DIAG_ON: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+fn diag_on() -> bool {
+    use std::sync::atomic::Ordering;
+    let v = DIAG_ON.load(Ordering::Relaxed);
+    if v != 0 {
+        return v == 2;
+    }
+    let on = ytune_core::diag::flag::read().is_some_and(|f| f.enabled);
+    DIAG_ON.store(if on { 2 } else { 1 }, Ordering::Relaxed);
+    on
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -114,6 +131,17 @@ fn all_rows(st: &State) -> Vec<Row> {
         row("ai_scan", "Opções avançadas", "Detectar músicas feitas com IA (alpha)", Kind::Toggle(c.ai_scan), true, tr("Marca músicas com o selo IA e permite pulá-las. Consulta o YouTube a cada música (≈350 KB) e pode errar.")),
         row("skip_ai", "Opções avançadas", "Pular músicas feitas com IA", Kind::Toggle(c.skip_ai), true, tr("quando a fila ou o rádio chega numa música marcada como feita com IA")),
     ];
+    // diagnostic build only: the switch (with the DIAG badge) and the export
+    if ytune_core::diag::is_diag_build() {
+        let on = diag_on();
+        let mut r = row("diag", "Opções avançadas", "Log de diagnóstico", Kind::Toggle(on), true, if on { tr("Ligado. Grava detalhes técnicos para o desenvolvedor, sem senhas nem cookies.") } else { tr("Desligado. Vale a partir da próxima abertura do YTune.") });
+        if on {
+            r.inline = "DIAG".into();
+        }
+        v.push(r);
+        let note = if st.settings.diag_note.is_empty() { tr("Cria um arquivo .zip na pasta Downloads para enviar ao desenvolvedor") } else { st.settings.diag_note.clone() };
+        v.push(row("diag_export", "Opções avançadas", "Exportar log de diagnóstico", Kind::Button(tr("Exportar")), true, note));
+    }
     v.extend(ext_rows(st));
     v
 }
@@ -302,6 +330,16 @@ impl State {
                         }
                     }
                     "room_likes" => self.cfg.room_likes = on,
+                    "diag" => {
+                        if ytune_core::diag::flag::set_enabled(on).is_ok() {
+                            DIAG_ON.store(if on { 2 } else { 1 }, std::sync::atomic::Ordering::Relaxed);
+                            self.settings.diag_note = tr("Vale a partir da próxima abertura do YTune.");
+                        } else {
+                            self.toast(tr("Não deu para salvar a configuração"));
+                        }
+                        ytune_core::log::log("diag-switch", serde_json::json!({ "on": on }));
+                        return vec![];
+                    }
                     "skip_ai" => self.cfg.skip_ai = on,
                     "ai_scan" => {
                         self.cfg.ai_scan = on;
@@ -355,6 +393,14 @@ impl State {
                     vec![Effect::CheckUpdate]
                 }
                 "news" => self.open_news(),
+                // a few MB at most: done here, the page shows the result on the next draw
+                "diag_export" => {
+                    self.settings.diag_note = match ytune_core::diag::export::export("tui", env!("CARGO_PKG_VERSION"), &[crate::config::path()], None) {
+                        Ok(x) => ytune_core::i18n::trf("Salvo em {}", &[&x.path.display().to_string()]),
+                        Err(_) => tr("Não deu para criar o arquivo de diagnóstico"),
+                    };
+                    vec![]
+                }
                 "listenbrainz" => self.listenbrainz_button(),
                 "account" => self.run_command(if self.logged { Command::Logout } else { Command::Login }),
                 "ext_restart" => self.ext_restart(),

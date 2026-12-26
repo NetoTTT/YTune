@@ -1340,3 +1340,33 @@ msgstr "Se creó un nuevo código de recuperación. El anterior ya no sirve"
 
 msgid "Código de recuperação (guarde num lugar seguro): {}"
 msgstr "Código de recuperación (guárdalo en un lugar seguro): {}"
+
+msgid "Log de diagnóstico"
+msgstr "Registro de diagnóstico"
+
+msgid "Ligado. Grava detalhes técnicos para o desenvolvedor, sem senhas nem cookies."
+msgstr "Activado. Guarda detalles técnicos para el desarrollador, sin contraseñas ni cookies."
+
+msgid "Desligado. Vale a partir da próxima abertura do YTune."
+msgstr "Desactivado. Se aplica la próxima vez que abras YTune."
+
+msgid "Exportar log de diagnóstico"
+msgstr "Exportar registro de diagnóstico"
+
+msgid "Cria um arquivo .zip na pasta Downloads para enviar ao desenvolvedor"
+msgstr "Crea un archivo .zip en la carpeta Descargas para enviar al desarrollador"
+
+msgid "Exportar"
+msgstr "Exportar"
+
+msgid "Exportando…"
+msgstr "Exportando…"
+
+msgid "Vale a partir da próxima abertura do YTune."
+msgstr "Se aplica la próxima vez que abras YTune."
+
+msgid "Não deu para salvar a configuração"
+msgstr "No se pudo guardar la configuración"
+
+msgid "Não deu para criar o arquivo de diagnóstico"
+msgstr "No se pudo crear el archivo de diagnóstico"

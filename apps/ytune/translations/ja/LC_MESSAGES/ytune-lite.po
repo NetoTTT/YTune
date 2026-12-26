@@ -1340,3 +1340,33 @@ msgstr "新しい復旧コードを作成しました。以前のコードは無
 
 msgid "Código de recuperação (guarde num lugar seguro): {}"
 msgstr "復旧コード(安全な場所に保管してください): {}"
+
+msgid "Log de diagnóstico"
+msgstr "診断ログ"
+
+msgid "Ligado. Grava detalhes técnicos para o desenvolvedor, sem senhas nem cookies."
+msgstr "オン。開発者向けの技術的な詳細を記録します。パスワードやCookieは含みません。"
+
+msgid "Desligado. Vale a partir da próxima abertura do YTune."
+msgstr "オフ。次回YTuneを開いたときに反映されます。"
+
+msgid "Exportar log de diagnóstico"
+msgstr "診断ログを書き出す"
+
+msgid "Cria um arquivo .zip na pasta Downloads para enviar ao desenvolvedor"
+msgstr "開発者に送る.zipファイルをダウンロードフォルダに作成します"
+
+msgid "Exportar"
+msgstr "書き出す"
+
+msgid "Exportando…"
+msgstr "書き出し中…"
+
+msgid "Vale a partir da próxima abertura do YTune."
+msgstr "次回YTuneを開いたときに反映されます。"
+
+msgid "Não deu para salvar a configuração"
+msgstr "設定を保存できませんでした"
+
+msgid "Não deu para criar o arquivo de diagnóstico"
+msgstr "診断ファイルを作成できませんでした"
