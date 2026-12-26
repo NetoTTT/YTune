@@ -77,7 +77,6 @@ fn fetch_one(agent: &ureq::Agent, url: &str, px: u32) -> Result<Picture, String>
     if img.width() < 200 && px >= HI_RES_PX && url.contains("i.ytimg.com") {
         return Err("placeholder".into());
     }
-    // Center-crop to square (ytimg video thumbs are 16:9), then resize to the display size.
     // 4:3 ytimg thumbs (hqdefault) are 16:9 video with black bars: keep only the 16:9 band.
     let img = if url.contains("i.ytimg.com") && img.width() * 3 == img.height() * 4 {
         let bh = img.width() * 9 / 16;
@@ -85,6 +84,16 @@ fn fetch_one(agent: &ureq::Agent, url: &str, px: u32) -> Result<Picture, String>
     } else {
         img
     };
+    Ok(square(img, px))
+}
+
+/// A picture that did not come from the CDN (the cover inside an audio file).
+pub fn from_bytes(bytes: &[u8], px: u32) -> Result<Picture, String> {
+    image::load_from_memory(bytes).map(|img| square(img, px)).map_err(|e| e.to_string())
+}
+
+/// Center-crop to square, then resize to the display size.
+fn square(img: image::DynamicImage, px: u32) -> Picture {
     let (w, h) = (img.width(), img.height());
     let s = w.min(h);
     let sq = img.crop_imm((w - s) / 2, (h - s) / 2, s, s);
@@ -93,5 +102,5 @@ fn fetch_one(agent: &ureq::Agent, url: &str, px: u32) -> Result<Picture, String>
     // never upscale a big cover: a smaller source stays at its own size (the UI shows it at that size)
     let side = if px >= HI_RES_PX { px.min(s) } else { px };
     let rgba = sq.resize_exact(side, side, filter).to_rgba8();
-    Ok(Picture { rgba: rgba.into_raw(), side })
+    Picture { rgba: rgba.into_raw(), side }
 }

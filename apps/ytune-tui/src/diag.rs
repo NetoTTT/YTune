@@ -176,6 +176,8 @@ fn req_kind(req: &Req) -> Value {
         Req::Account => json!("Account"),
         Req::NavPlaylists => json!("NavPlaylists"),
         Req::PlayQuery { .. } => json!("PlayQuery"),
+        // the local folder scan: never the folder path
+        Req::Local { .. } => json!("Local"),
     }
 }
 

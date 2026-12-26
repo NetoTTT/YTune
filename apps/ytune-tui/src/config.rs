@@ -52,6 +52,8 @@ pub struct Config {
     pub shuffle: bool,
     pub repeat: u8,
     pub sidebar: bool,
+    /// Folder with the user's own music (Library > Local); empty: no Local tab.
+    pub local_dir: String,
     /// Home song shelves as carousels of song cards: "first" (the first song shelf), "grid_all"
     /// (every song shelf) or "off" (two-line rows)
     pub song_shelves: String,
@@ -98,6 +100,7 @@ impl Default for Config {
             shuffle: false,
             repeat: 0,
             sidebar: true,
+            local_dir: String::new(),
             song_shelves: "first".into(),
             icons_check: String::new(),
             cmd_asked: false,
@@ -136,6 +139,7 @@ volume = 80
 shuffle = false
 repeat = 0               # 0 off, 1 all, 2 one
 sidebar = true
+local_dir = ""           # your own music, e.g. "~/Music": adds Library > Local (mp3, m4a, flac, ogg, wav, aac)
 song_shelves = "first"   # Home song shelves as song cards: "first" | "grid_all" | "off" (rows)
 
 [colors]                 # used with theme = "fixed"

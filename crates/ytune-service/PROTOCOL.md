@@ -18,13 +18,13 @@ match: newer versions only add commands, fields and caps.
 | front end | needs |
 |---|---|
 | desktop (client mode) | `player` (`queue` decides whether it mirrors the queue) |
-| TUI (client mode), quick commands | `queue`, `lists` |
+| TUI (client mode), quick commands | `queue`, `lists`, `local` |
 
 `client::ensure_service(ep, spawn, caps)` links up: it starts the service when none answers, and a
 service too old for the front end (a leftover of a previous release without those caps) is asked to
 `shutdown` and started again, so there is never a second service next to it.
 
-Caps (hello `caps`): `badge`, `config`, `hibernate`, `scrobble`, `player`, `queue`, `lists`, `together`, `together_v2`, `together_v3`, `together_v4`, `together_v5` (room likes and who-added stamps, pick `how: next`, AI scan; front ends require it so an older service is replaced), `save_queue` (`save_queue_options` / `save_queue`; front ends require it too).
+Caps (hello `caps`): `badge`, `config`, `hibernate`, `scrobble`, `player`, `queue`, `lists`, `together`, `together_v2`, `together_v3`, `together_v4`, `together_v5` (room likes and who-added stamps, pick `how: next`, AI scan; front ends require it so an older service is replaced), `save_queue` (`save_queue_options` / `save_queue`; front ends require it too), `local` (songs from the user's own files; the TUI requires it).
 
 Version history: 2 = `badge` command, service-side covers; 3 = `config` command, hibernation, `caps`;
 4 = one session for every binary (queue host + player link + lists built by the service, cap `lists`).
@@ -413,6 +413,21 @@ reads "add to the room queue", and it gets the room queue's reorder / remove con
 list plays
 (`RoomView::asks_pick`; also on a `room_pick_needed` answer, `ytune_core::together::pick_item` finds
 what it was about). The front-end link's `error` event carries the refused `cmd` and `args`.
+
+## Local songs (cap `local`)
+
+Songs from the user's own files play in the service too (`src/local.rs`), so every command and the
+media keys work on them. An item is `{kind: "song", videoId: "local-<hash of the path>", path,
+thumb: "local:<path>", title, artist, album, duration, tagged}`.
+
+- They have their own queue. `play_tracks` with a local song at `i` keeps only the local songs of the
+  list and sets the YouTube Music queue aside, paused. That queue is back, still paused, when the local
+  one ends or with `queue_clear`; playing anything from YouTube Music also ends the local songs.
+- `queue_add` / `queue_next` put an item into the queue of its kind.
+- Errors: `radio`, `rate`, likes and saving the queue for a local song; local songs in a room.
+- The path never leaves the computer. ListenBrainz and the Discord presence get title, artist
+  and album, and only when the file has a title and an artist (`tagged`,
+  `ytune_core::item::listen_of`).
 
 ## Save the queue
 

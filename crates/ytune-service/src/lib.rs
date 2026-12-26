@@ -7,6 +7,7 @@ pub mod client;
 pub mod daemon;
 pub mod integrations;
 pub mod ipc;
+pub mod local;
 pub mod player;
 pub mod policy;
 pub mod proto;

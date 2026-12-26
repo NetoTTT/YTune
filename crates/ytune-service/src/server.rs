@@ -236,7 +236,10 @@ pub fn run<S: Session>(opts: ServeOpts, make: impl FnOnce(Sender<S::Msg>) -> S) 
             out.push(proto::event(&name, data));
         }
         st.sync();
-        out.extend(diff.events(&st.parts()));
+        // building the parts copies the queue, which can be a whole music folder
+        if !subs.is_empty() {
+            out.extend(diff.events(&st.parts()));
+        }
         if !out.is_empty() {
             #[cfg(feature = "diag")]
             let before = subs.len();

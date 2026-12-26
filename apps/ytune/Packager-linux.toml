@@ -23,7 +23,7 @@ path = "ytune-lite"
 main = true
 
 [deb]
-# runtime libraries: WebKitGTK (player), D-Bus (tray, MPRIS) and the GStreamer audio pipeline
-depends = ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libdbus-1-3", "gstreamer1.0-plugins-good", "gstreamer1.0-plugins-bad", "gstreamer1.0-libav"]
+# runtime libraries: WebKitGTK (player), D-Bus (tray, MPRIS), the GStreamer audio pipeline and ALSA (local songs)
+depends = ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libdbus-1-3", "gstreamer1.0-plugins-good", "gstreamer1.0-plugins-bad", "gstreamer1.0-libav", "libasound2t64 | libasound2"]
 section = "sound"
 priority = "optional"

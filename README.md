@@ -131,7 +131,7 @@ cargo packager --release -f nsis -c Packager.toml   # installer in target/packag
 Packages (Debian, Ubuntu, Mint; use the equivalents on Fedora/Arch):
 
 ```bash
-sudo apt install build-essential libwebkit2gtk-4.1-dev libgtk-3-dev     gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
+sudo apt install build-essential libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
 ```
 
 Then:

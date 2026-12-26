@@ -6,7 +6,7 @@ pkgdesc="YouTube Music in the terminal: album covers, synced lyrics, vim keys, b
 arch=('x86_64')
 url="https://github.com/NetoTTT/YTune"
 license=('GPL-3.0-only')
-depends=('webkit2gtk-4.1' 'gtk3' 'gst-plugins-good' 'gst-plugins-bad' 'gst-libav')
+depends=('webkit2gtk-4.1' 'gtk3' 'gst-plugins-good' 'gst-plugins-bad' 'gst-libav' 'alsa-lib')
 optdepends=('kitty: album covers via the Kitty graphics protocol'
             'foot: album covers via Sixel')
 provides=('ytune-tui')

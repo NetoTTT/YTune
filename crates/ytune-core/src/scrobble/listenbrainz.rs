@@ -53,11 +53,14 @@ pub fn validate(h: &dyn Http, token: &str) -> Result<String, LbError> {
 pub fn payload(l: &Listen, with_ts: bool) -> Value {
     let t = &l.track;
     let mut info = json!({
-        "origin_url": format!("https://music.youtube.com/watch?v={}", t.video_id),
-        "music_service": "music.youtube.com",
         "submission_client": "YTune",
         "submission_client_version": env!("CARGO_PKG_VERSION"),
     });
+    // no id: one of the user's own files
+    if !t.video_id.is_empty() {
+        info["origin_url"] = json!(format!("https://music.youtube.com/watch?v={}", t.video_id));
+        info["music_service"] = json!("music.youtube.com");
+    }
     if t.duration > 0.0 {
         info["duration_ms"] = json!((t.duration * 1000.0).round() as i64);
     }
@@ -104,6 +107,10 @@ mod tests {
         let n = body("playing_now", &[l("")]);
         assert!(n["payload"][0].get("listened_at").is_none());
         assert!(n["payload"][0]["track_metadata"].get("release_name").is_none());
+        let mut file = l("");
+        file.track.video_id.clear();
+        let f = payload(&file, true);
+        assert!(f["track_metadata"]["additional_info"].get("origin_url").is_none() && !f.to_string().contains("youtube"));
     }
 
     #[test]

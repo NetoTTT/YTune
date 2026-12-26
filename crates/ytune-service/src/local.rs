@@ -1,0 +1,281 @@
+// The user's own songs (`local_dir` of a front end): the folder scan, search, embedded covers and the
+// audio player. The player speaks the web player's protocol (PCmd in, `{ev, p}` out), so the
+// session drives both the same way; its ids are the files' paths.
+use crate::player::fake::{num_after, op_of};
+use crate::player::{Emit, PCmd, PlayerHandle};
+use lofty::config::ParseOptions;
+use lofty::file::{AudioFile, TaggedFileExt};
+use lofty::probe::Probe;
+use lofty::tag::ItemKey;
+use rodio::Source;
+use serde_json::{json, Value};
+use std::hash::{Hash, Hasher};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc};
+use std::time::Duration;
+
+/// What rodio decodes here (no Opus: symphonia has no decoder for it).
+const EXTS: [&str; 6] = ["mp3", "m4a", "flac", "ogg", "wav", "aac"];
+/// Cover "URLs" of local songs: this, then the song's path.
+pub const COVER: &str = "local:";
+
+/// `local_dir` as a path ("~/" is the home folder).
+fn expand(dir: &str) -> PathBuf {
+    match (dir.strip_prefix("~/"), dirs::home_dir()) {
+        (Some(rest), Some(home)) => home.join(rest),
+        _ => PathBuf::from(dir),
+    }
+}
+
+fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    for e in std::fs::read_dir(dir)?.flatten() {
+        let p = e.path();
+        // file_type does not follow links: a linked folder is skipped, so there are no loops
+        if e.file_type().is_ok_and(|t| t.is_dir()) {
+            let _ = walk(&p, out);
+        } else if p.extension().and_then(|x| x.to_str()).is_some_and(|x| EXTS.contains(&x.to_lowercase().as_str())) {
+            out.push(p);
+        }
+    }
+    Ok(())
+}
+
+/// The songs under `dir` as queue items, by artist then title. Blocking.
+pub fn scan(dir: &str) -> Result<Value, String> {
+    let mut files = vec![];
+    walk(&expand(dir), &mut files).map_err(|e| format!("{dir}: {e}"))?;
+    // reading tags is mostly waiting for the disk
+    let size = files.len().div_ceil(8).max(1);
+    let mut songs: Vec<Value> = std::thread::scope(|s| {
+        let jobs: Vec<_> = files.chunks(size).map(|c| s.spawn(move || c.iter().filter_map(|p| song(p)).collect::<Vec<_>>())).collect();
+        jobs.into_iter().flat_map(|j| j.join().unwrap_or_default()).collect()
+    });
+    let key = |x: &Value, k: &str| ytune_core::item::fold(x[k].as_str().unwrap_or(""));
+    songs.sort_by_cached_key(|x| (key(x, "artist"), key(x, "title"), key(x, "path")));
+    Ok(Value::Array(songs))
+}
+
+/// None: a broken file (an unfinished download), or a path that is not valid Unicode (it could not
+/// be sent as JSON).
+fn song(p: &Path) -> Option<Value> {
+    let path = p.to_str()?;
+    let mut h = std::hash::DefaultHasher::new();
+    path.hash(&mut h);
+    let mut x = json!({ "kind": "song", "videoId": format!("local-{:016x}", h.finish()), "path": path, "title": p.file_stem()?.to_str()?, "artist": "", "thumb": format!("{COVER}{path}") });
+    let f = match Probe::open(p).map_err(|e| e.to_string()).and_then(|f| f.options(ParseOptions::new().read_cover_art(false)).read().map_err(|e| e.to_string())) {
+        Ok(f) => f,
+        Err(e) => {
+            ytune_core::log::log("local-skip", json!({ "file": path, "e": e }));
+            return None;
+        }
+    };
+    let secs = f.properties().duration().as_secs_f64();
+    if secs > 0.0 {
+        x["duration"] = json!(format!("{}:{:02}", secs as u64 / 60, secs as u64 % 60));
+    }
+    if let Some(t) = f.primary_tag().or(f.first_tag()) {
+        // both tags are there: it may be scrobbled and shown on Discord (item::listen_of)
+        x["tagged"] = json!([ItemKey::TrackTitle, ItemKey::TrackArtist].iter().all(|k| t.get_string(*k).is_some_and(|v| !v.trim().is_empty())));
+        for (k, tag) in [("title", ItemKey::TrackTitle), ("artist", ItemKey::TrackArtist), ("album", ItemKey::AlbumTitle)] {
+            if let Some(v) = t.get_string(tag).map(str::trim).filter(|v| !v.is_empty()) {
+                x[k] = json!(v);
+            }
+        }
+    }
+    Some(x)
+}
+
+/// Library > Local search: every word is in the title, artist or album. `None` is no match; songs where
+/// a word only shows up inside another one ("lose" in "Closet") sort last.
+pub fn rank(x: &Value, q: &str) -> Option<bool> {
+    let s = |k: &str| x[k].as_str().unwrap_or("");
+    let text = ytune_core::item::fold(&format!("{} {} {}", s("title"), s("artist"), s("album")));
+    let mut inside = false;
+    for w in ytune_core::item::fold(q).split_whitespace() {
+        if !text.contains(w) {
+            return None;
+        }
+        inside |= !text.match_indices(w).any(|(i, _)| !text[..i].ends_with(char::is_alphanumeric));
+    }
+    Some(inside)
+}
+
+/// The picture embedded in a song.
+pub fn cover(path: &str, px: u32) -> Result<ytune_core::covers::Picture, String> {
+    let f = lofty::read_from_path(path).map_err(|e| e.to_string())?;
+    let pic = f.tags().iter().flat_map(|t| t.pictures()).next().ok_or("no cover")?;
+    ytune_core::covers::from_bytes(pic.data(), px)
+}
+
+pub fn start(emit: Emit) -> PlayerHandle {
+    let (tx, rx) = mpsc::channel::<PCmd>();
+    std::thread::Builder::new().name("ytune-local-player".into()).spawn(move || run(rx, emit)).expect("local player thread");
+    PlayerHandle::new(Box::new(move |c| tx.send(c).is_ok()))
+}
+
+#[derive(Default)]
+struct Local {
+    out: Option<rodio::MixerDeviceSink>,
+    /// the output reported an error: opened again for the next song
+    broken: Arc<AtomicBool>,
+    song: Option<rodio::Player>,
+    id: String,
+    dur: f64,
+    vol: f32,
+    muted: bool,
+}
+
+fn run(rx: mpsc::Receiver<PCmd>, emit: Emit) {
+    let mut l = Local { vol: 1.0, ..Default::default() };
+    loop {
+        // paused or nothing loaded: sleep until a command
+        let c = if l.song.as_ref().is_some_and(|s| !s.is_paused()) {
+            match rx.recv_timeout(Duration::from_millis(250)) {
+                Err(mpsc::RecvTimeoutError::Timeout) => None,
+                Ok(c) => Some(c),
+                Err(_) => return,
+            }
+        } else {
+            match rx.recv() {
+                Ok(c) => Some(c),
+                Err(_) => return,
+            }
+        };
+        match c {
+            Some(PCmd::Shutdown) => return,
+            Some(c) => l.handle(c, &emit),
+            None => {}
+        }
+        if let Some(s) = &l.song {
+            let state = if s.empty() { 0 } else if s.is_paused() { 2 } else { 1 };
+            let t = if state == 0 { l.dur } else { s.get_pos().as_secs_f64() };
+            emit(json!({ "ev": "yt-time", "p": { "id": l.id, "t": t, "d": l.dur, "s": state, "ad": false } }));
+        }
+    }
+}
+
+impl Local {
+    fn handle(&mut self, c: PCmd, emit: &Emit) {
+        match c {
+            PCmd::Load(id) | PCmd::Reload(id) => self.load(id, emit),
+            PCmd::Cmd(c) => match op_of(&c) {
+                "pauseVideo" => self.song.iter().for_each(|s| s.pause()),
+                "playVideo" => self.song.iter().for_each(|s| s.play()),
+                "seek" => {
+                    if let (Some(s), Some(t)) = (&self.song, num_after(&c, "t:")) {
+                        if let Err(e) = s.try_seek(Duration::from_secs_f64(t.max(0.0))) {
+                            ytune_core::log::log("error", json!({ "where": "local-seek", "e": e.to_string() }));
+                        }
+                    }
+                }
+                "setVolume" => {
+                    self.vol = num_after(&c, "args:").unwrap_or(100.0) as f32 / 100.0;
+                    self.apply_volume();
+                }
+                op @ ("mute" | "unMute") => {
+                    self.muted = op == "mute";
+                    self.apply_volume();
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+
+    fn apply_volume(&self) {
+        if let Some(s) = &self.song {
+            s.set_volume(if self.muted { 0.0 } else { self.vol });
+        }
+    }
+
+    /// `id`: the path, with "&t=<seconds>s" to start there (as the web player's).
+    fn load(&mut self, id: String, emit: &Emit) {
+        self.song = None;
+        let at = id.rsplit_once("&t=").and_then(|(p, t)| Some((p.to_string(), t.strip_suffix('s')?.parse::<u64>().ok()?)));
+        let (id, at) = at.unwrap_or((id, 0));
+        self.id = id;
+        if self.broken.swap(false, Ordering::Relaxed) {
+            self.out = None;
+        }
+        if self.out.is_none() {
+            match self.open() {
+                Ok(o) => self.out = Some(o),
+                Err(e) => return emit(json!({ "ev": "tui-player-error", "p": { "e": e } })),
+            }
+        }
+        let Some(out) = &self.out else { return };
+        let src = std::fs::File::open(&self.id).map_err(|e| e.to_string()).and_then(|f| rodio::Decoder::try_from(f).map_err(|e| e.to_string()));
+        match src {
+            Ok(src) => {
+                self.dur = src.total_duration().map(|d| d.as_secs_f64()).unwrap_or(0.0);
+                let s = rodio::Player::connect_new(out.mixer());
+                s.set_volume(if self.muted { 0.0 } else { self.vol });
+                s.append(src);
+                if at > 0 {
+                    let _ = s.try_seek(Duration::from_secs(at));
+                }
+                self.song = Some(s);
+            }
+            Err(e) => {
+                ytune_core::log::log("error", json!({ "where": "local-load", "e": e }));
+                emit(json!({ "ev": "yt-error", "p": { "id": self.id } }));
+            }
+        }
+    }
+
+    fn open(&self) -> Result<rodio::MixerDeviceSink, String> {
+        let broken = self.broken.clone();
+        // rodio's own error callback prints over the terminal UI
+        let on_err = move |e: rodio::cpal::Error| {
+            ytune_core::log::log("error", json!({ "where": "local-audio", "e": e.to_string() }));
+            broken.store(true, Ordering::Relaxed);
+        };
+        let mut o = rodio::DeviceSinkBuilder::from_default_device().and_then(|b| b.with_error_callback(on_err).open_stream()).map_err(|e| e.to_string())?;
+        o.log_on_drop(false);
+        Ok(o)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One second of silence: 8 kHz, mono, 8 bit.
+    fn wav() -> Vec<u8> {
+        let n = 8000u32;
+        let mut b = b"RIFF".to_vec();
+        b.extend((36 + n).to_le_bytes());
+        b.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
+        b.extend(8000u32.to_le_bytes());
+        b.extend(8000u32.to_le_bytes());
+        b.extend(b"\x01\0\x08\0data");
+        b.extend(n.to_le_bytes());
+        b.resize(b.len() + n as usize, 128);
+        b
+    }
+
+    #[test]
+    fn scans_folders_and_searches() {
+        let d = std::env::temp_dir().join(format!("ytune-local-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("sub")).unwrap();
+        std::fs::write(d.join("Beta Canção.wav"), wav()).unwrap();
+        std::fs::write(d.join("sub/Alpha.WAV"), wav()).unwrap();
+        // a broken song and a file of another kind are left out
+        std::fs::write(d.join("Gamma.m4a"), b"nope").unwrap();
+        std::fs::write(d.join("cover.jpg"), b"x").unwrap();
+        let v = scan(d.to_str().unwrap()).unwrap();
+        std::fs::remove_dir_all(&d).unwrap();
+        let titles: Vec<&str> = v.as_array().unwrap().iter().map(|x| x["title"].as_str().unwrap()).collect();
+        assert_eq!(titles, ["Alpha", "Beta Canção"]);
+        assert_eq!(v[0]["duration"], "0:01");
+        assert!(ytune_core::item::is_local(&v[0]) && v[0]["path"].as_str().unwrap().ends_with("Alpha.WAV"));
+        assert!(!v[0]["videoId"].as_str().unwrap().contains("Alpha"), "the id never tells the path");
+        assert_ne!(v[0]["tagged"], true, "the title is only the file name");
+        assert_eq!((rank(&v[1], "cancao BETA"), rank(&v[1], "beta gamma")), (Some(false), None));
+        let r = |t: &str, q: &str| rank(&serde_json::json!({ "title": t, "artist": "Eminem" }), q);
+        assert_eq!((r("Lose Yourself", "eminem lose"), r("Cleanin' Out My Closet", "eminem lose")), (Some(false), Some(true)));
+        assert_eq!(r("恋愛サーキュレーション", "サーキュ"), Some(true));
+        assert!(scan("/no/such/folder").is_err());
+    }
+}

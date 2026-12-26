@@ -21,11 +21,11 @@ struct Fake {
     logged: bool,
 }
 
-fn op_of(c: &str) -> &str {
+pub fn op_of(c: &str) -> &str {
     c.split("op:'").nth(1).and_then(|s| s.split('\'').next()).unwrap_or("")
 }
 
-fn num_after(c: &str, key: &str) -> Option<f64> {
+pub fn num_after(c: &str, key: &str) -> Option<f64> {
     let s = c.split(key).nth(1)?;
     let n: String = s.chars().skip_while(|c| *c == '[' || *c == ' ').take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-').collect();
     n.parse().ok()

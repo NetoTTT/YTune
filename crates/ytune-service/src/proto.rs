@@ -20,8 +20,11 @@ pub const CAP_LISTS: &str = "lists";
 /// `save_queue_options` / `save_queue` (saving the played part of the queue into a playlist).
 pub const CAP_SAVE_QUEUE: &str = "save_queue";
 
+/// `play_tracks` also plays the user's own files (see PROTOCOL.md "Local songs").
+pub const CAP_LOCAL: &str = "local";
+
 /// Optional features the service offers (hello `caps`).
-pub const CAPS: &[&str] = &["badge", "config", "hibernate", "scrobble", CAP_PLAYER, CAP_QUEUE, CAP_LISTS, CAP_TOGETHER, CAP_TOGETHER_V2, CAP_TOGETHER_V3, CAP_TOGETHER_V4, CAP_TOGETHER_V5, CAP_SAVE_QUEUE];
+pub const CAPS: &[&str] = &["badge", "config", "hibernate", "scrobble", CAP_PLAYER, CAP_QUEUE, CAP_LISTS, CAP_TOGETHER, CAP_TOGETHER_V2, CAP_TOGETHER_V3, CAP_TOGETHER_V4, CAP_TOGETHER_V5, CAP_SAVE_QUEUE, CAP_LOCAL];
 
 /// The cap of a service that can listen together through the relay (`together_*` commands,
 /// `session.together`; see PROTOCOL.md "Listen together").
@@ -127,10 +130,10 @@ pub const TIME_EVERY: std::time::Duration = std::time::Duration::from_millis(250
 impl Diff {
     pub fn events(&mut self, p: &Parts) -> Vec<String> {
         let mut out = vec![];
-        for (name, part, last) in [("session", p.session.clone(), &mut self.session), ("queue", p.queue.clone(), &mut self.queue), ("now", p.now.clone(), &mut self.now)] {
-            if &part != last {
+        for (name, part, last) in [("session", &p.session, &mut self.session), ("queue", &p.queue, &mut self.queue), ("now", &p.now, &mut self.now)] {
+            if part != last {
                 out.push(event(name, part.clone()));
-                *last = part;
+                *last = part.clone();
             }
         }
         let t = p.time.clone();
