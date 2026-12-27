@@ -4139,10 +4139,11 @@ fn local_tab_folders_by_mouse() {
     std::fs::write(d.join("s.mp3"), b"x").unwrap();
     st.overlay = Overlay::Folders(FolderBrowser::at(Some(d.clone())));
     let out = render(&st, 120, 30);
-    assert!(out.contains("1 música nesta pasta") && out.contains(" A/") && out.contains(" B/") && out.contains("Adicionar esta pasta"), "{out}");
+    assert!(out.contains("Músicas (1)") && out.contains("  s") && out.contains(" A/") && out.contains(" B/") && out.contains("Adicionar esta pasta"), "{out}");
     // a click on B picks it, a second one opens it
     let rows = st.hits.borrow().folders.iter().find(|(_, h)| *h == FolderHit::Rows).unwrap().0;
     st.update(click(rows.x + 1, rows.y + 1));
+    assert!(matches!(&st.overlay, Overlay::Folders(b) if b.dir.as_deref() == Some(d.as_path()) && b.sel == 1), "one click only picks");
     st.update(click(rows.x + 1, rows.y + 1));
     let Overlay::Folders(b) = &st.overlay else { panic!() };
     assert_eq!(b.dir.as_deref(), Some(d.join("B").as_path()));

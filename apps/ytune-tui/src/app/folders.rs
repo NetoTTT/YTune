@@ -13,11 +13,12 @@ pub struct FolderBrowser {
     pub dir: Option<PathBuf>,
     /// (name, path) of the subfolders, by name
     pub entries: Vec<(String, PathBuf)>,
+    /// the cursor over the subfolders, then the songs (`entries.len() + j` is song j)
     pub sel: usize,
-    /// first row shown (kept by the drawing)
+    /// first line shown (kept by the drawing; the songs' header is a line too)
     pub off: Cell<usize>,
-    /// supported songs right in `dir` (not in its subfolders)
-    pub songs: usize,
+    /// supported songs right in `dir` (not in its subfolders): file names without extension, by name
+    pub songs: Vec<String>,
     pub error: String,
 }
 
@@ -90,7 +91,7 @@ impl FolderBrowser {
 
     fn read(&mut self) {
         self.entries.clear();
-        self.songs = 0;
+        self.songs.clear();
         self.error.clear();
         self.sel = 0;
         self.off.set(0);
@@ -108,16 +109,43 @@ impl FolderBrowser {
                             self.entries.push((n.to_string(), p));
                         }
                     } else if ytune_service::local::is_song(&p) {
-                        self.songs += 1;
+                        if let Some(n) = p.file_stem().map(|n| n.to_string_lossy().into_owned()) {
+                            self.songs.push(n);
+                        }
                     }
                 }
             }
             Err(_) => self.error = tr("Não deu para abrir esta pasta"),
         }
         self.entries.sort_by_cached_key(|(n, _)| ytune_core::item::fold(n));
+        self.songs.sort_by_cached_key(|n| ytune_core::item::fold(n));
     }
 
-    /// Enters the selected folder.
+    /// Rows the cursor goes over: the subfolders, then the songs.
+    pub fn rows(&self) -> usize {
+        self.entries.len() + self.songs.len()
+    }
+
+    /// The line of row `i` in the list (the songs' header sits between folders and songs).
+    pub fn line_of(&self, i: usize) -> usize {
+        if i < self.entries.len() {
+            i
+        } else {
+            i + 1
+        }
+    }
+
+    /// The row on line `l`, None for the header.
+    pub fn row_at(&self, l: usize) -> Option<usize> {
+        let e = self.entries.len();
+        match l {
+            l if l < e => Some(l),
+            l if l == e => None,
+            l => Some(l - 1).filter(|i| *i < self.rows()),
+        }
+    }
+
+    /// Enters the selected folder (a song row: nothing).
     pub fn open(&mut self) {
         if let Some((_, p)) = self.entries.get(self.sel).cloned() {
             self.dir = Some(p);
@@ -164,7 +192,7 @@ impl State {
 
     pub fn folders_key(&mut self, k: KeyEvent) -> Vec<Effect> {
         let Overlay::Folders(b) = &mut self.overlay else { return vec![] };
-        let last = b.entries.len().saturating_sub(1);
+        let last = b.rows().saturating_sub(1);
         match k.code {
             KeyCode::Down | KeyCode::Char('j') => b.sel = (b.sel + 1).min(last),
             KeyCode::Up | KeyCode::Char('k') => b.sel = b.sel.saturating_sub(1),
@@ -183,7 +211,7 @@ impl State {
 
     pub fn folders_wheel(&mut self, d: isize) {
         if let Overlay::Folders(b) = &mut self.overlay {
-            b.sel = (b.sel as isize + d.signum()).clamp(0, b.entries.len().saturating_sub(1) as isize) as usize;
+            b.sel = (b.sel as isize + d.signum()).clamp(0, b.rows().saturating_sub(1) as isize) as usize;
         }
     }
 
@@ -199,14 +227,11 @@ impl State {
         };
         match h {
             FolderHit::Rows => {
-                let row = b.off.get() + (y - r.y) as usize;
-                if row < b.entries.len() {
-                    // a click picks, a second click on the same folder enters it
-                    if double || b.sel == row {
-                        b.sel = row;
+                // a click picks, a double click on a folder enters it
+                if let Some(row) = b.row_at(b.off.get() + (y - r.y) as usize) {
+                    b.sel = row;
+                    if double {
                         b.open();
-                    } else {
-                        b.sel = row;
                     }
                 }
             }
@@ -331,11 +356,16 @@ mod tests {
         let mut b = FolderBrowser::at(Some(d.clone()));
         let names: Vec<&str> = b.entries.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(names, ["jazz", "Rock"], "hidden folders left out, by name");
-        assert_eq!(b.songs, 2);
+        assert_eq!(b.songs, ["a", "b"], "songs by name, no extension");
+        assert_eq!((b.rows(), b.line_of(2), b.row_at(2), b.row_at(3)), (4, 3, None, Some(2)), "the header between");
+        // a song row opens nothing
+        b.sel = 2;
+        b.open();
+        assert_eq!(b.dir.as_deref(), Some(d.as_path()));
         b.sel = 1;
         b.open();
         assert_eq!(b.dir.as_deref(), Some(d.join("Rock").as_path()));
-        assert_eq!((b.entries.len(), b.songs), (1, 0));
+        assert_eq!((b.entries.len(), b.songs.len()), (1, 0));
         b.up();
         assert_eq!((b.dir.as_deref(), b.sel), (Some(d.as_path()), 1), "back on the folder it came from");
         // all the way up: the top of the tree, and no further

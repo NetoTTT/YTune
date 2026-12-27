@@ -1529,17 +1529,9 @@ msgstr "Music folders"
 msgid "Escolha um disco"
 msgstr "Pick a drive"
 
-msgid "Nenhuma música nesta pasta"
-msgstr "No songs in this folder"
 
-msgid "1 música nesta pasta"
-msgstr "1 song in this folder"
 
-msgid "{} músicas nesta pasta"
-msgstr "{} songs in this folder"
 
-msgid "Sem subpastas"
-msgstr "No subfolders"
 
 msgid "Adicionar esta pasta"
 msgstr "Add this folder"
@@ -1552,3 +1544,9 @@ msgstr "Remove the folder {} from the list?"
 
 msgid "As músicas continuam no computador, nada é apagado."
 msgstr "The songs stay on your computer, nothing is deleted."
+
+msgid "Músicas ({})"
+msgstr "Songs ({})"
+
+msgid "Pasta vazia"
+msgstr "Empty folder"

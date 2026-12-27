@@ -1529,17 +1529,9 @@ msgstr "Dossiers de musique"
 msgid "Escolha um disco"
 msgstr "Choisissez un lecteur"
 
-msgid "Nenhuma música nesta pasta"
-msgstr "Aucun titre dans ce dossier"
 
-msgid "1 música nesta pasta"
-msgstr "1 titre dans ce dossier"
 
-msgid "{} músicas nesta pasta"
-msgstr "{} titres dans ce dossier"
 
-msgid "Sem subpastas"
-msgstr "Aucun sous-dossier"
 
 msgid "Adicionar esta pasta"
 msgstr "Ajouter ce dossier"
@@ -1552,3 +1544,9 @@ msgstr "Retirer le dossier {} de la liste ?"
 
 msgid "As músicas continuam no computador, nada é apagado."
 msgstr "Les titres restent sur l'ordinateur, rien n'est supprimé."
+
+msgid "Músicas ({})"
+msgstr "Titres ({})"
+
+msgid "Pasta vazia"
+msgstr "Dossier vide"

@@ -1529,17 +1529,9 @@ msgstr "音乐文件夹"
 msgid "Escolha um disco"
 msgstr "选择一个驱动器"
 
-msgid "Nenhuma música nesta pasta"
-msgstr "此文件夹中没有歌曲"
 
-msgid "1 música nesta pasta"
-msgstr "此文件夹中有 1 首歌曲"
 
-msgid "{} músicas nesta pasta"
-msgstr "此文件夹中有 {} 首歌曲"
 
-msgid "Sem subpastas"
-msgstr "没有子文件夹"
 
 msgid "Adicionar esta pasta"
 msgstr "添加此文件夹"
@@ -1552,3 +1544,9 @@ msgstr "要从列表中移除文件夹 {} 吗？"
 
 msgid "As músicas continuam no computador, nada é apagado."
 msgstr "歌曲仍保留在电脑上，不会删除任何文件。"
+
+msgid "Músicas ({})"
+msgstr "歌曲 ({})"
+
+msgid "Pasta vazia"
+msgstr "空文件夹"

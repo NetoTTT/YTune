@@ -1,7 +1,7 @@
 // Library > Local: the folder browser overlay. The current folder and how many songs it holds, its
 // subfolders (Enter / click opens one, Backspace goes up), then Voltar, Adicionar esta pasta, Concluir.
 use super::theme::Theme;
-use super::{boxed, centered, components, fit, pad, put, tier};
+use super::{boxed, centered, components, fit, glyphs, pad, put, tier};
 use crate::app::folders::{FolderBrowser, FolderHit};
 use crate::app::State;
 use ratatui::layout::Rect;
@@ -29,39 +29,49 @@ pub fn draw(f: &mut Frame, area: Rect, st: &State, b: &FolderBrowser, th: &Theme
     } else if b.dir.is_none() {
         tr("Escolha um disco")
     } else {
-        match b.songs {
-            0 => tr("Nenhuma música nesta pasta"),
-            1 => tr("1 música nesta pasta"),
-            n => trf("{} músicas nesta pasta", &[&n.to_string()]),
-        }
+        String::new()
     };
     put(f, line(1), Paragraph::new(Span::styled(fit(&info, w), Style::default().fg(th.dim))));
-    // the subfolders
+    // the subfolders (they open), then the songs right in this folder (only shown)
     let list = Rect { y: body.y + 3, height: body.height.saturating_sub(5), ..body };
     let h = list.height as usize;
-    if b.entries.is_empty() {
-        put(f, list, Paragraph::new(Span::styled(tr("Sem subpastas"), Style::default().fg(th.dim))));
-    } else if h > 0 {
-        let mut off = b.off.get();
-        if b.sel < off {
-            off = b.sel;
-        } else if b.sel >= off + h {
-            off = b.sel + 1 - h;
+    if b.rows() == 0 {
+        if b.dir.is_some() && b.error.is_empty() {
+            put(f, list, Paragraph::new(Span::styled(tr("Pasta vazia"), Style::default().fg(th.dim))));
         }
-        off = off.min(b.entries.len().saturating_sub(h));
+    } else if h > 0 {
+        let sel_line = b.line_of(b.sel);
+        let total = b.line_of(b.rows() - 1) + 1;
+        let mut off = b.off.get();
+        if sel_line < off {
+            off = sel_line;
+        } else if sel_line >= off + h {
+            off = sel_line + 1 - h;
+        }
+        // the header stays in view above the first song
+        if b.sel == b.entries.len() && off == sel_line && off > 0 {
+            off -= 1;
+        }
+        off = off.min(total.saturating_sub(h));
         b.off.set(off);
-        let rows: Vec<Line> = b
-            .entries
-            .iter()
-            .enumerate()
-            .skip(off)
-            .take(h)
-            .map(|(i, (n, _))| {
-                let text = pad(&format!(" {n}/"), w);
-                if i == b.sel {
-                    Line::from(Span::styled(text, Style::default().fg(th.on(th.accent)).bg(th.accent)))
-                } else {
-                    Line::from(Span::styled(text, Style::default().fg(th.fg)))
+        let note = glyphs::SONG.get(t);
+        let rows: Vec<Line> = (off..total.min(off + h))
+            .map(|l| match b.row_at(l) {
+                None => Line::from(Span::styled(
+                    fit(&trf("Músicas ({})", &[&b.songs.len().to_string()]), w),
+                    Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
+                )),
+                Some(i) => {
+                    let (text, fg) = match b.entries.get(i) {
+                        Some((n, _)) => (format!(" {n}/"), th.fg),
+                        None => (format!(" {note}  {}", b.songs[i - b.entries.len()]), th.dim),
+                    };
+                    let text = pad(&text, w);
+                    if i == b.sel {
+                        Line::from(Span::styled(text, Style::default().fg(th.on(th.accent)).bg(th.accent)))
+                    } else {
+                        Line::from(Span::styled(text, Style::default().fg(fg)))
+                    }
                 }
             })
             .collect();

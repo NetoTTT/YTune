@@ -1529,17 +1529,9 @@ msgstr "Cartelle musicali"
 msgid "Escolha um disco"
 msgstr "Scegli un'unità"
 
-msgid "Nenhuma música nesta pasta"
-msgstr "Nessun brano in questa cartella"
 
-msgid "1 música nesta pasta"
-msgstr "1 brano in questa cartella"
 
-msgid "{} músicas nesta pasta"
-msgstr "{} brani in questa cartella"
 
-msgid "Sem subpastas"
-msgstr "Nessuna sottocartella"
 
 msgid "Adicionar esta pasta"
 msgstr "Aggiungi questa cartella"
@@ -1552,3 +1544,9 @@ msgstr "Rimuovere la cartella {} dall'elenco?"
 
 msgid "As músicas continuam no computador, nada é apagado."
 msgstr "I brani restano sul computer, non viene eliminato nulla."
+
+msgid "Músicas ({})"
+msgstr "Brani ({})"
+
+msgid "Pasta vazia"
+msgstr "Cartella vuota"

@@ -1529,17 +1529,9 @@ msgstr "Carpetas de música"
 msgid "Escolha um disco"
 msgstr "Elige una unidad"
 
-msgid "Nenhuma música nesta pasta"
-msgstr "No hay canciones en esta carpeta"
 
-msgid "1 música nesta pasta"
-msgstr "1 canción en esta carpeta"
 
-msgid "{} músicas nesta pasta"
-msgstr "{} canciones en esta carpeta"
 
-msgid "Sem subpastas"
-msgstr "Sin subcarpetas"
 
 msgid "Adicionar esta pasta"
 msgstr "Añadir esta carpeta"
@@ -1552,3 +1544,9 @@ msgstr "¿Quitar la carpeta {} de la lista?"
 
 msgid "As músicas continuam no computador, nada é apagado."
 msgstr "Las canciones siguen en el equipo, no se borra nada."
+
+msgid "Músicas ({})"
+msgstr "Canciones ({})"
+
+msgid "Pasta vazia"
+msgstr "Carpeta vacía"
