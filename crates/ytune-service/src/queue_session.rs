@@ -318,6 +318,10 @@ impl QueueCfg {
             c.local_dirs.retain(|x| *x != d);
             c.local_dirs_set = true;
         }
+        // a whole settings answer (or service.json) brings the flag as it was
+        if let Some(v) = b("local_dirs_set")? {
+            c.local_dirs_set = v;
+        }
         // a front end's own older list (the TUI's tui.toml): taken only while no front end set one
         if let Some(v) = a.get("local_dirs_seed").filter(|v| !v.is_null()) {
             let l = v.as_array().ok_or("'local_dirs_seed' must be a list of text")?;
