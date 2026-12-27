@@ -519,6 +519,8 @@ impl App {
                 }
                 self.push_service_config();
             }
+            // the service's settings: its music folders are the ones Library > Locais shows
+            "config" => self.adopt_local_dirs(d),
             "state" => {
                 for k in ["queue", "now", "session"] {
                     self.service_event(json!({ "ev": k, "data": d[k] }));

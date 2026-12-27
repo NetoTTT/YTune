@@ -271,34 +271,8 @@ pub struct LibState {
     pub local_scope: Option<usize>,
 }
 
-/// The songs of the music folders, scanned once per run (and again on reload or a folder change).
-#[derive(Debug, Default, Clone)]
-pub struct LocalSongs {
-    /// per folder, in `local_dirs` order
-    pub by_dir: Vec<Vec<Value>>,
-    /// every folder together, by artist then title, each file once (folders may hold each other)
-    pub all: Vec<Value>,
-}
-
-impl LocalSongs {
-    /// From the scan's answer: one list per folder.
-    pub fn from_scan(v: &Value) -> LocalSongs {
-        let by_dir: Vec<Vec<Value>> = v.as_array().map(|a| a.iter().map(|d| d.as_array().cloned().unwrap_or_default()).collect()).unwrap_or_default();
-        let mut seen = std::collections::HashSet::new();
-        let mut all: Vec<Value> = by_dir.iter().flatten().filter(|x| seen.insert(x["videoId"].as_str().unwrap_or("").to_string())).cloned().collect();
-        let key = |x: &Value, k: &str| ytune_core::item::fold(x[k].as_str().unwrap_or(""));
-        all.sort_by_cached_key(|x| (key(x, "artist"), key(x, "title"), key(x, "path")));
-        LocalSongs { by_dir, all }
-    }
-
-    /// The songs of a scope (None: every folder).
-    pub fn of(&self, scope: Option<usize>) -> &[Value] {
-        match scope {
-            Some(i) => self.by_dir.get(i).map(Vec::as_slice).unwrap_or(&[]),
-            None => &self.all,
-        }
-    }
-}
+/// Library > Local's songs, by folder and all together (shared with the desktop app).
+pub use ytune_service::local::Songs as LocalSongs;
 
 #[derive(Debug, Default)]
 pub struct Lyrics {

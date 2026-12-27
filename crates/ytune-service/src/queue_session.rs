@@ -186,6 +186,9 @@ pub struct QueueCfg {
     pub ai_scan: bool,
     /// the front end's music folders (`local_dirs`): the only places local songs are played from
     pub local_dirs: Vec<String>,
+    /// a front end set `local_dirs` at least once (then `local_dirs_seed` is ignored): the service
+    /// owns the list, shared by every front end
+    pub local_dirs_set: bool,
 }
 
 impl Default for QueueCfg {
@@ -206,6 +209,7 @@ impl Default for QueueCfg {
             skip_ai: false,
             ai_scan: false,
             local_dirs: vec![],
+            local_dirs_set: false,
         }
     }
 }
@@ -215,7 +219,7 @@ impl QueueCfg {
         json!({ "discord": self.discord, "discord_bar": self.discord_bar, "badge": self.badge, "badge_hue": self.badge_hue,
             "scrobble": self.scrobble, "auto_skip_ads": self.auto_skip_ads, "idle_minutes": self.idle_minutes, "media_controls": self.media_controls,
             "prefer_video": self.prefer_video, "language": self.language, "together_relay": self.together_relay,
-            "room_likes": self.room_likes, "skip_ai": self.skip_ai, "ai_scan": self.ai_scan, "local_dirs": self.local_dirs })
+            "room_likes": self.room_likes, "skip_ai": self.skip_ai, "ai_scan": self.ai_scan, "local_dirs": self.local_dirs, "local_dirs_set": self.local_dirs_set })
     }
 
     /// Applies the keys present in `a`; errors leave everything as it was.
@@ -268,6 +272,7 @@ impl QueueCfg {
                 return Err("'local_dir' is too long".into());
             }
             c.local_dirs = if d.is_empty() { vec![] } else { vec![d.to_string()] };
+            c.local_dirs_set = true;
         }
         if let Some(v) = a.get("local_dirs").filter(|v| !v.is_null()) {
             let l = v.as_array().ok_or("'local_dirs' must be a list of text")?;
@@ -285,6 +290,50 @@ impl QueueCfg {
                 }
             }
             c.local_dirs = dirs;
+            c.local_dirs_set = true;
+        }
+        // one folder in or out, so two front ends never undo each other's list
+        let one = |k: &str| -> Result<Option<String>, String> {
+            match a.get(k).filter(|v| !v.is_null()) {
+                None => Ok(None),
+                Some(v) => {
+                    let d = v.as_str().ok_or_else(|| format!("'{k}' must be text"))?.trim();
+                    if d.is_empty() || d.len() > 4096 {
+                        return Err(format!("'{k}' must be a folder"));
+                    }
+                    Ok(Some(d.to_string()))
+                }
+            }
+        };
+        if let Some(d) = one("local_dirs_add")? {
+            if !c.local_dirs.contains(&d) {
+                if c.local_dirs.len() >= 64 {
+                    return Err("'local_dirs' has too many folders".into());
+                }
+                c.local_dirs.push(d);
+            }
+            c.local_dirs_set = true;
+        }
+        if let Some(d) = one("local_dirs_remove")? {
+            c.local_dirs.retain(|x| *x != d);
+            c.local_dirs_set = true;
+        }
+        // a front end's own older list (the TUI's tui.toml): taken only while no front end set one
+        if let Some(v) = a.get("local_dirs_seed").filter(|v| !v.is_null()) {
+            let l = v.as_array().ok_or("'local_dirs_seed' must be a list of text")?;
+            if !c.local_dirs_set {
+                let mut dirs = vec![];
+                for d in l.iter().take(64) {
+                    let d = d.as_str().ok_or("'local_dirs_seed' must be a list of text")?.trim();
+                    if !d.is_empty() && d.len() <= 4096 && !dirs.iter().any(|x: &String| x == d) {
+                        dirs.push(d.to_string());
+                    }
+                }
+                if !dirs.is_empty() {
+                    c.local_dirs = dirs;
+                    c.local_dirs_set = true;
+                }
+            }
         }
         if let Some(v) = a.get("discord_bar").filter(|v| !v.is_null()) {
             c.discord_bar = discord::Bar::from_str(v.as_str().ok_or("'discord_bar' must be text")?).as_str().to_string();
@@ -317,6 +366,8 @@ impl QueueCfg {
         let mut c = QueueCfg::default();
         if let Some(v) = std::fs::read_to_string(Self::path()).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
             let _ = c.apply(&v);
+            // only what the file says: a saved list is not "set" unless a front end set it
+            c.local_dirs_set = v["local_dirs_set"] == true;
         }
         c
     }
@@ -2077,6 +2128,10 @@ impl QueueSession {
                 if self.cfg != before {
                     self.config_changed(&before);
                 }
+                // every front end shows the same music folders
+                if self.cfg.local_dirs != before.local_dirs {
+                    self.out.push(("config".into(), self.cfg.to_json()));
+                }
                 return Ok(self.cfg.to_json());
             }
             "scrobble" => {
@@ -3827,6 +3882,36 @@ mod tests {
         s.handle("play", &json!({})).0.unwrap();
         assert!(s.player.is_some());
         assert!(pump(&mut s, &rx, &|s| s.playing && s.ready));
+    }
+
+    #[test]
+    fn local_dirs_are_shared_add_remove_and_seed() {
+        let mut c = QueueCfg::default();
+        // a TUI's older list seeds a service no front end has set
+        c.apply(&json!({ "local_dirs_seed": ["/a", " ", "/a", "/b"] })).unwrap();
+        assert_eq!((c.local_dirs.clone(), c.local_dirs_set), (vec!["/a".to_string(), "/b".to_string()], true));
+        // once set, a seed changes nothing (a folder removed elsewhere does not come back)
+        c.apply(&json!({ "local_dirs_remove": "/a" })).unwrap();
+        c.apply(&json!({ "local_dirs_seed": ["/a"] })).unwrap();
+        assert_eq!(c.local_dirs, ["/b"]);
+        c.apply(&json!({ "local_dirs_add": " /c " })).unwrap();
+        c.apply(&json!({ "local_dirs_add": "/c" })).unwrap();
+        assert_eq!(c.local_dirs, ["/b", "/c"]);
+        assert!(c.apply(&json!({ "local_dirs_add": "" })).is_err() && c.apply(&json!({ "local_dirs_remove": 1 })).is_err());
+        // an empty seed does not count as set
+        let mut d = QueueCfg::default();
+        d.apply(&json!({ "local_dirs_seed": [] })).unwrap();
+        assert!(!d.local_dirs_set);
+        assert!(d.apply(&json!({ "local_dirs_seed": "x" })).is_err());
+        // the flag is saved with the list
+        assert_eq!(c.to_json()["local_dirs_set"], true);
+        let (mut s, _rx) = session();
+        // a change reaches every front end as a `config` event; the same list again does not
+        s.handle("config", &json!({ "local_dirs_add": "/m" })).0.unwrap();
+        let ev = s.take_events();
+        assert!(ev.iter().any(|(n, v)| n == "config" && v["local_dirs"] == json!(["/m"])));
+        s.handle("config", &json!({ "local_dirs_add": "/m" })).0.unwrap();
+        assert!(s.take_events().iter().all(|(n, _)| n != "config"));
     }
 
     #[test]

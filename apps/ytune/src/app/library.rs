@@ -5,7 +5,7 @@ impl App {
     // ---------------- library ----------------
 
     pub fn set_lib_tab(self: &Rc<Self>, i: i32) {
-        let i = (i.max(0) as usize).min(LIB_TABS.len() - 1);
+        let i = (i.max(0) as usize).min(local::LIB_LOCAL);
         {
             let mut st = self.st.borrow_mut();
             st.lib_tab = i;
@@ -13,11 +13,15 @@ impl App {
         }
         self.ui.set_lib_tab(i as i32);
         self.ui.set_lib_query("".into());
+        self.ui.set_local_asking(false);
         self.load_library();
     }
 
     /// Library tab (signed in only; anonymous shows the sign-in card in the UI).
     pub fn load_library(self: &Rc<Self>) {
+        if self.on_local_tab() {
+            return self.load_local();
+        }
         if !self.st.borrow().logged {
             self.fill(LIBRARY, vec![]);
             log("library", json!({ "logged": false }));
@@ -75,6 +79,9 @@ impl App {
     /// Shows the loaded library through the search (Playlists tab only). The page keeps the
     /// filtered items themselves, so a click on a card reaches the right playlist.
     pub(super) fn lib_show(&self) {
+        if self.on_local_tab() {
+            return self.local_show();
+        }
         let shelves = {
             let st = self.st.borrow();
             lib_view(&st.lib_all, st.lib_tab, &st.lib_query)

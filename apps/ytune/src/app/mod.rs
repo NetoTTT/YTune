@@ -25,6 +25,7 @@ mod pages;
 mod links;
 mod detail;
 mod library;
+mod local;
 mod lyrics;
 mod queue;
 mod queue_edit;
@@ -350,6 +351,11 @@ struct St {
     /// Playlists tab's search)
     lib_all: Vec<Value>,
     lib_query: String,
+    /// Library > Locais: the service's music folders (shared with the TUI), their scanned songs
+    /// (None: not scanned since they changed) and the folder shown (None: every folder)
+    local_dirs: Vec<String>,
+    local_songs: Option<ytune_service::local::Songs>,
+    local_scope: Option<usize>,
     /// Last presence sent to the Discord worker.
     presence: Option<Presence>,
     /// Queue modes: shuffle (with the order to restore) and repeat 0 off / 1 all / 2 one.
@@ -736,6 +742,9 @@ pub fn run() {
     cb!(on_back, |a| a.back());
     cb!(on_set_lib_tab, |a, i: i32| a.set_lib_tab(i));
     cb!(on_lib_filter, |a, q: SharedString| a.lib_filter(&q));
+    cb!(on_local_add, |a| a.local_add());
+    cb!(on_set_local_scope, |a, i: i32| a.set_local_scope(i));
+    cb!(on_local_remove, |a| a.local_remove());
     cb!(on_detail_play, |a, k: i32| a.detail_play(k));
     cb!(on_open_artist, |a| a.open_artist());
     cb!(on_set_np_tab, |a, i: i32| a.set_np_tab(i));

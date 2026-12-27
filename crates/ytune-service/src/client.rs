@@ -59,6 +59,8 @@ impl Link {
                     }
                     let ev = match r {
                         Some(Ok(d)) if cmd == "get_cookies" => json!({ "ev": "cookies", "data": d }),
+                        // the settings as the service has them (the music folders every front end shares)
+                        Some(Ok(d)) if cmd == "config" => json!({ "ev": "config", "data": d }),
                         Some(Ok(_)) => continue,
                         // the refused command comes along (e.g. `room_pick_needed`: the front end asks the host)
                         Some(Err(e)) => json!({ "ev": "error", "data": { "text": e, "cmd": cmd, "args": v["args"] } }),

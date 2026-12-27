@@ -44,7 +44,12 @@ export component AppWindow inherits Window {
     in property <int> filter;               // 0 all, 1 songs, 2 videos, 3 albums, 4 artists, 5 playlists
     // ----- library -----
     in property <[Shelf]> lib-shelves;
-    in property <int> lib-tab;              // 0 playlists, 1 liked, 2 albums, 3 artists, 4 history
+    in property <int> lib-tab;              // 0 playlists, 1 liked, 2 albums, 3 artists, 4 history, 5 local
+    // Biblioteca > Locais: the music folders (names), the one shown (-1 all), none yet, confirming a removal
+    in property <[string]> local-folders;
+    in property <int> local-scope: -1;
+    in property <bool> local-empty: true;
+    in-out property <bool> local-asking;
     in property <string> lib-msg;
     in-out property <string> lib-query;     // Biblioteca > Playlists search (Rust filters lib-shelves)
     // ----- album / playlist / artist page -----
@@ -149,6 +154,9 @@ export component AppWindow inherits Window {
     callback back();
     callback set-lib-tab(int);
     callback lib-filter(string);
+    callback local-add();
+    callback set-local-scope(int);              // -1 every folder
+    callback local-remove();                // the folder in scope, after the confirmation
     callback detail-play(int);              // 0 play, 1 shuffle, 2 mix
     callback open-artist();
     callback set-np-tab(int);
@@ -436,14 +444,35 @@ export component AppWindow inherits Window {
                     if root.page == 3: VerticalLayout {
                         spacing: 12px;
                         Text { text: @tr("Biblioteca"); color: Theme.text; font-size: 44px; font-family: Theme.brush; }
-                        if root.logged: HorizontalLayout {
+                        // "Locais" is always there (no account needed); the others show the sign-in card when signed out
+                        HorizontalLayout {
                             spacing: 8px; alignment: start;
-                            for f[i] in ["Playlists", @tr("Músicas curtidas"), @tr("Álbuns"), @tr("Artistas"), @tr("Histórico")]: Chip {
+                            for f[i] in ["Playlists", @tr("Músicas curtidas"), @tr("Álbuns"), @tr("Artistas"), @tr("Histórico"), @tr("Locais")]: Chip {
                                 label: f; active: root.lib-tab == i; clicked => { root.set-lib-tab(i); }
                             }
                         }
-                        // search the playlists by name
-                        if root.logged && root.lib-tab == 0: HorizontalLayout {
+                        // Locais: one pill per folder, add, and remove (asked first; only the list changes)
+                        if root.lib-tab == 5 && !root.local-empty && !root.local-asking: HorizontalLayout {
+                            spacing: 8px; alignment: start;
+                            Chip { label: @tr("Todas as pastas"); active: root.local-scope < 0; clicked => { root.set-local-scope(-1); } }
+                            for f[i] in root.local-folders: Chip {
+                                label: f; active: root.local-scope == i; clicked => { root.set-local-scope(i); }
+                            }
+                            Rectangle { width: 8px; }
+                            Btn { label: @tr("Adicionar pasta"); clicked => { root.local-add(); } }
+                            if root.local-scope >= 0: Btn { label: @tr("Remover pasta"); clicked => { root.local-asking = true; } }
+                        }
+                        if root.lib-tab == 5 && root.local-asking: HorizontalLayout {
+                            spacing: 10px; alignment: start;
+                            Text {
+                                vertical-alignment: center; color: Theme.text; font-size: 13px;
+                                text: @tr("Remover \"{}\" da lista? Os arquivos continuam no computador.", root.local-folders[root.local-scope]);
+                            }
+                            Btn { label: @tr("Cancelar"); clicked => { root.local-asking = false; } }
+                            Btn { label: @tr("Remover"); primary: true; clicked => { root.local-remove(); } }
+                        }
+                        // search the playlists by name (Locais: the songs)
+                        if (root.logged && root.lib-tab == 0) || (root.lib-tab == 5 && !root.local-empty): HorizontalLayout {
                             alignment: start;
                             Rectangle {
                                 width: 320px; height: 36px; border-radius: 18px;
@@ -468,7 +497,7 @@ export component AppWindow inherits Window {
                                                 reject
                                             }
                                         }
-                                        if root.lib-query == "": Text { width: parent.width; height: parent.height; text: @tr("Buscar playlist"); color: Theme.muted; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                                        if root.lib-query == "": Text { width: parent.width; height: parent.height; text: root.lib-tab == 5 ? @tr("Buscar música") : @tr("Buscar playlist"); color: Theme.muted; font-size: 13px; vertical-alignment: center; overflow: elide; }
                                     }
                                 }
                             }
@@ -498,7 +527,7 @@ export component AppWindow inherits Window {
                             send(s, i) => { root.together-send(1, s, i); }
                             play(s, i) => { root.play-item(1, s, i); }
                         }
-                        if root.page == 3 && root.logged: ShelfPage {
+                        if root.page == 3 && (root.lib-tab == 5 ? !root.local-empty : root.logged): ShelfPage {
                             width: 100%; height: 100%;
                             shelves: root.lib-shelves;
                             content-y <=> root.lib-y;
@@ -511,7 +540,22 @@ export component AppWindow inherits Window {
                             more(s) => { root.more(3, s); }
                             if root.lib-msg != "": Text { text: root.lib-msg; color: Theme.muted; font-size: 14px; }
                         }
-                        if root.page == 3 && !root.logged: VerticalLayout {
+                        if root.page == 3 && root.lib-tab == 5 && root.local-empty: VerticalLayout {
+                            alignment: start; spacing: 14px; padding-top: 10px;
+                            Paper {
+                                height: 150px;
+                                VerticalLayout {
+                                    padding: 24px; spacing: 8px; alignment: center;
+                                    Text { text: @tr("Suas músicas do computador"); color: Theme.ink; font-size: 26px; font-family: Theme.brush; }
+                                    Text { text: @tr("Escolha as pastas onde ficam suas músicas. Elas tocam aqui e no YTune do terminal."); color: Theme.inkmute; font-size: 13px; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        alignment: start; padding-top: 6px;
+                                        Btn { label: @tr("Adicionar pasta"); primary: true; clicked => { root.local-add(); } }
+                                    }
+                                }
+                            }
+                        }
+                        if root.page == 3 && !root.logged && root.lib-tab != 5: VerticalLayout {
                             alignment: start; spacing: 14px; padding-top: 10px;
                             Paper {
                                 height: 150px;

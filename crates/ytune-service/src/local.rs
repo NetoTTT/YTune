@@ -103,6 +103,67 @@ fn song(p: &Path) -> Option<Value> {
     Some(x)
 }
 
+/// The songs of each music folder, one list per folder (what front ends show in Library > Local). A
+/// folder that cannot be read gives no songs; only when none of them can is it an error. Blocking.
+pub fn scan_all<S: AsRef<str>>(dirs: &[S]) -> Result<Value, String> {
+    let mut err = None;
+    let lists: Vec<Value> = dirs
+        .iter()
+        .map(|d| {
+            scan(d.as_ref()).unwrap_or_else(|e| {
+                err.get_or_insert(e);
+                json!([])
+            })
+        })
+        .collect();
+    match err {
+        Some(e) if lists.iter().all(|l| l.as_array().is_some_and(Vec::is_empty)) => Err(e),
+        _ => Ok(Value::Array(lists)),
+    }
+}
+
+/// What a folder is called on a scope pill: its last part ("~/Música" is "Música").
+pub fn folder_name(d: &str) -> String {
+    let p = Path::new(d.trim_end_matches(['/', '\\']));
+    p.file_name().and_then(|n| n.to_str()).map(String::from).unwrap_or_else(|| d.to_string())
+}
+
+/// The scanned songs of the folders (`scan_all`), by folder and all together.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Songs {
+    /// per folder, in `local_dirs` order
+    pub by_dir: Vec<Vec<Value>>,
+    /// every folder together, by artist then title, each file once (folders may hold each other)
+    pub all: Vec<Value>,
+}
+
+impl Songs {
+    /// From `scan_all`'s answer: one list per folder.
+    pub fn from_scan(v: &Value) -> Songs {
+        let by_dir: Vec<Vec<Value>> = v.as_array().map(|a| a.iter().map(|d| d.as_array().cloned().unwrap_or_default()).collect()).unwrap_or_default();
+        let mut seen = std::collections::HashSet::new();
+        let mut all: Vec<Value> = by_dir.iter().flatten().filter(|x| seen.insert(x["videoId"].as_str().unwrap_or("").to_string())).cloned().collect();
+        let key = |x: &Value, k: &str| ytune_core::item::fold(x[k].as_str().unwrap_or(""));
+        all.sort_by_cached_key(|x| (key(x, "artist"), key(x, "title"), key(x, "path")));
+        Songs { by_dir, all }
+    }
+
+    /// The songs of a scope (None: every folder).
+    pub fn of(&self, scope: Option<usize>) -> &[Value] {
+        match scope {
+            Some(i) => self.by_dir.get(i).map(Vec::as_slice).unwrap_or(&[]),
+            None => &self.all,
+        }
+    }
+
+    /// The songs of a scope through the search (`rank`): whole-word matches first, else in order.
+    pub fn search(&self, scope: Option<usize>, q: &str) -> Vec<Value> {
+        let mut found: Vec<_> = self.of(scope).iter().filter_map(|x| Some((rank(x, q)?, x))).collect();
+        found.sort_by_key(|(inside, _)| *inside);
+        found.into_iter().map(|(_, x)| x.clone()).collect()
+    }
+}
+
 /// Library > Local search: every word is in the title, artist or album. `None` is no match; songs where
 /// a word only shows up inside another one ("lose" in "Closet") sort last.
 pub fn rank(x: &Value, q: &str) -> Option<bool> {
@@ -257,6 +318,34 @@ impl Local {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn songs_by_scope_search_and_names() {
+        let f = |n: &str, a: &str| json!({ "videoId": format!("local-{n}"), "title": n, "artist": a, "path": format!("/m/{n}") });
+        let s = Songs::from_scan(&json!([[f("b", "Zed"), f("a", "Ann")], [f("c", "Bo"), f("a", "Ann")], "bad"]));
+        let titles = |v: &[Value]| v.iter().map(|x| x["title"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert_eq!(titles(s.of(None)), ["a", "c", "b"], "each file once, by artist");
+        assert_eq!(titles(s.of(Some(1))), ["c", "a"]);
+        assert!(s.of(Some(2)).is_empty() && s.of(Some(9)).is_empty());
+        assert_eq!(titles(&s.search(None, "ann")), ["a"]);
+        assert_eq!(titles(&s.search(Some(0), "")), ["b", "a"]);
+        assert!(s.search(Some(1), "zed").is_empty());
+        assert_eq!(folder_name("/home/u/Music/"), "Music");
+        assert_eq!(folder_name("~/Música"), "Música");
+        assert_eq!(folder_name("/"), "/");
+    }
+
+    #[test]
+    fn scan_all_keeps_folders_apart_and_fails_only_when_none_reads() {
+        let d = std::env::temp_dir().join(format!("ytune-scanall-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("x.wav"), wav()).unwrap();
+        let ds = d.to_str().unwrap().to_string();
+        let v = scan_all(&[ds, "/no/such/dir/ytune".to_string()]).unwrap();
+        assert_eq!((v[0].as_array().unwrap().len(), v[1].as_array().unwrap().len()), (1, 0));
+        assert!(scan_all(&["/no/such/dir/ytune"]).is_err());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     /// One second of silence: 8 kHz, mono, 8 bit.
     fn wav() -> Vec<u8> {

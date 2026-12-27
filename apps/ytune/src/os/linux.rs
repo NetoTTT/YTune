@@ -287,3 +287,32 @@ pub fn check_update(agent: &ureq::Agent, url: &str) -> Result<Option<crate::upda
 pub fn pick_path(_folder: bool) -> Option<PathBuf> {
     None
 }
+
+/// "Adicionar pasta" (Library > Locais): GTK's native folder chooser (the desktop portal when there is
+/// one), driven by the GTK pump in the Slint loop, so nothing blocks; `done` gets the folder (None
+/// when cancelled) on the UI thread.
+pub fn pick_folder(done: Box<dyn FnOnce(Option<PathBuf>) + Send>) {
+    use gtk::prelude::*;
+    // one picker at a time
+    if !gtk::is_initialized_main_thread() || PICKER.with(|x| x.borrow().is_some()) {
+        return done(None);
+    }
+    let d = gtk::FileChooserNative::new(Some(&crate::i18n::tr("Adicionar pasta")), None::<&gtk::Window>, gtk::FileChooserAction::SelectFolder, None, None);
+    d.set_modal(true);
+    let done = std::cell::Cell::new(Some(done));
+    d.connect_response(move |d, r| {
+        let p = (r == gtk::ResponseType::Accept).then(|| d.filename()).flatten();
+        d.destroy();
+        PICKER.with(|x| x.borrow_mut().take());
+        if let Some(f) = done.take() {
+            f(p);
+        }
+    });
+    d.show();
+    // GTK holds no reference of its own to the dialog: kept until it answers
+    PICKER.with(|x| *x.borrow_mut() = Some(d));
+}
+
+thread_local! {
+    static PICKER: std::cell::RefCell<Option<gtk::FileChooserNative>> = const { std::cell::RefCell::new(None) };
+}

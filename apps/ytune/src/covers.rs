@@ -88,6 +88,10 @@ impl Covers {
 }
 
 fn fetch(agent: &ureq::Agent, url: &str, px: u32) -> Result<Buf, String> {
-    let p = ytune_core::covers::fetch(agent, url, px)?;
+    // a local song's picture is inside the file
+    let p = match url.strip_prefix(ytune_service::local::COVER) {
+        Some(path) => ytune_service::local::cover(path, px)?,
+        None => ytune_core::covers::fetch(agent, url, px)?,
+    };
     Ok(SharedPixelBuffer::clone_from_slice(&p.rgba, p.side, p.side))
 }

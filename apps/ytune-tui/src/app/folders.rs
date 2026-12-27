@@ -178,10 +178,7 @@ impl FolderBrowser {
 }
 
 /// How a music folder is named in the tab: its last part ("Music"), or the whole path for a drive.
-pub fn folder_name(d: &str) -> String {
-    let p = Path::new(d.trim_end_matches(['/', '\\']));
-    p.file_name().and_then(|n| n.to_str()).map(String::from).unwrap_or_else(|| d.to_string())
-}
+pub use ytune_service::local::folder_name;
 
 impl State {
     /// "Configurar pastas" / "Adicionar pasta": the browser, on the home folder.
@@ -255,8 +252,13 @@ impl State {
             return vec![];
         }
         self.toast(trf("Pasta adicionada: {}", &[&folder_name(&d)]));
-        self.cfg.local_dirs.push(d);
-        self.local_dirs_changed()
+        self.cfg.local_dirs.push(d.clone());
+        let mut fx = self.local_dirs_changed();
+        // the service keeps the list every front end shares
+        if self.remote {
+            fx.extend(self.rc("config", json!({ "local_dirs_add": d })));
+        }
+        fx
     }
 
     /// Asks before taking the folder in scope out of the list.
@@ -275,6 +277,22 @@ impl State {
         }
         let d = self.cfg.local_dirs.remove(i);
         self.toast(trf("Pasta removida da lista: {}", &[&folder_name(&d)]));
+        let mut fx = self.local_dirs_changed();
+        if self.remote {
+            fx.extend(self.rc("config", json!({ "local_dirs_remove": d })));
+        }
+        fx
+    }
+
+    /// The service's folder list (another front end may have changed it): taken, saved to tui.toml and
+    /// scanned again when it differs.
+    pub fn adopt_local_dirs(&mut self, cfg: &Value) -> Vec<Effect> {
+        let Some(l) = cfg["local_dirs"].as_array() else { return vec![] };
+        let dirs: Vec<String> = l.iter().filter_map(|d| d.as_str().map(String::from)).collect();
+        if dirs == self.cfg.local_dirs {
+            return vec![];
+        }
+        self.cfg.local_dirs = dirs;
         self.local_dirs_changed()
     }
 

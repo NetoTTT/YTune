@@ -33,6 +33,11 @@ impl App {
     pub fn activate(self: &Rc<Self>, which: i32, si: usize, ii: usize) {
         let Some(x) = self.page(which).data.borrow().get(si).and_then(|sh| sh["items"].get(ii).cloned()) else { return };
         log("activate", json!({ "page": which, "shelf": si, "item": ii, "kind": x["kind"], "title": x["title"] }));
+        // Library > Locais: the shown songs, from this one, in the service's local queue
+        if which == LIBRARY && self.on_local_tab() {
+            let songs = self.page(which).data.borrow()[si]["items"].as_array().cloned().unwrap_or_default();
+            return self.play_local(songs, ii);
+        }
         // a plain guest's song click is a send; a DJ's is asked like the host's (below)
         if x["kind"] == "song" && self.following() && !self.together.borrow().asks_pick {
             return self.pick_for_host(&x);
@@ -69,6 +74,9 @@ impl App {
     pub fn play_item(self: &Rc<Self>, which: i32, si: usize, ii: usize) {
         let Some(x) = self.page(which).data.borrow().get(si).and_then(|sh| sh["items"].get(ii).cloned()) else { return };
         log("play-item", json!({ "page": which, "kind": x["kind"], "title": x["title"] }));
+        if which == LIBRARY && self.on_local_tab() {
+            return self.activate(which, si, ii);
+        }
         // a plain guest's song click is a send; a DJ's is asked like the host's (below)
         if x["kind"] == "song" && self.following() && !self.together.borrow().asks_pick {
             return self.pick_for_host(&x);

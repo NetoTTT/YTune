@@ -1382,3 +1382,45 @@ msgstr "Diagnostic build: update manually"
 
 msgid "Arquivo fora da pasta de músicas locais"
 msgstr "File outside the local music folder"
+
+msgid "Locais"
+msgstr "Local"
+
+msgid "Todas as pastas"
+msgstr "All folders"
+
+msgid "Adicionar pasta"
+msgstr "Add folder"
+
+msgid "Remover pasta"
+msgstr "Remove folder"
+
+msgid "Músicas locais precisam do serviço do YTune"
+msgstr "Local songs need the YTune service"
+
+msgid "Essa pasta já está na lista"
+msgstr "That folder is already in the list"
+
+msgid "Pasta adicionada: {}"
+msgstr "Folder added: {}"
+
+msgid "Pasta removida da lista: {}"
+msgstr "Folder removed from the list: {}"
+
+msgid "Buscar música"
+msgstr "Search songs"
+
+msgid "Nenhuma música nessas pastas"
+msgstr "No songs in these folders"
+
+msgid "Não deu para ler as pastas de música"
+msgstr "Couldn't read the music folders"
+
+msgid "Remover \"{}\" da lista? Os arquivos continuam no computador."
+msgstr "Remove \"{}\" from the list? The files stay on your computer."
+
+msgid "Suas músicas do computador"
+msgstr "Your music from this computer"
+
+msgid "Escolha as pastas onde ficam suas músicas. Elas tocam aqui e no YTune do terminal."
+msgstr "Pick the folders that hold your music. It plays here and in the terminal YTune."

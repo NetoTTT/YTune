@@ -1382,3 +1382,45 @@ msgstr "Versión de diagnóstico: actualiza manualmente"
 
 msgid "Arquivo fora da pasta de músicas locais"
 msgstr "Archivo fuera de la carpeta de música local"
+
+msgid "Locais"
+msgstr "Locales"
+
+msgid "Todas as pastas"
+msgstr "Todas las carpetas"
+
+msgid "Adicionar pasta"
+msgstr "Añadir carpeta"
+
+msgid "Remover pasta"
+msgstr "Quitar carpeta"
+
+msgid "Músicas locais precisam do serviço do YTune"
+msgstr "Las canciones locales necesitan el servicio de YTune"
+
+msgid "Essa pasta já está na lista"
+msgstr "Esa carpeta ya está en la lista"
+
+msgid "Pasta adicionada: {}"
+msgstr "Carpeta añadida: {}"
+
+msgid "Pasta removida da lista: {}"
+msgstr "Carpeta quitada de la lista: {}"
+
+msgid "Buscar música"
+msgstr "Buscar canción"
+
+msgid "Nenhuma música nessas pastas"
+msgstr "No hay canciones en estas carpetas"
+
+msgid "Não deu para ler as pastas de música"
+msgstr "No se pudieron leer las carpetas de música"
+
+msgid "Remover \"{}\" da lista? Os arquivos continuam no computador."
+msgstr "¿Quitar \"{}\" de la lista? Los archivos siguen en el equipo."
+
+msgid "Suas músicas do computador"
+msgstr "Tu música del equipo"
+
+msgid "Escolha as pastas onde ficam suas músicas. Elas tocam aqui e no YTune do terminal."
+msgstr "Elige las carpetas donde está tu música. Suena aquí y en el YTune de terminal."

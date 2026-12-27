@@ -1382,3 +1382,45 @@ msgstr "诊断版本：请手动更新"
 
 msgid "Arquivo fora da pasta de músicas locais"
 msgstr "文件不在本地音乐文件夹中"
+
+msgid "Locais"
+msgstr "本地"
+
+msgid "Todas as pastas"
+msgstr "所有文件夹"
+
+msgid "Adicionar pasta"
+msgstr "添加文件夹"
+
+msgid "Remover pasta"
+msgstr "移除文件夹"
+
+msgid "Músicas locais precisam do serviço do YTune"
+msgstr "播放本地歌曲需要 YTune 服务"
+
+msgid "Essa pasta já está na lista"
+msgstr "该文件夹已在列表中"
+
+msgid "Pasta adicionada: {}"
+msgstr "已添加文件夹：{}"
+
+msgid "Pasta removida da lista: {}"
+msgstr "已从列表移除文件夹：{}"
+
+msgid "Buscar música"
+msgstr "搜索歌曲"
+
+msgid "Nenhuma música nessas pastas"
+msgstr "这些文件夹中没有歌曲"
+
+msgid "Não deu para ler as pastas de música"
+msgstr "无法读取音乐文件夹"
+
+msgid "Remover \"{}\" da lista? Os arquivos continuam no computador."
+msgstr "从列表中移除 \"{}\"？文件仍保留在电脑上。"
+
+msgid "Suas músicas do computador"
+msgstr "电脑上的音乐"
+
+msgid "Escolha as pastas onde ficam suas músicas. Elas tocam aqui e no YTune do terminal."
+msgstr "选择存放音乐的文件夹。可以在这里和终端版 YTune 中播放。"

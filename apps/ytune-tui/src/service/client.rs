@@ -44,8 +44,8 @@ pub fn service_config(c: &crate::config::Config) -> Value {
         "room_likes": c.room_likes,
         "skip_ai": c.skip_ai,
         "ai_scan": c.ai_scan,
-        // the only folders the service plays local songs from
-        "local_dirs": c.local_dirs,
+        // tui.toml's music folders, for a service that has none yet (it owns the shared list)
+        "local_dirs_seed": c.local_dirs,
     })
 }
 

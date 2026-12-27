@@ -285,3 +285,12 @@ pub fn pick_path(folder: bool) -> Option<PathBuf> {
         r.ok().filter(|p| !p.as_os_str().is_empty())
     }
 }
+
+/// "Adicionar pasta" (Library > Locais): the system's folder picker on a worker thread; `done` gets
+/// the folder (None when cancelled) on the UI thread.
+pub fn pick_folder(done: Box<dyn FnOnce(Option<PathBuf>) + Send>) {
+    std::thread::spawn(move || {
+        let p = pick_path(true);
+        let _ = slint::invoke_from_event_loop(move || done(p));
+    });
+}

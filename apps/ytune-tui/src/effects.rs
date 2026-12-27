@@ -75,25 +75,6 @@ fn cover(agent: &ureq::Agent, url: &str, px: u32) -> Result<ytune_core::covers::
     }
 }
 
-/// The songs of each music folder, one list per folder. A folder that cannot be read gives no
-/// songs; only when none of them can is it an error.
-fn scan_folders(dirs: &[String]) -> Result<Value, String> {
-    let mut err = None;
-    let lists: Vec<Value> = dirs
-        .iter()
-        .map(|d| {
-            ytune_service::local::scan(d).unwrap_or_else(|e| {
-                err.get_or_insert(e);
-                json!([])
-            })
-        })
-        .collect();
-    match err {
-        Some(e) if lists.iter().all(|l| l.as_array().is_some_and(Vec::is_empty)) => Err(e),
-        _ => Ok(Value::Array(lists)),
-    }
-}
-
 /// Runs one InnerTube request (blocking; called on a worker thread).
 pub fn run_req(api: &Api, req: &Req) -> Result<Value, String> {
     match req {
@@ -105,7 +86,7 @@ pub fn run_req(api: &Api, req: &Req) -> Result<Value, String> {
         Req::Suggest { q, .. } => api.suggest(q).map(|v| json!(v)),
         Req::Page { x, .. } => api.page(x["browseId"].as_str().ok_or("no id")?),
         Req::Library { tab } => api.page(crate::model::LIB_TABS[*tab].0),
-        Req::Local { dirs } => scan_folders(dirs),
+        Req::Local { dirs } => ytune_service::local::scan_all(dirs),
         Req::Radio { song, .. } => api.next(song["videoId"].as_str(), None, None),
         Req::List { x, .. } => api.list_queue(x),
         Req::More { vid, cont, .. } => api.next(Some(vid), None, Some(cont)),

@@ -1382,3 +1382,45 @@ msgstr "Diagnoseversion: manuell aktualisieren"
 
 msgid "Arquivo fora da pasta de músicas locais"
 msgstr "Datei außerhalb des Ordners für lokale Musik"
+
+msgid "Locais"
+msgstr "Lokal"
+
+msgid "Todas as pastas"
+msgstr "Alle Ordner"
+
+msgid "Adicionar pasta"
+msgstr "Ordner hinzufügen"
+
+msgid "Remover pasta"
+msgstr "Ordner entfernen"
+
+msgid "Músicas locais precisam do serviço do YTune"
+msgstr "Lokale Titel brauchen den YTune-Dienst"
+
+msgid "Essa pasta já está na lista"
+msgstr "Dieser Ordner ist schon in der Liste"
+
+msgid "Pasta adicionada: {}"
+msgstr "Ordner hinzugefügt: {}"
+
+msgid "Pasta removida da lista: {}"
+msgstr "Ordner aus der Liste entfernt: {}"
+
+msgid "Buscar música"
+msgstr "Musik suchen"
+
+msgid "Nenhuma música nessas pastas"
+msgstr "Keine Musik in diesen Ordnern"
+
+msgid "Não deu para ler as pastas de música"
+msgstr "Die Musikordner konnten nicht gelesen werden"
+
+msgid "Remover \"{}\" da lista? Os arquivos continuam no computador."
+msgstr "\"{}\" aus der Liste entfernen? Die Dateien bleiben auf dem Computer."
+
+msgid "Suas músicas do computador"
+msgstr "Deine Musik vom Computer"
+
+msgid "Escolha as pastas onde ficam suas músicas. Elas tocam aqui e no YTune do terminal."
+msgstr "Wähle die Ordner mit deiner Musik. Sie läuft hier und im YTune für das Terminal."

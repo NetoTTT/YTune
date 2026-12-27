@@ -140,6 +140,7 @@ mod tests {
         assert_eq!(st.cfg.local_dirs, [ds.clone()]);
         assert!(fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
         assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Local { dirs }) if dirs == &[ds.clone()])));
+        assert_eq!(sent(&fx)[0]["args"]["local_dirs_add"], ds.as_str(), "the service keeps the shared list");
         // the same folder twice: once
         assert!(st.on_key(key(KeyCode::Char('a'))).is_empty() && st.cfg.local_dirs.len() == 1);
         st.on_key(key(KeyCode::Esc));
@@ -195,5 +196,27 @@ mod tests {
         assert_eq!((st.cfg.local_dirs.clone(), st.library.local_scope), (vec!["/m".to_string()], None));
         assert!(fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
         assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Local { dirs }) if dirs == &["/m"])), "scanned again");
+        assert_eq!(sent(&fx)[0]["args"]["local_dirs_remove"], "/n");
+    }
+
+    #[test]
+    fn the_service_list_is_the_shared_one() {
+        let mut st = app(true);
+        st.go_screen(Screen::Library);
+        st.go_lib_tab(LIB_LOCAL);
+        st.update(Msg::Loaded(Req::Local { dirs: vec!["/m".into()] }, Ok(json!([[file("a")]]))));
+        // the same list: nothing to do
+        assert!(st.on_remote(json!({ "ev": "config", "data": { "local_dirs": ["/m"] } })).is_empty());
+        // another front end added one: saved to tui.toml and scanned again
+        let fx = st.on_remote(json!({ "ev": "config", "data": { "local_dirs": ["/m", "/n"] } }));
+        assert_eq!(st.cfg.local_dirs, ["/m", "/n"]);
+        assert!(fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
+        assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Local { dirs }) if dirs.len() == 2)));
+        assert!(!fx.iter().any(|e| matches!(e, Effect::Remote(_))), "nothing sent back");
+        // an older service without the list changes nothing
+        assert!(st.on_remote(json!({ "ev": "config", "data": { "discord": true } })).is_empty());
+        // tui.toml's list goes as a seed, never as the list itself
+        let v = crate::service::client::service_config(&st.cfg);
+        assert!(v.get("local_dirs").is_none() && v["local_dirs_seed"] == json!(["/m", "/n"]));
     }
 }

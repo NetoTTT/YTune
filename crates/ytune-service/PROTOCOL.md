@@ -79,6 +79,8 @@ On subscribe the service sends `state` (all four parts), then only what changed:
   `restored` (this run resumed a hand-over, see "Hand-over"), `together` (see "Listen together")
 - `toast`: `{"text": "..."}` (already translated, in the service's `language`)
 - `player`: `{ev, p}`, a raw bridge event (see "Player link")
+- `config`: every setting (as the `config` answer), sent when the music folders (`local_dirs`)
+  change; the front-end link also turns its own `config` answers into this event
 - `scrobble`: the integrations payloads (`{k: "lb_ok", name}`, `{k: "failed", svc, code}`,
   `{k: "disconnected"}`, `{k: "status", lb, pending}`); a status is sent after every change and
   when a front end subscribes
@@ -146,7 +148,7 @@ Any of `discord` (bool), `discord_bar` (`full` / `elapsed` / `none`), `badge` ([
 (bool), `auto_skip_ads` (bool: press YouTube's Skip once offered, never anything else),
 `idle_minutes` (0..1440, 0 = never hibernate), `media_controls` (bool), `prefer_video` (bool: lists
 built by the service prefer the clip over the song version), `language` (code of the service's own
-texts; empty = the system's), `together_relay` (http(s) base URL of the listen-together relay), `room_likes` (bool, default true: share which of a room's songs this account liked, v5), `skip_ai` (bool, default false: when the queue or radio moves on by itself onto a track YouTube labels "made with AI", it is skipped; at most 30 in a row; a picked track always plays), `ai_scan` (bool, default false, alpha: checks each track for the "made with AI" label; off = no such requests, `ai` false, `ai_ids` empty, nothing skipped; turning it off forgets the ids found), `local_dirs` (list of text, default empty: the front end's music folders, "~/" is the home folder; the only folders local songs are played from, see Local songs; blank entries and repeats are dropped, at most 64), `local_dir` (text: one folder, for older front ends; it replaces the list with that folder, or empties it when blank; `local_dirs` wins when both come). `config` answers with `local_dirs`. Absent keys stay; no args only reads; a bad value changes nothing.
+texts; empty = the system's), `together_relay` (http(s) base URL of the listen-together relay), `room_likes` (bool, default true: share which of a room's songs this account liked, v5), `skip_ai` (bool, default false: when the queue or radio moves on by itself onto a track YouTube labels "made with AI", it is skipped; at most 30 in a row; a picked track always plays), `ai_scan` (bool, default false, alpha: checks each track for the "made with AI" label; off = no such requests, `ai` false, `ai_ids` empty, nothing skipped; turning it off forgets the ids found), `local_dirs` (list of text, default empty: the front end's music folders, "~/" is the home folder; the only folders local songs are played from, see Local songs; blank entries and repeats are dropped, at most 64), `local_dir` (text: one folder, for older front ends; it replaces the list with that folder, or empties it when blank; `local_dirs` wins when both come), `local_dirs_add` / `local_dirs_remove` (text: one folder into or out of the list; front ends edit the shared list with these, so two of them never undo each other), `local_dirs_seed` (list of text: a front end's own older list, e.g. tui.toml's; taken only while `local_dirs_set` is false and the list is not empty). `config` answers with `local_dirs` and `local_dirs_set` (true once any of the folder keys set the list; saved with it). Absent keys stay; no args only reads; a bad value changes nothing.
 Answers every setting. Persisted in `service.json` in the data folder (shared by every binary).
 Front ends push theirs when they link up and when the user changes one (desktop: from
 settings.json; TUI: from tui.toml); with two front ends open the last change wins.
@@ -428,8 +430,13 @@ thumb: "local:<path>", title, artist, album, duration, tagged}`.
 - Only files inside one of the `local_dirs` a front end set with `config` play: the service resolves
   `path` (links, `..`) and each folder and refuses a song that is not a file of a known kind inside
   one of them, with the toast "Arquivo fora da pasta de músicas locais", skipping it like a broken
-  file. A front end that never sends `local_dirs` or `local_dir` cannot play local songs on a newer
-  service. The TUI sends its `local_dirs` with every `config`. Paths are never logged.
+  file. A front end that never sends a folder key cannot play local songs on a newer service. Paths
+  are never logged.
+- The folder list belongs to the service (saved in `service.json`), shared by every front end: they
+  read it from the `config` answer (the link forwards it as a `config` event), change it with
+  `local_dirs_add` / `local_dirs_remove`, and every change is broadcast as a `config` event with the
+  whole settings. The TUI also sends its tui.toml list as `local_dirs_seed` with every `config` (for
+  a service that never had one) and writes the service's list back to tui.toml.
 - They have their own queue. `play_tracks` with a local song at `i` keeps only the local songs of the
   list and sets the YouTube Music queue aside, paused. Meanwhile the web player is closed (it
   hibernates; `session.player` reports the local songs' player; the cookies stay with the service, `logged` does not

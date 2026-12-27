@@ -1382,3 +1382,45 @@ msgstr "診断版: 手動で更新してください"
 
 msgid "Arquivo fora da pasta de músicas locais"
 msgstr "ローカル音楽フォルダー外のファイルです"
+
+msgid "Locais"
+msgstr "ローカル"
+
+msgid "Todas as pastas"
+msgstr "すべてのフォルダー"
+
+msgid "Adicionar pasta"
+msgstr "フォルダーを追加"
+
+msgid "Remover pasta"
+msgstr "フォルダーを削除"
+
+msgid "Músicas locais precisam do serviço do YTune"
+msgstr "ローカル曲の再生にはYTuneサービスが必要です"
+
+msgid "Essa pasta já está na lista"
+msgstr "そのフォルダーはすでにリストにあります"
+
+msgid "Pasta adicionada: {}"
+msgstr "フォルダーを追加しました: {}"
+
+msgid "Pasta removida da lista: {}"
+msgstr "リストからフォルダーを削除しました: {}"
+
+msgid "Buscar música"
+msgstr "曲を検索"
+
+msgid "Nenhuma música nessas pastas"
+msgstr "これらのフォルダーに曲がありません"
+
+msgid "Não deu para ler as pastas de música"
+msgstr "音楽フォルダーを読み込めませんでした"
+
+msgid "Remover \"{}\" da lista? Os arquivos continuam no computador."
+msgstr "\"{}\" をリストから削除しますか？ファイルはコンピューターに残ります。"
+
+msgid "Suas músicas do computador"
+msgstr "コンピューターの音楽"
+
+msgid "Escolha as pastas onde ficam suas músicas. Elas tocam aqui e no YTune do terminal."
+msgstr "音楽のあるフォルダーを選んでください。ここでもターミナル版 YTune でも再生できます。"

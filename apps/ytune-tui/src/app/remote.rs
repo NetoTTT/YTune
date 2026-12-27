@@ -26,6 +26,8 @@ impl State {
             "time" => self.mirror_time(d),
             "queue" => self.mirror_queue(d),
             "session" => fx.extend(self.mirror_session(d)),
+            // the service's settings: its music folders are the ones every front end shows
+            "config" => fx.extend(self.adopt_local_dirs(d)),
             // the host (or a DJ) played something in a room: ask what it meant
             "error" if d["text"] == ytune_core::together::ROOM_PICK_NEEDED => {
                 let cmd = d["cmd"].as_str().unwrap_or("");
