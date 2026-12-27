@@ -1,18 +1,18 @@
   YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Biblioteca  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 10 músicas  1/2
-   ⌂  Início           │   ▐Playlists▌  Músicas curtidas   Álbuns   Artistas   Histórico    ⌕ forro
-   ⌕  Buscar           │   Playlists
- ▸ ▤  Biblioteca       │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
-   ✱  Configurações    │
+   ⌂  Início           │   ▐Playlists▌  Músicas curtidas   Álbuns   Artistas   Histórico   Locais
+   ⌕  Buscar           │    ⌕ forro
+ ▸ ▤  Biblioteca       │   Playlists
+   ✱  Configurações    │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ◐  Conta            │
  Playlists ┄┄┄┄┄┄┄┄┄┄┄ │
   Carregando…          │
+                       │
                        │          ≣                 ≣
                        │
                        │
                        │
                        │    ▔▔▔▔▔▔▔▔▔▔▔▔▔▔
                        │   Forró do Sítio    FORRÓ antigo
-                       │
                        │
                        │
                        │

@@ -1483,3 +1483,72 @@ msgstr "Couldn't create the diagnostic file"
 
 msgid "Arquivo fora da pasta de músicas locais"
 msgstr "File outside the local music folder"
+
+msgid "Não deu para abrir esta pasta"
+msgstr "Couldn't open this folder"
+
+msgid "Este computador"
+msgstr "This computer"
+
+msgid "Abra uma pasta para adicionar"
+msgstr "Open a folder to add it"
+
+msgid "Essa pasta já está na lista"
+msgstr "That folder is already in the list"
+
+msgid "Pasta adicionada: {}"
+msgstr "Folder added: {}"
+
+msgid "Escolha uma pasta para remover"
+msgstr "Pick a folder to remove"
+
+msgid "Pasta removida da lista: {}"
+msgstr "Folder removed from the list: {}"
+
+msgid "Nenhuma pasta de músicas ainda."
+msgstr "No music folders yet."
+
+msgid "Escolha as pastas com suas músicas (mp3, m4a, flac, ogg, wav, aac)."
+msgstr "Pick the folders with your music (mp3, m4a, flac, ogg, wav, aac)."
+
+msgid "Configurar pastas"
+msgstr "Set up folders"
+
+msgid "Todas as pastas"
+msgstr "All folders"
+
+msgid "Adicionar pasta"
+msgstr "Add folder"
+
+msgid "Remover pasta"
+msgstr "Remove folder"
+
+msgid "Pastas de músicas"
+msgstr "Music folders"
+
+msgid "Escolha um disco"
+msgstr "Pick a drive"
+
+msgid "Nenhuma música nesta pasta"
+msgstr "No songs in this folder"
+
+msgid "1 música nesta pasta"
+msgstr "1 song in this folder"
+
+msgid "{} músicas nesta pasta"
+msgstr "{} songs in this folder"
+
+msgid "Sem subpastas"
+msgstr "No subfolders"
+
+msgid "Adicionar esta pasta"
+msgstr "Add this folder"
+
+msgid "Concluir"
+msgstr "Done"
+
+msgid "Remover a pasta {} da lista?"
+msgstr "Remove the folder {} from the list?"
+
+msgid "As músicas continuam no computador, nada é apagado."
+msgstr "The songs stay on your computer, nothing is deleted."

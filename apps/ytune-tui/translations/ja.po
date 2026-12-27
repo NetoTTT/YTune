@@ -1483,3 +1483,72 @@ msgstr "診断ファイルを作成できませんでした"
 
 msgid "Arquivo fora da pasta de músicas locais"
 msgstr "ローカル音楽フォルダー外のファイルです"
+
+msgid "Não deu para abrir esta pasta"
+msgstr "このフォルダーを開けませんでした"
+
+msgid "Este computador"
+msgstr "このコンピューター"
+
+msgid "Abra uma pasta para adicionar"
+msgstr "追加するフォルダーを開いてください"
+
+msgid "Essa pasta já está na lista"
+msgstr "そのフォルダーはすでにリストにあります"
+
+msgid "Pasta adicionada: {}"
+msgstr "フォルダーを追加しました: {}"
+
+msgid "Escolha uma pasta para remover"
+msgstr "削除するフォルダーを選んでください"
+
+msgid "Pasta removida da lista: {}"
+msgstr "リストからフォルダーを削除しました: {}"
+
+msgid "Nenhuma pasta de músicas ainda."
+msgstr "まだ音楽フォルダーがありません。"
+
+msgid "Escolha as pastas com suas músicas (mp3, m4a, flac, ogg, wav, aac)."
+msgstr "音楽のあるフォルダーを選んでください (mp3, m4a, flac, ogg, wav, aac)。"
+
+msgid "Configurar pastas"
+msgstr "フォルダーを設定"
+
+msgid "Todas as pastas"
+msgstr "すべてのフォルダー"
+
+msgid "Adicionar pasta"
+msgstr "フォルダーを追加"
+
+msgid "Remover pasta"
+msgstr "フォルダーを削除"
+
+msgid "Pastas de músicas"
+msgstr "音楽フォルダー"
+
+msgid "Escolha um disco"
+msgstr "ドライブを選んでください"
+
+msgid "Nenhuma música nesta pasta"
+msgstr "このフォルダーに曲はありません"
+
+msgid "1 música nesta pasta"
+msgstr "このフォルダーに1曲"
+
+msgid "{} músicas nesta pasta"
+msgstr "このフォルダーに{}曲"
+
+msgid "Sem subpastas"
+msgstr "サブフォルダーはありません"
+
+msgid "Adicionar esta pasta"
+msgstr "このフォルダーを追加"
+
+msgid "Concluir"
+msgstr "完了"
+
+msgid "Remover a pasta {} da lista?"
+msgstr "フォルダー {} をリストから削除しますか？"
+
+msgid "As músicas continuam no computador, nada é apagado."
+msgstr "曲はコンピューターに残ります。何も削除されません。"

@@ -1483,3 +1483,72 @@ msgstr "No se pudo crear el archivo de diagnóstico"
 
 msgid "Arquivo fora da pasta de músicas locais"
 msgstr "Archivo fuera de la carpeta de música local"
+
+msgid "Não deu para abrir esta pasta"
+msgstr "No se pudo abrir esta carpeta"
+
+msgid "Este computador"
+msgstr "Este equipo"
+
+msgid "Abra uma pasta para adicionar"
+msgstr "Abre una carpeta para añadirla"
+
+msgid "Essa pasta já está na lista"
+msgstr "Esa carpeta ya está en la lista"
+
+msgid "Pasta adicionada: {}"
+msgstr "Carpeta añadida: {}"
+
+msgid "Escolha uma pasta para remover"
+msgstr "Elige una carpeta para quitar"
+
+msgid "Pasta removida da lista: {}"
+msgstr "Carpeta quitada de la lista: {}"
+
+msgid "Nenhuma pasta de músicas ainda."
+msgstr "Aún no hay carpetas de música."
+
+msgid "Escolha as pastas com suas músicas (mp3, m4a, flac, ogg, wav, aac)."
+msgstr "Elige las carpetas con tu música (mp3, m4a, flac, ogg, wav, aac)."
+
+msgid "Configurar pastas"
+msgstr "Configurar carpetas"
+
+msgid "Todas as pastas"
+msgstr "Todas las carpetas"
+
+msgid "Adicionar pasta"
+msgstr "Añadir carpeta"
+
+msgid "Remover pasta"
+msgstr "Quitar carpeta"
+
+msgid "Pastas de músicas"
+msgstr "Carpetas de música"
+
+msgid "Escolha um disco"
+msgstr "Elige una unidad"
+
+msgid "Nenhuma música nesta pasta"
+msgstr "No hay canciones en esta carpeta"
+
+msgid "1 música nesta pasta"
+msgstr "1 canción en esta carpeta"
+
+msgid "{} músicas nesta pasta"
+msgstr "{} canciones en esta carpeta"
+
+msgid "Sem subpastas"
+msgstr "Sin subcarpetas"
+
+msgid "Adicionar esta pasta"
+msgstr "Añadir esta carpeta"
+
+msgid "Concluir"
+msgstr "Listo"
+
+msgid "Remover a pasta {} da lista?"
+msgstr "¿Quitar la carpeta {} de la lista?"
+
+msgid "As músicas continuam no computador, nada é apagado."
+msgstr "Las canciones siguen en el equipo, no se borra nada."

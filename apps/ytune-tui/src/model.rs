@@ -185,7 +185,7 @@ pub const LIB_TABS: [(&str, &str); 6] = [
     ("FEmusic_history", "Histórico"),
     ("", "Locais"),
 ];
-/// The local songs' tab (the last one), shown only with `local_dir` set.
+/// The local songs' tab (the last one, always shown: with no folder it offers "Configurar pastas").
 pub const LIB_LOCAL: usize = LIB_TABS.len() - 1;
 
 /// Search "All": top result, then sections by type in YouTube Music's own order.

@@ -146,7 +146,7 @@ Any of `discord` (bool), `discord_bar` (`full` / `elapsed` / `none`), `badge` ([
 (bool), `auto_skip_ads` (bool: press YouTube's Skip once offered, never anything else),
 `idle_minutes` (0..1440, 0 = never hibernate), `media_controls` (bool), `prefer_video` (bool: lists
 built by the service prefer the clip over the song version), `language` (code of the service's own
-texts; empty = the system's), `together_relay` (http(s) base URL of the listen-together relay), `room_likes` (bool, default true: share which of a room's songs this account liked, v5), `skip_ai` (bool, default false: when the queue or radio moves on by itself onto a track YouTube labels "made with AI", it is skipped; at most 30 in a row; a picked track always plays), `ai_scan` (bool, default false, alpha: checks each track for the "made with AI" label; off = no such requests, `ai` false, `ai_ids` empty, nothing skipped; turning it off forgets the ids found), `local_dir` (text, default empty: the front end's music folder, "~/" is the home folder; the only folder local songs are played from, see Local songs). Absent keys stay; no args only reads; a bad value changes nothing.
+texts; empty = the system's), `together_relay` (http(s) base URL of the listen-together relay), `room_likes` (bool, default true: share which of a room's songs this account liked, v5), `skip_ai` (bool, default false: when the queue or radio moves on by itself onto a track YouTube labels "made with AI", it is skipped; at most 30 in a row; a picked track always plays), `ai_scan` (bool, default false, alpha: checks each track for the "made with AI" label; off = no such requests, `ai` false, `ai_ids` empty, nothing skipped; turning it off forgets the ids found), `local_dirs` (list of text, default empty: the front end's music folders, "~/" is the home folder; the only folders local songs are played from, see Local songs; blank entries and repeats are dropped, at most 64), `local_dir` (text: one folder, for older front ends; it replaces the list with that folder, or empties it when blank; `local_dirs` wins when both come). `config` answers with `local_dirs`. Absent keys stay; no args only reads; a bad value changes nothing.
 Answers every setting. Persisted in `service.json` in the data folder (shared by every binary).
 Front ends push theirs when they link up and when the user changes one (desktop: from
 settings.json; TUI: from tui.toml); with two front ends open the last change wins.
@@ -425,11 +425,11 @@ thumb: "local:<path>", title, artist, album, duration, tagged}`.
 
 - `videoId` is `local-` and the first 16 hex digits of the SHA-256 of `path` (stable across
   machines and builds; `ytune_core::item::local_id`).
-- Only files inside the `local_dir` a front end set with `config` play: the service resolves
-  `path` (links, `..`) and the folder and refuses a song that is not a file of a known kind inside
-  it, with the toast "Arquivo fora da pasta de músicas locais", skipping it like a broken file. A
-  front end that never sends `local_dir` (older TUIs) cannot play local songs on a newer service.
-  The TUI sends its `local_dir` with every `config`.
+- Only files inside one of the `local_dirs` a front end set with `config` play: the service resolves
+  `path` (links, `..`) and each folder and refuses a song that is not a file of a known kind inside
+  one of them, with the toast "Arquivo fora da pasta de músicas locais", skipping it like a broken
+  file. A front end that never sends `local_dirs` or `local_dir` cannot play local songs on a newer
+  service. The TUI sends its `local_dirs` with every `config`. Paths are never logged.
 - They have their own queue. `play_tracks` with a local song at `i` keeps only the local songs of the
   list and sets the YouTube Music queue aside, paused. Meanwhile the web player is closed (it
   hibernates; `session.player` reports the local songs' player; the cookies stay with the service, `logged` does not

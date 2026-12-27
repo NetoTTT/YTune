@@ -1,11 +1,12 @@
   YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Biblioteca  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 0 músicas  1/12
-   ⌂  Início           │   ▐Playlists▌  Músicas curtidas   Álbuns   Artistas   Histórico    ⌕ Buscar playlist (Ctrl+…
-   ⌕  Buscar           │   Playlists
- ▸ ▤  Biblioteca       │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
-   ✱  Configurações    │
+   ⌂  Início           │   ▐Playlists▌  Músicas curtidas   Álbuns   Artistas   Histórico   Locais
+   ⌕  Buscar           │    ⌕ Buscar playlist (Ctrl+F)
+ ▸ ▤  Biblioteca       │   Playlists
+   ✱  Configurações    │   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ◐  Conta            │
  Playlists ┄┄┄┄┄┄┄┄┄┄┄ │
   Carregando…          │
+                       │
                        │          ≣                 ≣                 ≣                 ≣                 ≣
                        │
                        │
@@ -36,5 +37,4 @@
                        │
                        │
                        │   Playlist 10       Playlist 11
-                       │
  [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]

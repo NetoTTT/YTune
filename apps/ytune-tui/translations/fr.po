@@ -1483,3 +1483,72 @@ msgstr "Impossible de créer le fichier de diagnostic"
 
 msgid "Arquivo fora da pasta de músicas locais"
 msgstr "Fichier en dehors du dossier de musique locale"
+
+msgid "Não deu para abrir esta pasta"
+msgstr "Impossible d'ouvrir ce dossier"
+
+msgid "Este computador"
+msgstr "Cet ordinateur"
+
+msgid "Abra uma pasta para adicionar"
+msgstr "Ouvrez un dossier pour l'ajouter"
+
+msgid "Essa pasta já está na lista"
+msgstr "Ce dossier est déjà dans la liste"
+
+msgid "Pasta adicionada: {}"
+msgstr "Dossier ajouté : {}"
+
+msgid "Escolha uma pasta para remover"
+msgstr "Choisissez un dossier à retirer"
+
+msgid "Pasta removida da lista: {}"
+msgstr "Dossier retiré de la liste : {}"
+
+msgid "Nenhuma pasta de músicas ainda."
+msgstr "Aucun dossier de musique pour l'instant."
+
+msgid "Escolha as pastas com suas músicas (mp3, m4a, flac, ogg, wav, aac)."
+msgstr "Choisissez les dossiers de votre musique (mp3, m4a, flac, ogg, wav, aac)."
+
+msgid "Configurar pastas"
+msgstr "Configurer les dossiers"
+
+msgid "Todas as pastas"
+msgstr "Tous les dossiers"
+
+msgid "Adicionar pasta"
+msgstr "Ajouter un dossier"
+
+msgid "Remover pasta"
+msgstr "Retirer le dossier"
+
+msgid "Pastas de músicas"
+msgstr "Dossiers de musique"
+
+msgid "Escolha um disco"
+msgstr "Choisissez un lecteur"
+
+msgid "Nenhuma música nesta pasta"
+msgstr "Aucun titre dans ce dossier"
+
+msgid "1 música nesta pasta"
+msgstr "1 titre dans ce dossier"
+
+msgid "{} músicas nesta pasta"
+msgstr "{} titres dans ce dossier"
+
+msgid "Sem subpastas"
+msgstr "Aucun sous-dossier"
+
+msgid "Adicionar esta pasta"
+msgstr "Ajouter ce dossier"
+
+msgid "Concluir"
+msgstr "Terminé"
+
+msgid "Remover a pasta {} da lista?"
+msgstr "Retirer le dossier {} de la liste ?"
+
+msgid "As músicas continuam no computador, nada é apagado."
+msgstr "Les titres restent sur l'ordinateur, rien n'est supprimé."

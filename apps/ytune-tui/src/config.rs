@@ -52,7 +52,10 @@ pub struct Config {
     pub shuffle: bool,
     pub repeat: u8,
     pub sidebar: bool,
-    /// Folder with the user's own music (Library > Local); empty: no Local tab.
+    /// Folders with the user's own music (Library > Local), picked in the app.
+    pub local_dirs: Vec<String>,
+    /// Older files: one folder. Read only, moved into `local_dirs` by `parse`.
+    #[serde(skip_serializing)]
     pub local_dir: String,
     /// Home song shelves as carousels of song cards: "first" (the first song shelf), "grid_all"
     /// (every song shelf) or "off" (two-line rows)
@@ -100,6 +103,7 @@ impl Default for Config {
             shuffle: false,
             repeat: 0,
             sidebar: true,
+            local_dirs: vec![],
             local_dir: String::new(),
             song_shelves: "first".into(),
             icons_check: String::new(),
@@ -139,7 +143,7 @@ volume = 80
 shuffle = false
 repeat = 0               # 0 off, 1 all, 2 one
 sidebar = true
-local_dir = ""           # your own music, e.g. "~/Music": adds Library > Local (mp3, m4a, flac, ogg, wav, aac)
+local_dirs = []          # your own music folders (Library > Local, "Configurar pastas"), e.g. ["~/Music"]
 song_shelves = "first"   # Home song shelves as song cards: "first" | "grid_all" | "off" (rows)
 
 [colors]                 # used with theme = "fixed"
@@ -178,6 +182,12 @@ pub fn parse(s: &str) -> Result<Config, String> {
             c.theme = "cover".into();
         }
         c.preset = "mono".into();
+    }
+    // older files had one `local_dir`: it becomes the first of `local_dirs` (written back as that)
+    let old = std::mem::take(&mut c.local_dir);
+    let old = old.trim();
+    if !old.is_empty() && !c.local_dirs.iter().any(|d| d == old) {
+        c.local_dirs.insert(0, old.to_string());
     }
     Ok(c)
 }
@@ -240,9 +250,21 @@ pub fn merge(old: &str, c: &Config) -> Result<String, String> {
         ("ai_scan", c.ai_scan.to_string()),
         ("discord_bar", format!("{:?}", c.discord_bar)),
         ("discord_badge", format!("[{}, {}]", c.discord_badge[0], c.discord_badge[1])),
+        ("local_dirs", toml::Value::Array(c.local_dirs.iter().map(|d| toml::Value::String(d.clone())).collect()).to_string()),
     ];
+    let key_of = |l: &str| l.split('=').next().map(|x| x.trim().to_string()).unwrap_or_default();
     let mut lines: Vec<String> = old.lines().map(String::from).collect();
-    let first_table = lines.iter().position(|l| l.trim_start().starts_with('[')).unwrap_or(lines.len());
+    let mut first_table = lines.iter().position(|l| l.trim_start().starts_with('[')).unwrap_or(lines.len());
+    // the old single folder is now in `local_dirs`
+    let mut i = 0;
+    while i < first_table {
+        if key_of(&lines[i]) == "local_dir" && !lines[i].trim_start().starts_with('#') {
+            lines.remove(i);
+            first_table -= 1;
+        } else {
+            i += 1;
+        }
+    }
     for (k, v) in vals {
         let found = lines[..first_table].iter().position(|l| l.split('=').next().map(|x| x.trim() == k).unwrap_or(false) && !l.trim_start().starts_with('#'));
         match found {
@@ -285,6 +307,24 @@ mod tests {
         // both ad options on (an older file): skipping wins
         let both = parse("auto_skip_ads = true\nad_notice = true\n").unwrap();
         assert!(both.auto_skip_ads && !both.ad_notice);
+    }
+
+    #[test]
+    fn local_dir_moves_into_local_dirs() {
+        // an older file: its folder is kept, and written back as the new key only
+        let old = "volume = 50\nlocal_dir = \"~/Music\"   # mine\n[keys]\n";
+        let c = parse(old).unwrap();
+        assert_eq!((c.local_dirs.clone(), c.local_dir.as_str()), (vec!["~/Music".to_string()], ""));
+        let out = merge(old, &c).unwrap();
+        assert!(!out.contains("local_dir ") && !out.contains("local_dir="), "{out}");
+        assert_eq!(parse(&out).unwrap().local_dirs, ["~/Music"]);
+        // both keys: no duplicate; a blank old key adds nothing
+        assert_eq!(parse("local_dir = \"/a\"\nlocal_dirs = [\"/b\", \"/a\"]\n").unwrap().local_dirs, ["/b", "/a"]);
+        assert_eq!(parse("local_dir = \"/a\"\nlocal_dirs = [\"/b\"]\n").unwrap().local_dirs, ["/a", "/b"]);
+        assert!(parse("local_dir = \" \"\n").unwrap().local_dirs.is_empty());
+        // Windows paths and other characters survive the file
+        let c = Config { local_dirs: vec![r"C:\Users\Zoë\Música".into(), "/mnt/\"q\"".into()], ..Config::default() };
+        assert_eq!(parse(&merge(TEMPLATE, &c).unwrap()).unwrap().local_dirs, c.local_dirs);
     }
 
     #[test]

@@ -184,8 +184,8 @@ pub struct QueueCfg {
     pub skip_ai: bool,
     /// "Detectar músicas feitas com IA (alpha)": off = no "made with AI" requests at all (no badge, no skip)
     pub ai_scan: bool,
-    /// the front end's music folder (`local_dir`): the only place local songs are played from
-    pub local_dir: String,
+    /// the front end's music folders (`local_dirs`): the only places local songs are played from
+    pub local_dirs: Vec<String>,
 }
 
 impl Default for QueueCfg {
@@ -205,7 +205,7 @@ impl Default for QueueCfg {
             room_likes: true,
             skip_ai: false,
             ai_scan: false,
-            local_dir: String::new(),
+            local_dirs: vec![],
         }
     }
 }
@@ -215,7 +215,7 @@ impl QueueCfg {
         json!({ "discord": self.discord, "discord_bar": self.discord_bar, "badge": self.badge, "badge_hue": self.badge_hue,
             "scrobble": self.scrobble, "auto_skip_ads": self.auto_skip_ads, "idle_minutes": self.idle_minutes, "media_controls": self.media_controls,
             "prefer_video": self.prefer_video, "language": self.language, "together_relay": self.together_relay,
-            "room_likes": self.room_likes, "skip_ai": self.skip_ai, "ai_scan": self.ai_scan, "local_dir": self.local_dir })
+            "room_likes": self.room_likes, "skip_ai": self.skip_ai, "ai_scan": self.ai_scan, "local_dirs": self.local_dirs })
     }
 
     /// Applies the keys present in `a`; errors leave everything as it was.
@@ -261,12 +261,30 @@ impl QueueCfg {
             }
             c.together_relay = if u.is_empty() { ytune_core::together::DEFAULT_RELAY.into() } else { u.to_string() };
         }
+        // older front ends send one folder (`local_dir`); `local_dirs` wins when both come
         if let Some(v) = a.get("local_dir").filter(|v| !v.is_null()) {
             let d = v.as_str().ok_or("'local_dir' must be text")?.trim();
             if d.len() > 4096 {
                 return Err("'local_dir' is too long".into());
             }
-            c.local_dir = d.to_string();
+            c.local_dirs = if d.is_empty() { vec![] } else { vec![d.to_string()] };
+        }
+        if let Some(v) = a.get("local_dirs").filter(|v| !v.is_null()) {
+            let l = v.as_array().ok_or("'local_dirs' must be a list of text")?;
+            if l.len() > 64 {
+                return Err("'local_dirs' has too many folders".into());
+            }
+            let mut dirs = vec![];
+            for d in l {
+                let d = d.as_str().ok_or("'local_dirs' must be a list of text")?.trim();
+                if d.len() > 4096 {
+                    return Err("'local_dirs' has a folder too long".into());
+                }
+                if !d.is_empty() && !dirs.iter().any(|x: &String| x == d) {
+                    dirs.push(d.to_string());
+                }
+            }
+            c.local_dirs = dirs;
         }
         if let Some(v) = a.get("discord_bar").filter(|v| !v.is_null()) {
             c.discord_bar = discord::Bar::from_str(v.as_str().ok_or("'discord_bar' must be text")?).as_str().to_string();
@@ -1436,9 +1454,9 @@ impl QueueSession {
 
     fn send_local(&mut self, c: PCmd) -> Result<(), String> {
         let c = match c {
-            // only a song inside the configured `local_dir`: anything else fails like a broken file
+            // only a song inside one of the configured `local_dirs`: anything else fails like a broken file
             // (skipped), so a front end cannot have the service open any file it names
-            PCmd::Load(_) | PCmd::Reload(_) if !crate::local::inside(self.local_path(), &self.cfg.local_dir) => {
+            PCmd::Load(_) | PCmd::Reload(_) if !crate::local::inside(self.local_path(), &self.cfg.local_dirs) => {
                 ytune_core::log::log("local-refused", json!({ "file": self.local_path() }));
                 self.toast = Some(tr("Arquivo fora da pasta de músicas locais"));
                 let _ = self.tx.send(QMsg::Local(json!({ "ev": "yt-error", "p": { "id": self.local_path() } })));
@@ -3707,7 +3725,7 @@ mod tests {
         assert!(s.handle("nope", &json!({})).0.is_err());
     }
 
-    /// The test's music folder (`local_dir`), with the songs a and b (the fake player plays them).
+    /// The test's music folder (`local_dirs`), with the songs a and b (the fake player plays them).
     fn music_dir() -> String {
         let d = std::env::temp_dir().join(format!("ytune-secret-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
@@ -3730,7 +3748,7 @@ mod tests {
     /// A session that plays local songs from `music_dir`.
     fn local_ok_session() -> (QueueSession, std::sync::mpsc::Receiver<QMsg>) {
         let (mut s, rx) = session();
-        s.cfg.local_dir = music_dir();
+        s.cfg.local_dirs = vec![music_dir()];
         (s, rx)
     }
 
@@ -3814,25 +3832,31 @@ mod tests {
     #[test]
     fn local_songs_only_from_the_music_folder() {
         let (mut s, rx) = session();
-        // no local_dir: nothing plays, the song is skipped and YouTube Music stays as it was
+        // no local_dirs: nothing plays, the song is skipped and YouTube Music stays as it was
         s.handle("play_tracks", &json!({ "tracks": [file("a", true)] })).0.unwrap();
         assert_eq!(s.take_toast().as_deref(), Some("Arquivo fora da pasta de músicas locais"));
         assert!(pump(&mut s, &rx, &|s| s.parked.is_none()));
         assert!(s.local.is_none(), "no file was opened");
-        // a path outside local_dir (here through ..) is refused the same way
-        s.cfg.local_dir = std::path::Path::new(&music_dir()).join("sub").to_str().unwrap().into();
-        std::fs::create_dir_all(&s.cfg.local_dir).unwrap();
+        // a path outside local_dirs (here through ..) is refused the same way
+        let sub: String = std::path::Path::new(&music_dir()).join("sub").to_str().unwrap().into();
+        std::fs::create_dir_all(&sub).unwrap();
+        s.cfg.local_dirs = vec![sub.clone()];
         let mut x = file("a", true);
-        x["path"] = json!(format!("{}/../a.m4a", s.cfg.local_dir));
+        x["path"] = json!(format!("{sub}/../a.m4a"));
         s.handle("play_tracks", &json!({ "tracks": [x] })).0.unwrap();
         assert!(s.take_toast().is_some() && s.local.is_none());
         // inside it: plays
-        s.cfg.local_dir = music_dir();
+        s.cfg.local_dirs = vec![music_dir()];
         s.handle("play_tracks", &json!({ "tracks": [file("a", true)] })).0.unwrap();
         assert!(pump(&mut s, &rx, &|s| s.playing && s.local.is_some()));
         // the service learns the folder from a front end's config
-        assert!(s.cfg.apply(&json!({ "local_dir": "~/Music" })).is_ok() && s.cfg.local_dir == "~/Music");
+        assert!(s.cfg.apply(&json!({ "local_dir": "~/Music" })).is_ok() && s.cfg.local_dirs == ["~/Music"]);
         assert!(s.cfg.apply(&json!({ "local_dir": 3 })).is_err());
+        assert!(s.cfg.apply(&json!({ "local_dirs": ["~/Music", " /mnt/a ", "", "~/Music"] })).is_ok());
+        assert_eq!(s.cfg.local_dirs, ["~/Music", "/mnt/a"]);
+        assert!(s.cfg.apply(&json!({ "local_dirs": [1] })).is_err() && s.cfg.local_dirs.len() == 2, "a bad list changes nothing");
+        assert!(s.cfg.apply(&json!({ "local_dir": "" })).is_ok() && s.cfg.local_dirs.is_empty());
+        assert_eq!(s.cfg.to_json()["local_dirs"], json!([]));
     }
 
     #[test]

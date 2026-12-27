@@ -228,9 +228,11 @@ impl State {
                     }
                 }
             }
+            // an answer for folders that changed meanwhile is dropped (another scan is on its way)
+            Req::Local { dirs } if dirs != self.cfg.local_dirs => {}
             Req::Local { .. } => match r {
                 Ok(v) => {
-                    self.local_songs = Some(v.as_array().cloned().unwrap_or_default());
+                    self.local_songs = Some(LocalSongs::from_scan(&v));
                     if self.on_local_tab() {
                         self.library.loaded_for = None;
                         fx.extend(self.load_library());
@@ -426,7 +428,8 @@ impl State {
     pub fn lib_refilter(&mut self) {
         let lib = &mut self.library;
         if lib.tab == crate::model::LIB_LOCAL {
-            let mut found: Vec<_> = self.local_songs.iter().flatten().filter_map(|x| Some((ytune_service::local::rank(x, &lib.filter.text)?, x))).collect();
+            let songs = self.local_songs.as_ref().map(|s| s.of(lib.local_scope)).unwrap_or(&[]);
+            let mut found: Vec<_> = songs.iter().filter_map(|x| Some((ytune_service::local::rank(x, &lib.filter.text)?, x))).collect();
             found.sort_by_key(|(inside, _)| *inside);
             let songs: Vec<Value> = found.into_iter().map(|(_, x)| x.clone()).collect();
             lib.list.set(vec![json!({ "items": songs })]);
@@ -448,8 +451,13 @@ impl State {
                 self.lib_refilter();
                 return vec![];
             }
+            // no folder yet: the tab shows "Configurar pastas"
+            if self.cfg.local_dirs.is_empty() {
+                self.library.list = ListView::default();
+                return vec![];
+            }
             self.library.list = ListView { loading: true, msg: tr("Carregando…"), ..Default::default() };
-            return vec![Effect::Fetch(Req::Local { dir: self.cfg.local_dir.clone() })];
+            return vec![Effect::Fetch(Req::Local { dirs: self.cfg.local_dirs.clone() })];
         }
         if !self.logged {
             self.library.list = ListView::default();

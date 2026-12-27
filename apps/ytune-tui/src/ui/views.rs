@@ -883,10 +883,6 @@ fn library(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         return;
     }
     let login = !st.logged && !st.on_local_tab();
-    if login && st.cfg.local_dir.is_empty() {
-        login_hint(f, inner, th);
-        return;
-    }
     let names: Vec<String> = st.lib_tabs().iter().map(|(_, l)| tr(l)).collect();
     let mut used = inner.x;
     for (cr, i) in tab_strip(f, row(Rect { x: inner.x + 1, width: inner.width.saturating_sub(1), ..inner }, 0), &names, st.library.tab, st.focus == Focus::Main, th, tier(st)) {
@@ -898,7 +894,12 @@ fn library(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         login_hint(f, below(inner, 2), th);
         return;
     }
-    if st.library.tab == 0 || st.on_local_tab() {
+    let local = st.on_local_tab();
+    if local && st.cfg.local_dirs.is_empty() {
+        no_folders(f, below(inner, 2), st, th);
+        return;
+    }
+    if st.library.tab == 0 || local {
         // the playlist / local song search: right of the tabs when it fits, else on a line of its own
         let want = 30.min(inner.width.saturating_sub(2));
         let avail = inner.right().saturating_sub(used + 2);
@@ -911,7 +912,66 @@ fn library(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
         };
         lib_filter(f, fr, st, th);
     }
+    if local {
+        local_bar(f, Rect { x: inner.x + 1, width: inner.width.saturating_sub(1), ..row(inner, top) }, st, th);
+        top += 2;
+    }
     list(f, below(inner, top), &st.library.list, st, th);
+}
+
+/// Library > Local with no music folder: what it is and the button that opens the folder browser.
+fn no_folders(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    if r.height == 0 {
+        return;
+    }
+    let r = Rect { x: r.x + 1, width: r.width.saturating_sub(1), ..r };
+    let msg = vec![
+        Line::from(Span::styled(tr("Nenhuma pasta de músicas ainda."), Style::default().fg(th.fg))),
+        Line::from(Span::styled(tr("Escolha as pastas com suas músicas (mp3, m4a, flac, ogg, wav, aac)."), Style::default().fg(th.dim))),
+    ];
+    put(f, Rect { height: r.height.min(2), ..r }, Paragraph::new(msg));
+    if r.height < 4 {
+        return;
+    }
+    let b = components::button(&tr("Configurar pastas"), "Enter", th.accent, th, tier(st));
+    let br = Rect { y: r.y + 3, width: b.width.min(r.width), height: 1, ..r };
+    put(f, br, Paragraph::new(Line::from(b.spans)));
+    st.hits.borrow_mut().local.push((br, crate::app::folders::LocalHit::Add));
+}
+
+/// Library > Local: the scope pills ("Todas as pastas", then each folder; e moves through them) and
+/// the folder buttons.
+fn local_bar(f: &mut Frame, r: Rect, st: &State, th: &Theme) {
+    use crate::app::folders::{folder_name, LocalHit};
+    let t = tier(st);
+    let mut names = vec![tr("Todas as pastas")];
+    names.extend(st.cfg.local_dirs.iter().map(|d| folder_name(d)));
+    let active = st.library.local_scope.map(|i| i + 1).unwrap_or(0);
+    let mut x = r.x;
+    for (cr, i) in tab_strip(f, r, &names, active, false, th, t) {
+        x = x.max(cr.right());
+        st.hits.borrow_mut().local.push((cr, LocalHit::Scope(i.checked_sub(1))));
+    }
+    let mut buttons = vec![(components::button(&tr("Adicionar pasta"), "c", th.panel, th, t), LocalHit::Add)];
+    if st.library.local_scope.is_some() {
+        buttons.push((components::button(&tr("Remover pasta"), "x", th.panel, th, t), LocalHit::Remove));
+    }
+    // "e" cycles the pills: its keycap right after them
+    let mut x = x + 1;
+    let k = components::key("e", th.dim, t);
+    if x + k.width < r.right() {
+        put(f, Rect { x, y: r.y, width: k.width, height: 1 }, Paragraph::new(Line::from(k.spans)));
+        x += k.width + 2;
+    }
+    for (b, h) in buttons {
+        if x + b.width > r.right() {
+            break;
+        }
+        let br = Rect { x, y: r.y, width: b.width, height: 1 };
+        put(f, br, Paragraph::new(Line::from(b.spans)));
+        st.hits.borrow_mut().local.push((br, h));
+        x += b.width + 1;
+    }
 }
 
 /// Library > Playlists search field: magnifier, the text (or a hint with its key) and the caret.

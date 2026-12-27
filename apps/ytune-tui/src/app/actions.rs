@@ -247,10 +247,22 @@ impl State {
             }
             Overlay::Save(_) => return self.save_key(k),
             Overlay::News(_) => return self.news_key(k),
+            Overlay::Folders(_) => return self.folders_key(k),
+            Overlay::ConfirmRemoveFolder(i) => {
+                let i = *i;
+                self.overlay = Overlay::None;
+                if matches!(k.code, KeyCode::Char('y') | KeyCode::Char('Y') | KeyCode::Enter) {
+                    return self.remove_folder(i);
+                }
+                return vec![];
+            }
             Overlay::None => {}
         }
         if self.screen == Screen::Search && self.search.editing && self.pages.is_empty() && self.focus == Focus::Main {
             return self.search_key(k);
+        }
+        if let Some(fx) = self.local_raw_key(&k) {
+            return fx;
         }
         if let Some(fx) = self.lib_filter_key(&k) {
             return fx;
@@ -932,6 +944,10 @@ impl State {
                     self.news_wheel(d);
                     return vec![];
                 }
+                if matches!(self.overlay, Overlay::Folders(_)) {
+                    self.folders_wheel(d);
+                    return vec![];
+                }
                 match hits.panels.iter().find(|(r, _)| inside(r, x, y)).map(|(_, f)| *f) {
                     Some(Focus::Main) | None if self.pages.is_empty() && matches!(self.screen, Screen::Settings | Screen::Together) => {
                         // screens without a list: the wheel moves their selection one row per notch
@@ -970,6 +986,9 @@ impl State {
                 self.last_click = Some((Instant::now(), x, y));
                 if matches!(self.overlay, Overlay::Save(_)) {
                     return self.save_click(&hits.save, x, y, double);
+                }
+                if matches!(self.overlay, Overlay::Folders(_)) {
+                    return self.folders_click(&hits.folders, x, y, double);
                 }
                 if !matches!(self.overlay, Overlay::None) {
                     self.overlay = Overlay::None;
@@ -1038,6 +1057,9 @@ impl State {
                 }
                 if let Some((_, t)) = hits.lib_tabs.iter().find(|(r, _)| inside(r, x, y)) {
                     return self.go_lib_tab(*t);
+                }
+                if let Some((_, h)) = hits.local.iter().find(|(r, _)| inside(r, x, y)) {
+                    return self.local_click(*h);
                 }
                 if hits.lib_filter.map(|r| inside(&r, x, y)).unwrap_or(false) {
                     self.focus = Focus::Main;

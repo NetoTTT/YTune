@@ -1483,3 +1483,72 @@ msgstr "Diagnosedatei konnte nicht erstellt werden"
 
 msgid "Arquivo fora da pasta de músicas locais"
 msgstr "Datei außerhalb des Ordners für lokale Musik"
+
+msgid "Não deu para abrir esta pasta"
+msgstr "Dieser Ordner konnte nicht geöffnet werden"
+
+msgid "Este computador"
+msgstr "Dieser Computer"
+
+msgid "Abra uma pasta para adicionar"
+msgstr "Öffne einen Ordner, um ihn hinzuzufügen"
+
+msgid "Essa pasta já está na lista"
+msgstr "Dieser Ordner ist schon in der Liste"
+
+msgid "Pasta adicionada: {}"
+msgstr "Ordner hinzugefügt: {}"
+
+msgid "Escolha uma pasta para remover"
+msgstr "Wähle einen Ordner zum Entfernen"
+
+msgid "Pasta removida da lista: {}"
+msgstr "Ordner aus der Liste entfernt: {}"
+
+msgid "Nenhuma pasta de músicas ainda."
+msgstr "Noch keine Musikordner."
+
+msgid "Escolha as pastas com suas músicas (mp3, m4a, flac, ogg, wav, aac)."
+msgstr "Wähle die Ordner mit deiner Musik (mp3, m4a, flac, ogg, wav, aac)."
+
+msgid "Configurar pastas"
+msgstr "Ordner einrichten"
+
+msgid "Todas as pastas"
+msgstr "Alle Ordner"
+
+msgid "Adicionar pasta"
+msgstr "Ordner hinzufügen"
+
+msgid "Remover pasta"
+msgstr "Ordner entfernen"
+
+msgid "Pastas de músicas"
+msgstr "Musikordner"
+
+msgid "Escolha um disco"
+msgstr "Wähle ein Laufwerk"
+
+msgid "Nenhuma música nesta pasta"
+msgstr "Keine Titel in diesem Ordner"
+
+msgid "1 música nesta pasta"
+msgstr "1 Titel in diesem Ordner"
+
+msgid "{} músicas nesta pasta"
+msgstr "{} Titel in diesem Ordner"
+
+msgid "Sem subpastas"
+msgstr "Keine Unterordner"
+
+msgid "Adicionar esta pasta"
+msgstr "Diesen Ordner hinzufügen"
+
+msgid "Concluir"
+msgstr "Fertig"
+
+msgid "Remover a pasta {} da lista?"
+msgstr "Den Ordner {} aus der Liste entfernen?"
+
+msgid "As músicas continuam no computador, nada é apagado."
+msgstr "Die Titel bleiben auf dem Computer, nichts wird gelöscht."

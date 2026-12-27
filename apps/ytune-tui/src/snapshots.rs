@@ -4115,3 +4115,56 @@ fn playlist_page_without_tracks_or_continuation_says_so() {
     st.update(Msg::Loaded(Req::Page { seq, x: json!({ "browseId": "VLPLx" }) }, Ok(json!({ "header": { "title": "P" }, "shelves": [] }))));
     assert!(render(&st, 100, 30).contains("Esta página não tem faixas"));
 }
+
+#[test]
+fn local_tab_folders_by_mouse() {
+    use crate::app::folders::{FolderBrowser, FolderHit, LocalHit};
+    let click = |x, y| Msg::Mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
+    let mut st = state();
+    st.remote = true;
+    st.screen = Screen::Library;
+    st.focus = Focus::Main;
+    st.go_lib_tab(crate::model::LIB_LOCAL);
+    // no folder, no account: the tab explains and offers the button
+    let out = sized(&mut st, 120, 30);
+    assert!(out.contains("Locais") && out.contains("Configurar pastas"), "{out}");
+    let b = st.hits.borrow().local.iter().find(|(_, h)| *h == LocalHit::Add).unwrap().0;
+    st.update(click(b.x + 1, b.y));
+    assert!(matches!(st.overlay, Overlay::Folders(_)));
+    // the browser on a folder with one song and two subfolders
+    let d = std::env::temp_dir().join(format!("ytune-snapfolders-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(d.join("A")).unwrap();
+    std::fs::create_dir_all(d.join("B")).unwrap();
+    std::fs::write(d.join("s.mp3"), b"x").unwrap();
+    st.overlay = Overlay::Folders(FolderBrowser::at(Some(d.clone())));
+    let out = render(&st, 120, 30);
+    assert!(out.contains("1 música nesta pasta") && out.contains(" A/") && out.contains(" B/") && out.contains("Adicionar esta pasta"), "{out}");
+    // a click on B picks it, a second one opens it
+    let rows = st.hits.borrow().folders.iter().find(|(_, h)| *h == FolderHit::Rows).unwrap().0;
+    st.update(click(rows.x + 1, rows.y + 1));
+    st.update(click(rows.x + 1, rows.y + 1));
+    let Overlay::Folders(b) = &st.overlay else { panic!() };
+    assert_eq!(b.dir.as_deref(), Some(d.join("B").as_path()));
+    let _ = render(&st, 120, 30);
+    let add = st.hits.borrow().folders.iter().find(|(_, h)| *h == FolderHit::Add).unwrap().0;
+    st.update(click(add.x + 1, add.y));
+    assert_eq!(st.cfg.local_dirs, [d.join("B").to_str().unwrap().to_string()]);
+    let done = st.hits.borrow().folders.iter().find(|(_, h)| *h == FolderHit::Done).unwrap().0;
+    st.update(click(done.x + 1, done.y));
+    assert!(matches!(st.overlay, Overlay::None));
+    // the tab now has the scope pills and the folder buttons
+    st.update(Msg::Loaded(Req::Local { dirs: st.cfg.local_dirs.clone() }, Ok(json!([[]]))));
+    let out = render(&st, 120, 30);
+    assert!(out.contains("Todas as pastas") && out.contains("Adicionar pasta") && !out.contains("Remover pasta"), "{out}");
+    let b = st.hits.borrow().local.iter().find(|(_, h)| *h == LocalHit::Scope(Some(0))).unwrap().0;
+    st.update(click(b.x + 1, b.y));
+    assert_eq!(st.library.local_scope, Some(0));
+    let out = render(&st, 120, 30);
+    assert!(out.contains("Remover pasta"), "{out}");
+    let b = st.hits.borrow().local.iter().find(|(_, h)| *h == LocalHit::Remove).unwrap().0;
+    st.update(click(b.x + 1, b.y));
+    assert!(matches!(st.overlay, Overlay::ConfirmRemoveFolder(0)));
+    assert!(render(&st, 120, 30).contains("nada é apagado"));
+    std::fs::remove_dir_all(&d).unwrap();
+}

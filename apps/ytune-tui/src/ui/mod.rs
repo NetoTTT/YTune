@@ -9,6 +9,7 @@
 // and a footer status line (mode, hints, toasts) at the bottom.
 pub mod components;
 pub mod cover;
+mod folders_view;
 pub mod gfx;
 pub mod glyphs;
 pub mod icons_gen;
@@ -195,6 +196,16 @@ pub fn draw(f: &mut Frame, st: &State) {
         Overlay::Save(s) => save_view::draw(f, area, st, s, &th),
         Overlay::News(v) => news_view(f, area, v, st, &th),
         Overlay::ExtConfirm(a) => confirm_lines(f, area, &a.lines(), &th),
+        Overlay::Folders(b) => folders_view::draw(f, area, st, b, &th),
+        Overlay::ConfirmRemoveFolder(i) => {
+            let name = st.cfg.local_dirs.get(*i).map(|d| crate::app::folders::folder_name(d)).unwrap_or_default();
+            let lines = [
+                ytune_core::i18n::trf("Remover a pasta {} da lista?", &[&name]),
+                ytune_core::i18n::tr("As músicas continuam no computador, nada é apagado."),
+                ytune_core::i18n::tr("(y/n)"),
+            ];
+            confirm_lines(f, area, &lines, &th)
+        }
     }
     fill_wide_continuations(f.buffer_mut());
     plain_brush(f.buffer_mut());

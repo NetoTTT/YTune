@@ -1,4 +1,4 @@
-// The user's own songs (`local_dir` of a front end): the folder scan, search, embedded covers and the
+// The user's own songs (`local_dirs` of a front end): the folder scan, search, embedded covers and the
 // audio player. The player speaks the web player's protocol (PCmd in, `{ev, p}` out), so the
 // session drives both the same way; its ids are the files' paths.
 use crate::player::fake::{num_after, op_of};
@@ -19,8 +19,8 @@ const EXTS: [&str; 6] = ["mp3", "m4a", "flac", "ogg", "wav", "aac"];
 /// Cover "URLs" of local songs: this, then the song's path.
 pub const COVER: &str = "local:";
 
-/// `local_dir` as a path ("~/" is the home folder).
-fn expand(dir: &str) -> PathBuf {
+/// A music folder as a path ("~/" is the home folder).
+pub fn expand(dir: &str) -> PathBuf {
     match (dir.strip_prefix("~/"), dirs::home_dir()) {
         (Some(rest), Some(home)) => home.join(rest),
         _ => PathBuf::from(dir),
@@ -28,16 +28,22 @@ fn expand(dir: &str) -> PathBuf {
 }
 
 /// Whether the service may play `path`: an existing song file (one of `EXTS`) whose real path
-/// (links and `..` resolved) is inside the real `local_dir`. Anything else a front end sends as a
-/// local song is refused, so the service never opens a file outside the user's music folder.
-pub fn inside(path: &str, dir: &str) -> bool {
-    let dir = dir.trim();
-    if dir.is_empty() || path.is_empty() {
+/// (links and `..` resolved) is inside the real path of one of `dirs`. Anything else a front end sends
+/// as a local song is refused, so the service never opens a file outside the user's music folders.
+pub fn inside<S: AsRef<str>>(path: &str, dirs: &[S]) -> bool {
+    if path.is_empty() {
         return false;
     }
-    let (Ok(p), Ok(d)) = (std::fs::canonicalize(path), std::fs::canonicalize(expand(dir))) else { return false };
-    let song = p.extension().and_then(|x| x.to_str()).is_some_and(|x| EXTS.contains(&x.to_lowercase().as_str()));
-    song && p.is_file() && p.starts_with(&d)
+    let Ok(p) = std::fs::canonicalize(path) else { return false };
+    if !(is_song(&p) && p.is_file()) {
+        return false;
+    }
+    dirs.iter().map(|d| d.as_ref().trim()).filter(|d| !d.is_empty()).any(|d| std::fs::canonicalize(expand(d)).is_ok_and(|d| p.starts_with(&d)))
+}
+
+/// One of the formats played here (`EXTS`), by its extension.
+pub fn is_song(p: &Path) -> bool {
+    p.extension().and_then(|x| x.to_str()).is_some_and(|x| EXTS.contains(&x.to_lowercase().as_str()))
 }
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
@@ -46,7 +52,7 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
         // file_type does not follow links: a linked folder is skipped, so there are no loops
         if e.file_type().is_ok_and(|t| t.is_dir()) {
             let _ = walk(&p, out);
-        } else if p.extension().and_then(|x| x.to_str()).is_some_and(|x| EXTS.contains(&x.to_lowercase().as_str())) {
+        } else if is_song(&p) {
             out.push(p);
         }
     }
@@ -300,15 +306,15 @@ mod tests {
             std::fs::write(f, b"x").unwrap();
         }
         let s = |p: &Path| p.to_str().unwrap().to_string();
-        let dir = s(&music);
+        let dir = [s(&music)];
         assert!(inside(&s(&music.join("sub/a.mp3")), &dir));
-        assert!(inside(&s(&music.join("sub/a.mp3")), &format!("{dir}/")), "a trailing slash is the same folder");
+        assert!(inside(&s(&music.join("sub/a.mp3")), &[format!("{}/", dir[0])]), "a trailing slash is the same folder");
         assert!(!inside(&s(&other.join("b.mp3")), &dir), "another folder");
         assert!(!inside(&s(&music.join("sub/../../Other/b.mp3")), &dir), "out through ..");
         assert!(!inside(&s(&music.join("notes.txt")), &dir), "not a song");
         assert!(!inside(&s(&music.join("sub/none.mp3")), &dir), "missing");
         assert!(!inside(&s(&music.join("sub")), &dir), "a folder");
-        assert!(!inside(&s(&music.join("sub/a.mp3")), ""), "no local_dir: nothing plays");
+        assert!(!inside(&s(&music.join("sub/a.mp3")), &[] as &[&str]), "no folder: nothing plays");
         // a folder whose name starts like the music folder's is not inside it
         std::fs::create_dir_all(base.join("Music2")).unwrap();
         std::fs::write(base.join("Music2/c.mp3"), b"x").unwrap();
@@ -317,6 +323,18 @@ mod tests {
         {
             std::os::unix::fs::symlink(other.join("b.mp3"), music.join("link.mp3")).unwrap();
             assert!(!inside(&s(&music.join("link.mp3")), &dir), "a link out of the folder");
+        }
+        // several folders: inside any of them, nothing else
+        let two = [s(&music), s(&other)];
+        assert!(inside(&s(&other.join("b.mp3")), &two) && inside(&s(&music.join("sub/a.mp3")), &two));
+        assert!(!inside(&s(&base.join("Music2/c.mp3")), &two));
+        assert!(!inside(&s(&music.join("sub/../../Music2/c.mp3")), &two), "out through .. from either");
+        assert!(inside(&s(&other.join("b.mp3")), &["", "  ", s(&other).as_str()]), "blank entries are skipped");
+        assert!(!inside(&s(&other.join("b.mp3")), &["/no/such/folder"]));
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(base.join("Music2"), music.join("linkdir")).unwrap();
+            assert!(!inside(&s(&music.join("linkdir/c.mp3")), &two), "a linked folder out of every folder");
         }
         std::fs::remove_dir_all(&base).unwrap();
     }

@@ -1483,3 +1483,72 @@ msgstr "无法创建诊断文件"
 
 msgid "Arquivo fora da pasta de músicas locais"
 msgstr "文件不在本地音乐文件夹中"
+
+msgid "Não deu para abrir esta pasta"
+msgstr "无法打开此文件夹"
+
+msgid "Este computador"
+msgstr "此电脑"
+
+msgid "Abra uma pasta para adicionar"
+msgstr "请先打开要添加的文件夹"
+
+msgid "Essa pasta já está na lista"
+msgstr "该文件夹已在列表中"
+
+msgid "Pasta adicionada: {}"
+msgstr "已添加文件夹：{}"
+
+msgid "Escolha uma pasta para remover"
+msgstr "请选择要移除的文件夹"
+
+msgid "Pasta removida da lista: {}"
+msgstr "已从列表移除文件夹：{}"
+
+msgid "Nenhuma pasta de músicas ainda."
+msgstr "还没有音乐文件夹。"
+
+msgid "Escolha as pastas com suas músicas (mp3, m4a, flac, ogg, wav, aac)."
+msgstr "选择存放音乐的文件夹 (mp3, m4a, flac, ogg, wav, aac)。"
+
+msgid "Configurar pastas"
+msgstr "设置文件夹"
+
+msgid "Todas as pastas"
+msgstr "所有文件夹"
+
+msgid "Adicionar pasta"
+msgstr "添加文件夹"
+
+msgid "Remover pasta"
+msgstr "移除文件夹"
+
+msgid "Pastas de músicas"
+msgstr "音乐文件夹"
+
+msgid "Escolha um disco"
+msgstr "选择一个驱动器"
+
+msgid "Nenhuma música nesta pasta"
+msgstr "此文件夹中没有歌曲"
+
+msgid "1 música nesta pasta"
+msgstr "此文件夹中有 1 首歌曲"
+
+msgid "{} músicas nesta pasta"
+msgstr "此文件夹中有 {} 首歌曲"
+
+msgid "Sem subpastas"
+msgstr "没有子文件夹"
+
+msgid "Adicionar esta pasta"
+msgstr "添加此文件夹"
+
+msgid "Concluir"
+msgstr "完成"
+
+msgid "Remover a pasta {} da lista?"
+msgstr "要从列表中移除文件夹 {} 吗？"
+
+msgid "As músicas continuam no computador, nada é apagado."
+msgstr "歌曲仍保留在电脑上，不会删除任何文件。"

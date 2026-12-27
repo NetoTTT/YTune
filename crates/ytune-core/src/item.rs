@@ -77,7 +77,7 @@ pub fn track_of(vid: &str, x: &Value) -> Track {
     Track { video_id: vid.to_string(), title: x["title"].as_str().unwrap_or("").to_string(), artist, album, duration: parse_dur(x["duration"].as_str().unwrap_or("")) }
 }
 
-/// Ids of the user's own files (`local_dir`): "local-" and a hash, never the path, so what a front end
+/// Ids of the user's own files (`local_dirs`): "local-" and a hash, never the path, so what a front end
 /// does with an id cannot send the path anywhere. The path is the item's `path`.
 pub fn is_local_id(vid: &str) -> bool {
     vid.starts_with("local-")

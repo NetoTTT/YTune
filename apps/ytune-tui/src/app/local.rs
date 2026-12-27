@@ -1,4 +1,4 @@
-// Library > Local: the user's own songs (`local_dir`). The background service plays them, in a queue
+// Library > Local: the user's own songs (`local_dirs`). The background service plays them, in a queue
 // of their own (PROTOCOL.md "Local songs"); here are the tab and what they cannot do.
 use super::*;
 use crate::model::{LIB_LOCAL, LIB_TABS};
@@ -33,9 +33,9 @@ impl State {
         self.library.tab == LIB_LOCAL
     }
 
-    /// The library tabs: "Local" only with `local_dir` set.
+    /// The library tabs ("Locais" always, last: with no folder it offers "Configurar pastas").
     pub fn lib_tabs(&self) -> &'static [(&'static str, &'static str)] {
-        if self.cfg.local_dir.is_empty() { &LIB_TABS[..LIB_LOCAL] } else { &LIB_TABS }
+        &LIB_TABS
     }
 
     pub fn go_lib_tab(&mut self, t: usize) -> Vec<Effect> {
@@ -52,13 +52,14 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ratatui::crossterm::event::KeyCode;
 
     fn file(n: &str) -> Value {
         json!({ "kind": "song", "videoId": format!("local-{n}"), "path": format!("/m/{n}.m4a"), "title": n, "artist": format!("by {n}"), "duration": "3:00", "thumb": format!("local:/m/{n}.m4a") })
     }
 
     fn app(remote: bool) -> State {
-        let (mut st, _) = State::new(Config { local_dir: "/m".into(), ..Default::default() }, None);
+        let (mut st, _) = State::new(Config { local_dirs: vec!["/m".into()], ..Default::default() }, None);
         st.remote = remote;
         st.player = PlayerState::Ready;
         st
@@ -92,8 +93,8 @@ mod tests {
         st.go_screen(Screen::Library);
         // no account needed
         let fx = st.go_lib_tab(LIB_LOCAL);
-        assert!(matches!(&fx[..], [Effect::Fetch(Req::Local { dir })] if dir == "/m"));
-        st.update(Msg::Loaded(Req::Local { dir: "/m".into() }, Ok(json!([file("a"), file("b"), file("c")]))));
+        assert!(matches!(&fx[..], [Effect::Fetch(Req::Local { dirs })] if dirs == &["/m"]));
+        st.update(Msg::Loaded(Req::Local { dirs: vec!["/m".into()] }, Ok(json!([[file("a"), file("b"), file("c")]]))));
         assert_eq!(st.library.list.shelf_items(0).len(), 3);
         st.library.list.bottom();
         st.library.list.move_by(-1);
@@ -109,8 +110,90 @@ mod tests {
         assert!(st.go_lib_tab(LIB_LOCAL).is_empty());
         assert_eq!(st.library.list.shelf_items(0).len(), 3);
         assert!(matches!(&st.reload()[..], [Effect::Fetch(Req::Local { .. })]), "reload reads the folder again");
-        // without local_dir there is no tab
-        st.cfg.local_dir.clear();
-        assert_eq!(st.lib_tabs().len(), LIB_TABS.len() - 1);
+        // without folders the tab stays
+        st.cfg.local_dirs.clear();
+        assert_eq!(st.lib_tabs().len(), LIB_TABS.len());
+    }
+
+    fn key(c: KeyCode) -> ratatui::crossterm::event::KeyEvent {
+        ratatui::crossterm::event::KeyEvent::new(c, ratatui::crossterm::event::KeyModifiers::NONE)
+    }
+
+    #[test]
+    fn no_folders_offers_the_browser_and_adds_one() {
+        let (mut st, _) = State::new(Config::default(), None);
+        st.remote = true;
+        assert_eq!(st.lib_tabs().last().unwrap().1, "Locais", "the tab is there with no folder and no account");
+        st.go_screen(Screen::Library);
+        st.focus = Focus::Main;
+        assert!(st.go_lib_tab(LIB_LOCAL).is_empty(), "nothing to scan");
+        // Enter: the browser, on the home folder
+        st.on_key(key(KeyCode::Enter));
+        let Overlay::Folders(b) = &mut st.overlay else { panic!("no browser") };
+        assert_eq!(b.dir, dirs::home_dir());
+        // somewhere else, then add it: saved, sent to the service (SaveConfig) and scanned
+        let d = std::env::temp_dir().join(format!("ytune-addfolder-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        *b = folders::FolderBrowser::at(Some(d.clone()));
+        let fx = st.on_key(key(KeyCode::Char('a')));
+        let ds = d.to_str().unwrap().to_string();
+        assert_eq!(st.cfg.local_dirs, [ds.clone()]);
+        assert!(fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
+        assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Local { dirs }) if dirs == &[ds.clone()])));
+        // the same folder twice: once
+        assert!(st.on_key(key(KeyCode::Char('a'))).is_empty() && st.cfg.local_dirs.len() == 1);
+        st.on_key(key(KeyCode::Esc));
+        assert!(matches!(st.overlay, Overlay::None));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn scopes_play_one_folder_or_all_and_remove_asks_first() {
+        let (mut st, _) = State::new(Config { local_dirs: vec!["/m".into(), "/n".into()], ..Default::default() }, None);
+        st.remote = true;
+        st.player = PlayerState::Ready;
+        st.go_screen(Screen::Library);
+        st.focus = Focus::Main;
+        st.go_lib_tab(LIB_LOCAL);
+        let dirs = vec!["/m".to_string(), "/n".to_string()];
+        // an answer for other folders is dropped
+        st.update(Msg::Loaded(Req::Local { dirs: vec!["/old".into()] }, Ok(json!([[file("z")]]))));
+        assert!(st.local_songs.is_none());
+        // the same song in both folders (one inside the other) shows once in "Todas as pastas"
+        st.update(Msg::Loaded(Req::Local { dirs: dirs.clone() }, Ok(json!([[file("b"), file("a")], [file("c"), file("a")]]))));
+        let shown = |st: &State| st.library.list.shelf_items(0).iter().map(|x| x["title"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        assert_eq!(shown(&st), ["a", "b", "c"]);
+        // e: the first folder, then the second, then all again
+        st.on_key(key(KeyCode::Char('e')));
+        assert_eq!((st.library.local_scope, shown(&st)), (Some(0), vec!["b".to_string(), "a".to_string()]));
+        st.on_key(key(KeyCode::Char('e')));
+        assert_eq!(shown(&st), ["c", "a"]);
+        // Enter plays that folder's songs only
+        st.library.list.top();
+        let fx = st.play_or_open();
+        assert_eq!(sent(&fx)[0]["args"]["tracks"].as_array().unwrap().len(), 2);
+        // the search stays inside the folder
+        st.library.filter.set("by a");
+        st.lib_refilter();
+        assert_eq!(shown(&st), ["a"]);
+        st.library.filter.set("");
+        st.lib_refilter();
+        st.on_key(key(KeyCode::Char('e')));
+        assert_eq!((st.library.local_scope, shown(&st).len()), (None, 3));
+        // x with every folder in scope: nothing to remove
+        st.on_key(key(KeyCode::Char('x')));
+        assert!(matches!(st.overlay, Overlay::None));
+        // a folder: x asks, n keeps it, y takes it out of the list
+        st.on_key(key(KeyCode::Char('e')));
+        st.on_key(key(KeyCode::Char('e')));
+        st.on_key(key(KeyCode::Char('x')));
+        assert!(matches!(st.overlay, Overlay::ConfirmRemoveFolder(1)));
+        st.on_key(key(KeyCode::Char('n')));
+        assert_eq!(st.cfg.local_dirs.len(), 2);
+        st.on_key(key(KeyCode::Char('x')));
+        let fx = st.on_key(key(KeyCode::Char('y')));
+        assert_eq!((st.cfg.local_dirs.clone(), st.library.local_scope), (vec!["/m".to_string()], None));
+        assert!(fx.iter().any(|e| matches!(e, Effect::SaveConfig)));
+        assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Local { dirs }) if dirs == &["/m"])), "scanned again");
     }
 }

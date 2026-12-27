@@ -29,9 +29,16 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 service not running.
 
 ## Local songs
 
-Set `local_dir = "~/Music"` in `tui.toml` and Library gets a **Local** tab with the mp3, m4a, flac,
-ogg (Vorbis), wav and aac files in that folder and its subfolders. Ctrl+F searches title, artist and
-album; Enter plays the list as shown. No account is needed.
+Library > **Local** plays the mp3, m4a, flac, ogg (Vorbis), wav and aac files of your music folders
+and their subfolders. No account is needed. With no folder yet the tab shows **Configurar pastas**
+(Enter or click), a folder browser that starts at your home folder: Enter opens a folder, Backspace
+goes up (above home: `/`, or the drives on Windows), `a` adds the folder you are in, Esc finishes.
+Hidden folders are not listed.
+
+In the tab, `e` (or a click on the pills) switches between **Todas as pastas** and one folder;
+Enter plays the list as shown, Ctrl+F searches title, artist and album. `c` adds another folder,
+`x` removes the folder shown from the list (after a y/n; its files are not touched). The folders are
+saved in `tui.toml` as `local_dirs` (an older `local_dir` is moved there).
 
 - Local songs have their own queue. YouTube Music pauses while they play and comes back, paused, when
   the local queue ends; playing something from it stops the local songs.

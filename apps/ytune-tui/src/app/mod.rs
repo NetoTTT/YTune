@@ -2,6 +2,7 @@
 // (InnerTube calls, player commands, cover downloads, config saves) and feeds results back as Msg.
 pub mod actions;
 pub mod extensions;
+pub mod folders;
 pub mod local;
 pub mod settings;
 pub mod playback;
@@ -132,8 +133,8 @@ pub enum Req {
     Suggest { seq: u64, q: String },
     Page { seq: u64, x: Value },
     Library { tab: usize },
-    /// the songs in `local_dir`
-    Local { dir: String },
+    /// the songs of each folder of `local_dirs`
+    Local { dirs: Vec<String> },
     Radio { gen: u64, song: Value },
     List { gen: u64, x: Value },
     More { gen: u64, vid: String, cont: String },
@@ -217,6 +218,10 @@ pub enum Overlay {
     News(news::NewsView),
     /// Extensões: install / remove / restart, waiting for y/n
     ExtConfirm(extensions::ExtAsk),
+    /// Library > Local: the folder browser that adds music folders
+    Folders(folders::FolderBrowser),
+    /// Library > Local: take this folder out of `local_dirs`? (y/n)
+    ConfirmRemoveFolder(usize),
 }
 
 /// Album / playlist / artist page on the back stack.
@@ -262,6 +267,37 @@ pub struct LibState {
     pub filter: crate::input::TextInput,
     pub filtering: bool,
     pub all: Vec<serde_json::Value>,
+    /// Local: the folder shown and played (an index in `local_dirs`), None = every folder
+    pub local_scope: Option<usize>,
+}
+
+/// The songs of the music folders, scanned once per run (and again on reload or a folder change).
+#[derive(Debug, Default, Clone)]
+pub struct LocalSongs {
+    /// per folder, in `local_dirs` order
+    pub by_dir: Vec<Vec<Value>>,
+    /// every folder together, by artist then title, each file once (folders may hold each other)
+    pub all: Vec<Value>,
+}
+
+impl LocalSongs {
+    /// From the scan's answer: one list per folder.
+    pub fn from_scan(v: &Value) -> LocalSongs {
+        let by_dir: Vec<Vec<Value>> = v.as_array().map(|a| a.iter().map(|d| d.as_array().cloned().unwrap_or_default()).collect()).unwrap_or_default();
+        let mut seen = std::collections::HashSet::new();
+        let mut all: Vec<Value> = by_dir.iter().flatten().filter(|x| seen.insert(x["videoId"].as_str().unwrap_or("").to_string())).cloned().collect();
+        let key = |x: &Value, k: &str| ytune_core::item::fold(x[k].as_str().unwrap_or(""));
+        all.sort_by_cached_key(|x| (key(x, "artist"), key(x, "title"), key(x, "path")));
+        LocalSongs { by_dir, all }
+    }
+
+    /// The songs of a scope (None: every folder).
+    pub fn of(&self, scope: Option<usize>) -> &[Value] {
+        match scope {
+            Some(i) => self.by_dir.get(i).map(Vec::as_slice).unwrap_or(&[]),
+            None => &self.all,
+        }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -413,6 +449,10 @@ pub struct Hits {
     pub together: Vec<(Rect, together::TogetherHit)>,
     /// "Salvar fila" modal: its columns, search, buttons and options
     pub save: Vec<(Rect, save::SaveHit)>,
+    /// the folder browser
+    pub folders: Vec<(Rect, folders::FolderHit)>,
+    /// Library > Local: scope pills and folder buttons
+    pub local: Vec<(Rect, folders::LocalHit)>,
 }
 
 pub struct State {
@@ -434,7 +474,7 @@ pub struct State {
     pub search: SearchState,
     pub library: LibState,
     /// scanned once per run (None: not yet)
-    pub local_songs: Option<Vec<Value>>,
+    pub local_songs: Option<LocalSongs>,
     pub queue: Queue,
     pub qsel: usize,
     pub qoff: Cell<usize>,

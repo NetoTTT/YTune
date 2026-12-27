@@ -1483,3 +1483,72 @@ msgstr "Impossibile creare il file di diagnostica"
 
 msgid "Arquivo fora da pasta de músicas locais"
 msgstr "File fuori dalla cartella della musica locale"
+
+msgid "Não deu para abrir esta pasta"
+msgstr "Impossibile aprire questa cartella"
+
+msgid "Este computador"
+msgstr "Questo computer"
+
+msgid "Abra uma pasta para adicionar"
+msgstr "Apri una cartella per aggiungerla"
+
+msgid "Essa pasta já está na lista"
+msgstr "Questa cartella è già nell'elenco"
+
+msgid "Pasta adicionada: {}"
+msgstr "Cartella aggiunta: {}"
+
+msgid "Escolha uma pasta para remover"
+msgstr "Scegli una cartella da rimuovere"
+
+msgid "Pasta removida da lista: {}"
+msgstr "Cartella rimossa dall'elenco: {}"
+
+msgid "Nenhuma pasta de músicas ainda."
+msgstr "Nessuna cartella musicale per ora."
+
+msgid "Escolha as pastas com suas músicas (mp3, m4a, flac, ogg, wav, aac)."
+msgstr "Scegli le cartelle con la tua musica (mp3, m4a, flac, ogg, wav, aac)."
+
+msgid "Configurar pastas"
+msgstr "Configura cartelle"
+
+msgid "Todas as pastas"
+msgstr "Tutte le cartelle"
+
+msgid "Adicionar pasta"
+msgstr "Aggiungi cartella"
+
+msgid "Remover pasta"
+msgstr "Rimuovi cartella"
+
+msgid "Pastas de músicas"
+msgstr "Cartelle musicali"
+
+msgid "Escolha um disco"
+msgstr "Scegli un'unità"
+
+msgid "Nenhuma música nesta pasta"
+msgstr "Nessun brano in questa cartella"
+
+msgid "1 música nesta pasta"
+msgstr "1 brano in questa cartella"
+
+msgid "{} músicas nesta pasta"
+msgstr "{} brani in questa cartella"
+
+msgid "Sem subpastas"
+msgstr "Nessuna sottocartella"
+
+msgid "Adicionar esta pasta"
+msgstr "Aggiungi questa cartella"
+
+msgid "Concluir"
+msgstr "Fine"
+
+msgid "Remover a pasta {} da lista?"
+msgstr "Rimuovere la cartella {} dall'elenco?"
+
+msgid "As músicas continuam no computador, nada é apagado."
+msgstr "I brani restano sul computer, non viene eliminato nulla."
