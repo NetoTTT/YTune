@@ -207,7 +207,8 @@ fn send(client: &mut DiscordIpcClient, p: &Presence, bar: Bar) -> Result<(), Str
     if p.title.is_empty() {
         return client.clear_activity().map_err(|e| format!("{e:?}"));
     }
-    let thumb = if p.thumb.starts_with("https://") { p.thumb.as_str() } else { "ytmusic" };
+    // no cover: the YTune logo from the site (the app has no art asset for it)
+    let thumb = if p.thumb.starts_with("https://") { p.thumb.as_str() } else { "https://netottt.github.io/YTune/art/discord-icon.png" };
     let mut assets = activity::Assets::new().large_image(thumb);
     if !p.playing {
         assets = assets.large_text("\u{23f8} Pausado");
