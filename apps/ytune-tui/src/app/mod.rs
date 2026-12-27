@@ -493,6 +493,9 @@ pub struct State {
     /// `logged` comes from the service's memory of the last sign-in (its player has not read the
     /// cookies yet): shown as signed in, but no session cookies here until it has.
     pub logged_remembered: bool,
+    /// the service answered with an old cookie copy while reading fresh ones: when they come,
+    /// home and library load again (what loaded meanwhile may have come back signed out)
+    pub cookies_refetch: bool,
     /// client mode: when the service's cookies were last asked for (they are re-asked every
     /// COOKIES_REASK, since Google rotates session cookies and an old copy browses signed out)
     pub cookies_asked: Instant,
@@ -608,6 +611,7 @@ impl State {
             gfx: None,
             logged: false,
             logged_remembered: false,
+            cookies_refetch: false,
             cookies_asked: Instant::now(),
             account: String::new(),
             player: match browse_only {

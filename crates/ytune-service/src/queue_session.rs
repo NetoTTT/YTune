@@ -418,6 +418,8 @@ pub struct QueueSession {
     cookies_at: Option<Instant>,
     /// why the last cookie read was asked for (diagnostics: `svc-cookies-read` trigger)
     cookie_trigger: &'static str,
+    /// the player was started while hibernated only to read fresh cookies: it closes again after
+    cookie_peek: bool,
     account: String,
     /// the account's profile photo (shared with a v5 room)
     account_photo: String,
@@ -689,6 +691,7 @@ impl QueueSession {
             logged: None,
             cookies_at: None,
             cookie_trigger: "",
+            cookie_peek: false,
             account: String::new(),
             account_photo: String::new(),
             rated: HashMap::new(),
@@ -1346,8 +1349,15 @@ impl QueueSession {
             branch = "stale-refresh";
             self.cookie_trigger = "get_cookies-refresh";
             let _ = self.send(PCmd::Cookies);
+        } else if self.player.is_none() && !self.opts.offline && self.cookies_at.is_none_or(|t| t.elapsed() >= COOKIES_FRESH) {
+            // hibernated for a while: Google has rotated the session cookies since, and the old copy
+            // reads as signed out. A blank player reads them again and closes (the answer below is
+            // still the old copy; the fresh one comes with the front end's next ask)
+            branch = "known-no-player-refresh";
+            if self.ensure_player().is_ok() {
+                self.cookie_peek = true;
+            }
         } else if self.player.is_none() {
-            // known sign-in but no player (hibernated / off): this copy may be hours old
             branch = "known-no-player";
         } else {
             branch = "fresh";
@@ -1355,6 +1365,10 @@ impl QueueSession {
         let c = self.api.cookies.lock().unwrap().clone();
         let cfg = self.api.cfg.lock().unwrap().clone();
         let mut out = json!({ "cookies": c, "ytcfg": { "clientVersion": cfg.client_version, "visitorData": cfg.visitor_data, "authUser": cfg.auth_user, "pageId": cfg.page_id } });
+        if self.cookie_peek {
+            // this copy is old and a fresh read is running: the front end asks again shortly
+            out["refreshing"] = json!(true);
+        }
         // diagnostics: the TUI logs this tag next to its apply, so both sides join without clocks
         if ytune_core::diag::on() {
             let rid = ytune_core::innertube::diag_next_id();
@@ -2133,8 +2147,8 @@ impl QueueSession {
                 // the web view is up (about:blank before any track): the session cookies can be
                 // read now, a front end may be browsing anonymously until they come
                 ytune_core::diag::ev!("svc-player", { "what": "ready-blank", "logged": self.logged });
-                if self.logged.is_none() {
-                    self.cookie_trigger = "tui-ready";
+                if self.logged.is_none() || self.cookie_peek {
+                    self.cookie_trigger = if self.cookie_peek { "hibernated-refresh" } else { "tui-ready" };
                     let _ = self.send(PCmd::Cookies);
                 }
             }
@@ -2152,6 +2166,7 @@ impl QueueSession {
             "tui-cookies" => {
                 let trigger = std::mem::take(&mut self.cookie_trigger);
                 let _ = trigger;
+                let peek = std::mem::take(&mut self.cookie_peek);
                 if p["ok"] != true {
                     // a failed read changes nothing (it used to leave no trace)
                     ytune_core::diag::ev!("svc-cookies-read", { "trigger": trigger, "ok": false, "err": p["e"].as_str().or(p["error"].as_str()).map(|e| e.chars().take(80).collect::<String>()), "was": self.logged });
@@ -2184,6 +2199,11 @@ impl QueueSession {
                         self.remember_account();
                         self.fetch(Fetch::Account);
                     }
+                }
+                if peek && self.hibernated && self.local.is_none() {
+                    ytune_core::diag::ev!("svc-player", { "what": "cookie-peek-close", "logged": self.logged });
+                    self.player = None;
+                    self.ready = false;
                 }
             }
             "yt-cfg" => {

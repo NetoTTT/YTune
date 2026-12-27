@@ -46,7 +46,11 @@ impl State {
                 // no cookies yet behind a remembered sign-in: keep showing it until the player read them,
                 // and ask again shortly (the service's player is still starting) instead of browsing
                 // signed out until the next periodic ask
-                if self.logged_remembered && !ytune_core::player::is_logged(&c) {
+                if d["refreshing"] == true {
+                    // an old copy (the service's player was hibernated): the fresh one is seconds away
+                    self.cookies_asked = Instant::now() - COOKIES_REASK + COOKIES_RETRY;
+                    self.cookies_refetch = true;
+                } else if self.logged_remembered && !ytune_core::player::is_logged(&c) {
                     self.cookies_asked = Instant::now() - COOKIES_REASK + COOKIES_RETRY;
                     if ytune_core::diag::on() {
                         crate::diag::cookies_skipped(self, d);

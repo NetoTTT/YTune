@@ -287,7 +287,7 @@ impl State {
             self.account.clear();
             self.nav_playlists.clear();
         }
-        if logged != was {
+        if logged != was || (std::mem::take(&mut self.cookies_refetch) && logged) {
             fx.push(Effect::Fetch(Req::Home));
             self.library.loaded_for = None;
             if self.screen == Screen::Library {
