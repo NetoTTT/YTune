@@ -85,6 +85,13 @@ On subscribe the service sends `state` (all four parts), then only what changed:
   `{k: "disconnected"}`, `{k: "status", lb, pending}`); a status is sent after every change and
   when a front end subscribes
 
+- `cookies_changed`: `{gen, logged}`, sent when a cookie read on the service's player left a jar
+  unlike the last one (fingerprint of names and values; the values are never sent or logged here):
+  the page finished loading after a blank start, a refresh, a sign-in or sign-out, Google rotated
+  a session cookie. `gen` counts those changes (also in the `get_cookies` answer); a front end
+  that browses with the service's cookies asks `get_cookies` again when it differs from the copy
+  it holds. The same jar read again sends nothing. Older front ends ignore it (unknown event)
+
 - `ping`: `{}`, written when the service checks the subscription is still open (e.g. before it
   answers `clients`); front ends ignore it, as any unknown event
 
@@ -104,7 +111,7 @@ Most commands answer with the `state` snapshot. Errors come back as `ok: false`.
 | `status` | snapshot |
 | `queue` | answers the `queue` part |
 | `clients` | built into the loop: `{count, clients: [{pid, client}]}`, the current subscribers (each one is probed with a `ping` first, so a front end that just closed its connection is not listed) |
-| `get_cookies` | `{cookies, ytcfg: {clientVersion, visitorData, hl, gl}}` (each field null when unknown) for a front end's own InnerTube browsing (never logged; the first ask starts the player to read them, a `session.logged` change tells when to ask again) |
+| `get_cookies` | `{cookies, ytcfg: {clientVersion, visitorData, hl, gl}, gen, refreshing?}` for a front end's own InnerTube browsing (never logged; the first ask starts the player to read them, a `session.logged` change or a `cookies_changed` event tells when to ask again). When the player is hibernated and the copy is older than 5 minutes, a blank player starts only to read them again (and closes after the read if nothing plays): the answer is the old copy with `refreshing: true`, and `cookies_changed` follows when the fresh jar differs |
 | `next` | next track; at the end with repeat off a fresh radio from the last track |
 | `back` | previous track (repeat all wraps) |
 | `prev` | back to the start when past 3 s, else the previous track |

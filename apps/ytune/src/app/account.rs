@@ -4,6 +4,11 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 /// Re-reads of the cookies after Google answered "no account" to a session that looked signed in.
 static ACCOUNT_RETRY: AtomicU8 = AtomicU8::new(0);
+/// Client mode: the service's jar generation last asked for (`cookies_changed`).
+static COOKIE_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Signed in, yet YouTube answered as signed out (no account, an empty library): the next
+/// different jar from the service loads home and library again.
+pub(super) static SIGNED_OUT_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 impl App {
     // ---------------- account ----------------
@@ -64,7 +69,46 @@ impl App {
     /// that just woke up, before the page rotated them): read them again twice, a few seconds apart;
     /// if there is still no account the session expired, so go back to signed out and say so,
     /// instead of an account chip with no name or photo.
+    /// Client mode: the service read a different cookie jar (`cookies_changed {gen}`). Its copy is
+    /// asked with `get_cookies` (never starts a read on its player); a jar like the one here
+    /// changes nothing, a different one replaces it, and reloads home and library when the session
+    /// changed or YouTube had answered signed out meanwhile.
+    pub(super) fn service_cookies_changed(self: &Rc<Self>, d: &Value) {
+        let g = d["gen"].as_u64().unwrap_or(0);
+        let had = COOKIE_GEN.swap(g, Ordering::SeqCst);
+        if ytune_core::diag::on() {
+            log("lite-cookies-changed", json!({ "gen": g, "had": had, "ask": had != g, "logged": self.st.borrow().logged }));
+        }
+        if had == g {
+            return;
+        }
+        bg(
+            || ytune_service::ipc::Client::connect(&ytune_service::ipc::endpoint()).and_then(|mut c| c.call("get_cookies", json!({}))),
+            |a, r| {
+                let Ok(v) = r else { return };
+                let c: HashMap<String, String> = serde_json::from_value(v["cookies"].clone()).unwrap_or_default();
+                if !pl::is_logged(&c) && service::ignore_signed_out_cookies() {
+                    return;
+                }
+                let changed = ytune_core::player::jar_fingerprint(&c) != ytune_core::player::jar_fingerprint(&a.api.cookies.lock().unwrap());
+                let session = pl::is_logged(&c) != a.st.borrow().logged;
+                let reload = changed && (session || SIGNED_OUT_SEEN.swap(false, Ordering::SeqCst));
+                if ytune_core::diag::on() {
+                    log("lite-cookies-jar", json!({ "changed": changed, "session": session, "reload": reload, "refreshing": v["refreshing"] == true }));
+                }
+                if reload {
+                    diag::caller("cookies-changed");
+                    a.apply_cookies(c, true);
+                } else if changed {
+                    // the same session, rotated: browsing goes on with the new copy, nothing reloads
+                    *a.api.cookies.lock().unwrap() = c;
+                }
+            },
+        );
+    }
+
     fn account_missing(self: &Rc<Self>) {
+        SIGNED_OUT_SEEN.store(true, Ordering::SeqCst);
         let n = ACCOUNT_RETRY.fetch_add(1, Ordering::SeqCst);
         log("account-missing", json!({ "try": n }));
         if n >= 2 {

@@ -104,7 +104,7 @@ pub fn map_event(v: &Value) -> Incoming {
             }
         }
         "gone" => Incoming::Gone,
-        "state" | "now" | "time" | "queue" | "session" | "toast" | "scrobble" | "hello" | "restarting" | "save_queue_options" | "save_queue" | "config" => Incoming::Service(v.clone()),
+        "state" | "now" | "time" | "queue" | "session" | "toast" | "scrobble" | "hello" | "restarting" | "save_queue_options" | "save_queue" | "config" | "cookies_changed" => Incoming::Service(v.clone()),
         // a refused slow command (client::SLOW): its own answer
         "error" if v["data"]["cmd"].as_str().is_some_and(|c| client::SLOW.contains(&c)) => Incoming::Service(v.clone()),
         _ => Incoming::Ignore,

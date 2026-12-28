@@ -279,6 +279,18 @@ impl State {
         // a remembered sign-in had no cookies: the first real ones count as a change (home, library)
         let was = self.logged && !std::mem::take(&mut self.logged_remembered);
         self.logged = logged;
+        let fp = ytune_core::player::jar_fingerprint(&c);
+        let jar_changed = fp != std::mem::replace(&mut self.cookie_fp, fp);
+        // still signed in, but what loaded with the old jar came back signed out (or was loaded
+        // with a copy known to be old): a different jar loads it again
+        let stale = logged && was && jar_changed && (self.signed_out_seen || self.cookies_refetch);
+        if jar_changed || logged != was {
+            self.signed_out_seen = false;
+            self.cookies_refetch = false;
+        }
+        if ytune_core::diag::on() {
+            crate::diag::cookie_flow("tui-cookies-jar", json!({ "changed": jar_changed, "reload": stale || logged != was, "stale": stale, "gen": self.cookie_gen, "logged": logged, "was": was }));
+        }
         let mut fx = vec![Effect::SetCookies(if logged { c } else { Default::default() })];
         if logged {
             fx.push(Effect::Fetch(Req::Account));
@@ -287,7 +299,7 @@ impl State {
             self.account.clear();
             self.nav_playlists.clear();
         }
-        if logged != was {
+        if logged != was || stale {
             fx.push(Effect::Fetch(Req::Home));
             self.library.loaded_for = None;
             if self.screen == Screen::Library {

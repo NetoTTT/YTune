@@ -16,7 +16,34 @@ fn page_actions(h: &Value, artist: bool) -> Value {
 }
 
 impl State {
+    /// Client mode: signed in, yet YouTube answered as signed out (`loggedIn: false` on a page, no
+    /// account on the account menu): the copy of the service's cookies here is stale. They are
+    /// asked again in a few seconds, at most once per SIGNED_OUT_REASK_GAP.
+    pub fn note_signed_out(&mut self, req: &Req, r: &Result<Value, String>) {
+        if !self.remote || !self.logged || self.logged_remembered {
+            return;
+        }
+        let out = match (req, r) {
+            (Req::Library { .. } | Req::NavPlaylists | Req::Page { .. }, Ok(v)) => v["loggedIn"] == false,
+            (Req::Account, Err(e)) => e == "sem conta",
+            _ => false,
+        };
+        if !out {
+            return;
+        }
+        self.signed_out_seen = true;
+        let ask = self.signed_out_ask.is_none_or(|t| t.elapsed() >= SIGNED_OUT_REASK_GAP);
+        if ask {
+            self.signed_out_ask = Some(Instant::now());
+            self.cookies_asked = Instant::now() - COOKIES_REASK + COOKIES_RETRY;
+        }
+        if ytune_core::diag::on() {
+            crate::diag::cookie_flow("tui-signed-out", json!({ "ask": ask, "gen": self.cookie_gen }));
+        }
+    }
+
     pub fn on_loaded(&mut self, req: Req, r: Result<Value, String>) -> Vec<Effect> {
+        self.note_signed_out(&req, &r);
         let mut fx = vec![];
         match req {
             Req::Home => match r {

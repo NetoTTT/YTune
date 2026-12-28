@@ -520,6 +520,12 @@ pub struct QueueSession {
     cookies_at: Option<Instant>,
     /// why the last cookie read was asked for (diagnostics: `svc-cookies-read` trigger)
     cookie_trigger: &'static str,
+    /// fingerprint of the jar in `api` (names and values hashed, never logged): a read that changes
+    /// it bumps `cookie_gen` and tells the front ends (`cookies_changed`)
+    cookie_fp: u64,
+    cookie_gen: u64,
+    /// the player was started while hibernated only to read fresh cookies: it closes again after
+    cookie_peek: bool,
     account: String,
     /// the account's profile photo (shared with a v5 room)
     account_photo: String,
@@ -796,6 +802,9 @@ impl QueueSession {
             logged: None,
             cookies_at: None,
             cookie_trigger: "",
+            cookie_fp: 0,
+            cookie_gen: 0,
+            cookie_peek: false,
             account: String::new(),
             account_photo: String::new(),
             rated: HashMap::new(),
@@ -1462,20 +1471,32 @@ impl QueueSession {
             } else {
                 branch = "unknown-wait";
             }
-        } else if self.ready && self.player.is_some() && self.cookies_at.is_none_or(|t| t.elapsed() >= COOKIES_FRESH) {
+        } else if self.ready && self.player.is_some() && !self.cookie_peek && self.cookies_at.is_none_or(|t| t.elapsed() >= COOKIES_FRESH) {
             // the answer below is this copy; the fresh one comes with the front end's next ask
             branch = "stale-refresh";
             self.cookie_trigger = "get_cookies-refresh";
             let _ = self.send(PCmd::Cookies);
+        } else if self.player.is_none() && self.cookies_at.is_none_or(|t| t.elapsed() >= COOKIES_FRESH) {
+            // hibernated for a while: Google has rotated the session cookies since, and the old copy
+            // reads as signed out. A blank player reads them again and closes; the answer below is
+            // still the old copy, `cookies_changed` tells the front ends when the fresh one is in
+            branch = "known-no-player-refresh";
+            if self.ensure_player().is_ok() {
+                self.cookie_peek = true;
+            }
         } else if self.player.is_none() {
-            // known sign-in but no player (hibernated / off): this copy may be hours old
+            // known sign-in but no player, read a moment ago
             branch = "known-no-player";
         } else {
             branch = "fresh";
         }
         let c = self.api.cookies.lock().unwrap().clone();
         let cfg = self.api.cfg.lock().unwrap().clone();
-        let mut out = json!({ "cookies": c, "ytcfg": { "clientVersion": cfg.client_version, "visitorData": cfg.visitor_data, "hl": cfg.hl, "gl": cfg.gl } });
+        let mut out = json!({ "cookies": c, "ytcfg": { "clientVersion": cfg.client_version, "visitorData": cfg.visitor_data, "hl": cfg.hl, "gl": cfg.gl }, "gen": self.cookie_gen });
+        if self.cookie_peek {
+            // this copy is old and a fresh read is running: the front end asks again shortly
+            out["refreshing"] = json!(true);
+        }
         // diagnostics: the TUI logs this tag next to its apply, so both sides join without clocks
         if ytune_core::diag::on() {
             let rid = ytune_core::innertube::diag_next_id();
@@ -1596,6 +1617,20 @@ impl QueueSession {
         self.drop_web_player("park");
         self.local_fails = 0;
         self.own_media();
+    }
+
+    /// After a cookie read: a jar unlike the last one (another fingerprint) bumps the generation and
+    /// tells the front ends to ask `get_cookies` again; the same jar read again says nothing.
+    fn note_jar(&mut self, trigger: &str) {
+        let fp = ytune_core::player::jar_fingerprint(&self.api.cookies.lock().unwrap());
+        let changed = fp != self.cookie_fp;
+        if changed {
+            self.cookie_fp = fp;
+            self.cookie_gen += 1;
+            self.out.push(("cookies_changed".into(), json!({ "gen": self.cookie_gen, "logged": self.logged })));
+        }
+        let _ = trigger;
+        ytune_core::diag::ev!("svc-cookies-changed", { "trigger": trigger, "changed": changed, "gen": self.cookie_gen, "n": self.api.cookies.lock().unwrap().len() });
     }
 
     /// Closes the web player while its queue is parked (the cookies stay in `api`, `logged` as it was).
@@ -2174,6 +2209,7 @@ impl QueueSession {
                 self.account.clear();
                 self.remember_account();
                 self.api.cookies.lock().unwrap().clear();
+                self.note_jar("logout");
                 self.reload_want();
             }
             "config" => {
@@ -2330,8 +2366,8 @@ impl QueueSession {
                 // the web view is up (about:blank before any track): the session cookies can be
                 // read now, a front end may be browsing anonymously until they come
                 ytune_core::diag::ev!("svc-player", { "what": "ready-blank", "logged": self.logged });
-                if self.logged.is_none() {
-                    self.cookie_trigger = "tui-ready";
+                if self.logged.is_none() || self.cookie_peek {
+                    self.cookie_trigger = if self.cookie_peek { "hibernated-refresh" } else { "tui-ready" };
                     let _ = self.send(PCmd::Cookies);
                 }
             }
@@ -2349,6 +2385,7 @@ impl QueueSession {
             "tui-cookies" => {
                 let trigger = std::mem::take(&mut self.cookie_trigger);
                 let _ = trigger;
+                let peek = std::mem::take(&mut self.cookie_peek);
                 if p["ok"] != true {
                     // a failed read changes nothing (it used to leave no trace)
                     ytune_core::diag::ev!("svc-cookies-read", { "trigger": trigger, "ok": false, "err": p["e"].as_str().or(p["error"].as_str()).map(|e| e.chars().take(80).collect::<String>()), "was": self.logged });
@@ -2368,6 +2405,7 @@ impl QueueSession {
                     self.cookies_at = Some(Instant::now());
                     *self.api.cookies.lock().unwrap() = if logged { c } else { Default::default() };
                     ytune_core::diag::ev!("svc-set-cookies", { "is_logged": logged, "n": self.api.cookies.lock().unwrap().len(), "emptied": !logged });
+                    self.note_jar(trigger);
                     if !logged {
                         self.account.clear();
                         self.remember_account();
@@ -2381,6 +2419,11 @@ impl QueueSession {
                         self.remember_account();
                         self.fetch(Fetch::Account);
                     }
+                }
+                if peek && self.hibernated && self.parked.is_none() && !self.login_open {
+                    // the parked queue's own handler drops it already
+                    ytune_core::diag::ev!("svc-player", { "what": "cookie-peek-close", "logged": self.logged });
+                    self.drop_web_player("cookie-peek");
                 }
             }
             "yt-cfg" => {
@@ -4092,6 +4135,54 @@ mod tests {
         assert!(pump(&mut s, &rx, &|s| s.logged.is_some()), "cookies read on tui-ready, no other client");
         assert!(!s.playing, "and nothing plays");
         assert!(s.hibernated, "the track waits for the first play");
+    }
+
+    fn changed_events(s: &QueueSession) -> Vec<u64> {
+        s.out.iter().filter(|(e, _)| e == "cookies_changed").map(|(_, v)| v["gen"].as_u64().unwrap()).collect()
+    }
+
+    #[test]
+    fn a_changed_jar_is_announced_once() {
+        let (mut s, rx) = session();
+        s.handle("play_tracks", &json!({ "tracks": [song("a0000000000")] })).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.ready && s.logged.is_some()));
+        assert!(changed_events(&s).is_empty(), "an empty jar read at start is no change");
+        s.handle("login", &json!({})).0.unwrap();
+        assert!(pump(&mut s, &rx, &|s| s.parts().session["logged"] == true));
+        assert_eq!(changed_events(&s), vec![1], "the signed-in jar bumps the generation");
+        assert_eq!(s.handle("get_cookies", &json!({})).0.unwrap()["gen"], 1);
+        s.out.clear();
+        // the same jar read again (a refresh, yt-ready): nothing to tell
+        s.cookie_trigger = "test";
+        let _ = s.send(PCmd::Cookies);
+        assert!(pump(&mut s, &rx, &|s| s.cookie_trigger.is_empty()));
+        assert!(changed_events(&s).is_empty());
+        s.handle("logout", &json!({})).0.unwrap();
+        assert_eq!(changed_events(&s), vec![2], "signing out empties it: a change");
+    }
+
+    #[test]
+    fn hibernated_with_old_cookies_peeks_on_a_blank_player() {
+        let (mut s, rx) = session();
+        s.restore(&json!({ "items": [song("a0000000000")], "idx": 0, "t": 12.0, "playing": false }));
+        assert!(s.hibernated && s.player.is_none());
+        // signed in long ago: the copy kept from before hibernating
+        s.logged = Some(true);
+        s.api.cookies.lock().unwrap().insert("SAPISID".into(), "old".into());
+        s.cookie_fp = ytune_core::player::jar_fingerprint(&s.api.cookies.lock().unwrap());
+        s.cookies_at = Some(Instant::now() - COOKIES_FRESH - Duration::from_secs(1));
+        let a = s.handle("get_cookies", &json!({})).0.unwrap();
+        assert_eq!(a["refreshing"], true, "the old copy, a fresh read is running");
+        assert!(s.player.is_some() && s.cookie_peek);
+        // asked again before the read: still refreshing, no second player
+        assert_eq!(s.handle("get_cookies", &json!({})).0.unwrap()["refreshing"], true);
+        assert!(pump(&mut s, &rx, &|s| !s.cookie_peek));
+        assert!(s.player.is_none(), "closed again after the read");
+        assert!(s.hibernated && !s.playing);
+        assert_eq!(changed_events(&s), vec![1], "the front ends hear of the fresh jar");
+        // read a moment ago: no new peek
+        let a = s.handle("get_cookies", &json!({})).0.unwrap();
+        assert!(a.get("refreshing").is_none() && s.player.is_none());
     }
 
     #[test]
