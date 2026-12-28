@@ -521,6 +521,8 @@ impl App {
             }
             // the service's settings: its music folders are the ones Library > Locais shows
             "config" => self.adopt_local_dirs(d),
+            // the service read a different cookie jar: browse with that one
+            "cookies_changed" => self.service_cookies_changed(d),
             "state" => {
                 for k in ["queue", "now", "session"] {
                     self.service_event(json!({ "ev": k, "data": d[k] }));

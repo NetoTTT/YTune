@@ -45,6 +45,15 @@ impl State {
                     fx.push(Effect::YtCfg(d["ytcfg"].clone()));
                 }
                 let c: ytune_core::player::Cookies = serde_json::from_value(d["cookies"].clone()).unwrap_or_default();
+                if let Some(g) = d["gen"].as_u64() {
+                    self.cookie_gen = g;
+                }
+                if d["refreshing"] == true {
+                    // an old copy (the service's player was hibernated): the fresh one is seconds
+                    // away (`cookies_changed`; this re-ask is for a service that changed nothing)
+                    self.cookies_asked = Instant::now() - COOKIES_REASK + COOKIES_RETRY;
+                    self.cookies_refetch = true;
+                }
                 // no cookies yet behind a remembered sign-in: keep showing it until the player read them,
                 // and ask again shortly (the service's player is still starting) instead of browsing
                 // signed out until the next periodic ask
@@ -58,6 +67,18 @@ impl State {
                         crate::diag::note_cookie_src(&d["diag"]);
                     }
                     fx.extend(self.apply_cookies(c));
+                }
+            }
+            // the service read a different jar: ask for it now instead of at the next periodic ask
+            "cookies_changed" => {
+                let g = d["gen"].as_u64().unwrap_or(0);
+                let ask = g != self.cookie_gen;
+                if ytune_core::diag::on() {
+                    crate::diag::cookie_flow("tui-cookies-changed", json!({ "gen": g, "had": self.cookie_gen, "ask": ask, "logged": self.logged }));
+                }
+                if ask {
+                    self.cookies_asked = Instant::now();
+                    fx.extend(self.rc("get_cookies", json!({})));
                 }
             }
             // the service hands its state to the next one (an update): it comes back on its own
@@ -249,6 +270,88 @@ mod tests {
         st.update(Msg::Remote(json!({ "ev": "session", "data": { "player": "ready", "logged": false, "logged_live": false } })));
         st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": {}, "ytcfg": null } })));
         assert!(!st.logged);
+    }
+
+    fn jar(v: &str) -> ytune_core::player::Cookies {
+        let mut c = ytune_core::player::Cookies::default();
+        c.insert("SAPISID".into(), v.into());
+        c
+    }
+
+    fn asks_cookies(fx: &[Effect]) -> bool {
+        fx.iter().any(|e| matches!(e, Effect::Remote(v) if v["cmd"] == "get_cookies"))
+    }
+
+    fn signed_in(gen: u64) -> State {
+        let mut st = remote_state();
+        st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": jar("a"), "ytcfg": null, "gen": gen } })));
+        assert!(st.logged && st.cookie_gen == gen);
+        st
+    }
+
+    #[test]
+    fn a_changed_jar_is_asked_for_at_once() {
+        let mut st = signed_in(1);
+        assert!(asks_cookies(&st.update(Msg::Remote(json!({ "ev": "cookies_changed", "data": { "gen": 2, "logged": true } })))));
+        // the copy of that generation is here already: nothing to ask
+        st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": jar("b"), "ytcfg": null, "gen": 2 } })));
+        assert!(!asks_cookies(&st.update(Msg::Remote(json!({ "ev": "cookies_changed", "data": { "gen": 2 } })))));
+    }
+
+    #[test]
+    fn a_signed_out_answer_asks_again_soon_and_once() {
+        let mut st = signed_in(1);
+        assert!(!asks_cookies(&st.update(Msg::Tick)));
+        let out = || Ok(json!({ "loggedIn": false, "header": {}, "shelves": [] }));
+        st.update(Msg::Loaded(Req::NavPlaylists, out()));
+        assert!(st.signed_out_seen);
+        let first = st.signed_out_ask;
+        assert!(first.is_some());
+        // more signed-out answers in the same burst do not push the ask again
+        st.update(Msg::Loaded(Req::Library { tab: 0 }, out()));
+        st.update(Msg::Loaded(Req::Account, Err("sem conta".into())));
+        assert_eq!(st.signed_out_ask, first, "debounced");
+        // due within COOKIES_RETRY
+        assert!(st.cookies_asked.elapsed() >= COOKIES_REASK - COOKIES_RETRY);
+        // a signed-in answer is no sign of a stale jar
+        let mut st = signed_in(1);
+        st.update(Msg::Loaded(Req::NavPlaylists, Ok(json!({ "loggedIn": true, "header": {}, "shelves": [] }))));
+        assert!(!st.signed_out_seen && st.signed_out_ask.is_none());
+    }
+
+    #[test]
+    fn a_new_jar_after_signed_out_answers_reloads_the_screens() {
+        let mut st = signed_in(1);
+        st.update(Msg::Loaded(Req::NavPlaylists, Ok(json!({ "loggedIn": false, "header": {}, "shelves": [] }))));
+        st.library.loaded_for = Some(0);
+        // the same jar again: nothing to reload
+        let fx = st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": jar("a"), "ytcfg": null, "gen": 1 } })));
+        assert!(!fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Home))));
+        assert!(st.signed_out_seen);
+        // a different one: home, playlists, account and the library again
+        let fx = st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": jar("b"), "ytcfg": null, "gen": 2 } })));
+        assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Home))));
+        assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::NavPlaylists))));
+        assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Account))));
+        assert!(st.library.loaded_for.is_none());
+        assert!(!st.signed_out_seen);
+        // a routine rotation later (no signed-out answers): the jar changes, the screens stay
+        st.library.loaded_for = Some(0);
+        let fx = st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": jar("c"), "ytcfg": null, "gen": 3 } })));
+        assert!(!fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Home))));
+        assert_eq!(st.library.loaded_for, Some(0));
+    }
+
+    #[test]
+    fn a_refreshing_answer_reloads_when_the_fresh_jar_comes() {
+        let mut st = signed_in(1);
+        let fx = st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": jar("a"), "ytcfg": null, "gen": 1, "refreshing": true } })));
+        assert!(!fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Home))), "the old copy changes nothing");
+        assert!(st.cookies_refetch);
+        assert!(st.cookies_asked.elapsed() >= COOKIES_REASK - COOKIES_RETRY, "asked again shortly");
+        let fx = st.update(Msg::Remote(json!({ "ev": "cookies", "data": { "cookies": jar("b"), "ytcfg": null, "gen": 2 } })));
+        assert!(fx.iter().any(|e| matches!(e, Effect::Fetch(Req::Home))));
+        assert!(!st.cookies_refetch);
     }
 
     #[test]

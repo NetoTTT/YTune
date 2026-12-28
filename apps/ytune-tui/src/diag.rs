@@ -128,6 +128,12 @@ pub fn cookies_applied(st: &State, c: &ytune_core::player::Cookies) {
     }));
 }
 
+/// The cookie refresh path (`tui-cookies-changed`, `tui-cookies-jar`, `tui-signed-out`): counts,
+/// generations and booleans only.
+pub fn cookie_flow(ev: &'static str, p: serde_json::Value) {
+    log(ev, p);
+}
+
 /// `tui-cookies-reask`: the periodic get_cookies.
 pub fn reask(st: &State) {
     let since = age(&REASK_AT);

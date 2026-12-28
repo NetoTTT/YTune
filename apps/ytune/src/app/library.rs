@@ -51,6 +51,9 @@ impl App {
                         diag::page("library", Some(id), rid, t0.elapsed().as_millis(), Ok((shelves.len(), n, pg["loggedIn"].as_bool())), app.st.borrow().logged, msg);
                     }
                     log("library", json!({ "tab": tab, "ms": t0.elapsed().as_millis(), "shelves": shelves.len(), "items": n, "loggedIn": pg["loggedIn"] }));
+                    if pg["loggedIn"] == false && app.st.borrow().logged {
+                        super::account::SIGNED_OUT_SEEN.store(true, std::sync::atomic::Ordering::SeqCst);
+                    }
                     app.st.borrow_mut().lib_all = shelves;
                     if n == 0 {
                         app.ui.set_lib_msg(tr("Nada salvo aqui ainda.").into());

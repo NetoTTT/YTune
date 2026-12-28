@@ -510,6 +510,18 @@ pub struct State {
     /// client mode: when the service's cookies were last asked for (they are re-asked every
     /// COOKIES_REASK, since Google rotates session cookies and an old copy browses signed out)
     pub cookies_asked: Instant,
+    /// client mode: the service's jar generation of the last copy asked for (`cookies_changed`)
+    pub cookie_gen: u64,
+    /// fingerprint of the jar last applied here (ytune_core::player::jar_fingerprint)
+    pub cookie_fp: u64,
+    /// the service answered with an old copy while reading fresh ones (hibernated): when they
+    /// come, home and library load again
+    pub cookies_refetch: bool,
+    /// signed in, yet an InnerTube answer came back signed out: the jar here is stale, so the next
+    /// different copy reloads the screens that loaded empty
+    pub signed_out_seen: bool,
+    /// when a signed-out answer last made the cookies be asked again (debounced)
+    pub signed_out_ask: Option<Instant>,
     pub account: String,
     pub player: PlayerState,
     pub width: u16,
@@ -561,6 +573,8 @@ pub fn cmd_str(op: &str, extra: &str) -> String {
 pub const COOKIES_REASK: Duration = Duration::from_secs(600);
 /// Client mode: how soon to ask again when the service had no cookies yet behind a remembered sign-in.
 pub const COOKIES_RETRY: Duration = Duration::from_secs(3);
+/// Client mode: a signed-out answer while signed in asks the cookies again at most this often.
+pub const SIGNED_OUT_REASK_GAP: Duration = Duration::from_secs(15);
 
 impl State {
     pub fn new(cfg: Config, browse_only: Option<String>) -> (State, Vec<String>) {
@@ -623,6 +637,11 @@ impl State {
             logged: false,
             logged_remembered: false,
             cookies_asked: Instant::now(),
+            cookie_gen: 0,
+            cookie_fp: 0,
+            cookies_refetch: false,
+            signed_out_seen: false,
+            signed_out_ask: None,
             account: String::new(),
             player: match browse_only {
                 Some(r) => PlayerState::BrowseOnly(r),
