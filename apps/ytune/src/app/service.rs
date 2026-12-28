@@ -161,6 +161,8 @@ pub fn service_config(s: &Value) -> Value {
         "room_likes": s["room_likes"].as_bool().unwrap_or(true),
         "skip_ai": s["skip_ai"].as_bool().unwrap_or(false),
         "ai_scan": s["ai_scan"].as_bool().unwrap_or(false),
+        "local_share": s["local_share"].as_bool().unwrap_or(true),
+        "local_art": s["local_art"].as_bool().unwrap_or(true),
     })
 }
 
@@ -176,7 +178,7 @@ pub fn ai_ids(now: &Value) -> Option<HashSet<String>> {
 
 /// Settings keys the service cares about.
 pub fn is_service_key(k: &str) -> bool {
-    matches!(k, "discord" | "discord_bar" | "discord_badge" | "scrobble" | "skip_mode" | "idle_minutes" | "room_likes" | "skip_ai" | "ai_scan")
+    matches!(k, "discord" | "discord_bar" | "discord_badge" | "scrobble" | "skip_mode" | "idle_minutes" | "room_likes" | "skip_ai" | "ai_scan" | "local_share" | "local_art")
 }
 
 /// What the app does with a mirrored queue part.
@@ -637,7 +639,7 @@ mod tests {
     #[test]
     fn settings_reach_the_service() {
         let c = service_config(&json!({ "discord": false, "discord_bar": "elapsed", "discord_badge": [1, 4], "scrobble": true, "skip_mode": 1, "idle_minutes": 30 }));
-        assert_eq!(c, json!({ "discord": false, "discord_bar": "elapsed", "badge": [1, 4], "scrobble": true, "auto_skip_ads": false, "idle_minutes": 30, "room_likes": true, "skip_ai": false, "ai_scan": false }));
+        assert_eq!(c, json!({ "discord": false, "discord_bar": "elapsed", "badge": [1, 4], "scrobble": true, "auto_skip_ads": false, "idle_minutes": 30, "room_likes": true, "skip_ai": false, "ai_scan": false, "local_share": true, "local_art": true }));
         assert_eq!(service_config(&json!({ "room_likes": false }))["room_likes"], false);
         assert_eq!(service_config(&json!({ "skip_ai": true }))["skip_ai"], true);
         assert!(is_service_key("skip_ai"));

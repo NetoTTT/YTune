@@ -1439,8 +1439,6 @@ msgstr "Code konnte nicht kopiert werden"
 msgid "Locais"
 msgstr "Lokal"
 
-msgid "Músicas locais não têm letra."
-msgstr "Lokale Titel haben keinen Songtext."
 
 msgid "Saia da sala para tocar músicas locais"
 msgstr "Verlasse den Raum, um lokale Titel abzuspielen"
@@ -1550,3 +1548,15 @@ msgstr "Titel ({})"
 
 msgid "Pasta vazia"
 msgstr "Leerer Ordner"
+
+msgid "Enviar músicas locais para as integrações"
+msgstr "Lokale Songs an Integrationen senden"
+
+msgid "Discord, ListenBrainz e o histórico do bot recebem só título, artista e álbum das tags"
+msgstr "Discord, ListenBrainz und der Bot-Verlauf bekommen nur Titel, Interpret und Album aus den Tags"
+
+msgid "Buscar capas de músicas locais na internet"
+msgstr "Cover für lokale Songs online suchen"
+
+msgid "no MusicBrainz e no Cover Art Archive; envia só artista, álbum e título"
+msgstr "bei MusicBrainz und im Cover Art Archive; gesendet werden nur Interpret, Album und Titel"

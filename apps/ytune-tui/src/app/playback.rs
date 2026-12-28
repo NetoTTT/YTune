@@ -562,10 +562,6 @@ impl State {
         if self.lyrics.vid == vid {
             return vec![];
         }
-        if self.playing_local() {
-            self.lyrics = Lyrics { vid, msg: tr("Músicas locais não têm letra."), ..Default::default() };
-            return vec![];
-        }
         self.lyrics = Lyrics { vid: vid.clone(), msg: tr("Carregando letra…"), ..Default::default() };
         let x = self.queue.current().filter(|x| x["videoId"].as_str() == Some(vid.as_str())).cloned().unwrap_or(Value::Null);
         vec![Effect::Fetch(Req::Lyrics { vid, x, fallback: self.cfg.lyrics_fallback })]

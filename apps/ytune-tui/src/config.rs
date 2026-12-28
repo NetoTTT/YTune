@@ -44,6 +44,10 @@ pub struct Config {
     pub ai_scan: bool,
     /// Lyrics from other sources (LRCLIB) when YouTube Music has none.
     pub lyrics_fallback: bool,
+    /// Tagged local songs go to Discord, ListenBrainz and the bot history (done by the service).
+    pub local_share: bool,
+    /// Local songs without a cover get one from MusicBrainz / the Cover Art Archive (tags only).
+    pub local_art: bool,
     /// Background service: minutes with nothing playing before it drops the hidden web player to
     /// free memory (the next play brings it back on the same track and position); 0 = never.
     pub idle_minutes: u32,
@@ -98,6 +102,8 @@ impl Default for Config {
             skip_ai: false,
             ai_scan: false,
             lyrics_fallback: true,
+            local_share: true,
+            local_art: true,
             idle_minutes: ytune_service::policy::DEFAULT_IDLE_MINUTES,
             volume: 80,
             shuffle: false,
@@ -138,6 +144,8 @@ room_likes = true        # listen together: the room sees which of its listed so
 skip_ai = false          # skip tracks YouTube labels "made with AI" when the queue or radio reaches them (needs ai_scan)
 ai_scan = false          # alpha: check each track for YouTube's "made with AI" label (~350 KB per track; may be wrong)
 lyrics_fallback = true   # lyrics from LRCLIB (lrclib.net) when YouTube Music has none
+local_share = true       # tagged local songs go to Discord, ListenBrainz and the bot history (title, artist, album only)
+local_art = true         # covers for local songs without one from MusicBrainz / Cover Art Archive (sends artist, album, title)
 idle_minutes = 10        # background service: free the hidden player after this many idle minutes (0 = never)
 volume = 80
 shuffle = false
@@ -248,6 +256,8 @@ pub fn merge(old: &str, c: &Config) -> Result<String, String> {
         ("room_likes", c.room_likes.to_string()),
         ("skip_ai", c.skip_ai.to_string()),
         ("ai_scan", c.ai_scan.to_string()),
+        ("local_share", c.local_share.to_string()),
+        ("local_art", c.local_art.to_string()),
         ("discord_bar", format!("{:?}", c.discord_bar)),
         ("discord_badge", format!("[{}, {}]", c.discord_badge[0], c.discord_badge[1])),
         ("local_dirs", toml::Value::Array(c.local_dirs.iter().map(|d| toml::Value::String(d.clone())).collect()).to_string()),
@@ -297,6 +307,8 @@ mod tests {
             room_likes: false,
             skip_ai: true,
             ai_scan: true,
+            local_share: false,
+            local_art: false,
             discord_bar: "elapsed".into(),
             discord_badge: [1, 7],
             volume: 33,

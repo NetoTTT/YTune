@@ -17,6 +17,8 @@ dirs = "6"
 # local songs: tags and covers, then decoding and audio output
 lofty = "0.26"
 rodio = { version = "0.23", default-features = false, features = ["playback", "mp3", "mp4", "flac", "vorbis", "wav"] }
+# Opus (rodio's symphonia has no decoder for it): pure Rust, no C library
+opus-decoder = "0.1"
 
 [target.'cfg(windows)'.dependencies]
 tao = "0.38"

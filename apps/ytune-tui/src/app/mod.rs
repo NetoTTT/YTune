@@ -566,6 +566,7 @@ impl State {
     pub fn new(cfg: Config, browse_only: Option<String>) -> (State, Vec<String>) {
         let (keymap, errors) = Keymap::new(&cfg.keys);
         crate::model::set_ai_scan(cfg.ai_scan);
+        ytune_service::local::set_online_art(cfg.local_art);
         let palette = if cfg.theme == "fixed" { fixed_palette(&cfg) } else { theme::mono() };
         let mut queue = Queue::default();
         queue.prefer_video = cfg.prefer_video;

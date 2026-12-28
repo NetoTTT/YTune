@@ -9,7 +9,9 @@ Discord files or tokens and never calls the Discord API.
 - `users`: internal id, Discord user id and display name, public flag, token version,
   sync bookkeeping (last seq/time, daily count) and the SHA-256 hash of the recovery code.
   History is keyed by the internal id, so a Discord account can be swapped.
-- `tracks`: shared catalog of YouTube video id, title, artist, duration.
+- `tracks`: shared catalog of YouTube video id, title, artist, duration. Songs from the user's own
+  files use `~` and 16 hex digits of a hash of their tags (artist, title) as the id (never a path);
+  they need a title and an artist and get no YouTube link or thumbnail.
 - `days`: one row per user per UTC day, 5 bytes per listen (3-byte track id + 2-byte minute of day).
 - `months`: reserved for monthly rollups (phase 2).
 - `link_codes`: one-time 10-minute codes created by `/vincular`.

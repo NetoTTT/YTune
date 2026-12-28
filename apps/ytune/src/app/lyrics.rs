@@ -39,11 +39,19 @@ impl App {
             }
             t
         };
+        // a local song: the lyrics in its tags, else LRCLIB (never YouTube Music)
+        let local = {
+            let st = self.st.borrow();
+            st.idx.and_then(|i| st.queue.get(i)).filter(|x| x["videoId"].as_str() == Some(vid.as_str()) && ytune_core::item::is_local(x)).cloned()
+        };
         let t0 = Instant::now();
         let v2 = vid.clone();
         bg(
             move || -> Result<Value, String> {
-                api.lyrics_for(&v2, &track, fallback)
+                match &local {
+                    Some(x) => ytune_service::local::lyrics(x, fallback),
+                    None => api.lyrics_for(&v2, &track, fallback),
+                }
             },
             move |app, r| {
                 if app.lyr.borrow().vid != vid {

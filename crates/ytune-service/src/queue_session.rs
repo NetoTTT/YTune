@@ -67,6 +67,8 @@ pub enum Fetch {
     SaveOptions { req: u64, songs: Vec<Value> },
     /// `save_queue`: into a playlist or a new one
     Save { req: u64, ids: Vec<String>, target: SaveTarget, add_duplicates: bool },
+    /// the online cover of a local song (its https address, for Discord); `path` is only read here
+    LocalArt { vid: String, path: String },
 }
 
 /// Where `save_queue` puts the tracks.
@@ -124,6 +126,7 @@ fn run_fetch(api: &Api, f: &Fetch) -> Result<Value, String> {
         Fetch::Liked { cont, .. } => api.next(None, Some("LM"), cont.as_deref()),
         Fetch::Ai { vid } => api.ai_made(vid).map(|b| json!(b)),
         Fetch::Badge { .. } => Err("needs the agent".into()),
+        Fetch::LocalArt { path, .. } => Ok(crate::local::art_url(path).map(Value::from).unwrap_or(Value::Null)),
         Fetch::SaveOptions { songs, .. } => {
             let ids: Vec<String> = songs.iter().map(|x| video_id(x).to_string()).collect();
             api.add_to_playlist_options(&ids).map(|o| json!(o))
@@ -189,6 +192,11 @@ pub struct QueueCfg {
     /// a front end set `local_dirs` at least once (then `local_dirs_seed` is ignored): the service
     /// owns the list, shared by every front end
     pub local_dirs_set: bool,
+    /// "Enviar músicas locais para as integrações": tagged local songs go to Discord, ListenBrainz and
+    /// the bot history (their tags only)
+    pub local_share: bool,
+    /// "Buscar capas na internet" for local songs without one (`local::online_art`)
+    pub local_art: bool,
 }
 
 impl Default for QueueCfg {
@@ -210,6 +218,8 @@ impl Default for QueueCfg {
             ai_scan: false,
             local_dirs: vec![],
             local_dirs_set: false,
+            local_share: true,
+            local_art: true,
         }
     }
 }
@@ -219,7 +229,8 @@ impl QueueCfg {
         json!({ "discord": self.discord, "discord_bar": self.discord_bar, "badge": self.badge, "badge_hue": self.badge_hue,
             "scrobble": self.scrobble, "auto_skip_ads": self.auto_skip_ads, "idle_minutes": self.idle_minutes, "media_controls": self.media_controls,
             "prefer_video": self.prefer_video, "language": self.language, "together_relay": self.together_relay,
-            "room_likes": self.room_likes, "skip_ai": self.skip_ai, "ai_scan": self.ai_scan, "local_dirs": self.local_dirs, "local_dirs_set": self.local_dirs_set })
+            "room_likes": self.room_likes, "skip_ai": self.skip_ai, "ai_scan": self.ai_scan, "local_dirs": self.local_dirs, "local_dirs_set": self.local_dirs_set,
+            "local_share": self.local_share, "local_art": self.local_art })
     }
 
     /// Applies the keys present in `a`; errors leave everything as it was.
@@ -254,6 +265,12 @@ impl QueueCfg {
         }
         if let Some(v) = b("ai_scan")? {
             c.ai_scan = v;
+        }
+        if let Some(v) = b("local_share")? {
+            c.local_share = v;
+        }
+        if let Some(v) = b("local_art")? {
+            c.local_art = v;
         }
         if let Some(v) = a.get("language").filter(|v| !v.is_null()) {
             c.language = v.as_str().ok_or("'language' must be text")?.chars().take(16).collect();
@@ -558,6 +575,8 @@ pub struct QueueSession {
     /// "made with AI" answers per video id, and the questions in flight
     ai: HashMap<String, bool>,
     ai_pending: HashSet<String>,
+    /// online covers of local songs by id (`Fetch::LocalArt`), for Discord
+    local_art: HashMap<String, String>,
     /// the playing track was reached by the queue moving on by itself (not picked)
     ai_auto: bool,
     /// AI tracks skipped in a row (bounded: a queue of nothing else still plays), toasts shown
@@ -684,6 +703,7 @@ fn fetch_kind(f: &Fetch) -> &'static str {
         Fetch::Ai { .. } => "Ai",
         Fetch::SaveOptions { .. } => "SaveOptions",
         Fetch::Save { .. } => "Save",
+        Fetch::LocalArt { .. } => "LocalArt",
     }
 }
 
@@ -714,6 +734,7 @@ impl QueueSession {
             let _ = tx.send(QMsg::Player(v));
         });
         let cfg = if opts.bare { QueueCfg::default() } else { QueueCfg::load() };
+        crate::local::set_online_art(cfg.local_art);
         let known_account = load_account(opts.account_file.as_deref());
         let remembered = if opts.bare { Remembered { volume: -1, shuffle: false, repeat: 0 } } else { Remembered::load() };
         // the same texts whichever binary started the service
@@ -807,6 +828,7 @@ impl QueueSession {
             room_end: String::new(),
             ai: HashMap::new(),
             ai_pending: HashSet::new(),
+            local_art: HashMap::new(),
             ai_auto: false,
             ai_skips: 0,
             ai_toasts: 0,
@@ -1338,6 +1360,14 @@ impl QueueSession {
                     }
                 }
             }
+            Fetch::LocalArt { vid, .. } => {
+                if let Some(url) = r.ok().and_then(|v| v.as_str().map(String::from)) {
+                    if self.local_art.len() >= AI_KEEP {
+                        self.local_art.clear();
+                    }
+                    self.local_art.insert(vid, url);
+                }
+            }
             Fetch::Ai { vid } => {
                 self.ai_pending.remove(&vid);
                 if !self.cfg.ai_scan {
@@ -1616,10 +1646,30 @@ impl QueueSession {
 
     /// Counts the listening of the playing track from here.
     fn track_start(&mut self) {
-        match self.q.current().and_then(|x| listen_of(&self.want, x)) {
+        match self.q.current().and_then(|x| self.shared(x)) {
             Some(t) => self.tracker.start(t, discord::now_secs()),
             None => self.tracker.stop(),
         }
+        self.want_local_art();
+    }
+
+    /// What of the playing item may leave the computer (`listen_of`); a local song only with
+    /// `local_share` on.
+    fn shared(&self, x: &Value) -> Option<ytune_core::scrobble::Track> {
+        if is_local(x) && !self.cfg.local_share {
+            return None;
+        }
+        listen_of(&self.want, x)
+    }
+
+    /// A tagged local song shown on Discord: its online cover's address, looked up once.
+    fn want_local_art(&mut self) {
+        let Some(x) = self.q.current() else { return };
+        if !is_local(x) || !self.cfg.discord || !self.cfg.local_art || self.want.is_empty() || self.local_art.contains_key(&self.want) || self.shared(x).is_none() {
+            return;
+        }
+        let Some(path) = x["path"].as_str().filter(|p| crate::local::inside(p, &self.cfg.local_dirs)) else { return };
+        self.fetch(Fetch::LocalArt { vid: self.want.clone(), path: path.to_string() });
     }
 
     fn send_web(&mut self, c: PCmd) -> Result<(), String> {
@@ -2166,6 +2216,11 @@ impl QueueSession {
         if before.idle_minutes != self.cfg.idle_minutes {
             self.idle.reset();
         }
+        crate::local::set_online_art(self.cfg.local_art);
+        if before.local_share != self.cfg.local_share || (!before.local_art && self.cfg.local_art) || (!before.discord && self.cfg.discord) {
+            // the playing local song joins (or leaves) the integrations now
+            self.track_start();
+        }
         if before.language != self.cfg.language {
             ytune_core::i18n::set(ytune_core::i18n::resolve(&self.cfg.language));
         }
@@ -2496,12 +2551,12 @@ impl QueueSession {
         if self.want.is_empty() {
             return None;
         }
-        let track = listen_of(&self.want, x)?;
+        let track = self.shared(x)?;
         Some(Presence {
             video_id: track.video_id,
             title: track.title,
             artist: song_sub(x),
-            thumb: if self.parked.is_some() { String::new() } else { art_thumb(x) },
+            thumb: if self.parked.is_some() { self.local_art.get(&self.want).filter(|_| self.cfg.local_art).cloned().unwrap_or_default() } else { art_thumb(x) },
             playing: self.playing && !self.ad,
             start: discord::now_secs() - self.t.max(0.0) as i64,
             d: self.dur,
@@ -3523,7 +3578,7 @@ impl Session for QueueSession {
         let p = if self.presence_off { None } else { self.presence_now() };
         let same = match (&p, &self.presence) {
             (Some(p), Some(o)) => {
-                o.video_id == p.video_id && o.title == p.title && o.playing == p.playing && o.liked == p.liked && o.badge == p.badge
+                o.video_id == p.video_id && o.title == p.title && o.thumb == p.thumb && o.playing == p.playing && o.liked == p.liked && o.badge == p.badge
                     && (o.d - p.d).abs() < 1.5 && (!p.playing || (o.start - p.start).abs() <= 2)
             }
             (None, None) => true,
@@ -3962,6 +4017,21 @@ mod tests {
         assert_eq!(evs.len(), 1, "it was announced when it started, now it is a listen");
         assert!(matches!(&evs[0], ytune_core::scrobble::TrackerEv::Scrobble(l) if l.track.title == "a" && l.track.artist == "Me & You"));
         assert!(!format!("{evs:?}{p:?}").contains("secret") && !format!("{evs:?}{p:?}").contains("local-"));
+        // its online cover, once found, is what Discord shows (only https addresses)
+        s.on_fetched(Fetch::LocalArt { vid: "local-a".into(), path: String::new() }, Ok(json!("https://coverartarchive.org/release-group/x/front-500")));
+        assert_eq!(s.presence_now().unwrap().thumb, "https://coverartarchive.org/release-group/x/front-500");
+        let before = s.cfg.clone();
+        s.cfg.local_art = false;
+        s.config_changed(&before);
+        assert_eq!(s.presence_now().unwrap().thumb, "", "the logo while online covers are off");
+        // "send local songs to integrations" off: nothing of it leaves
+        let before = s.cfg.clone();
+        s.cfg.local_share = false;
+        s.config_changed(&before);
+        assert!(s.presence_now().is_none());
+        assert!(s.tracker.tick(150.0, 180.0, true, false, now + Duration::from_secs(200)).is_empty());
+        assert!(s.cfg.apply(&json!({ "local_share": true, "local_art": true })).is_ok() && s.cfg.local_share && s.cfg.local_art);
+        assert!(s.cfg.apply(&json!({ "local_share": 1 })).is_err());
         // no title or artist in the file: nothing leaves
         s.handle("next", &json!({})).0.unwrap();
         assert!(s.presence_now().is_none());

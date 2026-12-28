@@ -5,7 +5,7 @@ import { ADDED_COLUMNS, SCHEMA } from "./schema";
 import { blockedField } from "./moderation";
 import {
   DAY, EDIT_CODE_RE, dayOf, formatLinkCode, hexToBytes, minuteOf, newEditCode, newLinkCode, newRecoveryCode, normalizeCode,
-  META_TTL, VID_RE, aggregate, longestStreak, mergeAgg, monthKeyOfDay, oembedUrl, parseAgg, validTz, type Agg, pack, parseOembed, settingsVids, sha256hex, signSession, signToken, slideExp, toBytes, unpack, verifySession, verifyToken, type Packed,
+  META_TTL, VID_RE, LOCAL_RE, isLocal, aggregate, longestStreak, mergeAgg, monthKeyOfDay, oembedUrl, parseAgg, validTz, type Agg, pack, parseOembed, settingsVids, sha256hex, signSession, signToken, slideExp, toBytes, unpack, verifySession, verifyToken, type Packed,
 } from "./lib";
 
 export interface Env {
@@ -81,10 +81,12 @@ interface Listen {
 
 function cleanListen(x: any, t: number): Listen | null {
   if (!x || typeof x !== "object") return null;
-  if (typeof x.v !== "string" || !/^[A-Za-z0-9_-]{11}$/.test(x.v)) return null;
+  if (typeof x.v !== "string" || !(VID_RE.test(x.v) || LOCAL_RE.test(x.v))) return null;
   if (!Number.isFinite(x.ts) || x.ts < t - 3 * DAY || x.ts > t + 300) return null;
   const d = Number.isFinite(x.d) ? Math.max(0, Math.min(Math.floor(x.d), 6 * 3600)) : 0;
   const str = (s: unknown) => (typeof s === "string" ? s.slice(0, 200) : "");
+  // a local song is only its tags: without a title and an artist there is nothing to show
+  if (LOCAL_RE.test(x.v) && (!str(x.t).trim() || !str(x.a).trim())) return null;
   return { v: x.v, t: str(x.t), a: str(x.a), d, ts: Math.floor(x.ts) };
 }
 
@@ -338,7 +340,7 @@ async function recent(env: Env, L: Lang, caller: string, it: any): Promise<Respo
     const title = clip((x?.title || x?.vid || "?").replace(/[\[\]]/g, ""), 30);
     const artist = x?.artist ? `
 -# ${clip(x.artist, 40)}` : "";
-    return `<t:${l.ts}:t> **[${title}](${ytm(x?.vid)})**${artist}`;
+    return isLocal(x?.vid) ? `<t:${l.ts}:t> **${title}**${artist}` : `<t:${l.ts}:t> **[${title}](${ytm(x?.vid)})**${artist}`;
   });
   const res = data?.resolved?.users?.[target];
   const who = res ?? (self ? (it.member?.user ?? it.user) : null);
@@ -346,10 +348,10 @@ async function recent(env: Env, L: Lang, caller: string, it: any): Promise<Respo
   const embed: any = {
     author: { name: t(L, "listeningOn", name), icon_url: avatarOf(who, target) },
     title: "▶ " + clip((head?.title || head?.vid || "?"), 60),
-    url: ytm(head?.vid),
+    url: isLocal(head?.vid) ? undefined : ytm(head?.vid),
     description: (head?.artist ? clip(head.artist, 60) : "") + (before.length ? `\n\n**${t(L, "before")}**\n` + before.join("\n") : ""),
     color: 0xe8b86b,
-    image: head ? { url: `https://i.ytimg.com/vi/${head.vid}/mqdefault.jpg` } : undefined,
+    image: head && !isLocal(head.vid) ? { url: `https://i.ytimg.com/vi/${head.vid}/mqdefault.jpg` } : undefined,
     fields: todays.length ? [
       { name: t(L, "today"), value: fmtMin(secs), inline: true },
       { name: t(L, "plays"), value: String(todays.length), inline: true },

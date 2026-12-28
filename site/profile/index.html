@@ -1442,10 +1442,10 @@ function mixRemove(v) {
   const nx = s.mix[Math.min(i, s.mix.length - 1)];
   (nx ? $(`#pop [data-k="mxr-${nx}"]`) : $('#pop [data-k="mixAdd"]'))?.focus();
 }
-/* listening history only (pickers list these) */
+/* listening history only (pickers list these); local songs (the listener's own files) cannot be pinned or mixed */
 function histMap() {
   const d = data(), m = new Map();
-  [...d.recent, ...d.month.top, ...(d.year.top || []), ...(d.all?.top || [])].forEach(x => m.has(x.v) || m.set(x.v, x));
+  [...d.recent, ...d.month.top, ...(d.year.top || []), ...(d.all?.top || [])].forEach(x => isLoc(x.v) || m.has(x.v) || m.set(x.v, x));
   return m;
 }
 /* every known name: history, songs the saved settings point at (server `extra`), then link lookups */
@@ -1465,7 +1465,10 @@ function cover(track) {
   return `<span class="cover" style="--c:${c}" aria-hidden="true"><span>${esc(initials(track.title))}</span>${img}</span>`;
 }
 const link = v => "https://music.youtube.com/watch?v=" + encodeURIComponent(v);
-const ext = (track, cls, inner) => `<a class="${cls}" href="${link(track.v)}" target="_blank" rel="noopener" aria-label="${esc(t("listenTo", { t: track.title }))}">${inner}</a>`;
+/* a song from the listener's own files: "~" and a hash of its tags; no YouTube page or thumbnail */
+const isLoc = v => /^~[0-9a-f]{16}$/.test(v || "");
+const ttl = (x, cls) => isLoc(x.v) ? `<span class="${cls}"><b>${esc(x.title)}</b></span>` : `<a class="${cls}" href="${link(x.v)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a>`;
+const ext = (track, cls, inner) => isLoc(track.v) ? "" : `<a class="${cls}" href="${link(track.v)}" target="_blank" rel="noopener" aria-label="${esc(t("listenTo", { t: track.title }))}">${inner}</a>`;
 const listenBtn = track => ext(track, "listen", `▶ <span>${t("listen")}</span>`);
 const hasAvatar = () => /^https:\/\//.test(PROFILE.avatarUrl || "");
 const dname = () => cfg()?.name || PROFILE.name || "";
@@ -1473,7 +1476,7 @@ const dname = () => cfg()?.name || PROFILE.name || "";
 const avatar = () => `<div class="avatar" aria-hidden="true">${hasAvatar() && cfg().av !== "i" ? `<img src="${esc(PROFILE.avatarUrl)}" alt="">` : esc(initials(dname()))}</div>`;
 const sinceText = () => t("since", { d: df(monthDate(PROFILE.since), { month:"long", year:"numeric" }) });
 const row = (x, { num, side, after = "" } = {}) => `<li class="track">${num ? `<span class="num">${num}</span>` : ""}${cover(x)}
-  <span class="meta"><a class="t ell" href="${link(x.v)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small class="ell">${esc(x.artist)}</small></span>${side ? `<span class="side">${side}</span>` : ""}${after}</li>`;
+  <span class="meta">${ttl(x, "t ell")}<small class="ell">${esc(x.artist)}</small></span>${side ? `<span class="side">${side}</span>` : ""}${after}</li>`;
 const lastSide = x => ago(x.ts);
 
 /* The spotlight is opt-in: it counts as hidden until it has a song, or the owner just added it in this edit. */
@@ -1593,7 +1596,7 @@ function viewRecap(d) {
   const R = {
     rmin: i => tile("rmin", i, `<svg class="deco" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="currentColor">${[48,40,32,24].map(r => `<circle cx="50" cy="50" r="${r}" stroke-width="3"/>`).join("")}<circle cx="50" cy="50" r="12" fill="currentColor"/></svg>
       <p class="k">${esc(pretty)}</p><div><p class="hero" style="${nf(minutes).length > 5 ? "font-size:clamp(68px,12vw,160px)" : ""}">${nf(minutes)}</p><p class="k">${t("minListened")}</p></div><p class="sub">${t("heroSub", { h: nf(Math.round(minutes / 60)) })}</p>`),
-    rtr: i => top ? tile("rtr", i, `<p class="k">${t("trackOf")}</p><div class="track">${cover(top)}<span class="meta"><a class="t" href="${link(top.v)}" target="_blank" rel="noopener"><b>${esc(top.title)}</b></a><br><small>${esc(top.artist)}</small></span></div><p class="sub">${plural("plays", top.plays)}</p>`) : "",
+    rtr: i => top ? tile("rtr", i, `<p class="k">${t("trackOf")}</p><div class="track">${cover(top)}<span class="meta">${ttl(top, "t")}<br><small>${esc(top.artist)}</small></span></div><p class="sub">${plural("plays", top.plays)}</p>`) : "",
     rar: i => art ? tile("rar", i, `<p class="k">${t(asOwner() ? "artistOf" : "artistOfV")}</p><p class="big">${esc(art.name)}</p><p class="sub">${t("min", { n: nf(art.minutes) })}</p>`) : "",
     rhr: i => tile("rhr", i, `<p class="k">${t("favHour")}</p><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><p class="big">${df(new Date(2026, 0, 1, hour), { hour:"numeric", minute: state.lang === "pt-BR" ? "2-digit" : undefined })}</p>
       <svg viewBox="0 0 80 80" width="80" height="80" aria-hidden="true"><circle cx="40" cy="40" r="34" fill="none" stroke="#f3ead4" stroke-width="7" stroke-dasharray="2 6.9"/><path d="M40 40L${40 + Math.sin(ang) * 26} ${40 - Math.cos(ang) * 26}" style="stroke:var(--accent)" stroke-width="6" stroke-linecap="round"/><circle cx="40" cy="40" r="5" fill="#f3ead4"/></svg></div><p class="sub">${t(mood)}</p>`),

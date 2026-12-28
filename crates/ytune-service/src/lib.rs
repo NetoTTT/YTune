@@ -8,6 +8,7 @@ pub mod daemon;
 pub mod integrations;
 pub mod ipc;
 pub mod local;
+pub mod opus;
 pub mod player;
 pub mod policy;
 pub mod proto;

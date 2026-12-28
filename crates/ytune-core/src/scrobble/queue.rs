@@ -115,7 +115,7 @@ mod tests {
     use crate::scrobble::Track;
 
     fn p(i: i64) -> Pending {
-        let track = Track { video_id: "v".into(), title: "T".into(), artist: "A".into(), album: String::new(), duration: 100.0 };
+        let track = Track { video_id: "v".into(), title: "T".into(), artist: "A".into(), album: String::new(), duration: 100.0, ..Default::default() };
         Pending { listen: Listen { track, started_at: i }, lb: true }
     }
 

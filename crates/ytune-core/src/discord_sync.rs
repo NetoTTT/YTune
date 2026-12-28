@@ -132,8 +132,27 @@ pub fn record_listen(video_id: &str, title: &str, artist: &str, duration_s: f64,
     record_at(&store_path(), video_id, title, artist, duration_s, ts)
 }
 
+/// The history key of one of the user's own files: "~" and 16 hex digits of the SHA-256 of its
+/// tags (artist and title, folded), never of its path. The same song has the same key on every
+/// device and for every user, so the Worker's catalog keeps it once.
+pub fn local_key(artist: &str, title: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let norm = |s: &str| crate::item::fold(s).split_whitespace().collect::<Vec<_>>().join(" ");
+    let d = Sha256::digest(format!("{}
+{}", norm(artist), norm(title)).as_bytes());
+    format!("~{}", d[..8].iter().map(|b| format!("{b:02x}")).collect::<String>())
+}
+
+/// A YouTube video id (11 characters), or a `local_key`.
+fn valid_key(v: &str) -> bool {
+    let yt = v.len() == 11 && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    let local = v.len() == 17 && v.starts_with('~') && v[1..].chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase());
+    yt || local
+}
+
 fn record_at(path: &Path, video_id: &str, title: &str, artist: &str, duration_s: f64, ts: i64) {
-    if video_id.len() != 11 {
+    // a local song needs its tags: the history shows nothing else of it
+    if !valid_key(video_id) || (video_id.starts_with('~') && (title.trim().is_empty() || artist.trim().is_empty())) {
         return;
     }
     let Some(_l) = lock(path) else { return };
@@ -346,6 +365,15 @@ mod tests {
     }
 
     #[test]
+    fn local_keys_come_from_the_tags_only() {
+        let k = local_key("Céu", "Malemolência");
+        assert!(k.len() == 17 && k.starts_with('~') && valid_key(&k));
+        assert_eq!(k, local_key("  ceu ", "MALEMOLENCIA"), "case, accents and spaces do not matter");
+        assert_ne!(k, local_key("Céu", "Lenda"));
+        assert!(!valid_key("~XYZ") && valid_key("dQw4w9WgXcQ"));
+    }
+
+    #[test]
     fn off_unless_linked_and_capped() {
         let dir = tests_dir("dsync-cap");
         let p = dir.join("discord-sync.json");
@@ -353,6 +381,13 @@ mod tests {
         assert_eq!(status_at(&p).pending, 0);
         let p = linked(&dir);
         record_at(&p, "short", "T", "A", 200.0, 1);
+        record_at(&p, "~0123456789abcdeg", "T", "A", 200.0, 1);
+        record_at(&p, &local_key("A", ""), "", "A", 200.0, 1);
+        assert_eq!(status_at(&p).pending, 0, "bad ids and untitled local songs are not kept");
+        record_at(&p, &local_key("A", "T"), "T", "A", 200.0, 1);
+        assert_eq!(Store::load(&p).queue.pop().unwrap().v, local_key("A", "T"));
+        std::fs::remove_file(&p).ok();
+        let p = linked(&dir);
         for i in 0..(CAP as i64 + 5) {
             record_at(&p, "abcdefghijk", "T", "A", 200.0, i);
         }

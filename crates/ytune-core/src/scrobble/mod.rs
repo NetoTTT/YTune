@@ -24,7 +24,7 @@ pub use tracker::{threshold, Tracker, TrackerEv};
 const LB_BATCH: usize = 100;
 const FLUSH_EVERY: Duration = Duration::from_secs(60);
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Track {
     pub video_id: String,
     pub title: String,
@@ -34,6 +34,9 @@ pub struct Track {
     pub album: String,
     /// Seconds; 0 = unknown (filled from progress ticks).
     pub duration: f64,
+    /// MusicBrainz recording id from a local song's tags ("" = none).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mbid: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -288,7 +291,8 @@ impl Engine {
     fn scrobble(&mut self, l: Listen) {
         // the Discord bot history is independent of the scrobbling switch (no-op unless linked)
         let t = &l.track;
-        crate::discord_sync::record_listen(&t.video_id, &t.title, &t.artist, t.duration, l.started_at);
+        let key = if t.video_id.is_empty() { crate::discord_sync::local_key(&t.artist, &t.title) } else { t.video_id.clone() };
+        crate::discord_sync::record_listen(&key, &t.title, &t.artist, t.duration, l.started_at);
         if !self.enabled {
             return;
         }
@@ -409,7 +413,7 @@ mod tests {
     }
 
     fn listen(i: i64) -> Listen {
-        Listen { track: Track { video_id: "v".into(), title: "T".into(), artist: "A".into(), album: String::new(), duration: 100.0 }, started_at: i }
+        Listen { track: Track { video_id: "v".into(), title: "T".into(), artist: "A".into(), album: String::new(), duration: 100.0, ..Default::default() }, started_at: i }
     }
 
     #[test]

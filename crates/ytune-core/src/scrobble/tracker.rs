@@ -85,7 +85,7 @@ mod tests {
     use std::time::Duration;
 
     fn tr(dur: f64) -> Track {
-        Track { video_id: "abc".into(), title: "T".into(), artist: "A".into(), album: String::new(), duration: dur }
+        Track { video_id: "abc".into(), title: "T".into(), artist: "A".into(), album: String::new(), duration: dur, ..Default::default() }
     }
 
     /// Plays from `from` to `to` seconds in 1 s ticks starting at wall offset `w`; returns events.

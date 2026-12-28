@@ -1439,8 +1439,6 @@ msgstr "コードをコピーできませんでした"
 msgid "Locais"
 msgstr "ローカル"
 
-msgid "Músicas locais não têm letra."
-msgstr "ローカルの曲には歌詞がありません。"
 
 msgid "Saia da sala para tocar músicas locais"
 msgstr "ローカルの曲を再生するにはルームから退出してください"
@@ -1550,3 +1548,15 @@ msgstr "曲 ({})"
 
 msgid "Pasta vazia"
 msgstr "空のフォルダー"
+
+msgid "Enviar músicas locais para as integrações"
+msgstr "ローカルの曲を連携サービスに送る"
+
+msgid "Discord, ListenBrainz e o histórico do bot recebem só título, artista e álbum das tags"
+msgstr "Discord、ListenBrainz、ボットの履歴に送られるのはタグのタイトル、アーティスト、アルバムだけです"
+
+msgid "Buscar capas de músicas locais na internet"
+msgstr "ローカルの曲のジャケットをネットで探す"
+
+msgid "no MusicBrainz e no Cover Art Archive; envia só artista, álbum e título"
+msgstr "MusicBrainz と Cover Art Archive で検索。送るのはアーティスト、アルバム、タイトルだけです"

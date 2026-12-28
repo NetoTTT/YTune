@@ -196,6 +196,10 @@ export const EDIT_CODE_RE = /^[A-Za-z0-9_-]{32}$/;
 
 /** Strict YouTube video id. */
 export const VID_RE = /^[A-Za-z0-9_-]{11}$/;
+/** A song from the user's own files: "~" and 16 hex digits of a hash of its tags (artist, title), made
+ *  by the app (discord_sync::local_key). Never a path; no YouTube link or thumbnail exists for it. */
+export const LOCAL_RE = /^~[0-9a-f]{16}$/;
+export const isLocal = (v?: string) => typeof v === "string" && LOCAL_RE.test(v);
 export const META_TTL = 7 * DAY;
 
 /** oEmbed endpoint for a validated id (only ever youtube.com unless a test overrides the base). */

@@ -1439,8 +1439,6 @@ msgstr "无法复制代码"
 msgid "Locais"
 msgstr "本地"
 
-msgid "Músicas locais não têm letra."
-msgstr "本地歌曲没有歌词。"
 
 msgid "Saia da sala para tocar músicas locais"
 msgstr "退出房间后才能播放本地歌曲"
@@ -1550,3 +1548,15 @@ msgstr "歌曲 ({})"
 
 msgid "Pasta vazia"
 msgstr "空文件夹"
+
+msgid "Enviar músicas locais para as integrações"
+msgstr "将本地歌曲发送到集成服务"
+
+msgid "Discord, ListenBrainz e o histórico do bot recebem só título, artista e álbum das tags"
+msgstr "Discord、ListenBrainz 和机器人历史只会收到标签中的标题、艺术家和专辑"
+
+msgid "Buscar capas de músicas locais na internet"
+msgstr "在网上查找本地歌曲的封面"
+
+msgid "no MusicBrainz e no Cover Art Archive; envia só artista, álbum e título"
+msgstr "通过 MusicBrainz 和 Cover Art Archive 查找；只发送艺术家、专辑和标题"

@@ -91,6 +91,8 @@ pub fn run_req(api: &Api, req: &Req) -> Result<Value, String> {
         Req::List { x, .. } => api.list_queue(x),
         Req::More { vid, cont, .. } => api.next(Some(vid), None, Some(cont)),
         Req::ListMore { endpoint, token, .. } => api.more(endpoint, token),
+        // a local song: the lyrics in its tags, else LRCLIB (never YouTube Music)
+        Req::Lyrics { x, fallback, .. } if ytune_core::item::is_local(x) => ytune_service::local::lyrics(x, *fallback),
         Req::Lyrics { vid, x, fallback } => api.lyrics_for(vid, &ytune_core::item::track_of(vid, x), *fallback),
         Req::Rating { vid } => api.next(Some(vid), None, None),
         Req::Rate { vid, action, .. } => api.rate(vid, action).map(|_| Value::Null),

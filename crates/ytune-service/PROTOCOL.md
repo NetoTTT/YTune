@@ -148,7 +148,7 @@ Any of `discord` (bool), `discord_bar` (`full` / `elapsed` / `none`), `badge` ([
 (bool), `auto_skip_ads` (bool: press YouTube's Skip once offered, never anything else),
 `idle_minutes` (0..1440, 0 = never hibernate), `media_controls` (bool), `prefer_video` (bool: lists
 built by the service prefer the clip over the song version), `language` (code of the service's own
-texts; empty = the system's), `together_relay` (http(s) base URL of the listen-together relay), `room_likes` (bool, default true: share which of a room's songs this account liked, v5), `skip_ai` (bool, default false: when the queue or radio moves on by itself onto a track YouTube labels "made with AI", it is skipped; at most 30 in a row; a picked track always plays), `ai_scan` (bool, default false, alpha: checks each track for the "made with AI" label; off = no such requests, `ai` false, `ai_ids` empty, nothing skipped; turning it off forgets the ids found), `local_dirs` (list of text, default empty: the front end's music folders, "~/" is the home folder; the only folders local songs are played from, see Local songs; blank entries and repeats are dropped, at most 64), `local_dir` (text: one folder, for older front ends; it replaces the list with that folder, or empties it when blank; `local_dirs` wins when both come), `local_dirs_add` / `local_dirs_remove` (text: one folder into or out of the list; front ends edit the shared list with these, so two of them never undo each other), `local_dirs_seed` (list of text: a front end's own older list, e.g. tui.toml's; taken only while `local_dirs_set` is false and the list is not empty). `config` answers with `local_dirs` and `local_dirs_set` (true once any of the folder keys set the list; saved with it). Absent keys stay; no args only reads; a bad value changes nothing.
+texts; empty = the system's), `together_relay` (http(s) base URL of the listen-together relay), `room_likes` (bool, default true: share which of a room's songs this account liked, v5), `skip_ai` (bool, default false: when the queue or radio moves on by itself onto a track YouTube labels "made with AI", it is skipped; at most 30 in a row; a picked track always plays), `ai_scan` (bool, default false, alpha: checks each track for the "made with AI" label; off = no such requests, `ai` false, `ai_ids` empty, nothing skipped; turning it off forgets the ids found), `local_dirs` (list of text, default empty: the front end's music folders, "~/" is the home folder; the only folders local songs are played from, see Local songs; blank entries and repeats are dropped, at most 64), `local_dir` (text: one folder, for older front ends; it replaces the list with that folder, or empties it when blank; `local_dirs` wins when both come), `local_dirs_add` / `local_dirs_remove` (text: one folder into or out of the list; front ends edit the shared list with these, so two of them never undo each other), `local_dirs_seed` (list of text: a front end's own older list, e.g. tui.toml's; taken only while `local_dirs_set` is false and the list is not empty), `local_share` (bool, default true: tagged local songs go to Discord, ListenBrainz and the bot history), `local_art` (bool, default true: online covers for local songs, see Local songs). `config` answers with `local_dirs` and `local_dirs_set` (true once any of the folder keys set the list; saved with it). Absent keys stay; no args only reads; a bad value changes nothing.
 Answers every setting. Persisted in `service.json` in the data folder (shared by every binary).
 Front ends push theirs when they link up and when the user changes one (desktop: from
 settings.json; TUI: from tui.toml); with two front ends open the last change wins.
@@ -423,7 +423,8 @@ what it was about). The front-end link's `error` event carries the refused `cmd`
 
 Songs from the user's own files play in the service too (`src/local.rs`), so every command and the
 media keys work on them. An item is `{kind: "song", videoId: "local-<hash of the path>", path,
-thumb: "local:<path>", title, artist, album, duration, tagged}`.
+thumb: "local:<path>", title, artist, album, duration, tagged, mbid?}` (`mbid`: the MusicBrainz
+recording id in the file's tags, when there is one).
 
 - `videoId` is `local-` and the first 16 hex digits of the SHA-256 of `path` (stable across
   machines and builds; `ytune_core::item::local_id`).
@@ -447,9 +448,21 @@ thumb: "local:<path>", title, artist, album, duration, tagged}`.
 - Logs never hold a path: it goes under a `file` key, which the log writes hashed.
 - `queue_add` / `queue_next` put an item into the queue of its kind.
 - Errors: `radio`, `rate`, likes and saving the queue for a local song; local songs in a room.
-- The path never leaves the computer. ListenBrainz and the Discord presence get title, artist
-  and album, and only when the file has a title and an artist (`tagged`,
-  `ytune_core::item::listen_of`).
+- The path never leaves the computer. ListenBrainz, the Discord presence and the bot history get
+  title, artist and album (ListenBrainz also `recording_mbid` from the tags, never an
+  `origin_url`), and only when the file has a title and an artist (`tagged`,
+  `ytune_core::item::listen_of`) and `local_share` is on. Files without those tags are never sent
+  (the file name could tell more than the user meant). The bot history keys a local song by
+  `discord_sync::local_key` ("~" and a hash of its artist and title).
+- `.opus` files and `.ogg` files holding Opus play through `ytune_service::opus` (pure Rust).
+- Covers (`local::cover`, used by the front ends for `local:` thumbs): the picture in the file, else
+  `cover|folder|front|album.(jpg|jpeg|png|webp)` in its folder, else, with `local_art` on, MusicBrainz
+  + Cover Art Archive for its tags (`ytune_core::coverart`, cached on disk under a hash of the
+  tags, misses for 30 days, one MusicBrainz request a second). With `discord` and `local_art` on,
+  the service looks up the playing song's online cover and shows its https address on Discord;
+  otherwise Discord shows the YTune logo.
+- Lyrics (`local::lyrics`, run by the front end): the lyrics tag (LRC is synced), else LRCLIB for
+  the tags when the front end's "other sources" option is on; YouTube Music is never asked.
 
 ## Save the queue
 

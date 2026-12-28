@@ -50,6 +50,12 @@ pub fn validate(h: &dyn Http, token: &str) -> Result<String, LbError> {
     }
 }
 
+/// A MusicBrainz id: a lower-case UUID (8-4-4-4-12 hex).
+pub fn is_mbid(s: &str) -> bool {
+    let parts: Vec<&str> = s.split('-').collect();
+    parts.iter().map(|p| p.len()).eq([8, 4, 4, 4, 12]) && parts.iter().all(|p| p.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()))
+}
+
 pub fn payload(l: &Listen, with_ts: bool) -> Value {
     let t = &l.track;
     let mut info = json!({
@@ -60,6 +66,9 @@ pub fn payload(l: &Listen, with_ts: bool) -> Value {
     if !t.video_id.is_empty() {
         info["origin_url"] = json!(format!("https://music.youtube.com/watch?v={}", t.video_id));
         info["music_service"] = json!("music.youtube.com");
+    }
+    if is_mbid(&t.mbid) {
+        info["recording_mbid"] = json!(t.mbid);
     }
     if t.duration > 0.0 {
         info["duration_ms"] = json!((t.duration * 1000.0).round() as i64);
@@ -92,7 +101,7 @@ mod tests {
     use crate::scrobble::Track;
 
     fn l(album: &str) -> Listen {
-        Listen { track: Track { video_id: "xyz".into(), title: "T".into(), artist: "A".into(), album: album.into(), duration: 61.0 }, started_at: 77 }
+        Listen { track: Track { video_id: "xyz".into(), title: "T".into(), artist: "A".into(), album: album.into(), duration: 61.0, ..Default::default() }, started_at: 77 }
     }
 
     #[test]
@@ -111,6 +120,12 @@ mod tests {
         file.track.video_id.clear();
         let f = payload(&file, true);
         assert!(f["track_metadata"]["additional_info"].get("origin_url").is_none() && !f.to_string().contains("youtube"));
+        assert!(f["track_metadata"]["additional_info"].get("recording_mbid").is_none());
+        file.track.mbid = "8f3471b5-7e6a-48da-86a9-c1c07a0f47ae".into();
+        assert_eq!(payload(&file, true)["track_metadata"]["additional_info"]["recording_mbid"], "8f3471b5-7e6a-48da-86a9-c1c07a0f47ae");
+        file.track.mbid = "8F3471B5-7E6A-48DA-86A9-C1C07A0F47AE".into();
+        assert!(payload(&file, true)["track_metadata"]["additional_info"].get("recording_mbid").is_none(), "only a valid id");
+        assert!(is_mbid("8f3471b5-7e6a-48da-86a9-c1c07a0f47ae") && !is_mbid("") && !is_mbid("8f3471b5-7e6a-48da-86a9-c1c07a0f47a"));
     }
 
     #[test]

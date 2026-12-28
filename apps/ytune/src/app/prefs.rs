@@ -32,6 +32,23 @@ impl App {
         log("ai-scan", json!({ "on": on }));
     }
 
+    /// "Enviar músicas locais para as integrações": the service sends (or not) tagged local songs to
+    /// Discord, ListenBrainz and the bot history.
+    pub fn set_local_share(&self, on: bool) {
+        self.ui.set_local_share(on);
+        self.set_setting("local_share", json!(on));
+        log("local-share", json!({ "on": on }));
+    }
+
+    /// "Buscar capas de músicas locais na internet": here (the covers shown) and in the service
+    /// (Discord's).
+    pub fn set_local_art(&self, on: bool) {
+        self.ui.set_local_art(on);
+        ytune_service::local::set_online_art(on);
+        self.set_setting("local_art", json!(on));
+        log("local-art", json!({ "on": on }));
+    }
+
     /// "Mostrar minhas curtidas na sala": the service stops (or starts) sharing them (v5).
     pub fn set_room_likes(&self, on: bool) {
         self.ui.set_room_likes(on);

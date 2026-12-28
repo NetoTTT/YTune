@@ -70,6 +70,8 @@ impl Covers {
                         lru.lock().unwrap().put(key, b.clone());
                         deliver(url, px, b);
                     }
+                    // a local song's "url" is its path: never printed
+                    Err(e) if url.starts_with(ytune_service::local::COVER) => eprintln!("cover (local song): {e}"),
                     Err(e) => eprintln!("cover {url}: {e}"),
                 }
             });

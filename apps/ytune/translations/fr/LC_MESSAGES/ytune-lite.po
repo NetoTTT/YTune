@@ -1424,3 +1424,15 @@ msgstr "Votre musique de l'ordinateur"
 
 msgid "Escolha as pastas onde ficam suas músicas. Elas tocam aqui e no YTune do terminal."
 msgstr "Choisissez les dossiers qui contiennent votre musique. Elle se joue ici et dans YTune pour le terminal."
+
+msgid "Enviar músicas locais para as integrações"
+msgstr "Envoyer les morceaux locaux aux intégrations"
+
+msgid "Discord, ListenBrainz e o histórico do bot recebem só título, artista e álbum das tags"
+msgstr "Discord, ListenBrainz et l’historique du bot ne reçoivent que le titre, l’artiste et l’album des tags"
+
+msgid "Buscar capas de músicas locais na internet"
+msgstr "Chercher en ligne les pochettes des morceaux locaux"
+
+msgid "No MusicBrainz e no Cover Art Archive; envia só artista, álbum e título"
+msgstr "Sur MusicBrainz et le Cover Art Archive ; seuls l’artiste, l’album et le titre sont envoyés"

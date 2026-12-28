@@ -149,6 +149,13 @@ const b = await (await post("/link", { code: cB })).json();
 await post("/sync", { seq: 1, listens: [listen(1)] }, auth(b.token));
 ok((await post("/link", { code: await getCode("555"), old_token: t1.token })).status === 409, "transfer onto account with history rejected");
 
+// local songs: kept by their tag hash, never linked to YouTube; untitled ones and bad keys dropped
+const loc = (v, t) => ({ v, t, a: "Me", d: 0, ts: now() - 10 });
+s = await (await post("/sync", { seq: 2, listens: [loc("~0123456789abcdef", "Local One"), loc("~0123456789abcdee", ""), loc("~bad", "X"), loc("~0123456789ABCDEF", "Y")] }, auth(b.token))).json();
+ok(s.accepted === 1, `sync takes a tagged local song only (accepted=${s.accepted})`);
+const le = (await cmd("555", "recent")).data.embeds?.[0];
+ok(le && le.title.includes("Local One") && !le.url && !le.image && le.description.includes("Song 1"), "/recent local song: no YouTube link or thumbnail");
+
 // recovery code transfer (555 -> 666), then /desvincular, /recuperacao, /apagar
 r = await post("/link", { code: await getCode("666"), recovery: b.recovery_code });
 const t2 = await r.json();

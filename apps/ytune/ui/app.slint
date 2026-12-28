@@ -295,6 +295,10 @@ export component AppWindow inherits Window {
     callback diag-export();
     in property <bool> room-likes: true;    // "Mostrar minhas curtidas na sala" (listen together, v5)
     callback set-room-likes(bool);
+    in property <bool> local-share: true;   // "Enviar músicas locais para as integrações" (the service sends their tags)
+    callback set-local-share(bool);
+    in property <bool> local-art: true;     // "Buscar capas de músicas locais na internet" (MusicBrainz / Cover Art Archive)
+    callback set-local-art(bool);
     callback lb-connect(string);
     callback lb-disconnect();
     callback lb-open-site();
@@ -844,6 +848,14 @@ export component AppWindow inherits Window {
                                     if root.client-mode: SettingRow { label: @tr("Mostrar minhas curtidas na sala"); soon: false;
                                         hint: @tr("No Ouvir junto, a sala vê quais músicas das listas dela você curtiu");
                                         Toggle { on: root.room-likes; toggled(v) => { root.set-room-likes(v); } }
+                                    }
+                                    if root.client-mode: SettingRow { label: @tr("Enviar músicas locais para as integrações"); soon: false;
+                                        hint: @tr("Discord, ListenBrainz e o histórico do bot recebem só título, artista e álbum das tags");
+                                        Toggle { on: root.local-share; toggled(v) => { root.set-local-share(v); } }
+                                    }
+                                    SettingRow { label: @tr("Buscar capas de músicas locais na internet"); soon: false;
+                                        hint: @tr("No MusicBrainz e no Cover Art Archive; envia só artista, álbum e título");
+                                        Toggle { on: root.local-art; toggled(v) => { root.set-local-art(v); } }
                                     }
                                 }
                                 s-ext := ExtSection {

@@ -14,8 +14,24 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
-/// What rodio decodes here (no Opus: symphonia has no decoder for it).
-const EXTS: [&str; 6] = ["mp3", "m4a", "flac", "ogg", "wav", "aac"];
+/// What plays here: rodio's decoders, and Opus through `crate::opus`.
+const EXTS: [&str; 7] = ["mp3", "m4a", "flac", "ogg", "opus", "wav", "aac"];
+/// Pictures next to the songs taken as the album's cover (lower case, without extension), in order.
+const FOLDER_ART: [&str; 4] = ["cover", "folder", "front", "album"];
+const ART_EXTS: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
+
+/// "Buscar capas na internet" (`local_art`): songs with no cover of their own get one from
+/// MusicBrainz / the Cover Art Archive (only their tags are sent). Each process sets it from its
+/// settings.
+static ONLINE_ART: AtomicBool = AtomicBool::new(true);
+
+pub fn set_online_art(on: bool) {
+    ONLINE_ART.store(on, Ordering::Relaxed);
+}
+
+pub fn online_art() -> bool {
+    ONLINE_ART.load(Ordering::Relaxed)
+}
 /// Cover "URLs" of local songs: this, then the song's path.
 pub const COVER: &str = "local:";
 
@@ -94,7 +110,7 @@ fn song(p: &Path) -> Option<Value> {
     if let Some(t) = f.primary_tag().or(f.first_tag()) {
         // both tags are there: it may be scrobbled and shown on Discord (item::listen_of)
         x["tagged"] = json!([ItemKey::TrackTitle, ItemKey::TrackArtist].iter().all(|k| t.get_string(*k).is_some_and(|v| !v.trim().is_empty())));
-        for (k, tag) in [("title", ItemKey::TrackTitle), ("artist", ItemKey::TrackArtist), ("album", ItemKey::AlbumTitle)] {
+        for (k, tag) in [("title", ItemKey::TrackTitle), ("artist", ItemKey::TrackArtist), ("album", ItemKey::AlbumTitle), ("mbid", ItemKey::MusicBrainzRecordingId)] {
             if let Some(v) = t.get_string(tag).map(str::trim).filter(|v| !v.is_empty()) {
                 x[k] = json!(v);
             }
@@ -179,11 +195,115 @@ pub fn rank(x: &Value, q: &str) -> Option<bool> {
     Some(inside)
 }
 
-/// The picture embedded in a song.
+/// The cover of a song: the picture embedded in it, else a picture in its folder (`FOLDER_ART`),
+/// else (with `online_art`) one found online for its tags. Blocking (disk, maybe network).
 pub fn cover(path: &str, px: u32) -> Result<ytune_core::covers::Picture, String> {
-    let f = lofty::read_from_path(path).map_err(|e| e.to_string())?;
-    let pic = f.tags().iter().flat_map(|t| t.pictures()).next().ok_or("no cover")?;
-    ytune_core::covers::from_bytes(pic.data(), px)
+    let f = lofty::read_from_path(path).map_err(|e| e.to_string().replace(path, "<file>"))?;
+    if let Some(pic) = f.tags().iter().flat_map(|t| t.pictures()).next() {
+        return ytune_core::covers::from_bytes(pic.data(), px);
+    }
+    if let Some(p) = folder_art(Path::new(path)) {
+        if let Ok(b) = std::fs::read(&p) {
+            return ytune_core::covers::from_bytes(&b, px);
+        }
+    }
+    if !online_art() {
+        return Err("no cover".into());
+    }
+    let want = want_of(&f);
+    let art = match ytune_core::coverart::cached(&want) {
+        Some(a) => a,
+        // the big cover (the playing song) waits for the answer; list thumbnails come later
+        None if px >= ONLINE_WAIT_PX => ytune_core::coverart::lookup(&want)?,
+        None => {
+            if want.usable() {
+                ytune_core::coverart::lookup_later(want);
+            }
+            None
+        }
+    };
+    ytune_core::covers::from_bytes(&art.ok_or("no cover")?.bytes, px)
+}
+
+/// Covers this big (or bigger) are looked up online right away; smaller ones in the background.
+const ONLINE_WAIT_PX: u32 = 200;
+
+/// A picture next to the song that names the album (cover.jpg, Folder.png...).
+pub fn folder_art(song: &Path) -> Option<PathBuf> {
+    let dir = song.parent()?;
+    let mut found: Vec<(usize, usize, PathBuf)> = std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter_map(|e| {
+            let p = e.path();
+            let stem = p.file_stem()?.to_str()?.to_lowercase();
+            let ext = p.extension()?.to_str()?.to_lowercase();
+            Some((FOLDER_ART.iter().position(|n| *n == stem)?, ART_EXTS.iter().position(|x| *x == ext)?, p))
+        })
+        .collect();
+    found.sort();
+    found.into_iter().next().map(|(_, _, p)| p)
+}
+
+/// What the online lookup sends of a song: its tags only.
+fn want_of(f: &lofty::file::TaggedFile) -> ytune_core::coverart::Want {
+    let t = f.primary_tag().or(f.first_tag());
+    let g = |k: ItemKey| t.and_then(|t| t.get_string(k)).map(|v| v.trim().to_string()).unwrap_or_default();
+    ytune_core::coverart::Want {
+        artist: { let a = g(ItemKey::AlbumArtist); if a.is_empty() { g(ItemKey::TrackArtist) } else { a } },
+        album: g(ItemKey::AlbumTitle),
+        title: g(ItemKey::TrackTitle),
+        release: g(ItemKey::MusicBrainzReleaseId).to_lowercase(),
+        group: g(ItemKey::MusicBrainzReleaseGroupId).to_lowercase(),
+    }
+}
+
+/// The public address of a song's online cover (for Discord), looking it up when needed. None for
+/// a song with a cover of its own (Discord cannot show a file), without tags, or with `online_art`
+/// off. Blocking.
+pub fn art_url(path: &str) -> Option<String> {
+    if !online_art() {
+        return None;
+    }
+    let f = lofty::read_from_path(path).ok()?;
+    let want = want_of(&f);
+    if !want.usable() {
+        return None;
+    }
+    // a cover of its own is what the app shows; the same album's online one is close enough
+    ytune_core::coverart::lookup(&want).ok().flatten().map(|a| a.url)
+}
+
+/// The lyrics of a local song, in `Api::lyrics`'s shape: the ones in its tags (synced when they
+/// are LRC), else LRCLIB for its tags when `fallback` is on. Null when none. Blocking.
+pub fn lyrics(x: &Value, fallback: bool) -> Result<Value, String> {
+    let path = x["path"].as_str().unwrap_or("");
+    if let Ok(f) = Probe::open(path).and_then(|p| p.options(ParseOptions::new().read_cover_art(false)).read()) {
+        let text = f.tags().iter().find_map(|t| t.get_string(ItemKey::Lyrics).map(String::from)).unwrap_or_default();
+        let l = embedded_lyrics(&text);
+        if !l.is_null() {
+            return Ok(l);
+        }
+    }
+    let vid = x["videoId"].as_str().unwrap_or("");
+    match ytune_core::item::listen_of(vid, x) {
+        Some(t) if fallback => ytune_core::lrclib::fetch(vid, &ytune_core::lrclib::Query::from_track(&t)),
+        _ => Ok(Value::Null),
+    }
+}
+
+/// Lyrics text from a tag: LRC (synced) when it has time stamps, else plain lines.
+pub fn embedded_lyrics(text: &str) -> Value {
+    if text.trim().is_empty() {
+        return Value::Null;
+    }
+    let lines = ytune_core::lrclib::parse_lrc(text);
+    if lines.iter().any(|l| !l["t"].as_str().unwrap_or("").is_empty()) {
+        return json!({ "synced": true, "lines": lines, "source": "", "provider": "file" });
+    }
+    let lines: Vec<Value> = text.trim().lines().map(|l| json!({ "t": l.trim_end(), "ms": null })).collect();
+    json!({ "synced": false, "lines": lines, "source": "", "provider": "file" })
 }
 
 pub fn start(emit: Emit) -> PlayerHandle {
@@ -231,6 +351,15 @@ fn run(rx: mpsc::Receiver<PCmd>, emit: Emit) {
             emit(json!({ "ev": "yt-time", "p": { "id": l.id, "t": t, "d": l.dur, "s": state, "ad": false } }));
         }
     }
+}
+
+/// The decoder of a song: Ogg Opus through `crate::opus`, the rest through rodio.
+fn decoder(p: &Path) -> Result<Box<dyn Source + Send>, String> {
+    if crate::opus::is_ogg_opus(p) {
+        return crate::opus::OpusSource::open(p).map(|s| Box::new(s) as Box<dyn Source + Send>);
+    }
+    let f = std::fs::File::open(p).map_err(|e| e.to_string())?;
+    rodio::Decoder::try_from(f).map(|s| Box::new(s) as Box<dyn Source + Send>).map_err(|e| e.to_string())
 }
 
 impl Local {
@@ -283,8 +412,7 @@ impl Local {
             }
         }
         let Some(out) = &self.out else { return };
-        let src = std::fs::File::open(&self.id).map_err(|e| e.to_string()).and_then(|f| rodio::Decoder::try_from(f).map_err(|e| e.to_string()));
-        match src {
+        match decoder(Path::new(&self.id)) {
             Ok(src) => {
                 self.dur = src.total_duration().map(|d| d.as_secs_f64()).unwrap_or(0.0);
                 let s = rodio::Player::connect_new(out.mixer());
@@ -333,6 +461,44 @@ mod tests {
         assert_eq!(folder_name("/home/u/Music/"), "Music");
         assert_eq!(folder_name("~/Música"), "Música");
         assert_eq!(folder_name("/"), "/");
+    }
+
+    #[test]
+    fn opus_is_a_song_and_covers_come_from_the_folder() {
+        assert!(is_song(Path::new("/m/a.opus")) && is_song(Path::new("/m/a.OPUS")) && !is_song(Path::new("/m/a.mid")));
+        let d = std::env::temp_dir().join(format!("ytune-folderart-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let song = d.join("x.wav");
+        std::fs::write(&song, wav()).unwrap();
+        assert_eq!(folder_art(&song), None);
+        std::fs::write(d.join("notes.jpg"), b"x").unwrap();
+        std::fs::write(d.join("Front.PNG"), b"x").unwrap();
+        assert_eq!(folder_art(&song).unwrap().file_name().unwrap(), "Front.PNG");
+        std::fs::write(d.join("folder.jpg"), b"x").unwrap();
+        std::fs::write(d.join("cover.webp"), b"x").unwrap();
+        assert_eq!(folder_art(&song).unwrap().file_name().unwrap(), "cover.webp", "cover first");
+        // no picture in the file, a broken one in the folder, nothing asked online
+        set_online_art(false);
+        assert!(cover(song.to_str().unwrap(), 64).is_err());
+        set_online_art(true);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn lyrics_from_the_tags() {
+        let l = embedded_lyrics("[00:01.00]one
+[00:02.50]two
+");
+        assert_eq!((l["synced"].clone(), l["lines"][1]["ms"].clone(), l["provider"].clone()), (json!(true), json!(2500), json!("file")));
+        let p = embedded_lyrics("first line
+second
+");
+        assert_eq!((p["synced"].clone(), p["lines"].as_array().unwrap().len()), (json!(false), 2));
+        assert!(embedded_lyrics("  
+").is_null());
+        // a file with neither lyrics nor tags: nothing (and nothing asked online)
+        let x = json!({ "videoId": "local-00", "path": "/no/such/file.mp3", "title": "file" });
+        assert_eq!(lyrics(&x, true), Ok(Value::Null));
     }
 
     #[test]

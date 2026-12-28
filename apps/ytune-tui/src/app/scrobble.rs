@@ -36,7 +36,7 @@ pub fn track_of(vid: &str, x: &Value) -> Track {
         a.split(", ").next().unwrap_or("").split(" & ").next().unwrap_or("").trim().to_string()
     });
     let album = x["album"]["name"].as_str().or(x["album"].as_str()).unwrap_or("").to_string();
-    Track { video_id: vid.to_string(), title: x["title"].as_str().unwrap_or("").to_string(), artist, album, duration: parse_dur(x["duration"].as_str().unwrap_or("")) }
+    Track { video_id: vid.to_string(), title: x["title"].as_str().unwrap_or("").to_string(), artist, album, duration: parse_dur(x["duration"].as_str().unwrap_or("")), mbid: String::new() }
 }
 
 pub fn err_text(e: ErrCode) -> String {

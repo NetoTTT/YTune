@@ -1424,3 +1424,15 @@ msgstr "电脑上的音乐"
 
 msgid "Escolha as pastas onde ficam suas músicas. Elas tocam aqui e no YTune do terminal."
 msgstr "选择存放音乐的文件夹。可以在这里和终端版 YTune 中播放。"
+
+msgid "Enviar músicas locais para as integrações"
+msgstr "将本地歌曲发送到集成服务"
+
+msgid "Discord, ListenBrainz e o histórico do bot recebem só título, artista e álbum das tags"
+msgstr "Discord、ListenBrainz 和机器人历史只会收到标签中的标题、艺术家和专辑"
+
+msgid "Buscar capas de músicas locais na internet"
+msgstr "在网上查找本地歌曲的封面"
+
+msgid "No MusicBrainz e no Cover Art Archive; envia só artista, álbum e título"
+msgstr "通过 MusicBrainz 和 Cover Art Archive 查找；只发送艺术家、专辑和标题"

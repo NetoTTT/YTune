@@ -74,7 +74,7 @@ pub fn track_of(vid: &str, x: &Value) -> Track {
         a.split(", ").next().unwrap_or("").split(" & ").next().unwrap_or("").trim().to_string()
     });
     let album = x["album"]["name"].as_str().or(x["album"].as_str()).unwrap_or("").to_string();
-    Track { video_id: vid.to_string(), title: x["title"].as_str().unwrap_or("").to_string(), artist, album, duration: parse_dur(x["duration"].as_str().unwrap_or("")) }
+    Track { video_id: vid.to_string(), title: x["title"].as_str().unwrap_or("").to_string(), artist, album, duration: parse_dur(x["duration"].as_str().unwrap_or("")), mbid: String::new() }
 }
 
 /// Ids of the user's own files (`local_dirs`): "local-" and a hash, never the path, so what a front end
@@ -102,7 +102,8 @@ pub fn listen_of(vid: &str, x: &Value) -> Option<Track> {
     if !is_local(x) {
         return Some(track_of(vid, x));
     }
-    (x["tagged"] == true).then(|| Track { video_id: String::new(), artist: song_sub(x), ..track_of(vid, x) })
+    let mbid = x["mbid"].as_str().filter(|m| crate::scrobble::listenbrainz::is_mbid(m)).unwrap_or("").to_string();
+    (x["tagged"] == true).then(|| Track { video_id: String::new(), artist: song_sub(x), mbid, ..track_of(vid, x) })
 }
 
 /// Lower case without accents, for the playlist searches (save-queue dialog, Library > Playlists).
@@ -174,6 +175,11 @@ mod tests {
         let mut f = json!({ "videoId": "local-1f", "path": "/home/me/x.mp3", "title": "T", "artist": "A & B", "album": "L", "tagged": true });
         let t = listen_of("local-1f", &f).unwrap();
         assert_eq!((t.video_id.as_str(), t.artist.as_str(), t.album.as_str()), ("", "A & B", "L"));
+        assert!(t.mbid.is_empty());
+        f["mbid"] = json!("8f3471b5-7e6a-48da-86a9-c1c07a0f47ae");
+        assert_eq!(listen_of("local-1f", &f).unwrap().mbid, "8f3471b5-7e6a-48da-86a9-c1c07a0f47ae");
+        f["mbid"] = json!("not-an-id");
+        assert!(listen_of("local-1f", &f).unwrap().mbid.is_empty());
         f["tagged"] = json!(false);
         assert!(listen_of("local-1f", &f).is_none());
     }

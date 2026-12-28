@@ -1,6 +1,6 @@
 // Unit tests for the pure helpers (Node 22.18+ strips the TS types natively).
 import { signSession, verifySession, slideExp, newEditCode, EDIT_CODE_RE, SESSION_TTL, SESSION_MAX } from "../src/lib.ts";
-import { VID_RE, oembedUrl, parseOembed, settingsVids } from "../src/lib.ts";
+import { VID_RE, LOCAL_RE, isLocal, oembedUrl, parseOembed, settingsVids } from "../src/lib.ts";
 import { validTz, tzOffsetMin, aggregate, mergeAgg, parseAgg, monthKeyOfDay, longestStreak } from "../src/lib.ts";
 import { isBlocked, blockedField } from "../src/moderation.ts";
 import { signToken, verifyToken, pack, unpack, toBytes, newRecoveryCode, newLinkCode, formatLinkCode, normalizeCode, dayOf, minuteOf } from "../src/lib.ts";
@@ -57,6 +57,8 @@ ok(m.n === 6 && m.p[1] === 4 && m.h[23] === 4 && m.dm[d0] === 12, "mergeAgg");
 ok(JSON.stringify(parseAgg(JSON.stringify(g))) === JSON.stringify(g) && parseAgg("{}") === null && parseAgg("x") === null && parseAgg(null) === null, "parseAgg round trip and rejects");
 ok(monthKeyOfDay(d0) === 202601 && monthKeyOfDay(dayOf(Date.UTC(2026, 11, 31) / 1000)) === 202612, "monthKeyOfDay");
 ok(longestStreak([5, 6, 7, 9, 10, 6]) === 3 && longestStreak([]) === 0, "longestStreak");
+ok(LOCAL_RE.test("~0123456789abcdef") && isLocal("~0123456789abcdef") && !isLocal("~0123456789ABCDEF") && !isLocal("dQw4w9WgXcQ") && !isLocal(undefined) && !VID_RE.test("~0123456789abcdef"), "local song keys");
+ok(settingsVids({ pinned: "~0123456789abcdef", mix: ["~0123456789abcdef", "dQw4w9WgXcQ"] }).join() === "dQw4w9WgXcQ", "settings never point at local songs");
 
 console.log(failed ? `\n${failed} unit test(s) failed` : "\nunit: all passed");
 process.exit(failed ? 1 : 0);

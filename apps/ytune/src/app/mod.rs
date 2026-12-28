@@ -828,6 +828,8 @@ pub fn run() {
     cb!(on_set_discord_bar, |a, i: i32| a.set_discord_bar(i));
     cb!(on_set_scrobble, |a, v: bool| a.set_scrobble(v));
     cb!(on_set_room_likes, |a, v: bool| a.set_room_likes(v));
+    cb!(on_set_local_share, |a, v: bool| a.set_local_share(v));
+    cb!(on_set_local_art, |a, v: bool| a.set_local_art(v));
     cb!(on_set_skip_ai, |a, v: bool| a.set_skip_ai(v));
     cb!(on_set_ai_scan, |a, v: bool| a.set_ai_scan(v));
     cb!(on_set_diag, |a, v: bool| a.set_diag(v));
@@ -908,6 +910,9 @@ pub fn run() {
     }
     app.ui.set_prefer_video(prefer_video);
     app.ui.set_room_likes(settings["room_likes"].as_bool().unwrap_or(true));
+    app.ui.set_local_share(settings["local_share"].as_bool().unwrap_or(true));
+    app.ui.set_local_art(settings["local_art"].as_bool().unwrap_or(true));
+    ytune_service::local::set_online_art(settings["local_art"].as_bool().unwrap_or(true));
     app.ui.set_skip_ai(settings["skip_ai"].as_bool().unwrap_or(false));
     app.st.borrow_mut().ai_scan = settings["ai_scan"].as_bool().unwrap_or(false);
     app.ui.set_ai_scan(app.st.borrow().ai_scan);
