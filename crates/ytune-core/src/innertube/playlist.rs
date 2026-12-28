@@ -159,14 +159,18 @@ pub fn delete_body(playlist_id: &str) -> Value {
     json!({ "playlistId": playlist_id })
 }
 
-/// Whether a `playlist/delete` answer confirms it: the site answers a done delete with
-/// `handlePlaylistDeletionCommand` (some answers carry `status: STATUS_SUCCEEDED` instead).
-/// Anything else, an empty 200 included, is reported as not deleted so the user can retry.
+/// Whether a `playlist/delete` answer says it worked: no `error`, and no `status` other than
+/// `STATUS_SUCCEEDED`. The site usually adds `handlePlaylistDeletionCommand`, but a bare 200 is not
+/// proof of failure (ytmusicapi treats `status` as optional), and a false "failed" would make the
+/// user retry a delete that already happened.
 pub fn deleted(raw: &Value) -> bool {
     if raw.get("error").is_some() {
         return false;
     }
-    find_key(raw, "handlePlaylistDeletionCommand").is_some() || raw["status"].as_str() == Some("STATUS_SUCCEEDED")
+    match raw["status"].as_str() {
+        Some(s) => s == "STATUS_SUCCEEDED",
+        None => true,
+    }
 }
 
 /// The video ids already in a playlist page (and its continuations), for "skip the repeated ones".
@@ -374,8 +378,8 @@ mod tests {
         assert!(deleted(&fx("delete")));
         assert!(!deleted(&json!({ "error": { "code": 403 } })));
         assert!(deleted(&json!({ "status": "STATUS_SUCCEEDED" })));
-        assert!(!deleted(&json!({})));
-        assert!(!deleted(&json!({ "responseContext": {} })));
+        assert!(deleted(&json!({})));
+        assert!(deleted(&json!({ "responseContext": {} })));
         assert!(!deleted(&json!({ "status": "STATUS_FAILED" })));
     }
 
