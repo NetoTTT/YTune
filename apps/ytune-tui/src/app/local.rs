@@ -75,8 +75,8 @@ mod tests {
         st.logged = true;
         st.update(Msg::Remote(json!({ "ev": "queue", "data": { "items": [file("a")], "idx": 0 } })));
         let fx = st.update(Msg::Remote(json!({ "ev": "now", "data": { "want": "local-a", "cover": "local:/m/a.m4a" } })));
-        assert!(st.playing_local() && !fx.iter().any(|e| matches!(e, Effect::Fetch(_))), "no lyrics request");
-        assert!(!st.lyrics.msg.is_empty());
+        // only its lyrics are asked (tags / LRCLIB, never YouTube Music: effects::run_req)
+        assert!(st.playing_local() && fx.iter().all(|e| !matches!(e, Effect::Fetch(r) if !matches!(r, Req::Lyrics { .. }))));
         assert!(st.rate("like").is_empty() && st.open_save().is_empty());
         assert_eq!(sent(&st.go(1, false))[0]["cmd"], "next");
         // a room, or no service: a message

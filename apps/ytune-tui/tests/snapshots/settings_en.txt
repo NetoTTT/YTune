@@ -1,4 +1,4 @@
-  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Settings  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/25
+  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Settings  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/27
    ⌂  Home             │   Appearance ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ⌕  Search           │   ▸ Theme                      ▐From cover▌ ▐Mono▌
    ▤  Library          │     Background                 ▐Theme▌ ▐Terminal▌
@@ -18,6 +18,8 @@
                        │     Liked badge style          ▐♥ Heart▌ ▐★ Star▌
                        │     Liked badge colour         ▐From the music▌
                        │     System media controls      ▐On▌ ▐Off▌
+                       │     Send local songs to integ… ▐On▌ ▐Off▌
+                       │     Look up covers for local … ▐On▌ ▐Off▌
                        │     Show my likes in the room  ▐On▌ ▐Off▌
                        │     Scrobbling                 ▐On▌ ▐Off▌
                        │     ListenBrainz               ▐Paste token▌
@@ -33,8 +35,6 @@
                        │   Account ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
                        │     Not signed in              ▐Sign in▌
                        │
-                       │   Advanced options ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
-                       │     Detect AI-made songs (alp… ▐On▌ ▐Off▌
                        │
                        │
  [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]

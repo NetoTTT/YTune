@@ -1,4 +1,4 @@
-  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Configurações  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/25
+  YTune  ┄┄┄┄┄┄┄┄┄┄┄┄┄ │  Configurações  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ 1/27
    ⌂  Início           │   Aparência ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
    ⌕  Buscar           │   ▸ Tema                       ▐Da capa▌ ▐Mono▌
    ▤  Biblioteca       │     Fundo                      ▐Do tema▌ ▐Do terminal▌
@@ -18,6 +18,8 @@
                        │     Estilo do curtido          ▐♥ Coração▌ ▐★ Estrela▌
                        │     Cor do curtido             ▐Da música▌
                        │     Controles de mídia do sis… ▐Ligado▌ ▐Desligado▌
+                       │     Enviar músicas locais par… ▐Ligado▌ ▐Desligado▌
+                       │     Buscar capas de músicas l… ▐Ligado▌ ▐Desligado▌
                        │     Mostrar minhas curtidas n… ▐Ligado▌ ▐Desligado▌
                        │     Scrobbling                 ▐Ligado▌ ▐Desligado▌
                        │     ListenBrainz               ▐Colar token▌
@@ -53,8 +55,6 @@
                        │     [g] [g] [Home]             topo
                        │     [G] [End]                  fim
                        │     [Ctrl-d]                   meia página abaixo
-                       │     [Ctrl-u]                   meia página acima
-                       │     [PgDn]                     página abaixo
                        │
                        │
  [Enter] ▶  [/] ⌕  [Tab] ⇄  [?]
