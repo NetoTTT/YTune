@@ -37,8 +37,12 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const ORIGIN: &str = "https://music.youtube.com";
+
+// Hard-coded values that age. Review when YouTube starts refusing or degrading requests:
+// MOBILE_VERSION (ANDROID_MUSIC client), UA (desktop browser, current stable Edge/Chrome),
+// KNOWN_VERSION (WEB_REMIX fallback) and the search filter params in search_params().
 const MOBILE_VERSION: &str = "7.27.52";
-const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0";
 
 /// Last WEB_REMIX version known to work: used only when neither the player page, the site nor the
 /// saved copy gave one. A made-up version (e.g. today's date) makes YouTube answer signed-in
