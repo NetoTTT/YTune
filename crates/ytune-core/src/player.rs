@@ -28,6 +28,46 @@ pub fn is_logged(c: &Cookies) -> bool {
     c.contains_key("SAPISID") || c.contains_key("__Secure-3PAPISID")
 }
 
+/// First-party Google login cookies watched by the diagnostics (names only, never values).
+pub const LOGIN_COOKIES: &[&str] = &[
+    "SID", "HSID", "SSID", "APISID", "SAPISID", "__Secure-1PSID", "__Secure-3PSID",
+    "__Secure-1PAPISID", "__Secure-3PAPISID", "__Secure-1PSIDTS", "__Secure-3PSIDTS", "SIDCC",
+];
+
+/// Login cookie names present in `old` and missing from `new` (diagnostics: names only).
+pub fn login_cookies_lost(old: &Cookies, new: &Cookies) -> Vec<&'static str> {
+    LOGIN_COOKIES.iter().copied().filter(|n| old.contains_key(*n) && !new.contains_key(*n)).collect()
+}
+
+/// Seconds since this process first asked (the service asks at startup).
+pub fn uptime_s() -> u64 {
+    static T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    T0.get_or_init(std::time::Instant::now).elapsed().as_secs()
+}
+
+/// Whether another process holds the web player profile right now (WebView2 keeps
+/// `EBWebView/lockfile` open while its browser process runs). `None` where this cannot be told.
+/// Diagnostics only: the probe opens the file without sharing for an instant.
+pub fn profile_held(dir: &std::path::Path) -> Option<bool> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let f = dir.join("EBWebView").join("lockfile");
+        if !f.exists() {
+            return Some(false);
+        }
+        match std::fs::OpenOptions::new().read(true).share_mode(0).open(&f) {
+            Ok(_) => Some(false),
+            Err(e) => Some(e.raw_os_error() == Some(32)),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = dir;
+        None
+    }
+}
+
 /// Order-free fingerprint of a cookie jar (names and values hashed): tells whether a new copy
 /// differs from the last one without keeping or logging any value. 0 is the empty jar.
 pub fn jar_fingerprint(c: &Cookies) -> u64 {

@@ -19,7 +19,7 @@ impl App {
         let logged = pl::is_logged(&c);
         log("auth", json!({ "logged": logged, "cookies": c.len() }));
         if ytune_core::diag::on() {
-            diag::cookies_apply(&c, self.st.borrow().logged, reload_home);
+            diag::cookies_apply(&self.api.cookies.lock().unwrap(), &c, self.st.borrow().logged, reload_home);
         }
         *self.api.cookies.lock().unwrap() = if logged { c } else { HashMap::new() };
         self.st.borrow_mut().logged = logged;
@@ -179,6 +179,7 @@ impl App {
                 });
             })
         });
+        diag::profile_open("probe");
         match Probe::new(&data_dir().join("webview"), ready) {
             Ok(p) => *self.probe.borrow_mut() = Some(p),
             Err(e) => {
@@ -302,6 +303,7 @@ impl App {
         let on_close = || {
             let _ = slint::invoke_from_event_loop(|| with_app(|a| a.close_login()));
         };
+        diag::profile_open("login");
         match Login::open(&data_dir().join("webview"), on_page, on_close) {
             Ok(l) => {
                 *self.login.borrow_mut() = Some(l);
@@ -422,6 +424,7 @@ impl App {
                     Timer::single_shot(Duration::from_millis(1500), || with_app(|a| drop(a.probe.borrow_mut().take())));
                 })
             });
+            diag::profile_open("probe");
             match Probe::new(&data_dir().join("webview"), ready) {
                 Ok(p) => *self.probe.borrow_mut() = Some(p),
                 Err(e) => log("error", json!({ "where": "logout", "e": e })),

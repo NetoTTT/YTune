@@ -1542,6 +1542,9 @@ impl QueueSession {
 
     fn ensure_player(&mut self) -> Result<&PlayerHandle, String> {
         if self.player.is_none() {
+            // diagnostics: does another process (an old service, the Lite's own player, a login
+            // window) hold the same profile while this one opens it?
+            ytune_core::diag::ev!("svc-profile", { "what": "open", "held_by_other": ytune_core::player::profile_held(&ytune_core::paths::webview_dir()), "uptime_s": ytune_core::player::uptime_s(), "pid": std::process::id() });
             let h = if self.opts.fake { player::fake::start(self.emit.clone(), None) } else { player::start(ytune_core::paths::webview_dir(), player::gpu_off_setting(), self.emit.clone())? };
             self.ready = false;
             self.player = Some(h);
@@ -2394,6 +2397,17 @@ impl QueueSession {
                     let c: ytune_core::player::Cookies = serde_json::from_value(p["cookies"].clone()).unwrap_or_default();
                     let logged = ytune_core::player::is_logged(&c);
                     let was = self.logged;
+                    {
+                        let prev = self.api.cookies.lock().unwrap();
+                        let lost = ytune_core::player::login_cookies_lost(&prev, &c);
+                        if !lost.is_empty() {
+                            ytune_core::diag::ev!("svc-login-cookies-lost", {
+                                "trigger": trigger, "lost": lost, "prev_n": prev.len(), "n": c.len(),
+                                "uptime_s": ytune_core::player::uptime_s(), "prev_age_s": self.cookies_at.map(|t| t.elapsed().as_secs()),
+                                "profile_locked": ytune_core::player::profile_held(&ytune_core::paths::webview_dir()),
+                            });
+                        }
+                    }
                     ytune_core::diag::ev!("svc-cookies-read", {
                         "trigger": trigger, "ok": true, "jar": ytune_core::diag::redact::cookie_summary(&c), "was": was,
                         "prev_age_s": self.cookies_at.map(|t| t.elapsed().as_secs()), "player": self.player.is_some(), "ready": self.ready,

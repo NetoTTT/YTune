@@ -37,6 +37,8 @@ pub fn serve(ep: String, version: &'static str) -> Result<(), StartError> {
 /// `serve` with the fake player chosen by the caller (in-process tests).
 pub fn serve_as(ep: String, version: &'static str, fake: bool) -> Result<(), StartError> {
     use queue_session::{QueueOpts, QueueSession};
+    // diagnostics: uptime counts from here
+    let _ = ytune_core::player::uptime_s();
     let handover = Some(ytune_core::paths::data_dir().join(handover_name(&ep, fake)));
     // a fake-player (test) service never touches the real sign-in memory
     let account_file = (!fake).then(|| ytune_core::paths::data_dir().join(queue_session::ACCOUNT_FILE));

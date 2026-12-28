@@ -117,6 +117,7 @@ pub fn start_player(first: &str, on_msg: Rc<dyn Fn(Value)>) -> (Rc<dyn PlayerBac
         let r = remote::RemotePlayer::start(ipc::endpoint(), Arc::new(daemon::spawn_detached), post, first, on_msg);
         return (r.clone(), Some(r));
     }
+    super::diag::profile_open("player");
     (Player::start(data_dir().join("webview"), first, on_msg), None)
 }
 

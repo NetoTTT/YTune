@@ -39,9 +39,19 @@ pub(super) fn caller(c: &'static str) {
 }
 
 /// `lite-cookies-apply`: the jar the InnerTube client is about to use.
-pub(super) fn cookies_apply(c: &HashMap<String, String>, prev_logged: bool, reload_home: bool) {
+pub(super) fn cookies_apply(prev: &HashMap<String, String>, c: &HashMap<String, String>, prev_logged: bool, reload_home: bool) {
     let caller = CALLER.with(|x| x.replace(""));
     let age = cookie_age();
+    let lost = ytune_core::player::login_cookies_lost(prev, c);
+    if !lost.is_empty() {
+        // login cookies gone between two applies: names only
+        log("lite-login-cookies-lost", json!({
+            "caller": if caller.is_empty() { "other" } else { caller },
+            "lost": lost, "prev_n": prev.len(), "n": c.len(),
+            "uptime_s": ytune_core::player::uptime_s(), "prev_apply_age_s": age,
+            "client_mode": service::client(),
+        }));
+    }
     COOKIES_AT.store(now_s(), Ordering::Relaxed);
     log("lite-cookies-apply", json!({
         "caller": if caller.is_empty() { "other" } else { caller },
@@ -51,6 +61,21 @@ pub(super) fn cookies_apply(c: &HashMap<String, String>, prev_logged: bool, relo
         "client_mode": service::client(),
         "login_code": service::login_state(),
         "prev_apply_age_s": age,
+    }));
+}
+
+/// `lite-profile`: this app is about to open the shared web player profile itself (in-process
+/// player, probe, login window): mode and whether another process already holds it.
+pub(super) fn profile_open(who: &str) {
+    if !ytune_core::diag::on() {
+        return;
+    }
+    log("lite-profile", json!({
+        "who": who,
+        "client_mode": service::client(),
+        "fallback": service::fallback(),
+        "held_by_other": ytune_core::player::profile_held(&data_dir().join("webview")),
+        "uptime_s": ytune_core::player::uptime_s(),
     }));
 }
 
