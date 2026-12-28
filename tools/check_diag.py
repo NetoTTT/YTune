@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Diagnostic logging check (docs/DIAG.md, "Keeping it current").
+"""Diagnostic logging check (docs/src/dev/diag.md, "Keeping it current").
 
 Fails when:
   1. a diagnostic event emitted in the source is missing from the DIAG.md event catalog, or the
@@ -149,9 +149,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     root = os.path.abspath(ap.parse_args().root)
-    md_path = os.path.join(root, "docs", "DIAG.md")
+    md_path = os.path.join(root, "docs", "src", "dev", "diag.md")
     if not os.path.exists(md_path):
-        print("docs/DIAG.md is missing")
+        print("docs/src/dev/diag.md is missing")
         return 1
     md = read(md_path)
     problems = []

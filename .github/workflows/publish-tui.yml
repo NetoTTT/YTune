@@ -3,7 +3,7 @@ name: Publish YTune TUI
 # YTune TUI (apps/ytune-tui) releases: push a tag like `tui-v0.1.0` (same version as
 # apps/ytune-tui/Cargo.toml). Builds Windows (zip) and Linux (tar.gz + .deb) and publishes a separate
 # release that is never marked "Latest".
-# Each target also has a `diag` leg: the same commit built with `--features diag` (docs/DIAG.md), assets
+# Each target also has a `diag` leg: the same commit built with `--features diag` (docs/src/dev/diag.md), assets
 # named DIAGNOSTIC-DO-NOT-INSTALL-* and published as a separate pre-release `tui-v<ver>-diag` (no .deb,
 # no package channel dispatch). tui_latest skips tags with a suffix, so the updaters never see it.
 on:
@@ -166,7 +166,7 @@ jobs:
           ls -l diag
           if ls diag | grep -v '^DIAGNOSTIC-DO-NOT-INSTALL-'; then echo "unprefixed file in the diag release"; exit 1; fi
           V="${GITHUB_REF_NAME#tui-v}"
-          gh release create "tui-v${V}-diag" diag/* --target "$GITHUB_SHA" --prerelease --latest=false             --title "YTune TUI ${V} (DIAGNOSTIC, do not install)"             --notes "DO NOT INSTALL THIS VERSION unless a developer asked you to. It records detailed activity logs for debugging (see docs/DIAG.md). It does not update itself: install the normal YTune TUI ${V} release to leave it."
+          gh release create "tui-v${V}-diag" diag/* --target "$GITHUB_SHA" --prerelease --latest=false             --title "YTune TUI ${V} (DIAGNOSTIC, do not install)"             --notes "DO NOT INSTALL THIS VERSION unless a developer asked you to. It records detailed activity logs for debugging (see https://netottt.github.io/YTune/docs/dev/diag.html). It does not update itself: install the normal YTune TUI ${V} release to leave it."
 
       - name: Tell the package channels (APT/pacman repo, Scoop bucket) to update now
         if: env.DRY_RUN != 'true'

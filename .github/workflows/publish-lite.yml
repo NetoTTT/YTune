@@ -4,7 +4,7 @@ name: Publish YTune Lite
 # apps/ytune/Cargo.toml and Packager.toml).
 # Builds the Windows installer, signs it for the in-app updater (minisign, same key as YTune),
 # publishes it as a release (never "Latest", which stays YTune's) and refreshes `lite-updater/latest.json`, which the app checks.
-# Every job also has a `diag` leg: the same commit built with `--features diag` (docs/DIAG.md), named
+# Every job also has a `diag` leg: the same commit built with `--features diag` (docs/src/dev/diag.md), named
 # DIAGNOSTIC-DO-NOT-INSTALL-* and published as a separate pre-release `lite-v<ver>-diag`. The diag leg
 # never signs, never touches lite-updater/latest.json and never tells the package channels.
 on:
@@ -131,7 +131,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$REL_TAG" "out/${PREFIX}ytune-lite_${VERSION}_x64-setup.exe"             --target "$GITHUB_SHA" --prerelease --latest=false --title "YTune Lite ${VERSION} (DIAGNOSTIC, do not install)"             --notes "DO NOT INSTALL THIS VERSION unless a developer asked you to. It records detailed activity logs for debugging (see docs/DIAG.md). It does not update itself: install the normal YTune Lite ${VERSION} release to leave it."
+          gh release create "$REL_TAG" "out/${PREFIX}ytune-lite_${VERSION}_x64-setup.exe"             --target "$GITHUB_SHA" --prerelease --latest=false --title "YTune Lite ${VERSION} (DIAGNOSTIC, do not install)"             --notes "DO NOT INSTALL THIS VERSION unless a developer asked you to. It records detailed activity logs for debugging (see https://netottt.github.io/YTune/docs/dev/diag.html). It does not update itself: install the normal YTune Lite ${VERSION} release to leave it."
 
       # fixed tag the app reads: lite-updater/latest.json (a pre-release, so it never becomes "Latest")
       - name: Refresh lite-updater/latest.json

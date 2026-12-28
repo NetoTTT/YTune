@@ -1,0 +1,105 @@
+/* YTune look for the mdBook: colors and fonts of the site (site/index.html). */
+@import url("https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap");
+@font-face {
+  font-family: "YTune Brush";
+  src: url("../../YTuneBrush.woff2") format("woff2"), url("fonts/YTuneBrush.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --mono-font: "JetBrains Mono", ui-monospace, monospace;
+  --content-max-width: 820px;
+}
+html, body { font-family: Nunito, system-ui, sans-serif; }
+code, pre, kbd { font-family: var(--mono-font); font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+html.light {
+  --bg: #f3ead4;
+  --fg: #23312a;
+  --sidebar-bg: #23312a;
+  --sidebar-fg: #f3ead4;
+  --sidebar-non-existant: #8a8676;
+  --sidebar-active: #e8b86b;
+  --sidebar-spacer: #33443b;
+  --sidebar-header-border-color: #e8b86b;
+  --scrollbar: #b9b39f;
+  --icons: #5d6b61;
+  --icons-hover: #c9674a;
+  --links: #a8513a;
+  --inline-code-color: #7a3d2b;
+  --theme-popup-bg: #efe6d2;
+  --theme-popup-border: #b9b39f;
+  --theme-hover: #e4d8bb;
+  --quote-bg: #ebe0c4;
+  --quote-border: #c9674a;
+  --warning-border: #c9674a;
+  --table-border-color: #d9cdae;
+  --table-header-bg: #e4d8bb;
+  --table-alternate-bg: #efe5cd;
+  --searchbar-border-color: #b9b39f;
+  --searchbar-bg: #fbf6ea;
+  --searchbar-fg: #23312a;
+  --searchbar-shadow-color: #b9b39f;
+  --searchresults-header-fg: #5d6b61;
+  --searchresults-border-color: #d9cdae;
+  --searchresults-li-bg: #efe6d2;
+  --search-mark-bg: #e8b86b;
+  --color-scheme: light;
+}
+
+html.navy {
+  --bg: #1b2621;
+  --fg: #f3ead4;
+  --sidebar-bg: #23312a;
+  --sidebar-fg: #f3ead4;
+  --sidebar-non-existant: #7f8a80;
+  --sidebar-active: #e8b86b;
+  --sidebar-spacer: #33443b;
+  --sidebar-header-border-color: #e8b86b;
+  --scrollbar: #4b5a50;
+  --icons: #b9b39f;
+  --icons-hover: #e8b86b;
+  --links: #e8b86b;
+  --inline-code-color: #f0c98a;
+  --theme-popup-bg: #23312a;
+  --theme-popup-border: #4b5a50;
+  --theme-hover: #2f4037;
+  --quote-bg: #23312a;
+  --quote-border: #c9674a;
+  --warning-border: #c9674a;
+  --table-border-color: #33443b;
+  --table-header-bg: #2a3a32;
+  --table-alternate-bg: #202d27;
+  --searchbar-border-color: #4b5a50;
+  --searchbar-bg: #23312a;
+  --searchbar-fg: #f3ead4;
+  --searchbar-shadow-color: #000;
+  --searchresults-header-fg: #b9b39f;
+  --searchresults-border-color: #33443b;
+  --searchresults-li-bg: #23312a;
+  --search-mark-bg: #c9674a;
+  --color-scheme: dark;
+}
+
+/* header: the singing logo and the brush font, as on the site */
+.menu-title {
+  font-family: "YTune Brush", Nunito, cursive;
+  font-weight: normal;
+  font-size: 2.2rem;
+}
+.menu-title::before {
+  content: "";
+  display: inline-block;
+  width: 1.6em; height: 1.15em;
+  margin-right: .3em;
+  vertical-align: -0.18em;
+  background: url("../logo.svg") center / contain no-repeat;
+}
+.content h1, .content h2 { font-family: "YTune Brush", Nunito, cursive; font-weight: normal; letter-spacing: 0; }
+.content h1 { font-size: 2.8em; color: var(--links); }
+.content h2 { font-size: 2em; }
+.content h3, .content h4 { font-weight: 800; }
+.chapter li.part-title { color: #e8b86b; font-family: "YTune Brush", Nunito, cursive; font-size: 1.4em; font-weight: normal; }
+.chapter li a.active { color: var(--sidebar-active); }
+table { border-radius: 8px; overflow: hidden; }
+blockquote { border-radius: 6px; }

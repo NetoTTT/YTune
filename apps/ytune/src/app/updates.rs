@@ -18,7 +18,7 @@ impl App {
     /// Background check (start + every 6 h): silent unless a new version exists.
     pub(super) fn update_auto(&self) {
         // diagnostic builds never update on their own: the normal release would silently drop the
-        // diagnostic log (see docs/DIAG.md)
+        // diagnostic log (see docs/src/dev/diag.md)
         if ytune_core::diag::is_diag_build() {
             return;
         }

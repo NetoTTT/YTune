@@ -1,6 +1,6 @@
 // Saving tracks into the account's playlists (YouTube Music's "Salvar" / "Salvar na playlist").
 // Request bodies and response parsing are pure functions (tested on trimmed fixtures captured from
-// the web player on 2026-12-14, see docs/ytmusic-api.md); the `Api` methods only send them.
+// the web player on 2026-12-14, see docs/src/dev/ytmusic-api.md); the `Api` methods only send them.
 // All of these need a signed-in session (cookies + SAPISIDHASH, see `Api::call_q`).
 use super::Api;
 use serde::{Deserialize, Serialize};

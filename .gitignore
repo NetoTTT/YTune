@@ -47,5 +47,5 @@ apps/ytune/tools/results/
 
 # Cargo workspace build output (root)
 /target/
-/docs/
+/docs/book/
 __pycache__/

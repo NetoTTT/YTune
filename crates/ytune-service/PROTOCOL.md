@@ -485,5 +485,5 @@ timeout applies).
    - `new`: `playlist/create` with the songs (`privacyStatus`), `status: created`.
 
 A guest of a "Ouvir junto" room may save too: it saves its own mirrored list's played part into its
-own account. Toasts are the front end's ("Salvo em <playlist>", "Playlist criada: <nome>", ...).
-Requests and answers: docs/ytmusic-api.md.
+own account. Toasts are the front end's (`"Salvo em <playlist>"`, `"Playlist criada: <nome>"`, ...).
+Requests and answers: docs/src/dev/ytmusic-api.md.

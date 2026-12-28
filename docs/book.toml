@@ -1,0 +1,21 @@
+[book]
+title = "YTune Docs"
+description = "Guides for YTune Lite and YTune TUI, and notes for developers."
+authors = ["YTune contributors"]
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+
+[output.html]
+site-url = "/YTune/docs/"
+default-theme = "light"
+preferred-dark-theme = "navy"
+git-repository-url = "https://github.com/NetoTTT/YTune"
+edit-url-template = "https://github.com/NetoTTT/YTune/edit/main/docs/src/{path}"
+additional-css = ["theme/ytune.css"]
+no-section-label = true
+
+[output.html.search]
+enable = true
