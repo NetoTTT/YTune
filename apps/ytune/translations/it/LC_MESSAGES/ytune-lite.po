@@ -1436,3 +1436,12 @@ msgstr "Cercare online le copertine dei brani locali"
 
 msgid "No MusicBrainz e no Cover Art Archive; envia só artista, álbum e título"
 msgstr "Su MusicBrainz e Cover Art Archive; vengono inviati solo artista, album e titolo"
+
+msgid "Tocando o link…"
+msgstr "Riproduzione del link…"
+
+msgid "Abrindo o link…"
+msgstr "Apertura del link…"
+
+msgid "Playlist"
+msgstr "Playlist"

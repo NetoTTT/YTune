@@ -1436,3 +1436,12 @@ msgstr "ローカルの曲のジャケットをネットで探す"
 
 msgid "No MusicBrainz e no Cover Art Archive; envia só artista, álbum e título"
 msgstr "MusicBrainz と Cover Art Archive で検索。送るのはアーティスト、アルバム、タイトルだけです"
+
+msgid "Tocando o link…"
+msgstr "リンクを再生中…"
+
+msgid "Abrindo o link…"
+msgstr "リンクを開いています…"
+
+msgid "Playlist"
+msgstr "プレイリスト"

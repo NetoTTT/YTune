@@ -1569,3 +1569,9 @@ msgstr "リンクをコピーしました"
 
 msgid "Esta música não tem link"
 msgstr "この曲にはリンクがありません"
+
+msgid "Tocando o link…"
+msgstr "リンクを再生中…"
+
+msgid "Abrindo o link…"
+msgstr "リンクを開いています…"

@@ -1569,3 +1569,9 @@ msgstr "Lien copié"
 
 msgid "Esta música não tem link"
 msgstr "Ce morceau n'a pas de lien"
+
+msgid "Tocando o link…"
+msgstr "Lecture du lien…"
+
+msgid "Abrindo o link…"
+msgstr "Ouverture du lien…"

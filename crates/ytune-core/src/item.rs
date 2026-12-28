@@ -121,6 +121,77 @@ pub fn yt_id_in(text: &str) -> Option<String> {
         })
 }
 
+/// What a link pasted into a search box points at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LinkTarget {
+    /// A video; `list` is the playlist it was opened from, if any.
+    Video { id: String, list: Option<String> },
+    /// A playlist id (no "VL" prefix).
+    Playlist(String),
+    /// A browse id: a channel (UC...) or an album/release (MPRE..., OLAK5uy_... goes through Playlist).
+    Browse(String),
+}
+
+/// A playlist id: 2..=64 of [A-Za-z0-9_-].
+pub fn is_list_id(s: &str) -> bool {
+    (2..=64).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// A browse id we open as a page: a channel (UC + 22) or an album (MPRE + 5..=60).
+pub fn is_browse_id(s: &str) -> bool {
+    let ok = |t: &str| t.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    match (s.strip_prefix("UC"), s.strip_prefix("MPRE")) {
+        (Some(r), _) => r.len() == 22 && ok(r),
+        (_, Some(r)) => (5..=60).contains(&r.len()) && ok(r),
+        _ => false,
+    }
+}
+
+/// The target of `text` when the whole of it (trimmed) is one YouTube / YouTube Music link or a
+/// `ytune://play?v=` link. Hosts are matched exactly; every id is validated. Anything else is None
+/// (and a front end searches it as text).
+// Later: Spotify / SoundCloud / Apple Music links, resolved to a YouTube id through song.link,
+// would come in here as another arm (they need a network call, so as a separate async step).
+pub fn link_target(text: &str) -> Option<LinkTarget> {
+    let t = text.trim();
+    if t.is_empty() || t.contains(char::is_whitespace) {
+        return None;
+    }
+    if let Some(id) = crate::deeplink::parse(t) {
+        return Some(LinkTarget::Video { id, list: None });
+    }
+    let low = t.get(..8).unwrap_or("").to_ascii_lowercase();
+    let rest = if low.starts_with("https://") {
+        &t[8..]
+    } else if low.starts_with("http://") {
+        &t[7..]
+    } else if t.contains("://") {
+        return None;
+    } else {
+        t
+    };
+    let (host, path) = rest.split_once('/')?;
+    let host = host.to_ascii_lowercase();
+    let path = path.split('#').next().unwrap_or("");
+    let (p, q) = path.split_once('?').unwrap_or((path, ""));
+    let p = p.strip_suffix('/').unwrap_or(p);
+    let param = |k: &str| q.split('&').find_map(|kv| kv.strip_prefix(k).and_then(|v| v.strip_prefix('=')));
+    let list = || param("list").filter(|l| is_list_id(l)).map(String::from);
+    let video = |id: &str| is_yt_id(id).then(|| LinkTarget::Video { id: id.to_string(), list: list() });
+    match host.as_str() {
+        "youtu.be" => if p.contains('/') { None } else { video(p) },
+        "youtube.com" | "www.youtube.com" | "m.youtube.com" | "music.youtube.com" => match p.split_once('/') {
+            None if p == "watch" => video(param("v")?),
+            None if p == "playlist" => list().map(LinkTarget::Playlist),
+            Some(("shorts" | "embed" | "live" | "v", id)) => video(id),
+            Some(("browse", id)) if id.strip_prefix("VL").is_some_and(is_list_id) => Some(LinkTarget::Playlist(id[2..].to_string())),
+            Some(("channel" | "browse", id)) => is_browse_id(id).then(|| LinkTarget::Browse(id.to_string())),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 pub fn is_local(x: &Value) -> bool {
     x["videoId"].as_str().is_some_and(is_local_id)
 }
@@ -256,4 +327,46 @@ mod tests {
         assert_eq!(link_video_id(&without), None);
         assert_eq!(link_video_id(&yt).as_deref(), Some("dQw4w9WgXcQ"));
     }
+    #[test]
+    fn link_targets() {
+        use LinkTarget::*;
+        let v = |id: &str, l: Option<&str>| Some(Video { id: id.into(), list: l.map(String::from) });
+        let good = [
+            ("https://www.youtube.com/watch?v=dQw4w9WgXcQ", v("dQw4w9WgXcQ", None)),
+            ("  youtube.com/watch?v=dQw4w9WgXcQ  ", v("dQw4w9WgXcQ", None)),
+            ("http://m.youtube.com/watch?feature=x&v=dQw4w9WgXcQ#t=1", v("dQw4w9WgXcQ", None)),
+            ("HTTPS://Music.YouTube.com/watch?v=dQw4w9WgXcQ&list=RDAMVMdQw4w9WgXcQ", v("dQw4w9WgXcQ", Some("RDAMVMdQw4w9WgXcQ"))),
+            ("https://youtu.be/dQw4w9WgXcQ?si=abc", v("dQw4w9WgXcQ", None)),
+            ("youtu.be/dQw4w9WgXcQ", v("dQw4w9WgXcQ", None)),
+            ("https://www.youtube.com/shorts/dQw4w9WgXcQ", v("dQw4w9WgXcQ", None)),
+            ("https://www.youtube.com/embed/dQw4w9WgXcQ?start=3", v("dQw4w9WgXcQ", None)),
+            ("https://www.youtube.com/live/dQw4w9WgXcQ/", v("dQw4w9WgXcQ", None)),
+            ("https://music.youtube.com/playlist?list=PLabc_DEF-123", Some(Playlist("PLabc_DEF-123".into()))),
+            ("https://music.youtube.com/browse/VLPLabc123", Some(Playlist("PLabc123".into()))),
+            ("https://music.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw", Some(Browse("UCuAXFkgsw1L7xaCfnd5JJOw".into()))),
+            ("https://music.youtube.com/browse/MPREb_abcdefghijk", Some(Browse("MPREb_abcdefghijk".into()))),
+            ("ytune://play?v=dQw4w9WgXcQ", v("dQw4w9WgXcQ", None)),
+        ];
+        for (t, want) in good {
+            assert_eq!(link_target(t), want, "{t}");
+        }
+        let bad = [
+            "", "   ", "get lucky", "dQw4w9WgXcQ", "never gonna https://youtu.be/dQw4w9WgXcQ",
+            "https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ", "https://evil.com/youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://notyoutube.com/watch?v=dQw4w9WgXcQ", "https://youtube.com@evil.com/watch?v=dQw4w9WgXcQ",
+            "https://evil.com/?u=youtu.be/dQw4w9WgXcQ", "https://youtu.be.evil.com/dQw4w9WgXcQ",
+            "https://www.youtube.com:8080/watch?v=dQw4w9WgXcQ", "ftp://youtube.com/watch?v=dQw4w9WgXcQ",
+            "javascript://youtube.com/watch?v=dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXc",
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQQ", "https://www.youtube.com/watch?v=dQw4w9WgX%3Q",
+            "https://www.youtube.com/watch?vv=dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ/extra",
+            "https://www.youtube.com/playlist?list=", "https://www.youtube.com/playlist?list=PL<script>",
+            "https://www.youtube.com/channel/UCshort", "https://music.youtube.com/browse/FEmusic_home",
+            "https://music.youtube.com/browse/MPRE../../x", "https://www.youtube.com/", "youtube.com",
+            "ytune://play?v=dQw4w9WgXcQ&x=1", "https://www.youtube.com/results?search_query=a",
+        ];
+        for t in bad {
+            assert_eq!(link_target(t), None, "{t}");
+        }
+    }
+
 }

@@ -1436,3 +1436,12 @@ msgstr "Buscar portadas de canciones locales en internet"
 
 msgid "No MusicBrainz e no Cover Art Archive; envia só artista, álbum e título"
 msgstr "En MusicBrainz y Cover Art Archive; solo se envían artista, álbum y título"
+
+msgid "Tocando o link…"
+msgstr "Reproduciendo el enlace…"
+
+msgid "Abrindo o link…"
+msgstr "Abriendo el enlace…"
+
+msgid "Playlist"
+msgstr "Lista de reproducción"

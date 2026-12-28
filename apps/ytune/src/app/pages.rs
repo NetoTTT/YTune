@@ -192,6 +192,22 @@ impl App {
         if q.is_empty() {
             return;
         }
+        // a pasted YouTube / YouTube Music / ytune:// link opens instead of being searched
+        if let Some(t) = ytune_core::item::link_target(&q) {
+            use ytune_core::item::LinkTarget;
+            match t {
+                LinkTarget::Video { id, .. } => {
+                    self.ui.set_status(tr("Tocando o link…").into());
+                    self.start_radio(json!({ "kind": "song", "videoId": id, "title": id }));
+                }
+                LinkTarget::Playlist(l) => self.open_page(json!({ "browseId": format!("VL{l}"), "kind": "playlist", "title": tr("Playlist") }), true),
+                LinkTarget::Browse(b) => {
+                    let kind = if b.starts_with("UC") { "artist" } else { "album" };
+                    self.open_page(json!({ "browseId": b, "kind": kind, "title": tr("Abrindo o link…") }), true)
+                }
+            }
+            return;
+        }
         self.ui.set_page(1);
         self.ui.set_loading(true);
         self.st.borrow_mut().query = q.clone();

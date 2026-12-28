@@ -32,6 +32,9 @@ albums, artists, Local), **4** Queue, **5** Lyrics, **6** Now Playing. Album, ar
 pages open from any list. `:settings` opens Settings; `?` shows every key. The mouse works too:
 click rows, pills, the progress bar and the volume.
 
+On the Search screen, a pasted YouTube or YouTube Music link (video, playlist, artist or album)
+or a `ytune://` link plays or opens on Enter instead of being searched.
+
 ## Default keys
 
 | Keys | Action | Name |

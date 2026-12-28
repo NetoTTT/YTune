@@ -8,6 +8,8 @@ window opens); your session stays in the local web view profile on your computer
 
 - **Home**: your YouTube Music home shelves (mixes, recommendations, recently played).
 - **Search**: songs, videos, albums, artists, playlists, episodes and profiles, with a top result.
+  Paste a YouTube or YouTube Music link (video, playlist, artist or album) or a `ytune://` link
+  and press Enter to play or open it instead of searching.
 - **Library**: playlists, liked songs, albums, artists and the **Local** tab with
   [your own music files](local.md). The Playlists tab has a search field.
 - **Album, artist and playlist pages**, opened from any list.

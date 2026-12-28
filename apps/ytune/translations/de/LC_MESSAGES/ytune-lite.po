@@ -1436,3 +1436,12 @@ msgstr "Cover für lokale Songs online suchen"
 
 msgid "No MusicBrainz e no Cover Art Archive; envia só artista, álbum e título"
 msgstr "Bei MusicBrainz und im Cover Art Archive; gesendet werden nur Interpret, Album und Titel"
+
+msgid "Tocando o link…"
+msgstr "Link wird abgespielt…"
+
+msgid "Abrindo o link…"
+msgstr "Link wird geöffnet…"
+
+msgid "Playlist"
+msgstr "Playlist"

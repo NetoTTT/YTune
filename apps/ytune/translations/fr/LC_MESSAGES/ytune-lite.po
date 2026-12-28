@@ -1436,3 +1436,12 @@ msgstr "Chercher en ligne les pochettes des morceaux locaux"
 
 msgid "No MusicBrainz e no Cover Art Archive; envia só artista, álbum e título"
 msgstr "Sur MusicBrainz et le Cover Art Archive ; seuls l’artiste, l’album et le titre sont envoyés"
+
+msgid "Tocando o link…"
+msgstr "Lecture du lien…"
+
+msgid "Abrindo o link…"
+msgstr "Ouverture du lien…"
+
+msgid "Playlist"
+msgstr "Playlist"

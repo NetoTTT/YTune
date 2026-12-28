@@ -1569,3 +1569,9 @@ msgstr "链接已复制"
 
 msgid "Esta música não tem link"
 msgstr "这首歌没有链接"
+
+msgid "Tocando o link…"
+msgstr "正在播放链接…"
+
+msgid "Abrindo o link…"
+msgstr "正在打开链接…"
