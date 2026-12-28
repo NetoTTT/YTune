@@ -96,3 +96,25 @@ fn save_modal_shows_songs_and_playlists_side_by_side() {
     assert!(pos(&app, "List 0").is_none());
     assert!(pos(&app, "Saved song 0").is_some());
 }
+
+// Biblioteca > Locais: with no folder the card; once the service's list arrives, the scope chips
+// (signed out too).
+#[test]
+fn local_tab_shows_the_folders_it_gets() {
+    i_slint_backend_testing::init_no_event_loop();
+    i_slint_backend_testing::set_motion_preference(i_slint_backend_testing::MotionPreference::Reduced);
+    let app = AppWindow::new().unwrap();
+    app.window().set_size(LogicalSize::new(1280., 800.));
+    app.set_page(3);
+    app.set_lib_tab(5);
+    app.show().unwrap();
+    slint::platform::update_timers_and_animations();
+    let any = |app: &AppWindow, l: &[&str]| l.iter().any(|l| pos(app, l).is_some());
+    assert!(any(&app, &["Suas músicas do computador", "Your music from this computer"]), "the empty card");
+    assert!(!any(&app, &["Todas as pastas", "All folders"]));
+    app.set_local_folders(ModelRc::new(VecModel::from(vec![slint::SharedString::from("Música"), "Rock".into()])));
+    app.set_local_empty(false);
+    slint::platform::update_timers_and_animations();
+    assert!(any(&app, &["Todas as pastas", "All folders"]) && pos(&app, "Música").is_some() && pos(&app, "Rock").is_some(), "the chips");
+    assert!(!any(&app, &["Suas músicas do computador", "Your music from this computer"]));
+}

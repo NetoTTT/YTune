@@ -26,6 +26,19 @@ pub fn local_msg(shown: usize, searching: bool) -> &'static str {
     }
 }
 
+/// Takes the service's folder list (a `config` answer or event) into the state; true when it changed
+/// (the songs are scanned again and the scope goes back to every folder).
+fn take_dirs(st: &mut St, cfg: &Value) -> bool {
+    let Some(dirs) = dirs_of(cfg) else { return false };
+    if dirs == st.local_dirs {
+        return false;
+    }
+    st.local_dirs = dirs;
+    st.local_songs = None;
+    st.local_scope = None;
+    true
+}
+
 impl App {
     pub(super) fn on_local_tab(&self) -> bool {
         self.st.borrow().lib_tab == LIB_LOCAL
@@ -56,6 +69,7 @@ impl App {
                 Ok(v) => {
                     let songs = Songs::from_scan(&v);
                     log("local-scan", json!({ "folders": want.len(), "songs": songs.all.len(), "ms": t0.elapsed().as_millis() }));
+                    ytune_core::diag::ev!("lite-local-scan", { "folders": want.len(), "songs": songs.all.len(), "ms": t0.elapsed().as_millis() as u64 });
                     app.st.borrow_mut().local_songs = Some(songs);
                     if app.on_local_tab() {
                         app.local_show();
@@ -142,18 +156,13 @@ impl App {
 
     /// The service's settings (`config` answer or event): its folder list is the one shown.
     pub(super) fn adopt_local_dirs(self: &Rc<Self>, cfg: &Value) {
-        let Some(dirs) = dirs_of(cfg) else { return };
-        if dirs == self.st.borrow().local_dirs {
+        let changed = take_dirs(&mut self.st.borrow_mut(), cfg);
+        ytune_core::diag::ev!("lite-local-dirs", { "has_list": cfg["local_dirs"].is_array(), "folders": self.st.borrow().local_dirs.len(), "changed": changed, "on_tab": self.on_local_tab() });
+        if !changed {
             return;
         }
-        log("local-dirs", json!({ "folders": dirs.len() }));
-        let names: Vec<SharedString> = dirs.iter().map(|d| folder_name(d).into()).collect();
-        {
-            let mut st = self.st.borrow_mut();
-            st.local_dirs = dirs;
-            st.local_songs = None;
-            st.local_scope = None;
-        }
+        log("local-dirs", json!({ "folders": self.st.borrow().local_dirs.len() }));
+        let names: Vec<SharedString> = self.st.borrow().local_dirs.iter().map(|d| folder_name(d).into()).collect();
         self.ui.set_local_folders(Rc::new(VecModel::from(names)).into());
         self.ui.set_local_scope(-1);
         self.ui.set_local_asking(false);
@@ -183,6 +192,20 @@ mod tests {
         assert_eq!(dirs_of(&json!({ "local_dirs": ["/a", 3, "/b"] })), Some(vec!["/a".to_string(), "/b".to_string()]));
         assert_eq!(dirs_of(&json!({ "local_dirs": [] })), Some(vec![]));
         assert_eq!(dirs_of(&json!({ "discord": true })), None, "an older service: the list stays");
+    }
+
+    #[test]
+    fn a_service_config_reaches_the_state() {
+        // the path of a folder added in either app: the service's `config` (answer or broadcast) as the
+        // link hands it over, then the Lite state
+        let ev = json!({ "ev": "config", "data": { "local_dirs": ["/m", "/n"], "local_dirs_set": true } });
+        let ytune_service::remote::Incoming::Service(v) = ytune_service::remote::map_event(&ev) else { panic!("config dropped by the link") };
+        let mut st = St { local_songs: Some(Songs::default()), local_scope: Some(1), ..Default::default() };
+        assert!(take_dirs(&mut st, &v["data"]));
+        assert_eq!((st.local_dirs.clone(), st.local_songs.is_none(), st.local_scope), (vec!["/m".to_string(), "/n".into()], true, None));
+        assert!(!take_dirs(&mut st, &v["data"]), "the same list again");
+        assert!(!take_dirs(&mut st, &json!({ "discord": true })) && st.local_dirs.len() == 2);
+        assert!(take_dirs(&mut st, &json!({ "local_dirs": [] })) && st.local_dirs.is_empty());
     }
 
     #[test]

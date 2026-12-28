@@ -2134,6 +2134,7 @@ impl QueueSession {
                 }
                 // every front end shows the same music folders
                 if self.cfg.local_dirs != before.local_dirs {
+                    ytune_core::diag::ev!("svc-local-dirs", { "before": before.local_dirs.len(), "after": self.cfg.local_dirs.len(), "set": self.cfg.local_dirs_set });
                     self.out.push(("config".into(), self.cfg.to_json()));
                 }
                 return Ok(self.cfg.to_json());

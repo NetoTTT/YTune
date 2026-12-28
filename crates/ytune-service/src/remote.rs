@@ -104,7 +104,7 @@ pub fn map_event(v: &Value) -> Incoming {
             }
         }
         "gone" => Incoming::Gone,
-        "state" | "now" | "time" | "queue" | "session" | "toast" | "scrobble" | "hello" | "restarting" | "save_queue_options" | "save_queue" => Incoming::Service(v.clone()),
+        "state" | "now" | "time" | "queue" | "session" | "toast" | "scrobble" | "hello" | "restarting" | "save_queue_options" | "save_queue" | "config" => Incoming::Service(v.clone()),
         // a refused slow command (client::SLOW): its own answer
         "error" if v["data"]["cmd"].as_str().is_some_and(|c| client::SLOW.contains(&c)) => Incoming::Service(v.clone()),
         _ => Incoming::Ignore,
@@ -263,6 +263,12 @@ fn worker(ep: String, spawn: Spawn, post: Post, id: u64, rx: mpsc::Receiver<Op>,
             };
             match c.call_raw(cmd, op_args(&op)) {
                 Ok(r) => {
+                    // the settings as the service has them (the music folders every front end shares)
+                    if let (Ok(d), "config") = (&r, cmd) {
+                        let ev = json!({ "ev": "config", "data": d });
+                        ytune_core::diag::ev!("svc-config-answer", { "local_dirs": d["local_dirs"].as_array().map(|a| a.len()), "set": d["local_dirs_set"].as_bool() });
+                        post(Box::new(move || dispatch(id, ev)));
+                    }
                     if let Err(e) = r {
                         ytune_core::log::log("error", json!({ "where": "remote-player", "cmd": cmd, "op": op_args(&op)["op"], "e": e }));
                         // a refused listen-together command says why (bad code, not connected...)
@@ -351,6 +357,7 @@ mod tests {
         assert_eq!(map_event(&json!({ "ev": "gone" })), Incoming::Gone);
         assert_eq!(map_event(&json!({ "ev": "time", "data": {} })), Incoming::Service(json!({ "ev": "time", "data": {} })));
         assert_eq!(map_event(&json!({ "ev": "other" })), Incoming::Ignore);
+        assert!(matches!(map_event(&json!({ "ev": "config", "data": { "local_dirs": [] } })), Incoming::Service(_)), "the shared music folders");
         // slow commands answer as events of their own name, their refusals as `error` with `cmd`
         assert!(matches!(map_event(&json!({ "ev": "save_queue", "data": {} })), Incoming::Service(_)));
         assert!(matches!(map_event(&json!({ "ev": "error", "data": { "cmd": "save_queue_options" } })), Incoming::Service(_)));
@@ -448,6 +455,11 @@ mod tests {
         assert!(pump(&prx, &|| svc.borrow().iter().any(|v| v["ev"] == "queue" && v["data"]["idx"] == 1 && v["data"]["items"].as_array().is_some_and(|a| a.len() == 2))), "queue mirrored");
         assert!(pump(&prx, &|| svc.borrow().iter().any(|v| v["ev"] == "now" && v["data"]["want"] == "b0000000000" && v["data"]["idx"] == 1)), "now mirrored");
         assert!(pump(&prx, &|| raw.borrow().iter().any(|v| v["ev"] == "yt-time")), "raw player events still arrive");
+        // the music folders: a config answer and the broadcast after a change reach the front end
+        p.call("config", json!({}));
+        assert!(pump(&prx, &|| svc.borrow().iter().any(|v| v["ev"] == "config" && v["data"]["local_dirs"] == json!([]))), "config answer forwarded");
+        p.call("config", json!({ "local_dirs_add": "/music/a" }));
+        assert!(pump(&prx, &|| svc.borrow().iter().filter(|v| v["ev"] == "config" && v["data"]["local_dirs"] == json!(["/music/a"])).count() >= 2), "answer and broadcast: {:?}", svc.borrow().iter().filter(|v| v["ev"] == "config").collect::<Vec<_>>());
         drop(p);
         ipc::Client::connect(&ep).unwrap().call("shutdown", json!({})).unwrap();
         h.join().unwrap();
