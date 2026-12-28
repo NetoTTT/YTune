@@ -10,6 +10,7 @@
 
 ### Improved
 - "Copy link" on a local song copies its YouTube link when the file has one.
+- YTune TUI: `y` copies the playing song's link (also in the command palette as copy_link).
 - Cover and lyrics lookups try again when MusicBrainz or LRCLIB are busy.
 - Logs no longer include local file names.
 

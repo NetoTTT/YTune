@@ -1560,3 +1560,12 @@ msgstr "ローカルの曲のジャケットをネットで探す"
 
 msgid "no MusicBrainz e no Cover Art Archive; envia só artista, álbum e título"
 msgstr "MusicBrainz と Cover Art Archive で検索。送るのはアーティスト、アルバム、タイトルだけです"
+
+msgid "copiar o link da música tocando"
+msgstr "再生中の曲のリンクをコピー"
+
+msgid "Link copiado"
+msgstr "リンクをコピーしました"
+
+msgid "Esta música não tem link"
+msgstr "この曲にはリンクがありません"

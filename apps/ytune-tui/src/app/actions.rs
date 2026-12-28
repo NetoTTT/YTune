@@ -27,6 +27,20 @@ impl State {
         vec![Effect::Clipboard(text)]
     }
 
+    /// `y`: the playing song's YouTube Music link to the clipboard (OSC 52). A local song has one
+    /// only when its tags name its YouTube video.
+    pub fn copy_link(&mut self) -> Vec<Effect> {
+        if self.now.ad {
+            return vec![];
+        }
+        let Some(v) = self.queue.current().and_then(ytune_core::item::link_video_id) else {
+            self.toast(ytune_core::i18n::tr("Esta música não tem link"));
+            return vec![];
+        };
+        self.toast(ytune_core::i18n::tr("Link copiado"));
+        vec![Effect::Clipboard(format!("https://music.youtube.com/watch?v={v}"))]
+    }
+
     /// The list shown in the center panel (a page on the back stack, else the screen's list).
     pub fn current_list(&self) -> Option<&ListView> {
         if let Some(p) = self.pages.last() {
@@ -593,6 +607,7 @@ impl State {
             Action::SkipAd if self.focus == Focus::Queue && !self.now.ad => self.open_save(),
             Action::SkipAd => self.skip_ad(),
             Action::SaveQueue => self.open_save(),
+            Action::CopyLink => self.copy_link(),
             Action::SendToRoom => self.send_to_room(None),
             Action::ToggleSidebar => {
                 self.cfg.sidebar = !self.cfg.sidebar;

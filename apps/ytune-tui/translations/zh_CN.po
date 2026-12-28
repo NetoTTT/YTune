@@ -1560,3 +1560,12 @@ msgstr "在网上查找本地歌曲的封面"
 
 msgid "no MusicBrainz e no Cover Art Archive; envia só artista, álbum e título"
 msgstr "通过 MusicBrainz 和 Cover Art Archive 查找；只发送艺术家、专辑和标题"
+
+msgid "copiar o link da música tocando"
+msgstr "复制正在播放歌曲的链接"
+
+msgid "Link copiado"
+msgstr "链接已复制"
+
+msgid "Esta música não tem link"
+msgstr "这首歌没有链接"
