@@ -1,5 +1,15 @@
 # Changelog
 
+## YTune Lite 0.3.6 / YTune TUI 0.3.6
+
+### New
+- Local music in YTune Lite and YTune TUI: Library has a "Local" tab with the songs from folders on your computer. Pick one or more folders (Lite opens the system folder picker, the TUI has its own folder browser), then play everything together or a single folder. The background service plays them in a queue of their own and keeps the folder list, so both apps show the same folders. Removing a folder only takes it off the list; files are never touched. Local playback started from a contribution by qx5f90 (#9).
+
+### Improved
+- While local songs play, the YouTube Music web player is closed to save CPU and memory, and comes back where it was afterwards.
+- Discord: songs without a cover show the YTune logo instead of the app's default icon.
+- README: Contributors section.
+
 ## YTune Lite 0.3.5 / YTune TUI 0.3.5
 
 ### Fixed
