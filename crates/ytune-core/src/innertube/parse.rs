@@ -555,7 +555,7 @@ pub fn next_info(raw: &Value) -> Value {
         .or_else(|| {
             overlay["actions"].as_array()
                 .and_then(|a| a.iter().find_map(|x| x.get("likeButtonRenderer")))
-                .or_else(|| find_key(raw, "likeButtonRenderer"))
+                .or_else(|| playing_item(raw).and_then(|it| find_key(it, "likeButtonRenderer")))
                 .and_then(|l| l["likeStatus"].as_str())
         });
     let rating = status.map(|s| match s {
@@ -564,6 +564,36 @@ pub fn next_info(raw: &Value) -> Value {
         _ => "none",
     });
     json!({ "queue": queue, "continuation": cont, "lyricsId": lyrics, "rating": rating })
+}
+
+/// The queue entry of the playing track: the selected playlistPanelVideoRenderer, checked against
+/// currentVideoEndpoint's videoId when the answer has one. None rather than another item's.
+fn playing_item(raw: &Value) -> Option<&Value> {
+    fn go<'a>(v: &'a Value, out: &mut Option<&'a Value>) {
+        if out.is_some() {
+            return;
+        }
+        match v {
+            Value::Object(m) => {
+                if let Some(p) = m.get("playlistPanelVideoRenderer") {
+                    if p["selected"].as_bool() == Some(true) {
+                        *out = Some(p);
+                        return;
+                    }
+                }
+                m.values().for_each(|x| go(x, out));
+            }
+            Value::Array(a) => a.iter().for_each(|x| go(x, out)),
+            _ => {}
+        }
+    }
+    let mut out = None;
+    go(raw, &mut out);
+    let it = out?;
+    match raw["currentVideoEndpoint"]["watchEndpoint"]["videoId"].as_str() {
+        Some(id) if it["videoId"].as_str() != Some(id) => None,
+        _ => Some(it),
+    }
 }
 
 /// Plain lyrics text + source line exactly as returned by the API.
@@ -650,6 +680,33 @@ mod ai_tests {
 #[cfg(test)]
 mod page_tests {
     use super::*;
+
+    fn panel_item(id: &str, selected: bool, like: &str) -> Value {
+        json!({ "playlistPanelVideoRenderer": { "videoId": id, "selected": selected,
+            "menu": { "menuRenderer": { "topLevelButtons": [{ "likeButtonRenderer": { "likeStatus": like } }] } } } })
+    }
+
+    #[test]
+    fn like_state_ignores_queue_items() {
+        let next = |items: Vec<Value>, cur: &str| json!({
+            "currentVideoEndpoint": { "watchEndpoint": { "videoId": cur } },
+            "contents": { "playlistPanelRenderer": { "contents": items } }
+        });
+        // a liked queue item before the playing one must not leak into the rating
+        let raw = next(vec![panel_item("q1", false, "LIKE"), panel_item("now", true, "DISLIKE")], "now");
+        assert_eq!(next_info(&raw)["rating"], "dislike");
+        // playing item has no like button: unknown, not the queue item's
+        let raw = next(vec![panel_item("q1", false, "LIKE"),
+            json!({ "playlistPanelVideoRenderer": { "videoId": "now", "selected": true } })], "now");
+        assert!(next_info(&raw)["rating"].is_null());
+        // selected item that is not the current video is not trusted
+        let raw = next(vec![panel_item("q1", true, "LIKE")], "now");
+        assert!(next_info(&raw)["rating"].is_null());
+        // overlay still wins
+        let mut raw = next(vec![panel_item("now", true, "DISLIKE")], "now");
+        raw["playerOverlays"] = json!({ "playerOverlayRenderer": { "actions": [{ "likeButtonRenderer": { "likeStatus": "LIKE" } }] } });
+        assert_eq!(next_info(&raw)["rating"], "like");
+    }
 
     #[test]
     fn playlist_shelf_with_only_a_continuation_is_kept() {
