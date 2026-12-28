@@ -1285,14 +1285,19 @@ fn transport(st: &State) -> Vec<(String, Action, Color)> {
     };
     let (rep, rep_sfx, rep_role) = glyphs::repeat_label(st.queue.repeat);
     let shuf = if st.queue.shuffle { glyphs::Role::Accent } else { glyphs::Role::Dim };
-    vec![
+    let mut out = vec![
         (glyphs::PREV.get(t).into(), Action::Prev, th.accent),
         (play.get(t).into(), Action::Toggle, th.accent),
         (glyphs::NEXT.get(t).into(), Action::Next, th.accent),
         (like.get(t).into(), Action::Like, if st.now.rating == "like" { th.accent } else { th.dim }),
-        (icon_text(rep, rep_sfx, t).trim_end().to_string(), Action::Repeat, role(&th, rep_role)),
-        (glyphs::SHUFFLE.get(t).into(), Action::Shuffle, role(&th, shuf)),
-    ]
+    ];
+    // copy link: only when the song has one and no ad is playing
+    if !st.now.ad && st.queue.current().and_then(ytune_core::item::link_video_id).is_some() {
+        out.push((glyphs::COPY.get(t).into(), Action::CopyLink, th.dim));
+    }
+    out.push((icon_text(rep, rep_sfx, t).trim_end().to_string(), Action::Repeat, role(&th, rep_role)));
+    out.push((glyphs::SHUFFLE.get(t).into(), Action::Shuffle, role(&th, shuf)));
+    out
 }
 
 /// Draws the cover in `area` (real image, or half blocks) and returns the cells it used.

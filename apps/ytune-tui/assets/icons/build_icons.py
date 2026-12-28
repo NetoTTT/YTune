@@ -291,6 +291,17 @@ def swap():
     return out
 
 
+def copy():
+    # two overlapping sheets: the front one filled, the back one an outline showing only around it
+    w, g = 2.4, 1.6
+    bx0, by0, bx1, by1 = 3.2, 3.2, 15.2, 15.2
+    fx0, fy0 = 8.8, 8.8
+    cut = fx0 - g
+    back = rounded([(bx0, by0), (bx1, by0), (bx1, cut), (bx1 - w, cut), (bx1 - w, by0 + w), (bx0 + w, by0 + w),
+                    (bx0 + w, bx1 - w), (cut, bx1 - w), (cut, by1), (bx0, by1)], 0.9)
+    return [back, rounded([(fx0, fy0), (20.8, fy0), (20.8, 20.8), (fx0, 20.8)], 2.6)]
+
+
 ICONS = [
     ('play', play), ('pause', pause), ('prev', prev_), ('next', next_), ('like', like),
     ('shuffle', shuffle), ('repeat', repeat_), ('repeat_one', lambda: repeat_(True)),
@@ -300,6 +311,7 @@ ICONS = [
     ('knob', lambda: track('knob')),
     ('vol_mute', lambda: speaker(-1)), ('vol_low', lambda: speaker(1)), ('vol_high', lambda: speaker(2)),
     ('expand', expand), ('search', search), ('swap', swap),
+    ('copy', copy),
 ]
 
 # ---------- keycaps ----------

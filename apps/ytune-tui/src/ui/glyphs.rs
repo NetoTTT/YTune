@@ -102,6 +102,8 @@ pub const ADD: Icon = i("+", "+", "+");
 pub const REMOVE: Icon = i("×", "×", "x");
 pub const CHECK: Icon = i("✓", "✓", "v");
 pub const LINK: Icon = i("⧉", "⧉", "&");
+/// copy the playing song's link (now-playing button)
+pub const COPY: Icon = i("\u{F201B}", "⧉", "&");
 pub const CLOCK: Icon = i("◷", "◷", "t");
 pub const DOT: Icon = i("•", "•", "*");
 pub const CHEVRON: Icon = i("›", "›", ">");
@@ -357,7 +359,7 @@ mod tests {
     const ALL: &[Icon] = &[
         PLAY, PAUSE, PREV, NEXT, SEEK_BACK, SEEK_FWD, STOP, SHUFFLE, REPEAT, REPEAT_ONE, LIKE, LIKE_OFF, DISLIKE,
         VOL_MUTE, VOL_LOW, VOL_HIGH, SONG, VIDEO, ALBUM, PLAYLIST, ARTIST, PODCAST, RADIO, HOME, SEARCH, LIBRARY,
-        QUEUE, LYRICS, SETTINGS, BACK, ACCOUNT, SIGN_IN, SIGN_OUT, ADD, REMOVE, CHECK, LINK, CLOCK, DOT, CHEVRON, EXPAND, SWAP,
+        QUEUE, LYRICS, SETTINGS, BACK, ACCOUNT, SIGN_IN, SIGN_OUT, ADD, REMOVE, CHECK, LINK, COPY, CLOCK, DOT, CHEVRON, EXPAND, SWAP,
         AD, SKIP, CAP_LEFT, CAP_RIGHT, SEP, TRACK, TRACK_LEFT, TRACK_RIGHT, KNOB,
     ];
 

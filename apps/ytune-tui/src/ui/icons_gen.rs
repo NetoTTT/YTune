@@ -28,6 +28,7 @@ pub const VOL_HIGH: &str = "\u{F2017}";
 pub const EXPAND: &str = "\u{F2018}";
 pub const SEARCH: &str = "\u{F2019}";
 pub const SWAP: &str = "\u{F201A}";
+pub const COPY: &str = "\u{F201B}";
 
 /// "YTune Brush" title letters live at BRUSH_BASE + the character.
 pub const BRUSH_BASE: u32 = 0xF2100;
