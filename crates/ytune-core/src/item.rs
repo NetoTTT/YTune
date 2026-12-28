@@ -125,6 +125,15 @@ pub fn is_local(x: &Value) -> bool {
     x["videoId"].as_str().is_some_and(is_local_id)
 }
 
+/// The YouTube video id a link may point at: the item's own, or for a local song the video its
+/// tags name (None without one, so a local id never leaves the computer).
+pub fn link_video_id(x: &Value) -> Option<String> {
+    if is_local(x) {
+        return x["yt"].as_str().filter(|v| is_yt_id(v)).map(str::to_string);
+    }
+    x["videoId"].as_str().filter(|v| !v.is_empty()).map(str::to_string)
+}
+
 /// The metadata of a playing item that may leave the computer (scrobbles, bot history, Discord). A
 /// local song only has its tags, with no id; None when they lack the title or the artist (its
 /// `title` is then the file name).
@@ -236,5 +245,15 @@ mod tests {
         assert!(listen_of("local-1f", &f).unwrap().mbid.is_empty());
         f["tagged"] = json!(false);
         assert!(listen_of("local-1f", &f).is_none());
+    }
+
+    #[test]
+    fn local_links_use_the_tagged_video() {
+        let with = serde_json::json!({ "videoId": "local-0011223344556677", "yt": "M08QsofXKVk" });
+        let without = serde_json::json!({ "videoId": "local-0011223344556677" });
+        let yt = serde_json::json!({ "videoId": "dQw4w9WgXcQ" });
+        assert_eq!(link_video_id(&with).as_deref(), Some("M08QsofXKVk"));
+        assert_eq!(link_video_id(&without), None);
+        assert_eq!(link_video_id(&yt).as_deref(), Some("dQw4w9WgXcQ"));
     }
 }

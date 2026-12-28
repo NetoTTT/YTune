@@ -490,9 +490,10 @@ impl App {
 }
 
 /// YouTube Music link of an item: track, playlist / album or artist page.
-fn item_link(x: &Value) -> Option<String> {
-    if let Some(v) = x["videoId"].as_str().filter(|v| !v.is_empty()) {
-        return Some(format!("https://music.youtube.com/watch?v={v}"));
+pub(super) fn item_link(x: &Value) -> Option<String> {
+    if x["videoId"].as_str().is_some_and(|v| !v.is_empty()) {
+        // a local song: the video its tags name, else no link
+        return ytune_core::item::link_video_id(x).map(|v| format!("https://music.youtube.com/watch?v={v}"));
     }
     if let Some(l) = x["playlistId"].as_str().filter(|v| !v.is_empty()) {
         return Some(format!("https://music.youtube.com/playlist?list={l}"));

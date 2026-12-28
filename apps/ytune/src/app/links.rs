@@ -6,8 +6,12 @@ impl App {
     pub fn copy_link(&self, which: i32, si: usize, ii: usize) {
         let link = match which {
             -2 => {
-                let w = self.st.borrow().want.clone();
-                (!w.is_empty()).then(|| format!("https://music.youtube.com/watch?v={w}"))
+                let st = self.st.borrow();
+                let w = st.want.clone();
+                match st.queue.iter().find(|x| x["videoId"].as_str() == Some(w.as_str())) {
+                    Some(x) => item_link(x),
+                    None => (!w.is_empty() && !ytune_core::item::is_local_id(&w)).then(|| format!("https://music.youtube.com/watch?v={w}")),
+                }
             }
             -1 => self.st.borrow().queue.get(ii).and_then(item_link),
             _ => self.page(which).data.borrow().get(si).and_then(|sh| sh["items"].get(ii).and_then(item_link)),

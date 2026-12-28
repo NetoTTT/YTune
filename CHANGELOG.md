@@ -1,5 +1,18 @@
 # Changelog
 
+## YTune Lite 0.3.7 / YTune TUI 0.3.7
+
+### New
+- Local music plays Opus files (.opus, and .ogg holding Opus).
+- Covers for local songs: the file's own art, then a cover image in the folder, then the YouTube thumbnail when the file's tags hold its YouTube link (yt-dlp downloads), then MusicBrainz and the Cover Art Archive. Songs with no cover at all show the YTune logo. Online lookups can be turned off in Settings.
+- Lyrics for local songs: the file's own lyrics, else LRCLIB.
+- Local songs on Discord, ListenBrainz and the Discord bot profile, using only their tags (never a file path). A song whose tags hold its YouTube link counts as that video, so it joins your YouTube history and its links work. Songs without a title and artist stay out. Sharing can be turned off in Settings.
+
+### Improved
+- "Copy link" on a local song copies its YouTube link when the file has one.
+- Cover and lyrics lookups try again when MusicBrainz or LRCLIB are busy.
+- Logs no longer include local file names.
+
 ## YTune Lite 0.3.6 / YTune TUI 0.3.6
 
 ### New
