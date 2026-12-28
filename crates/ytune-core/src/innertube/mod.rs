@@ -140,6 +140,24 @@ fn auth_header(c: &HashMap<String, String>) -> Option<String> {
     Some(h)
 }
 
+/// Percent-encodes a query value (form style: unreserved bytes kept, the rest as %XX).
+fn query_escape(v: &str) -> String {
+    let mut o = String::with_capacity(v.len());
+    for b in v.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => o.push(b as char),
+            _ => o.push_str(&format!("%{b:02X}")),
+        }
+    }
+    o
+}
+
+/// URL part of a continuation request (the token also goes in the body).
+fn cont_query(token: &str) -> String {
+    let t = query_escape(token);
+    format!("&ctoken={t}&continuation={t}&type=next")
+}
+
 /// Search params as built by ytmusicapi.
 fn search_params(filter: &str) -> Option<&'static str> {
     Some(match filter {
@@ -312,7 +330,7 @@ impl Api {
         let (mut out, mut tok) = parse::sections(&raw);
         for _page in 0..pages {
             let Some(t) = tok.take() else { break };
-            let q = format!("&ctoken={t}&continuation={t}&type=next");
+            let q = cont_query(&t);
             match self.call_q("browse", json!({ "continuation": t }), &q) {
                 Ok(raw) => {
                     let (more, next) = parse::sections(&raw);
@@ -358,7 +376,7 @@ impl Api {
         if endpoint != "browse" && endpoint != "search" {
             return Err("invalid endpoint".into());
         }
-        let q = format!("&ctoken={token}&continuation={token}&type=next");
+        let q = cont_query(token);
         let raw = self.call_q(endpoint, json!({ "continuation": token }), &q)?;
         let m = parse::more(&raw);
         #[cfg(feature = "diag")]
@@ -617,6 +635,12 @@ fn arr(v: Value) -> Vec<Value> {
 #[cfg(test)]
 mod version_tests {
     use super::*;
+
+    #[test]
+    fn continuation_token_is_percent_encoded_in_the_url() {
+        assert_eq!(cont_query("4qmFsgI-_x"), "&ctoken=4qmFsgI-_x&continuation=4qmFsgI-_x&type=next");
+        assert_eq!(cont_query("a+b/c=%&d"), "&ctoken=a%2Bb%2Fc%3D%25%26d&continuation=a%2Bb%2Fc%3D%25%26d&type=next");
+    }
 
     #[test]
     fn ytcfg_merge_takes_valid_hl_gl_and_keeps_old_values() {
