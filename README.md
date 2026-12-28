@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="https://netottt.github.io/YTune/"><b>Homepage</b></a> ·
+  <a href="https://netottt.github.io/YTune/docs/">Docs</a> ·
   <a href="https://github.com/NetoTTT/YTune/releases">Download</a>
 </p>
 
@@ -157,7 +158,7 @@ More details (data folder, differences from Windows) in [apps/ytune/LINUX.md](ap
 
 The original app, kept in `old/` for reference and no longer distributed: the YouTube Music website in a native window (Tauri 2 + Svelte), with Discord Rich Presence and tray controls.
 
-- Loads YouTube Music in a native window — no Electron
+- Loads YouTube Music in a native window, no Electron
 - Tray icon with a mini control popup (current song, seekable progress, controls, playlist queue)
 - Discord Rich Presence, minimizes to tray, single instance
 
@@ -199,9 +200,14 @@ YTune and YTune TUI (not Old) also call YouTube Music's own web API (the same re
 
 Settings (such as popup position and preferences) are stored only locally on your computer.
 
+## Documentation
+
+Guides for both apps (install, key bindings, `tui.toml`, local music, Discord, troubleshooting) and developer notes are at **[netottt.github.io/YTune/docs](https://netottt.github.io/YTune/docs/)**. The sources are in [docs/src](docs/src).
+
 ## Development
 
-- [YouTube Music InnerTube API notes](docs/ytmusic-api.md): endpoints, auth and parsers used by the Rust workspace, and how to re-capture them when YouTube changes something.
+- [Architecture, building and releasing](https://netottt.github.io/YTune/docs/dev/architecture.html)
+- [YouTube Music InnerTube API notes](docs/src/dev/ytmusic-api.md): endpoints, auth and parsers used by the Rust workspace, and how to re-capture them when YouTube changes something.
 
 ## Contributors
 

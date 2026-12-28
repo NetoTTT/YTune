@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'docs/**'
+      - 'crates/ytune-service/PROTOCOL.md'
       - 'apps/ytune-tui/Cargo.toml'
       - 'apps/ytune/Cargo.toml'
       - '.github/workflows/pages.yml'
@@ -37,6 +39,17 @@ jobs:
       - run: node site/build.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      # the docs (mdBook) go to site/dist/docs, after build.mjs (it empties site/dist first).
+      # Official release binary, pinned version and checksum, no cargo install.
+      - name: Build the docs
+        env:
+          MDBOOK_VERSION: v0.5.4
+          MDBOOK_SHA256: 3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7
+        run: |
+          curl -fsSL -o mdbook.tar.gz "https://github.com/rust-lang/mdBook/releases/download/${MDBOOK_VERSION}/mdbook-${MDBOOK_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${MDBOOK_SHA256}  mdbook.tar.gz" | sha256sum -c -
+          tar -xzf mdbook.tar.gz mdbook
+          ./mdbook build docs --dest-dir site/dist/docs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
