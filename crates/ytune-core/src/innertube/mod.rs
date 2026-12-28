@@ -48,6 +48,10 @@ const KNOWN_VERSION: &str = "1.20261213.16.00";
 const PROBE_EVERY: Duration = Duration::from_secs(600);
 static PROBED: Mutex<Option<Instant>> = Mutex::new(None);
 static SAVED: Mutex<Option<String>> = Mutex::new(None);
+/// Last WEB (www.youtube.com) version known to work, for `ai_made` when the site gave none.
+const KNOWN_WEB_VERSION: &str = "2.20261222.00.00";
+/// WEB version read from www.youtube.com and when it was last tried.
+static WEB_VERSION: Mutex<(Option<String>, Option<Instant>)> = Mutex::new((None, None));
 
 fn version_file() -> std::path::PathBuf {
     crate::paths::data_dir().join("client_version.txt")
@@ -55,15 +59,29 @@ fn version_file() -> std::path::PathBuf {
 
 /// A WEB_REMIX version as the page reports it: "1.YYYYMMDD.NN.NN".
 fn valid_version(v: &str) -> bool {
-    v.starts_with("1.") && v.len() <= 24 && v.split('.').count() == 4 && v.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+    valid_version_of(v, "1.")
 }
 
-/// The version inside the music.youtube.com page (`"INNERTUBE_CLIENT_VERSION":"1.2026…"`).
-fn version_in_page(html: &str) -> Option<String> {
+/// A WEB version as the page reports it: "2.YYYYMMDD.NN.NN".
+fn valid_web_version(v: &str) -> bool {
+    valid_version_of(v, "2.")
+}
+
+fn valid_version_of(v: &str, major: &str) -> bool {
+    v.starts_with(major) && v.len() <= 24 && v.split('.').count() == 4 && v.split('.').all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// The version inside a page's ytcfg (`"INNERTUBE_CLIENT_VERSION":"1.2026…"`), if `ok` accepts it.
+fn version_in_page_by(html: &str, ok: fn(&str) -> bool) -> Option<String> {
     let key = "\"INNERTUBE_CLIENT_VERSION\":\"";
     let at = html.find(key)? + key.len();
     let v = &html[at..at + html[at..].find('"')?];
-    valid_version(v).then(|| v.to_string())
+    ok(v).then(|| v.to_string())
+}
+
+/// The WEB_REMIX version inside the music.youtube.com page.
+fn version_in_page(html: &str) -> Option<String> {
+    version_in_page_by(html, valid_version)
 }
 
 /// Client context reported by the player page's `ytcfg` (preferred over the built-in fallback).
@@ -122,21 +140,6 @@ fn auth_header(c: &HashMap<String, String>) -> Option<String> {
     Some(h)
 }
 
-/// YYYYMMDD (UTC), only for the fallback clientVersion.
-fn today() -> String {
-    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
-    let z = secs / 86400 + 719468;
-    let era = z.div_euclid(146097);
-    let doe = z - era * 146097;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
-    format!("{y:04}{m:02}{d:02}")
-}
-
 /// Search params as built by ytmusicapi.
 fn search_params(filter: &str) -> Option<&'static str> {
     Some(match filter {
@@ -187,6 +190,34 @@ impl Api {
         let v = version_in_page(&html);
         crate::log::log("client-version", json!({ "from": "site", "ok": v.is_some() }));
         v
+    }
+
+    /// WEB version for `ai_made`: read once from www.youtube.com (no cookies, retried at most
+    /// once per PROBE_EVERY), else KNOWN_WEB_VERSION. Never a made-up one.
+    fn web_version(&self) -> String {
+        if cfg!(test) {
+            return KNOWN_WEB_VERSION.into();
+        }
+        {
+            let mut w = WEB_VERSION.lock().unwrap();
+            if let Some(v) = &w.0 {
+                return v.clone();
+            }
+            if w.1.is_some_and(|t| t.elapsed() < PROBE_EVERY) {
+                return KNOWN_WEB_VERSION.into();
+            }
+            w.1 = Some(Instant::now());
+        }
+        let v = (|| {
+            let mut resp = self.agent.get("https://www.youtube.com/").header("User-Agent", UA).header("Accept-Language", "en").call().ok()?;
+            let html = resp.body_mut().with_config().limit(8 << 20).read_to_string().ok()?;
+            version_in_page_by(&html, valid_web_version)
+        })();
+        crate::log::log("client-version", json!({ "from": "www", "ok": v.is_some() }));
+        match v {
+            Some(v) => WEB_VERSION.lock().unwrap().0.insert(v).clone(),
+            None => KNOWN_WEB_VERSION.into(),
+        }
     }
 
     /// Keeps the last good version for the next start (written only when it changes).
@@ -440,10 +471,11 @@ impl Api {
     /// YouTube (WEB client) `next`, as YouTube Music's own answers carry no such marker.
     pub fn ai_made(&self, video_id: &str) -> Result<bool, String> {
         let hl = self.cfg.lock().unwrap().hl.clone().unwrap_or_else(|| crate::i18n::hl());
+        let ver = self.web_version();
         let body = json!({ "videoId": video_id, "context": { "client": {
-            "clientName": "WEB", "clientVersion": format!("2.{}.00.00", today()), "hl": hl, "gl": "US" } } });
+            "clientName": "WEB", "clientVersion": ver, "hl": hl, "gl": "US" } } });
         #[cfg(feature = "diag")]
-        let dg = diagx::Req::start("next", "WEB", &body, "", &YtCfg { client_version: Some(format!("2.{}.00.00", today())), visitor_data: None, hl: Some(hl.clone()), gl: Some("US".into()) }, None);
+        let dg = diagx::Req::start("next", "WEB", &body, "", &YtCfg { client_version: Some(ver.clone()), visitor_data: None, hl: Some(hl.clone()), gl: Some("US".into()) }, None);
         let sent = self.agent.post("https://www.youtube.com/youtubei/v1/next?prettyPrint=false").header("Origin", "https://www.youtube.com").header("User-Agent", UA).send_json(&body);
         let mut resp = match sent {
             Ok(r) => r,
@@ -611,5 +643,20 @@ mod version_tests {
         assert_eq!(api.client_version(&YtCfg::default()), KNOWN_VERSION);
         let cfg = YtCfg { client_version: Some("1.20270101.01.00".into()), ..Default::default() };
         assert_eq!(api.client_version(&cfg), "1.20270101.01.00");
+    }
+
+    #[test]
+    fn reads_the_web_version_apart_from_the_remix_one() {
+        let page = r#"..ytcfg.set({"INNERTUBE_CLIENT_NAME":"WEB","INNERTUBE_CLIENT_VERSION":"2.20261222.00.00"});.."#;
+        assert_eq!(version_in_page_by(page, valid_web_version).as_deref(), Some("2.20261222.00.00"));
+        // a WEB page never passes as WEB_REMIX and the other way round
+        assert_eq!(version_in_page(page), None);
+        let remix = r#""INNERTUBE_CLIENT_VERSION":"1.20261213.16.00""#;
+        assert_eq!(version_in_page_by(remix, valid_web_version), None);
+        assert!(valid_web_version(KNOWN_WEB_VERSION));
+        assert!(!valid_web_version("2.2026..00") && !valid_web_version("2.20261222.00") && !valid_web_version("2.x.00.00"));
+        // tests never touch the network: the known version
+        let api = Api::new(ureq::Agent::new_with_defaults());
+        assert_eq!(api.web_version(), KNOWN_WEB_VERSION);
     }
 }
