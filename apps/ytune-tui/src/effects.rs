@@ -268,9 +268,7 @@ impl Runner {
                     if ytune_core::diag::on() {
                         crate::diag::ytcfg(&p);
                     }
-                    let mut c = self.api.cfg.lock().unwrap();
-                    c.client_version = p["clientVersion"].as_str().map(String::from).or(c.client_version.take());
-                    c.visitor_data = p["visitorData"].as_str().map(String::from).or(c.visitor_data.take());
+                    self.api.cfg.lock().unwrap().merge(&p);
                 }
                 Effect::Logout => {
                     let r = match &self.player {

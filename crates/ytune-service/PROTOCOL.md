@@ -104,7 +104,7 @@ Most commands answer with the `state` snapshot. Errors come back as `ok: false`.
 | `status` | snapshot |
 | `queue` | answers the `queue` part |
 | `clients` | built into the loop: `{count, clients: [{pid, client}]}`, the current subscribers (each one is probed with a `ping` first, so a front end that just closed its connection is not listed) |
-| `get_cookies` | `{cookies, ytcfg: {clientVersion, visitorData}}` for a front end's own InnerTube browsing (never logged; the first ask starts the player to read them, a `session.logged` change tells when to ask again) |
+| `get_cookies` | `{cookies, ytcfg: {clientVersion, visitorData, hl, gl}}` (each field null when unknown) for a front end's own InnerTube browsing (never logged; the first ask starts the player to read them, a `session.logged` change tells when to ask again) |
 | `next` | next track; at the end with repeat off a fresh radio from the last track |
 | `back` | previous track (repeat all wraps) |
 | `prev` | back to the start when past 3 s, else the previous track |

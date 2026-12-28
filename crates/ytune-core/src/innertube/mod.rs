@@ -75,6 +75,29 @@ pub struct YtCfg {
     pub gl: Option<String>,
 }
 
+/// A language or region code as ytcfg reports it ("pt-BR", "en", "US"): short, alnum, '-' or '_'.
+fn valid_code(v: &str) -> bool {
+    (2..=12).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+impl YtCfg {
+    /// Takes the fields of a `yt-cfg` message (`clientVersion`, `visitorData`, `hl`, `gl`); a missing
+    /// or invalid field keeps the old value.
+    pub fn merge(&mut self, p: &Value) {
+        let s = |k: &str| p[k].as_str().map(String::from);
+        let code = |k: &str| p[k].as_str().filter(|v| valid_code(v)).map(String::from);
+        self.client_version = s("clientVersion").or(self.client_version.take());
+        self.visitor_data = s("visitorData").or(self.visitor_data.take());
+        self.hl = code("hl").or(self.hl.take());
+        self.gl = code("gl").or(self.gl.take());
+    }
+
+    /// hl and gl for a request: the page's, else the app language and BR.
+    pub fn hl_gl(&self) -> (String, String) {
+        (self.hl.clone().unwrap_or_else(crate::i18n::hl), self.gl.clone().unwrap_or_else(|| "BR".into()))
+    }
+}
+
 /// Cheap to clone; shared by worker threads.
 #[derive(Clone)]
 pub struct Api {
@@ -188,8 +211,8 @@ impl Api {
         let mut client = json!({
             "clientName": "WEB_REMIX",
             "clientVersion": self.client_version(&cfg),
-            "hl": cfg.hl.clone().unwrap_or_else(|| crate::i18n::hl()),
-            "gl": cfg.gl.clone().unwrap_or_else(|| "BR".into()),
+            "hl": cfg.hl_gl().0,
+            "gl": cfg.hl_gl().1,
         });
         if let Some(v) = &cfg.visitor_data {
             client["visitorData"] = json!(v);
@@ -366,10 +389,7 @@ impl Api {
 
     /// Anonymous call as the YouTube Music Android client (the only one that returns lyric cue times).
     fn call_mobile(&self, endpoint: &str, mut body: Value) -> Result<Value, String> {
-        let (hl, gl) = {
-            let c = self.cfg.lock().unwrap();
-            (c.hl.clone().unwrap_or_else(|| crate::i18n::hl()), c.gl.clone().unwrap_or_else(|| "BR".into()))
-        };
+        let (hl, gl) = self.cfg.lock().unwrap().hl_gl();
         body["context"] = json!({ "client": { "clientName": "ANDROID_MUSIC", "clientVersion": MOBILE_VERSION,
             "androidSdkVersion": 34, "hl": hl, "gl": gl }, "user": {} });
         let ua = format!("com.google.android.apps.youtube.music/{MOBILE_VERSION} (Linux; U; Android 14) gzip");
@@ -565,6 +585,18 @@ fn arr(v: Value) -> Vec<Value> {
 #[cfg(test)]
 mod version_tests {
     use super::*;
+
+    #[test]
+    fn ytcfg_merge_takes_valid_hl_gl_and_keeps_old_values() {
+        let mut c = YtCfg::default();
+        assert_eq!(c.hl_gl().1, "BR");
+        c.merge(&json!({ "clientVersion": "1.20270101.01.00", "hl": "en-GB", "gl": "GB" }));
+        assert_eq!(c.hl_gl(), ("en-GB".to_string(), "GB".to_string()));
+        c.merge(&json!({ "hl": "x\"y", "gl": "<script>" }));
+        c.merge(&json!({ "gl": "" }));
+        assert_eq!((c.hl.as_deref(), c.gl.as_deref()), (Some("en-GB"), Some("GB")));
+        assert_eq!(c.client_version.as_deref(), Some("1.20270101.01.00"));
+    }
 
     #[test]
     fn reads_the_page_version_and_rejects_made_up_ones() {

@@ -147,9 +147,7 @@ impl App {
                 }
             }
             "yt-cfg" => {
-                let mut c = self.api.cfg.lock().unwrap();
-                c.client_version = p["clientVersion"].as_str().map(String::from).or(c.client_version.take());
-                c.visitor_data = p["visitorData"].as_str().map(String::from).or(c.visitor_data.take());
+                self.api.cfg.lock().unwrap().merge(p);
             }
             "yt-error" => {
                 let id = p["id"].as_str().unwrap_or("").to_string();

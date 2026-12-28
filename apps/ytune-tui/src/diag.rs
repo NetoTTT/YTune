@@ -149,7 +149,7 @@ pub fn set_cookies(old: &ytune_core::player::Cookies, new: &ytune_core::player::
 
 /// `tui-set-cookies` companion: which ytcfg fields arrived (presence only).
 pub fn ytcfg(p: &Value) {
-    log("tui-ytcfg", json!({ "client_version": p["clientVersion"].is_string(), "visitor": p["visitorData"].is_string() }));
+    log("tui-ytcfg", json!({ "client_version": p["clientVersion"].is_string(), "visitor": p["visitorData"].is_string(), "hl": p["hl"].is_string(), "gl": p["gl"].is_string() }));
 }
 
 /// A short kind tag for a request: no query text, user ids hashed.
