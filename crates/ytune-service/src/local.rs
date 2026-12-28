@@ -92,20 +92,37 @@ pub fn scan(dir: &str) -> Result<Value, String> {
 
 /// None: a broken file (an unfinished download), or a path that is not valid Unicode (it could not
 /// be sent as JSON).
+/// Lowercase extension of a path, for logs (never the path itself).
+pub fn ext(path: &str) -> String {
+    Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase()
+}
+
+/// Drops the path and the bare file name from an error text.
+pub fn scrub(e: &str, path: &str) -> String {
+    let e = e.replace(path, "<file>");
+    match Path::new(path).file_name().and_then(|n| n.to_str()) {
+        Some(n) if !n.is_empty() => e.replace(n, "<file>"),
+        _ => e,
+    }
+}
+
 fn song(p: &Path) -> Option<Value> {
     let path = p.to_str()?;
     let mut x = json!({ "kind": "song", "videoId": ytune_core::item::local_id(path), "path": path, "title": p.file_stem()?.to_str()?, "artist": "", "thumb": format!("{COVER}{path}") });
     let f = match Probe::open(p).map_err(|e| e.to_string()).and_then(|f| f.options(ParseOptions::new().read_cover_art(false)).read().map_err(|e| e.to_string())) {
         Ok(f) => f,
         Err(e) => {
-            // "file" is always written hashed (diag::redact FILE_KEYS); the error may quote the path too
-            ytune_core::log::log("local-skip", json!({ "file": path, "e": e.replace(path, "<file>") }));
+            // never log paths or names: the extension is enough
+            ytune_core::log::log("local-skip", json!({ "ext": ext(path), "e": scrub(&e, path) }));
             return None;
         }
     };
     let secs = f.properties().duration().as_secs_f64();
     if secs > 0.0 {
         x["duration"] = json!(format!("{}:{:02}", secs as u64 / 60, secs as u64 % 60));
+    }
+    if let Some(id) = yt_of(&f) {
+        x["yt"] = json!(id);
     }
     if let Some(t) = f.primary_tag().or(f.first_tag()) {
         // both tags are there: it may be scrobbled and shown on Discord (item::listen_of)
@@ -197,32 +214,60 @@ pub fn rank(x: &Value, q: &str) -> Option<bool> {
 
 /// The cover of a song: the picture embedded in it, else a picture in its folder (`FOLDER_ART`),
 /// else (with `online_art`) one found online for its tags. Blocking (disk, maybe network).
+/// A song with none at all gets the YTune logo (`NO_COVER`); Err only while an online lookup is
+/// pending or failed, so the caller asks again later.
 pub fn cover(path: &str, px: u32) -> Result<ytune_core::covers::Picture, String> {
-    let f = lofty::read_from_path(path).map_err(|e| e.to_string().replace(path, "<file>"))?;
+    match own_cover(path, px) {
+        Ok(Some(p)) => Ok(p),
+        Ok(None) => ytune_core::covers::from_bytes(NO_COVER, px),
+        Err(e) => Err(e),
+    }
+}
+
+/// The YTune logo (site/art/logo-sing.svg, 256 px), for local songs without a cover.
+pub const NO_COVER: &[u8] = include_bytes!("../assets/no-cover.png");
+
+fn own_cover(path: &str, px: u32) -> Result<Option<ytune_core::covers::Picture>, String> {
+    let Ok(f) = lofty::read_from_path(path) else { return Ok(None) };
     if let Some(pic) = f.tags().iter().flat_map(|t| t.pictures()).next() {
-        return ytune_core::covers::from_bytes(pic.data(), px);
+        if let Ok(p) = ytune_core::covers::from_bytes(pic.data(), px) {
+            return Ok(Some(p));
+        }
     }
     if let Some(p) = folder_art(Path::new(path)) {
-        if let Ok(b) = std::fs::read(&p) {
-            return ytune_core::covers::from_bytes(&b, px);
+        if let Ok(p) = std::fs::read(&p).map_err(|e| e.to_string()).and_then(|b| ytune_core::covers::from_bytes(&b, px)) {
+            return Ok(Some(p));
         }
     }
     if !online_art() {
-        return Err("no cover".into());
+        return Ok(None);
+    }
+    // the video it came from, then MusicBrainz / Cover Art Archive
+    if let Some(id) = yt_of(&f) {
+        match ytune_core::coverart::youtube(&id) {
+            Ok(Some(b)) => {
+                if let Ok(p) = ytune_core::covers::from_thumb_bytes(&b, px) {
+                    return Ok(Some(p));
+                }
+            }
+            Ok(None) => {}
+            Err(_) if px < ONLINE_WAIT_PX => return Err("cover pending".into()),
+            Err(_) => {}
+        }
     }
     let want = want_of(&f);
     let art = match ytune_core::coverart::cached(&want) {
         Some(a) => a,
         // the big cover (the playing song) waits for the answer; list thumbnails come later
-        None if px >= ONLINE_WAIT_PX => ytune_core::coverart::lookup(&want)?,
+        None if !want.usable() => None,
+        // offline or failed: the logo for now
+        None if px >= ONLINE_WAIT_PX => ytune_core::coverart::lookup(&want).unwrap_or(None),
         None => {
-            if want.usable() {
-                ytune_core::coverart::lookup_later(want);
-            }
-            None
+            ytune_core::coverart::lookup_later(want);
+            return Err("cover pending".into());
         }
     };
-    ytune_core::covers::from_bytes(&art.ok_or("no cover")?.bytes, px)
+    Ok(art.and_then(|a| ytune_core::covers::from_bytes(&a.bytes, px).ok()))
 }
 
 /// Covers this big (or bigger) are looked up online right away; smaller ones in the background.
@@ -246,6 +291,12 @@ pub fn folder_art(song: &Path) -> Option<PathBuf> {
     found.into_iter().next().map(|(_, _, p)| p)
 }
 
+/// The YouTube video a file came from, when a tag links to it (yt-dlp writes the address into the
+/// comment, purl, description or WOAS).
+fn yt_of(f: &lofty::file::TaggedFile) -> Option<String> {
+    f.tags().iter().flat_map(|t| t.items()).find_map(|i| i.value().text().or(i.value().locator()).and_then(ytune_core::item::yt_id_in))
+}
+
 /// What the online lookup sends of a song: its tags only.
 fn want_of(f: &lofty::file::TaggedFile) -> ytune_core::coverart::Want {
     let t = f.primary_tag().or(f.first_tag());
@@ -259,14 +310,17 @@ fn want_of(f: &lofty::file::TaggedFile) -> ytune_core::coverart::Want {
     }
 }
 
-/// The public address of a song's online cover (for Discord), looking it up when needed. None for
-/// a song with a cover of its own (Discord cannot show a file), without tags, or with `online_art`
-/// off. Blocking.
+/// The public address of a song's online cover (for Discord), looking it up when needed: the
+/// thumbnail of the YouTube video it names, else MusicBrainz / Cover Art Archive. None without
+/// tags or with `online_art` off. Blocking.
 pub fn art_url(path: &str) -> Option<String> {
     if !online_art() {
         return None;
     }
     let f = lofty::read_from_path(path).ok()?;
+    if let Some(id) = yt_of(&f) {
+        return Some(ytune_core::coverart::youtube_url(&id));
+    }
     let want = want_of(&f);
     if !want.usable() {
         return None;
@@ -424,7 +478,7 @@ impl Local {
                 self.song = Some(s);
             }
             Err(e) => {
-                ytune_core::log::log("error", json!({ "where": "local-load", "file": self.id, "e": e.replace(self.id.as_str(), "<file>") }));
+                ytune_core::log::log("error", json!({ "where": "local-load", "ext": ext(&self.id), "e": scrub(&e, &self.id) }));
                 emit(json!({ "ev": "yt-error", "p": { "id": self.id } }));
             }
         }
@@ -477,9 +531,11 @@ mod tests {
         std::fs::write(d.join("folder.jpg"), b"x").unwrap();
         std::fs::write(d.join("cover.webp"), b"x").unwrap();
         assert_eq!(folder_art(&song).unwrap().file_name().unwrap(), "cover.webp", "cover first");
-        // no picture in the file, a broken one in the folder, nothing asked online
+        // no picture in the file, a broken one in the folder, nothing asked online: the logo
         set_online_art(false);
-        assert!(cover(song.to_str().unwrap(), 64).is_err());
+        let logo = ytune_core::covers::from_bytes(NO_COVER, 64).unwrap();
+        assert_eq!(cover(song.to_str().unwrap(), 64).unwrap().rgba, logo.rgba);
+        assert_eq!(cover("/no/such/file.mp3", 64).unwrap().rgba, logo.rgba);
         set_online_art(true);
         std::fs::remove_dir_all(&d).unwrap();
     }

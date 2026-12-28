@@ -226,27 +226,83 @@ fn agent() -> ureq::Agent {
 /// `lookup_in` the data folder over the network, one lookup at a time and at most one MusicBrainz
 /// request a second. Blocking; call it off the UI thread.
 pub fn lookup(w: &Want) -> Result<Option<Art>, String> {
+    // a song whose lookup kept failing rests a while (a later play asks again)
+    static COOL: crate::retry::Cooldown = crate::retry::Cooldown::new();
     static TURN: Mutex<Option<Instant>> = Mutex::new(None);
     let dir = cache_dir();
     if let Some(c) = cached_in(&dir, w) {
         return Ok(c);
     }
+    if COOL.resting(&w.key()) {
+        return Err("cover art: resting after errors".into());
+    }
     let mut last = TURN.lock().unwrap_or_else(|e| e.into_inner());
     let a = agent();
-    let get = |url: &str| -> Result<(u16, Vec<u8>), String> {
+    let once = |url: &str| -> crate::retry::Attempt<Vec<u8>> {
         if url.starts_with(MB) {
             if let Some(t) = *last {
                 std::thread::sleep(GAP.saturating_sub(t.elapsed()));
             }
         }
         let r = a.get(url).header("User-Agent", UA).header("Accept", "application/json").call().map_err(|e| e.to_string());
-        let r = r.and_then(|mut r| Ok((r.status().as_u16(), r.body_mut().with_config().limit(8 << 20).read_to_vec().map_err(|e| e.to_string())?)));
+        let r = r.and_then(|mut r| {
+            let after = crate::retry::retry_after(r.headers().get("retry-after").and_then(|v| v.to_str().ok()));
+            Ok((r.status().as_u16(), r.body_mut().with_config().limit(8 << 20).read_to_vec().map_err(|e| e.to_string())?, after))
+        });
         r
     };
-    let r = lookup_in(&dir, &get, w);
+    let r = lookup_in(&dir, &retrying(&once, &std::thread::sleep), w);
     *last = Some(Instant::now());
+    if r.is_err() {
+        COOL.rest(&w.key());
+    }
     crate::log::log("cover-art", json!({ "found": r.as_ref().ok().map(|a| a.is_some()), "err": r.as_ref().err() }));
     r
+}
+
+/// The thumbnail of a YouTube video (for a local song that names it), plain https.
+pub fn youtube_url(id: &str) -> String {
+    format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")
+}
+
+/// The thumbnail of video `id`: from the cache dir, else downloaded (and kept). None when YouTube
+/// has none; Err only when the network failed.
+pub fn youtube_in(dir: &Path, get: Get, id: &str) -> Result<Option<Vec<u8>>, String> {
+    if !crate::item::is_yt_id(id) {
+        return Ok(None);
+    }
+    let f = dir.join(format!("yt-{id}.img"));
+    if let Ok(b) = std::fs::read(&f) {
+        return Ok(Some(b));
+    }
+    let (code, body) = get(&youtube_url(id))?;
+    // ytimg answers a 120x90 placeholder (or 404) for a video without one
+    let real = code == 200 && image::load_from_memory(&body).is_ok_and(|i| i.width() >= 200);
+    if real {
+        let _ = std::fs::create_dir_all(dir);
+        let _ = crate::scrobble::queue::write_atomic(&f, &body);
+        return Ok(Some(body));
+    }
+    if code == 404 || code == 200 {
+        return Ok(None);
+    }
+    Err(format!("ytimg http {code}"))
+}
+
+/// `youtube_in` the data folder over the network. Blocking.
+pub fn youtube(id: &str) -> Result<Option<Vec<u8>>, String> {
+    let a = agent();
+    let once = |url: &str| -> crate::retry::Attempt<Vec<u8>> {
+        let mut r = a.get(url).call().map_err(|e| e.to_string())?;
+        Ok((r.status().as_u16(), r.body_mut().with_config().limit(8 << 20).read_to_vec().map_err(|e| e.to_string())?, None))
+    };
+    let r = youtube_in(&cache_dir(), &retrying(&once, &std::thread::sleep), id);
+    r
+}
+
+/// `once` asked again on busy answers and network errors (`retry::run`), as a `Get`.
+pub fn retrying<'a>(once: &'a dyn Fn(&str) -> crate::retry::Attempt<Vec<u8>>, pause: &'a dyn Fn(Duration)) -> impl Fn(&str) -> Result<(u16, Vec<u8>), String> + 'a {
+    move |url: &str| crate::retry::run(|| once(url), pause)
 }
 
 #[cfg(test)]
@@ -325,6 +381,58 @@ mod tests {
             let n = e.file_name().to_string_lossy().to_string();
             assert!(n.len() <= 32 + 5 && n[..32].chars().all(|c| c.is_ascii_hexdigit()), "{n}");
         }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn busy_musicbrainz_is_asked_again() {
+        let dir = crate::scrobble::queue::tests_dir("coverart-retry");
+        let img = png();
+        let mb = RefCell::new(0);
+        let once = |url: &str| -> crate::retry::Attempt<Vec<u8>> {
+            if url.contains("musicbrainz") {
+                *mb.borrow_mut() += 1;
+                if *mb.borrow() == 1 {
+                    return Ok((503, vec![], None));
+                }
+                return Ok((200, json!({ "release-groups": [{ "id": RG, "score": 100 }] }).to_string().into_bytes(), None));
+            }
+            Ok((200, img.clone(), None))
+        };
+        let waits = RefCell::new(vec![]);
+        let pause = |d: Duration| waits.borrow_mut().push(d);
+        let w = Want { artist: "A".into(), album: "Busy".into(), ..Default::default() };
+        assert!(lookup_in(&dir, &retrying(&once, &pause), &w).unwrap().is_some());
+        assert_eq!((*mb.borrow(), waits.borrow().len()), (2, 1));
+        // always busy: an error, nothing kept
+        let down = |_: &str| -> crate::retry::Attempt<Vec<u8>> { Ok((503, vec![], None)) };
+        let w2 = Want { artist: "A".into(), album: "Down".into(), ..Default::default() };
+        assert_eq!(lookup_in(&dir, &retrying(&down, &pause), &w2), Err("musicbrainz http 503".into()));
+        assert!(cached_in(&dir, &w2).is_none());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn youtube_thumbs_are_kept_and_placeholders_are_misses() {
+        let dir = crate::scrobble::queue::tests_dir("coverart-yt");
+        let big = {
+            let mut b = vec![];
+            image::RgbaImage::from_pixel(480, 360, image::Rgba([1, 2, 3, 255])).write_to(&mut std::io::Cursor::new(&mut b), image::ImageFormat::Png).unwrap();
+            b
+        };
+        let calls = RefCell::new(vec![]);
+        let get = |url: &str| -> Result<(u16, Vec<u8>), String> {
+            calls.borrow_mut().push(url.to_string());
+            Ok(if url.contains("M08QsofXKVk") { (200, big.clone()) } else { (200, png()) })
+        };
+        assert_eq!(youtube_in(&dir, &get, "M08QsofXKVk"), Ok(Some(big.clone())));
+        assert_eq!(youtube_in(&dir, &get, "M08QsofXKVk"), Ok(Some(big.clone())));
+        assert_eq!(*calls.borrow(), ["https://i.ytimg.com/vi/M08QsofXKVk/hqdefault.jpg"], "second time from the disk");
+        assert_eq!(youtube_in(&dir, &get, "aaaaaaaaaaa"), Ok(None), "120x90 placeholder");
+        assert_eq!(youtube_in(&dir, &get, "../../x"), Ok(None));
+        assert_eq!(calls.borrow().len(), 2);
+        let pic = crate::covers::from_thumb_bytes(&big, 64).unwrap();
+        assert_eq!(pic.side, 64);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

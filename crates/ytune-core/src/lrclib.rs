@@ -164,17 +164,29 @@ fn agent() -> ureq::Agent {
 }
 
 fn get_json(agent: &ureq::Agent, path: &str, params: &[(&str, String)]) -> Result<Option<Value>, String> {
-    let mut req = agent.get(&format!("{BASE}/{path}")).header("User-Agent", UA);
-    for (k, v) in params {
-        req = req.query(*k, v);
-    }
-    let mut resp = req.call().map_err(|e| e.to_string())?;
-    match resp.status().as_u16() {
+    // busy answers and network errors are asked again (retry::run), 1 s apart: lyrics are awaited
+    let pause = |d: Duration| std::thread::sleep(d.min(Duration::from_secs(2)) / 2);
+    let (code, mut resp) = crate::retry::run(
+        || {
+            let mut req = agent.get(&format!("{BASE}/{path}")).header("User-Agent", UA);
+            for (k, v) in params {
+                req = req.query(*k, v);
+            }
+            let r = req.call().map_err(|e| e.to_string())?;
+            let after = crate::retry::retry_after(r.headers().get("retry-after").and_then(|v| v.to_str().ok()));
+            Ok((r.status().as_u16(), r, after))
+        },
+        &pause,
+    )?;
+    match code {
         200 => resp.body_mut().read_json::<Value>().map(Some).map_err(|e| e.to_string()),
         404 => Ok(None),
         s => Err(format!("lrclib http {s}")),
     }
 }
+
+/// Tracks whose lookup kept failing rest a while (`retry::COOLDOWN`).
+static COOL: crate::retry::Cooldown = crate::retry::Cooldown::new();
 
 fn session_cache() -> &'static Mutex<HashMap<String, Value>> {
     static C: std::sync::OnceLock<Mutex<HashMap<String, Value>>> = std::sync::OnceLock::new();
@@ -190,6 +202,17 @@ pub fn fetch(video_id: &str, q: &Query) -> Result<Value, String> {
     if q.title.is_empty() || q.artist.is_empty() {
         return Ok(Value::Null);
     }
+    if COOL.resting(video_id) {
+        return Err("lrclib: resting after errors".into());
+    }
+    let r = ask(video_id, q);
+    if r.is_err() {
+        COOL.rest(video_id);
+    }
+    r
+}
+
+fn ask(video_id: &str, q: &Query) -> Result<Value, String> {
     let a = agent();
     let mut p = vec![("track_name", q.title.clone()), ("artist_name", q.artist.clone())];
     if !q.album.is_empty() {

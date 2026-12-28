@@ -1542,7 +1542,7 @@ impl QueueSession {
             // only a song inside one of the configured `local_dirs`: anything else fails like a broken file
             // (skipped), so a front end cannot have the service open any file it names
             PCmd::Load(_) | PCmd::Reload(_) if !crate::local::inside(self.local_path(), &self.cfg.local_dirs) => {
-                ytune_core::log::log("local-refused", json!({ "file": self.local_path() }));
+                ytune_core::log::log("local-refused", json!({ "ext": crate::local::ext(self.local_path()) }));
                 self.toast = Some(tr("Arquivo fora da pasta de músicas locais"));
                 let _ = self.tx.send(QMsg::Local(json!({ "ev": "yt-error", "p": { "id": self.local_path() } })));
                 return Ok(());

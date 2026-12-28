@@ -110,6 +110,8 @@ pub struct OpusSource {
     drop: u64,
     total: Option<Duration>,
     done: bool,
+    /// decoder panics in a row
+    panics: u32,
 }
 
 impl OpusSource {
@@ -132,7 +134,7 @@ impl OpusSource {
         let total = last.filter(|&g| g as u64 > head.pre_skip).map(|g| Duration::from_secs_f64((g as u64 - head.pre_skip) as f64 / RATE as f64));
         r.seek(SeekFrom::Start(audio_at)).map_err(|e| e.to_string())?;
         let dec = opus_decoder::OpusDecoder::new(RATE, head.channels as usize).map_err(|e| format!("{e:?}"))?;
-        Ok(OpusSource { r, serial, head, dec, audio_at, partial: vec![], packets: Default::default(), buf: vec![], at: 0, drop: head.pre_skip, total, done: false })
+        Ok(OpusSource { r, serial, head, dec, audio_at, partial: vec![], packets: Default::default(), buf: vec![], at: 0, drop: head.pre_skip, total, done: false, panics: 0 })
     }
 
     /// The next whole packet of this stream; None at the end.
@@ -171,11 +173,23 @@ impl OpusSource {
                 break;
             };
             let mut out = vec![0f32; MAX_FRAME * ch];
-            let n = match self.dec.decode_float(&p, &mut out, false) {
-                Ok(n) => n,
+            // opus-decoder 0.1 can panic on some packets (shift overflow in celt/vq.rs, debug builds):
+            // treat it like a broken packet instead of losing the player thread
+            let dec = &mut self.dec;
+            let n = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| dec.decode_float(&p, &mut out, false))) {
+                Ok(Ok(n)) => n,
                 // a broken packet is skipped (the file goes on)
-                Err(_) => continue,
+                Ok(Err(_)) => continue,
+                Err(_) => {
+                    self.panics += 1;
+                    // the decoder state may be gone for good: end the track
+                    if self.panics >= 8 {
+                        self.done = true;
+                    }
+                    continue;
+                }
             };
+            self.panics = 0;
             let skip = (self.drop as usize).min(n);
             self.drop -= skip as u64;
             if skip == n {

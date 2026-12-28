@@ -77,14 +77,23 @@ fn fetch_one(agent: &ureq::Agent, url: &str, px: u32) -> Result<Picture, String>
     if img.width() < 200 && px >= HI_RES_PX && url.contains("i.ytimg.com") {
         return Err("placeholder".into());
     }
-    // 4:3 ytimg thumbs (hqdefault) are 16:9 video with black bars: keep only the 16:9 band.
-    let img = if url.contains("i.ytimg.com") && img.width() * 3 == img.height() * 4 {
+    let img = if url.contains("i.ytimg.com") { unbox(img) } else { img };
+    Ok(square(img, px))
+}
+
+/// 4:3 ytimg thumbs (hqdefault) are 16:9 video with black bars: keep only the 16:9 band.
+fn unbox(img: image::DynamicImage) -> image::DynamicImage {
+    if img.width() * 3 == img.height() * 4 {
         let bh = img.width() * 9 / 16;
         img.crop_imm(0, (img.height() - bh) / 2, img.width(), bh)
     } else {
         img
-    };
-    Ok(square(img, px))
+    }
+}
+
+/// A YouTube video thumbnail already downloaded (i.ytimg.com bytes): bars cropped, squared.
+pub fn from_thumb_bytes(bytes: &[u8], px: u32) -> Result<Picture, String> {
+    image::load_from_memory(bytes).map(|img| square(unbox(img), px)).map_err(|e| e.to_string())
 }
 
 /// A picture that did not come from the CDN (the cover inside an audio file).

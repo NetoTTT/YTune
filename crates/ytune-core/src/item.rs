@@ -91,6 +91,36 @@ pub fn local_id(path: &str) -> String {
     format!("local-{}", d[..8].iter().map(|b| format!("{b:02x}")).collect::<String>())
 }
 
+/// A YouTube video id: exactly 11 of [A-Za-z0-9_-].
+pub fn is_yt_id(s: &str) -> bool {
+    s.len() == 11 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// The video id of the first YouTube link in `text` (youtube.com, music.youtube.com, youtu.be), as
+/// yt-dlp writes into tags (comment, purl, description, WOAS). Nothing else is taken.
+pub fn yt_id_in(text: &str) -> Option<String> {
+    text.split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | '(' | ')' | '[' | ']' | ','))
+        .find_map(|tok| {
+            // "comment=https://..." too: whatever precedes the scheme is dropped
+            let rest = tok.find("https://").map(|i| &tok[i + 8..]).or(tok.find("http://").map(|i| &tok[i + 7..])).unwrap_or(tok);
+            let (host, path) = rest.split_once('/')?;
+            let host = host.to_ascii_lowercase();
+            let id = match host.as_str() {
+                "youtu.be" => path.split(['?', '#', '/']).next()?,
+                "youtube.com" | "www.youtube.com" | "m.youtube.com" | "music.youtube.com" => {
+                    let (p, q) = path.split_once('?').unwrap_or((path, ""));
+                    match p.split_once('/') {
+                        None if p == "watch" => q.split(['&', '#']).find_map(|kv| kv.strip_prefix("v="))?,
+                        Some(("shorts" | "embed" | "live" | "v", id)) => id.split(['/', '#']).next()?,
+                        _ => return None,
+                    }
+                }
+                _ => return None,
+            };
+            is_yt_id(id).then(|| id.to_string())
+        })
+}
+
 pub fn is_local(x: &Value) -> bool {
     x["videoId"].as_str().is_some_and(is_local_id)
 }
@@ -103,6 +133,10 @@ pub fn listen_of(vid: &str, x: &Value) -> Option<Track> {
         return Some(track_of(vid, x));
     }
     let mbid = x["mbid"].as_str().filter(|m| crate::scrobble::listenbrainz::is_mbid(m)).unwrap_or("").to_string();
+    // a file that names its YouTube video (yt-dlp) is shared as that video, tagged or not
+    if let Some(yt) = x["yt"].as_str().filter(|v| is_yt_id(v)) {
+        return Some(Track { video_id: yt.to_string(), artist: song_sub(x), mbid, ..track_of(yt, x) });
+    }
     (x["tagged"] == true).then(|| Track { video_id: String::new(), artist: song_sub(x), mbid, ..track_of(vid, x) })
 }
 
@@ -146,6 +180,26 @@ pub fn filter_shelves(shelves: &[Value], q: &str) -> Vec<Value> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn youtube_ids_from_tags() {
+        let id = Some("M08QsofXKVk".to_string());
+        for t in ["https://www.youtube.com/watch?v=M08QsofXKVk", "comment=https://youtube.com/watch?feature=x&v=M08QsofXKVk#t=3", "see youtu.be/M08QsofXKVk?si=a", "https://music.youtube.com/watch?v=M08QsofXKVk&list=RD", "http://m.youtube.com/shorts/M08QsofXKVk", "(https://www.youtube.com/embed/M08QsofXKVk)"] {
+            assert_eq!(yt_id_in(t), id, "{t}");
+        }
+        for t in ["", "M08QsofXKVk", "https://evil.com/watch?v=M08QsofXKVk", "https://youtube.com.evil.com/watch?v=M08QsofXKVk", "https://notyoutube.com/watch?v=M08QsofXKVk", "https://youtube.com/watch?v=M08QsofXKV", "https://youtube.com/watch?v=M08QsofXKVkk", "https://youtu.be/M08Qs!fXKVk", "https://youtube.com/watch?vv=M08QsofXKVk", "https://youtube.com/channel/UCabcdefghij"] {
+            assert_eq!(yt_id_in(t), None, "{t}");
+        }
+    }
+
+    #[test]
+    fn a_local_song_with_its_video_is_shared_as_it() {
+        let x = serde_json::json!({ "videoId": "local-0011223344556677", "title": "file name", "artist": "", "yt": "M08QsofXKVk", "path": "/m/a.opus" });
+        let t = listen_of("local-0011223344556677", &x).unwrap();
+        assert_eq!(t.video_id, "M08QsofXKVk");
+        let bad = serde_json::json!({ "videoId": "local-0011223344556677", "title": "f", "yt": "../etc/pass" });
+        assert!(listen_of("local-0011223344556677", &bad).is_none(), "untagged, no valid id: not shared");
+    }
+
     use super::*;
 
     #[test]

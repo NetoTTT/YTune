@@ -19,6 +19,7 @@ pub mod news;
 pub mod paths;
 pub mod player;
 pub mod queue;
+pub mod retry;
 pub mod scrobble;
 pub mod slim;
 pub mod together;
