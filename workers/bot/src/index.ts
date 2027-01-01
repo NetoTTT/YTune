@@ -385,21 +385,21 @@ function storedSettings(s: string | null): Record<string, unknown> {
 async function buildProfile(db: D1Database, u: ProfileUser, isOwner: boolean): Promise<Record<string, unknown>> {
   const id = u.discord_id;
   const tz = validTz(u.tz) ? u.tz : "UTC";
-  const t0 = now(), d = new Date(t0 * 1000), Y = d.getUTCFullYear(), M = d.getUTCMonth();
+  const t0 = now(), d = new Date(localDayOf(t0, tz) * DAY * 1000), Y = d.getUTCFullYear(), M = d.getUTCMonth();
   const mk = (m: number) => Y * 100 + m + 1;
   const mStart = (m: number) => dayOf(Date.UTC(Y, m, 1) / 1000);
   const y0 = mStart(0), cur0 = mStart(M);
   // Day rows of this month (plus the last week, for the recent list early in a month) and the
   // rollups of this year's closed months: at most ~38 + 11 rows per uncached view.
-  const from = Math.min(cur0, dayOf(t0) - 6);
+  const from = Math.min(cur0, dayOf(t0) - 6) - 1;
   const [dayRes, monRes] = await db.batch<any>([
     db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? ORDER BY day").bind(u.id, from),
     db.prepare("SELECT month, top FROM months WHERE user_id = ? AND month >= ? AND month < ?").bind(u.id, mk(0), mk(M)),
   ]);
-  type Ev = { track: number; ts: number; day: number; minute: number };
+  type Ev = { track: number; ts: number; day: number; minute: number; ld: number };
   const toEv = (rows: { day: number; data: unknown }[]) => {
     const out: Ev[] = [];
-    for (const r of rows) for (const p of unpack(toBytes(r.data))) out.push({ track: p.track, ts: r.day * DAY + p.minute * 60, day: r.day, minute: p.minute });
+    for (const r of rows) for (const p of unpack(toBytes(r.data))) { const ts = r.day * DAY + p.minute * 60; out.push({ track: p.track, ts, day: r.day, minute: p.minute, ld: localDayOf(ts, tz) }); }
     return out;
   };
   const ev = toEv(dayRes.results);
@@ -413,7 +413,7 @@ async function buildProfile(db: D1Database, u: ProfileUser, isOwner: boolean): P
   let old: Ev[] = [];
   if (missing.length) {
     const lo = mStart(missing[0]), hi = mStart(missing[missing.length - 1] + 1);
-    old = toEv((await db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? AND day < ? ORDER BY day").bind(u.id, lo, hi)
+    old = toEv((await db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? AND day <= ? ORDER BY day").bind(u.id, lo - 1, hi)
       .all<{ day: number; data: unknown }>()).results);
   }
   const byId = await tracksById(db, [...new Set([...ev, ...old].map((e) => e.track))]);
@@ -421,13 +421,13 @@ async function buildProfile(db: D1Database, u: ProfileUser, isOwner: boolean): P
   if (missing.length) {
     const put = db.prepare("INSERT OR REPLACE INTO months (user_id, month, minutes, plays, top) VALUES (?, ?, ?, ?, ?)");
     const writes = missing.map((m) => {
-      const g = aggregate(old.filter((e) => e.day >= mStart(m) && e.day < mStart(m + 1)), info, tz);
+      const g = aggregate(old.filter((e) => e.ld >= mStart(m) && e.ld < mStart(m + 1)), info, tz);
       stored.set(mk(m), g);
       return put.bind(u.id, mk(m), Math.round(g.s / 60), g.n, JSON.stringify(g));
     });
     await db.batch(writes);
   }
-  const cur = aggregate(ev.filter((e) => e.day >= cur0), info, tz);
+  const cur = aggregate(ev.filter((e) => e.ld >= cur0), info, tz);
   const yearAgg = mergeAgg([...stored.values(), cur]);
   // Top tracks of closed months may not be among the ids loaded above.
   const topIds = (g: Agg) => Object.entries(g.p).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, n]) => [Number(k), n] as const);
@@ -550,7 +550,7 @@ const tlPrivate = (settings: string | null) => { const pv = storedSettings(setti
 
 async function yearMap(db: D1Database, u: { id: number; tz: string | null }, Y: number) {
   const tz = validTz(u.tz) ? u.tz : "UTC";
-  const t0 = now(), d = new Date(t0 * 1000), curY = d.getUTCFullYear(), curM = d.getUTCMonth();
+  const t0 = now(), d = new Date(localDayOf(t0, tz) * DAY * 1000), curY = d.getUTCFullYear(), curM = d.getUTCMonth();
   const mk = (m: number) => Y * 100 + m + 1;
   const mStart = (m: number) => dayOf(Date.UTC(Y, m, 1) / 1000);
   const last = Y < curY ? 11 : curM;
@@ -561,14 +561,14 @@ async function yearMap(db: D1Database, u: { id: number; tz: string | null }, Y: 
   const need = Array.from({ length: last + 1 }, (_, m) => m).filter((m) => m >= closed || !stored.has(mk(m)));
   if (need.length) {
     const lo = mStart(need[0]), hi = mStart(need[need.length - 1] + 1);
-    const ev: { track: number; day: number; minute: number }[] = [];
-    for (const r of (await db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? AND day < ? ORDER BY day").bind(u.id, lo, hi)
-      .all<{ day: number; data: unknown }>()).results) for (const p of unpack(toBytes(r.data))) ev.push({ track: p.track, day: r.day, minute: p.minute });
+    const ev: { track: number; day: number; minute: number; ld: number }[] = [];
+    for (const r of (await db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? AND day <= ? ORDER BY day").bind(u.id, lo - 1, hi)
+      .all<{ day: number; data: unknown }>()).results) for (const p of unpack(toBytes(r.data))) ev.push({ track: p.track, day: r.day, minute: p.minute, ld: localDayOf(r.day * DAY + p.minute * 60, tz) });
     const byId = await tracksById(db, [...new Set(ev.map((e) => e.track))]);
     const put = db.prepare("INSERT OR REPLACE INTO months (user_id, month, minutes, plays, top) VALUES (?, ?, ?, ?, ?)");
     const writes: D1PreparedStatement[] = [];
     for (const m of need) {
-      const g = aggregate(ev.filter((e) => e.day >= mStart(m) && e.day < mStart(m + 1)), (k) => byId.get(k), tz);
+      const g = aggregate(ev.filter((e) => e.ld >= mStart(m) && e.ld < mStart(m + 1)), (k) => byId.get(k), tz);
       stored.set(mk(m), g);
       if (m < closed) writes.push(put.bind(u.id, mk(m), Math.round(g.s / 60), g.n, JSON.stringify(g)));
     }

@@ -269,7 +269,7 @@ export interface Agg {
   /** rollup format; older ones are rebuilt */ v?: number;
 }
 
-export const AGG_V = 2;
+export const AGG_V = 3;
 
 /** Day number of the owner's calendar for a moment (UTC day shifted by the zone offset). */
 export function localDayOf(unix: number, tz: string): number {
