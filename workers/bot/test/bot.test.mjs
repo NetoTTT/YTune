@@ -104,6 +104,31 @@ ok(rr.data.embeds?.[0]?.title.includes("Song 6"), "/recentes other user public")
   ok(ex.get("extraSong01")?.title === "Extra Title" && ex.get("extraSong01")?.artist === "Extra Artist", "profile extra from tracks table");
   ok(ex.get("metaOkSong1")?.title === "Fake Song" && !ex.has("notInDb0001"), "profile extra includes /meta catalog song, skips unknown");
 }
+{ const pj = await (await fetch(BASE + "/profile/111")).json();
+  const day = Math.floor(pj.recent[0].ts / 86400);
+  const dr = await fetch(BASE + `/profile/111/day/${day}`); const dj = dr.ok ? await dr.json() : {};
+  ok(dr.status === 200 && dj.day === day && dj.plays.length > 0 && dj.plays.every((x, i, a) => !i || a[i - 1].ts <= x.ts) && dj.minutes > 0, "GET /profile/<id>/day/<n> lists that day in order");
+  ok(dj.minutes === pj.year.minutesByDay[day - Math.floor(Date.UTC(new Date(pj.now * 1000).getUTCFullYear(), 0, 1) / 86400000)], "day minutes match the heatmap");
+  const de = await (await fetch(BASE + `/profile/111/day/${day - 400}`)).json();
+  ok(de.plays.length === 0 && de.minutes === 0, "day with no listens is empty");
+  ok((await fetch(BASE + `/profile/222/day/${day}`)).status !== 200, "day of a private or missing profile refused");
+  ok((await fetch(BASE + "/profile/111/day/abc")).status === 400 && (await fetch(BASE + `/profile/111/day/${day + 5}`)).status === 400, "bad or future day refused");
+  ok((await fetch(BASE + `/profile/me/day/${day}`)).status === 401, "owner day needs a session"); }
+{ const pj = await (await fetch(BASE + "/profile/111")).json();
+  const day = Math.floor(pj.recent[0].ts / 86400);
+  const one = await (await fetch(BASE + `/profile/111/day/${day}`)).json();
+  const sj = await (await fetch(BASE + `/profile/111/days/${day - 30}/${day}`)).json();
+  ok(sj.days.length > 0 && sj.days.every((d) => d.plays.length > 0) && JSON.stringify(sj.days.find((d) => d.day === day)) === JSON.stringify(one), "GET /profile/<id>/days/<a>/<b> matches single days, skips empty");
+  ok((await fetch(BASE + `/profile/111/days/${day - 31}/${day}`)).status === 400 && (await fetch(BASE + `/profile/111/days/${day}/${day - 1}`)).status === 400, "span over 31 days or reversed refused");
+  ok((await fetch(BASE + `/profile/222/days/${day - 3}/${day}`)).status !== 200, "span of a private or missing profile refused");
+  ok((await fetch(BASE + `/profile/me/days/${day - 3}/${day}`)).status === 401, "owner span needs a session"); }
+{ const pj = await (await fetch(BASE + "/profile/111")).json();
+  const Y = new Date(pj.now * 1000).getUTCFullYear();
+  const yr = await fetch(BASE + `/profile/111/year/${Y}`); const yj = yr.ok ? await yr.json() : {};
+  ok(yr.status === 200 && JSON.stringify(yj.minutesByDay) === JSON.stringify(pj.year.minutesByDay), "GET /profile/<id>/year/<y> matches the profile map");
+  ok((await fetch(BASE + `/profile/111/year/${Y + 1}`)).status === 400 && (await fetch(BASE + "/profile/111/year/1999")).status === 400, "future or pre-account year refused");
+  ok((await fetch(BASE + `/profile/222/year/${Y}`)).status !== 200, "year of a private or missing profile refused");
+  ok((await fetch(BASE + `/profile/me/year/${Y}`)).status === 401, "owner year needs a session"); }
 { const pr = await fetch(BASE + "/profile/111"); const pj = pr.ok ? await pr.json() : {}; console.log(pr.status, JSON.stringify(pj).slice(0,300)); ok(pr.status === 200 && pj.month.plays > 0 && pj.recent.length > 0 && pj.year.minutesByDay.length >= 365, "GET /profile public"); ok((await fetch(BASE + "/profile/222")).status !== 200, "GET /profile private or missing"); ok((await fetch(BASE + "/profile/99999999")).status === 404, "GET /profile not found"); }
 {
   const h = await (await fetch(BASE + "/p/111")).text();

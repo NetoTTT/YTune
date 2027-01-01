@@ -355,6 +355,37 @@ html[data-stint] .stickers [stroke="#f3ead4"]{stroke:var(--card)}
 .heatfoot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px;margin-top:8px}
 .legend{display:flex;align-items:center;gap:4px;color:var(--soft)}
 .legend i{width:11px;height:11px;border-radius:3px;background:var(--line)}
+.dayhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.dayhead h2{margin:0;text-transform:capitalize}
+.daynav{display:flex;gap:6px}
+.daynav button{font:900 14px var(--body);color:var(--text);background:none;border:2px solid var(--line);border-radius:20px;padding:4px 12px;cursor:pointer}
+.daynav button:hover:not(:disabled){background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.daynav button:disabled{opacity:.35;cursor:default}
+.daysum{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0 4px;font-size:13px;color:var(--soft)}
+.daysum b{display:block;font-size:20px;color:var(--text)}
+.hours{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;align-items:end;height:38px;margin:12px 0 2px}
+.hours i{display:block;background:var(--line);border-radius:2px 2px 0 0;min-height:2px}
+.hours i.on{background:var(--accent)}
+.hourlbl{display:flex;justify-content:space-between;font-size:11px;color:var(--soft)}
+.daylist{max-height:440px;overflow-y:auto;overflow-x:hidden;margin-top:6px;padding-right:4px;overscroll-behavior:contain}
+.daylist h3{font-size:20px;margin:14px 0 4px;padding-bottom:3px;border-bottom:2px dashed var(--line);display:flex;justify-content:space-between;align-items:baseline}
+.daylist h3 small{font:700 12px var(--body);color:var(--soft)}
+.daylist time{font-size:12px;width:58px;flex:none;color:var(--soft)}
+.yearbar{position:sticky;top:8px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--card);padding:8px 0;border-bottom:2px dashed var(--line)}
+.yearbar h2{margin:0}
+.yback{font:900 14px var(--body);color:var(--on-accent);background:var(--accent);border:0;border-radius:20px;padding:7px 16px;cursor:pointer;box-shadow:0 3px 0 -1px rgba(0,0,0,.2)}
+.ymonth h3.mh{font-size:26px;margin:22px 0 2px;text-transform:capitalize}
+.yday h4{font:800 15px var(--body);margin:14px 0 2px;display:flex;justify-content:space-between;text-transform:capitalize}
+.yday h4 small{font-weight:700;font-size:12px;color:var(--soft)}
+.yday time{font-size:12px;width:58px;flex:none;color:var(--soft)}
+.heathead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.heathead h2{margin:0 0 10px}
+.pvset{border:0;padding:0;margin:14px 0 0;display:grid;gap:8px}
+.pvset legend{font-weight:900;margin-bottom:6px}
+.daymsg{padding:26px 0;text-align:center;color:var(--soft)}
+.skel{height:44px;border-radius:10px;background:var(--line);margin:8px 0;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
 .day h3{font-size:25px;margin:20px 0 6px;padding-bottom:4px;border-bottom:2px dashed var(--line);text-transform:capitalize;display:flex;justify-content:space-between;align-items:baseline}
 .day h3 small{font:700 12px var(--body);color:var(--soft);text-transform:none}
 .day time{font-size:12px;width:58px;flex:none;color:var(--soft)}
@@ -380,14 +411,16 @@ dialog li{margin-bottom:6px}
 /* scrollbars: thin, paper/ink/clay */
 html{scrollbar-width:thin;scrollbar-color:var(--muted) var(--bg3)}
 .pop,.sidebar,.heatscroll,.lay,dialog,textarea{scrollbar-width:thin;scrollbar-color:#c9674a rgba(27,38,33,.08)}
+.daylist{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text) 22%,transparent) transparent}
+.daylist:hover{scrollbar-color:color-mix(in srgb,var(--accent) 80%,var(--text)) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{background:#1b2621}
 ::-webkit-scrollbar-thumb{background:#7f9c86;border-radius:10px;border:2px solid #1b2621}
 ::-webkit-scrollbar-thumb:hover{background:#b9b39f}
 ::-webkit-scrollbar-corner{background:transparent}
-:is(.pop,.sidebar,.heatscroll,.lay,dialog,textarea)::-webkit-scrollbar-track{background:rgba(27,38,33,.08);border-radius:10px}
-:is(.pop,.sidebar,.heatscroll,.lay,dialog,textarea)::-webkit-scrollbar-thumb{background:#c9674a;border:2px solid #f3ead4}
-:is(.pop,.sidebar,.heatscroll,.lay,dialog,textarea)::-webkit-scrollbar-thumb:hover{background:#9f4830}
+:is(.pop,.sidebar,.heatscroll,.daylist,.lay,dialog,textarea)::-webkit-scrollbar-track{background:rgba(27,38,33,.08);border-radius:10px}
+:is(.pop,.sidebar,.heatscroll,.daylist,.lay,dialog,textarea)::-webkit-scrollbar-thumb{background:#c9674a;border:2px solid #f3ead4}
+:is(.pop,.sidebar,.heatscroll,.daylist,.lay,dialog,textarea)::-webkit-scrollbar-thumb:hover{background:#9f4830}
 
 /* in-place editor */
 /* the popover keeps fixed paper/clay; the edit bar and section chrome follow the palette (--ch* from theme()) */
@@ -398,6 +431,7 @@ dialog{--text:#1b2621}
 @keyframes up{from{transform:translateY(100%)}}
 @keyframes popin{from{opacity:0;transform:translateY(-6px)}}
 .editbar{position:sticky;top:0;z-index:25;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 14px;margin-bottom:26px;background:var(--grain),var(--card);color:var(--text);border-radius:4px 12px 6px 14px;box-shadow:var(--shadow),inset 0 -3px 0 var(--ch)}
+.tabs[hidden],.tabs a[hidden]{display:none}
 .editbar[hidden]{display:none}
 .editbar .lbl{font:400 26px/1.1 var(--hand);margin-right:auto;color:var(--ch-ink)}
 .editbar .btn.primary{background:var(--ch-ink);color:var(--ch-ink-on);border:2px solid var(--ch-ink);box-shadow:0 3px 0 rgba(0,0,0,.25)}
@@ -579,10 +613,10 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);flex:none}
     <svg class="sing" id="sing" viewBox="0 0 560 400" aria-hidden="true"><path id="singWave" fill="#C9674A" d="M213.0,359.5C212.5,359.2 211.7,359.0 211.1,359.0C209.7,359.0 199.2,353.8 198.0,352.5C197.5,352.0 196.6,351.3 196.0,351.0C194.7,350.3 189.0,344.7 189.0,344.1C189.0,343.9 188.4,343.0 187.6,342.1C186.8,341.2 185.9,339.9 185.5,339.3C184.1,336.9 183.5,336.0 182.9,335.4C182.6,335.1 181.9,333.9 181.4,332.8C180.8,331.6 180.2,330.6 180.0,330.5C179.5,330.2 171.0,313.1 171.0,312.5C171.0,311.9 160.7,291.5 159.6,289.7C159.2,289.1 158.3,288.0 157.6,287.2C157.0,286.5 156.2,285.4 155.9,284.8C155.3,283.7 152.0,280.5 150.4,279.5C149.7,279.1 148.5,278.4 147.7,277.9C146.9,277.4 145.6,277.0 145.0,277.0C144.4,277.0 143.5,276.8 143.0,276.5C142.5,276.2 141.4,276.0 140.5,276.0C139.6,276.0 138.5,276.2 138.0,276.5C137.5,276.8 136.7,277.0 136.1,277.0C135.0,277.0 125.1,281.7 123.3,283.1C121.5,284.5 120.0,285.4 116.9,287.0C115.2,287.9 113.6,288.8 113.5,289.0C113.2,289.5 110.2,291.0 109.5,291.0C109.2,291.0 108.2,291.4 107.2,291.9C106.3,292.4 105.0,292.9 104.5,293.0C103.3,293.3 101.6,293.9 100.1,294.5C99.5,294.8 98.5,295.0 97.9,295.0C97.3,295.0 96.5,295.2 96.0,295.5C95.4,295.8 94.1,296.0 92.0,296.0C89.9,296.0 88.6,296.2 88.0,296.5C87.4,296.8 86.1,297.0 84.0,297.0C81.9,297.0 80.6,296.8 80.0,296.5C79.5,296.2 78.2,296.0 76.5,296.0C74.8,296.0 73.5,295.8 73.0,295.5C72.5,295.2 71.5,295.0 70.6,295.0C69.7,295.0 68.5,294.8 67.9,294.5C66.5,294.0 64.8,293.4 63.5,293.0C61.7,292.5 60.2,291.9 58.1,291.0C56.9,290.4 55.8,290.0 55.5,290.0C54.8,290.0 49.8,287.5 49.5,287.0C49.4,286.8 48.4,286.2 47.2,285.6C46.1,285.1 44.9,284.4 44.6,284.1C44.0,283.5 43.1,282.9 40.7,281.5C40.1,281.1 38.8,280.2 37.9,279.4C37.0,278.6 36.1,278.0 35.9,278.0C35.2,278.0 28.6,271.2 27.8,269.6C26.7,267.5 26.7,263.6 27.7,261.6C29.4,258.2 31.6,257.0 36.1,257.0C38.1,257.0 39.4,257.2 40.0,257.5C40.5,257.8 41.4,258.0 42.0,258.0C42.6,258.0 43.5,258.2 44.0,258.5C44.5,258.8 45.8,259.0 47.0,259.0C48.2,259.0 49.5,259.2 50.0,259.5C51.2,260.2 67.8,260.2 69.0,259.5C69.5,259.2 70.3,259.0 70.9,259.0C71.5,259.0 72.5,258.8 73.1,258.5C74.6,257.9 76.3,257.3 77.5,257.0C78.6,256.7 86.5,252.8 88.3,251.6C88.9,251.2 90.4,250.0 91.5,248.9C92.7,247.9 93.8,247.0 94.0,247.0C94.6,247.0 98.3,243.3 98.9,242.2C99.2,241.6 100.2,240.3 101.2,239.3C102.2,238.2 103.0,237.2 103.0,237.0C103.0,236.8 103.7,235.9 104.5,235.0C105.3,234.1 106.0,233.2 106.0,233.0C106.0,232.9 106.4,232.2 106.9,231.6C107.4,230.9 108.1,230.0 108.4,229.4C108.7,228.9 109.4,227.8 110.0,227.0C110.6,226.2 111.3,225.1 111.6,224.5C111.9,224.0 112.8,222.9 113.5,222.0C114.2,221.1 115.1,220.0 115.4,219.5C115.7,218.9 116.4,217.8 117.0,217.0C117.6,216.2 118.3,215.1 118.6,214.5C118.9,214.0 119.7,212.9 120.4,212.2C121.0,211.4 121.8,210.4 122.1,209.8C122.7,208.6 133.0,198.5 134.7,197.4C136.7,196.2 140.5,194.2 141.5,194.0C142.7,193.7 144.4,193.1 145.9,192.5C147.5,191.8 156.8,191.8 158.0,192.5C158.5,192.8 159.3,193.0 159.9,193.0C160.9,193.0 168.4,196.6 171.3,198.4C173.1,199.6 180.3,206.7 181.0,208.0C181.3,208.6 182.0,209.5 182.5,210.0C183.0,210.5 183.9,211.8 184.5,213.1C185.1,214.3 185.8,215.4 186.0,215.5C186.2,215.6 187.3,217.6 188.5,220.0C189.7,222.4 190.8,224.4 191.0,224.5C191.2,224.6 194.1,230.2 197.5,236.9C204.6,251.0 204.4,250.6 207.5,253.9C212.3,259.0 215.5,259.2 219.9,254.6C221.6,252.9 228.3,240.2 229.0,237.5C229.4,236.0 230.0,234.5 231.0,232.0C232.0,229.6 232.6,228.1 233.0,226.5C233.2,226.0 233.5,225.0 233.7,224.3C233.9,223.7 234.3,222.6 234.5,222.0C234.7,221.4 235.1,220.3 235.3,219.7C235.5,219.0 235.8,218.0 236.0,217.5C236.1,217.0 236.6,215.7 237.1,214.7C238.0,212.8 238.5,211.2 239.0,209.5C239.5,207.7 240.1,206.2 241.0,204.1C241.6,202.9 242.0,201.8 242.0,201.5C242.0,201.2 242.5,200.1 243.0,199.0C243.5,197.9 244.0,196.8 244.0,196.5C244.0,196.2 244.5,195.1 245.0,194.0C245.5,192.9 246.0,191.8 246.0,191.5C246.0,191.2 246.7,189.6 247.5,188.0C248.3,186.4 249.0,184.8 249.0,184.5C249.0,183.9 253.5,174.8 254.0,174.5C254.2,174.4 254.8,173.4 255.4,172.2C255.9,171.1 256.6,169.9 256.9,169.6C257.5,169.0 258.2,167.9 259.5,165.7C259.9,165.0 261.3,163.4 262.6,162.0C263.9,160.5 265.0,159.2 265.0,159.0C265.0,158.4 268.7,154.7 269.8,154.1C270.4,153.8 271.5,153.0 272.2,152.4C275.0,149.9 282.3,146.0 284.1,146.0C284.7,146.0 285.5,145.8 286.0,145.5C287.2,144.8 296.8,144.8 298.0,145.5C298.5,145.8 299.6,146.0 300.4,146.0C301.5,146.0 302.6,146.3 304.0,147.0C305.1,147.5 306.2,148.0 306.6,148.0C307.1,148.0 308.0,148.5 311.3,150.5C311.9,150.9 313.2,151.8 314.1,152.6C315.0,153.4 315.8,154.0 316.0,154.0C316.6,154.0 320.4,157.8 321.0,159.0C321.3,159.6 322.2,160.8 323.0,161.5C323.8,162.2 324.7,163.4 325.0,164.0C325.7,165.2 326.9,167.0 327.9,168.3C328.3,168.8 329.0,170.1 329.6,171.2C330.2,172.4 330.8,173.4 331.0,173.5C331.5,173.8 337.0,184.9 337.0,185.5C337.0,185.8 337.4,186.9 338.0,188.0C338.6,189.1 339.0,190.2 339.0,190.5C339.0,190.8 339.6,192.2 340.4,193.8C341.1,195.3 341.9,197.0 342.0,197.5C342.4,198.9 343.0,200.5 344.0,203.0C345.0,205.5 345.6,207.1 346.0,208.5C346.1,209.0 346.6,210.3 347.1,211.2C347.6,212.2 348.0,213.2 348.0,213.5C348.0,213.8 348.4,214.9 349.0,216.0C349.6,217.1 350.0,218.2 350.0,218.5C350.0,218.8 350.4,219.9 351.0,221.0C351.6,222.1 352.0,223.2 352.0,223.5C352.0,224.0 357.2,234.4 358.4,236.3C360.5,239.5 364.7,243.0 366.5,243.0C369.2,243.0 375.4,236.8 378.5,230.9C379.1,229.7 379.8,228.6 380.0,228.5C380.2,228.4 380.9,227.3 381.5,226.0C382.1,224.7 382.8,223.6 383.0,223.5C383.2,223.4 383.9,222.3 384.5,221.0C385.1,219.7 385.8,218.6 386.0,218.5C386.2,218.4 386.9,217.3 387.5,216.1C388.2,214.8 389.1,213.3 389.5,212.7C389.9,212.0 390.6,211.0 391.0,210.5C391.4,210.0 392.1,209.0 392.5,208.3C392.9,207.7 393.6,206.6 394.0,206.0C394.7,204.7 405.0,194.5 406.7,193.4C408.1,192.5 414.8,189.2 416.3,188.7C417.0,188.4 418.6,188.1 420.0,188.0C421.4,187.9 422.8,187.6 423.2,187.4C424.2,186.9 427.8,186.9 428.8,187.4C429.2,187.6 430.6,187.9 432.0,188.0C435.1,188.3 435.6,188.5 441.5,191.4C446.7,194.0 447.7,194.5 450.0,196.6C450.9,197.4 451.9,198.0 452.1,198.0C452.3,198.0 455.4,200.9 459.0,204.5C462.6,208.1 465.7,211.0 466.0,211.0C466.2,211.0 467.5,212.1 469.0,213.4C470.4,214.7 472.0,216.1 472.7,216.5C474.9,217.8 476.0,218.5 476.6,219.1C477.4,219.8 485.2,223.7 486.5,224.0C487.7,224.3 489.4,224.9 490.9,225.5C491.5,225.8 492.5,226.0 493.1,226.0C493.7,226.0 494.5,226.2 495.0,226.5C495.7,226.9 497.7,227.0 505.0,227.0C512.3,227.0 514.3,226.9 515.0,226.5C516.4,225.7 520.7,225.8 522.6,226.8C525.4,228.2 528.0,231.7 528.0,234.0C528.0,234.6 527.2,236.6 526.2,238.6C524.5,242.0 524.2,242.4 519.4,247.0C516.7,249.7 514.0,252.2 513.3,252.6C511.4,253.8 501.6,258.7 500.5,259.0C499.3,259.3 497.6,259.9 496.1,260.5C495.5,260.8 494.3,261.0 493.4,261.0C492.5,261.0 491.5,261.2 491.0,261.5C490.3,261.9 488.5,262.0 482.0,262.0C475.5,262.0 473.7,261.9 473.0,261.5C472.5,261.2 471.2,261.0 470.0,261.0C468.8,261.0 467.5,260.8 467.0,260.5C466.5,260.2 465.6,260.0 465.0,260.0C464.4,260.0 463.5,259.8 463.0,259.5C462.5,259.2 461.6,259.0 461.0,259.0C460.4,259.0 459.5,258.8 459.0,258.5C458.5,258.2 457.4,258.0 456.6,258.0C455.7,258.0 454.5,257.8 454.0,257.5C452.7,256.8 440.2,256.9 438.3,257.6C436.6,258.3 430.0,261.6 428.7,262.4C427.0,263.5 421.7,268.7 421.1,269.8C420.8,270.4 420.0,271.5 419.4,272.2C417.9,273.9 417.0,275.2 415.5,278.1C414.9,279.3 414.2,280.4 414.0,280.5C413.8,280.6 412.9,282.2 412.0,284.0C411.1,285.8 410.2,287.4 410.0,287.5C409.8,287.6 408.9,289.2 408.0,291.0C407.1,292.8 406.2,294.4 406.0,294.5C405.8,294.6 404.9,296.2 404.0,298.0C403.1,299.8 402.2,301.4 402.0,301.5C401.8,301.6 401.2,302.6 400.6,303.8C400.0,304.9 399.3,306.2 398.9,306.7C397.9,308.0 396.7,309.8 396.0,311.0C395.7,311.6 395.0,312.5 394.5,313.0C394.0,313.5 393.3,314.4 393.0,315.0C392.3,316.3 383.1,325.4 381.3,326.6C377.9,328.8 371.4,331.6 369.0,332.0C368.2,332.1 367.2,332.4 366.8,332.6C365.7,333.2 356.1,333.1 355.0,332.5C354.5,332.2 353.7,332.0 353.1,332.0C351.7,332.0 341.2,326.8 340.0,325.5C339.5,325.0 338.6,324.3 338.0,324.0C336.7,323.3 332.0,318.6 332.0,318.0C332.0,317.8 331.1,316.7 330.1,315.5C327.9,313.1 327.2,312.1 325.5,308.9C324.9,307.7 324.2,306.6 324.0,306.5C323.8,306.4 323.1,305.3 322.5,304.0C321.9,302.7 321.2,301.6 321.0,301.5C320.5,301.2 317.0,294.2 317.0,293.5C317.0,293.2 316.1,291.2 315.0,289.0C313.9,286.8 313.0,284.8 313.0,284.5C313.0,284.0 305.8,269.6 304.6,267.7C303.2,265.6 299.2,261.6 297.6,260.8C293.7,258.8 289.1,261.0 285.4,266.7C284.2,268.6 280.0,277.0 280.0,277.5C280.0,277.8 279.3,279.4 278.5,281.0C277.7,282.6 277.0,284.2 277.0,284.5C277.0,284.8 276.4,286.2 275.6,287.8C274.9,289.3 274.1,290.9 274.0,291.5C273.6,293.1 273.0,294.7 272.0,296.9C271.4,298.1 271.0,299.2 271.0,299.5C271.0,299.8 270.6,300.9 270.0,302.0C269.4,303.1 269.0,304.2 269.0,304.5C269.0,304.8 268.6,305.9 268.0,307.0C267.4,308.1 267.0,309.2 267.0,309.5C267.0,309.8 266.6,310.9 266.0,312.0C265.4,313.1 265.0,314.2 265.0,314.5C265.0,315.1 254.8,335.5 253.9,336.7C252.9,338.0 251.7,339.7 251.0,341.0C250.7,341.6 249.8,342.8 249.0,343.5C248.2,344.2 247.3,345.4 247.0,346.0C246.4,347.2 242.6,351.0 242.0,351.0C241.8,351.0 240.9,351.6 240.0,352.4C236.4,355.6 230.7,358.4 227.0,359.0C226.2,359.1 225.2,359.4 224.8,359.6C223.7,360.2 214.1,360.1 213.0,359.5Z"/><path id="singEyes" fill="#E8B86B" d="M222.5,106.8C219.2,105.1 217.9,103.7 215.8,99.6C214.0,96.0 214.0,96.0 214.0,87.9C214.0,81.5 214.1,79.7 214.5,79.0C214.8,78.5 215.0,77.5 215.0,76.6C215.0,75.7 215.2,74.5 215.5,73.9C216.0,72.5 216.6,70.8 217.0,69.5C217.6,67.4 218.1,66.1 220.1,61.9C221.2,59.5 222.5,57.2 222.8,56.7C223.6,55.8 224.4,54.4 225.5,52.6C225.9,52.0 227.9,49.7 230.0,47.6C235.3,42.1 237.4,41.0 242.5,41.0C248.8,41.0 251.2,43.1 254.4,51.3C255.1,53.2 255.2,67.7 254.5,69.0C254.2,69.5 254.0,70.7 254.0,71.6C254.0,72.4 253.8,73.5 253.5,74.0C253.2,74.5 253.0,75.3 253.0,75.9C253.0,76.5 252.8,77.5 252.5,78.1C251.9,79.6 251.3,81.3 251.0,82.5C250.7,83.6 245.8,93.5 244.6,95.3C244.2,95.9 243.1,97.3 242.1,98.3C241.2,99.3 240.2,100.6 239.9,101.2C239.1,102.7 236.8,104.4 232.6,106.7C229.0,108.5 226.0,108.6 222.5,106.8ZM315.5,107.3C312.3,105.6 309.8,102.3 307.6,96.7C306.9,94.8 306.8,81.3 307.5,80.0C307.8,79.5 308.0,78.4 308.0,77.5C308.0,76.7 308.2,75.5 308.5,74.9C309.0,73.5 309.6,71.8 310.0,70.5C310.6,68.3 311.2,66.9 313.9,61.5C317.0,55.3 317.5,54.4 319.6,52.0C320.4,51.1 321.0,50.2 321.0,50.0C321.0,49.4 323.8,46.6 325.0,46.0C325.6,45.7 326.6,45.0 327.1,44.4C327.6,43.9 328.7,43.1 329.6,42.8C334.8,40.5 336.9,40.4 340.5,42.3C343.8,43.9 344.2,44.3 346.3,48.6C347.8,51.6 348.0,52.2 348.0,54.1C348.0,55.3 348.2,56.5 348.5,57.0C348.8,57.5 349.0,58.7 349.0,60.0C349.0,61.3 348.8,62.5 348.5,63.0C348.2,63.6 348.0,64.9 348.0,67.0C348.0,69.1 347.8,70.4 347.5,71.0C347.2,71.5 347.0,72.3 347.0,72.9C347.0,73.5 346.8,74.4 346.6,74.8C346.4,75.2 346.1,76.2 346.0,77.0C345.7,78.8 345.2,80.1 344.0,82.9C343.4,84.1 343.0,85.2 343.0,85.5C343.0,86.2 340.5,91.2 340.0,91.5C339.8,91.6 339.2,92.6 338.6,93.8C338.0,94.9 337.0,96.5 336.3,97.2C335.6,98.0 335.0,98.8 335.0,99.0C335.0,99.2 333.9,100.5 332.6,101.9C330.6,104.0 329.6,104.7 326.6,106.2C323.0,108.0 323.0,108.0 319.9,108.0C317.5,108.0 316.6,107.8 315.5,107.3Z"/></svg>
     YTune
   </a>
-  <nav class="tabs" role="tablist" id="tabs" hidden style="display:none">
+  <nav class="tabs" role="tablist" id="tabs" hidden>
     <a role="tab" id="tab-card" href="#card" aria-controls="main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M6 16c1.5-3 4.5-3 6 0M15 9h3M15 13h3"/></svg><span data-i="card"></span></a>
-    <a role="tab" id="tab-recap" hidden href="#recap" aria-controls="main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.6 5.6 6 .7-4.5 4.2 1.2 6L12 16.5 6.7 19.500l1.2-6L3.400 9.300l6-.7z"/></svg><span data-i="recap"></span></a>
-    <a role="tab" id="tab-timeline" hidden href="#timeline" aria-controls="main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 4v16M10 6h10M10 12h7M10 18h10"/></svg><span data-i="timeline"></span></a>
+    <a role="tab" id="tab-recap" href="#recap" aria-controls="main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.6 5.6 6 .7-4.5 4.2 1.2 6L12 16.5 6.7 19.500l1.2-6L3.400 9.300l6-.7z"/></svg><span data-i="recap"></span></a>
+    <a role="tab" id="tab-timeline" href="#timeline" aria-controls="main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 4v16M10 6h10M10 12h7M10 18h10"/></svg><span data-i="timeline"></span></a>
   </nav>
   <div class="lang" id="langCtl">
     <button type="button" class="lang-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu"><span class="lang-code">EN</span> ▾</button>
@@ -653,7 +687,7 @@ const PROFILE = (() => {
   });
 
   return {
-    discordId: "318004512367890432", name: "Bia Fernwood", avatarUrl: null, since: "2026-01",
+    discordId: "318004512367890432", name: "Bia Fernwood", avatarUrl: null, since: "2025-03",
     isOwner: true, public: true,
     settings: { accent: "#e8b86b", style: "paper", banner: "waves", frame: "tape",
       bio: "Making tea, losing umbrellas, replaying the same four songs until the neighbours learn them.",
@@ -685,7 +719,7 @@ const STRINGS = {
     night:"A certified night owl.", morning:"Early bird with good taste.", afternoon:"Afternoons have a soundtrack.", evening:"Golden hour, volume up.",
     newTracks:"New discoveries", newSub:"songs heard for the first time", longest:"Longest streak", longestSub:"in a row without a quiet day", perMonth:"Minutes per month, {y}",
     lastPlayed:"Last played", thisMonth:"This month", top5:"On heavy rotation", heat:"A year of listening, {y}", less:"less", more:"more", noMusic:"no music",
-    heatHelp:"Use arrow keys to browse days", history:"History",
+    heatHelp:"Use arrow keys to browse days", history:"History", pvTitle:"Public tabs", pvHint:"Untick a tab to keep it to yourself. With the Timeline private, the map and history never leave the server.", yAll:"Whole year", yAllHint:"See the full history of the year", yBack:"Back to day view", yTitle:"All of {y}", dayPick:"Pick a day on the map to see what played.", dayPrev:"Previous day with music", dayNext:"Next day with music", dayLatest:"Latest", dayEmpty:"No music this day.", dayErr:"Couldn’t load this day.", part0:"Night", part1:"Morning", part2:"Afternoon", part3:"Evening", dayTop:"Most played", dayArtist:"Top artist",
     editProfile:"Edit profile", closeEditor:"Editing…", asVisitor:"View as visitor", backOwner:"Back to owner view", yourPage:"This is your page.", visiting:"You’re seeing what visitors see.", share:"Copy link", copied:"Link copied!", copyFail:"Couldn’t copy. Use the address bar.",
     privateOwner:"Your profile is private. Only you can see this page.",
     edit:"Decorate", t_look:"Look", t_about:"About", t_layout:"Layout", t_privacy:"Privacy",
@@ -727,7 +761,7 @@ const STRINGS = {
     night:"Coruja de carteirinha.", morning:"Acorda cedo e com bom gosto.", afternoon:"Tarde boa tem trilha sonora.", evening:"Fim de tarde, volume alto.",
     newTracks:"Descobertas", newSub:"músicas ouvidas pela primeira vez", longest:"Maior sequência", longestSub:"sem um dia de silêncio", perMonth:"Minutos por mês, {y}",
     lastPlayed:"Última tocada", thisMonth:"Este mês", top5:"Sem sair do repeat", heat:"Um ano de música, {y}", less:"menos", more:"mais", noMusic:"sem música",
-    heatHelp:"Use as setas para navegar pelos dias", history:"Histórico",
+    heatHelp:"Use as setas para navegar pelos dias", history:"Histórico", pvTitle:"Abas públicas", pvHint:"Desmarque uma aba para deixá-la só para você. Com a Linha do tempo privada, o mapa e o histórico não saem do servidor.", yAll:"Ano inteiro", yAllHint:"Ver o histórico completo do ano", yBack:"Voltar ao dia", yTitle:"Tudo de {y}", dayPick:"Escolha um dia no mapa para ver o que tocou.", dayPrev:"Dia anterior com música", dayNext:"Próximo dia com música", dayLatest:"Mais recente", dayEmpty:"Nenhuma música neste dia.", dayErr:"Não deu para carregar este dia.", part0:"Madrugada", part1:"Manhã", part2:"Tarde", part3:"Noite", dayTop:"Mais tocada", dayArtist:"Artista do dia",
     editProfile:"Editar perfil", closeEditor:"Editando…", asVisitor:"Ver como visitante", backOwner:"Voltar à visão do dono", yourPage:"Esta é a sua página.", visiting:"Você está vendo o que os visitantes veem.", share:"Copiar link", copied:"Link copiado!", copyFail:"Não deu para copiar. Use a barra de endereço.",
     privateOwner:"Seu perfil é privado. Só você vê esta página.",
     edit:"Decorar", t_look:"Visual", t_about:"Sobre", t_layout:"Layout", t_privacy:"Privacidade",
@@ -769,7 +803,7 @@ const STRINGS = {
     night:"Eine echte Nachteule.", morning:"Frühaufsteher mit gutem Geschmack.", afternoon:"Nachmittage mit Soundtrack.", evening:"Goldene Stunde, laut aufdrehen.",
     newTracks:"Neuentdeckungen", newSub:"Songs zum ersten Mal gehört", longest:"Längste Serie", longestSub:"am Stück ohne einen stillen Tag", perMonth:"Minuten pro Monat, {y}",
     lastPlayed:"Zuletzt gespielt", thisMonth:"Diesen Monat", top5:"In Dauerrotation", heat:"Ein Jahr Musik, {y}", less:"weniger", more:"mehr", noMusic:"keine Musik",
-    heatHelp:"Mit den Pfeiltasten durch die Tage blättern", history:"Verlauf",
+    heatHelp:"Mit den Pfeiltasten durch die Tage blättern", history:"Verlauf", pvTitle:"Öffentliche Tabs", pvHint:"Entferne das Häkchen, um einen Tab nur für dich zu behalten. Ist die Zeitleiste privat, verlassen Karte und Verlauf den Server nicht.", yAll:"Ganzes Jahr", yAllHint:"Den ganzen Verlauf des Jahres ansehen", yBack:"Zurück zur Tagesansicht", yTitle:"Ganz {y}", dayPick:"Wähle einen Tag auf der Karte, um zu sehen, was lief.", dayPrev:"Vorheriger Tag mit Musik", dayNext:"Nächster Tag mit Musik", dayLatest:"Neuester", dayEmpty:"An diesem Tag keine Musik.", dayErr:"Dieser Tag konnte nicht geladen werden.", part0:"Nacht", part1:"Morgen", part2:"Nachmittag", part3:"Abend", dayTop:"Am häufigsten", dayArtist:"Top-Künstler",
     editProfile:"Profil bearbeiten", closeEditor:"Bearbeiten…", asVisitor:"Als Besucher ansehen", backOwner:"Zurück zur Besitzeransicht", yourPage:"Das ist deine Seite.", visiting:"Du siehst, was Besucher sehen.", share:"Link kopieren", copied:"Link kopiert!", copyFail:"Kopieren ging nicht. Nutze die Adressleiste.",
     privateOwner:"Dein Profil ist privat. Nur du siehst diese Seite.",
     edit:"Gestalten", t_look:"Aussehen", t_about:"Über mich", t_layout:"Layout", t_privacy:"Privatsphäre",
@@ -811,7 +845,7 @@ const STRINGS = {
     night:"Búho nocturno certificado.", morning:"Madrugador y con buen gusto.", afternoon:"Las tardes tienen banda sonora.", evening:"Hora dorada, volumen arriba.",
     newTracks:"Descubrimientos", newSub:"canciones escuchadas por primera vez", longest:"Racha más larga", longestSub:"seguidos sin un día de silencio", perMonth:"Minutos por mes, {y}",
     lastPlayed:"Última escuchada", thisMonth:"Este mes", top5:"Sin salir del bucle", heat:"Un año de música, {y}", less:"menos", more:"más", noMusic:"sin música",
-    heatHelp:"Usa las flechas para recorrer los días", history:"Historial",
+    heatHelp:"Usa las flechas para recorrer los días", history:"Historial", pvTitle:"Pestañas públicas", pvHint:"Desmarca una pestaña para dejarla solo para ti. Con la Línea de tiempo privada, el mapa y el historial no salen del servidor.", yAll:"Todo el año", yAllHint:"Ver el historial completo del año", yBack:"Volver al día", yTitle:"Todo {y}", dayPick:"Elige un día en el mapa para ver qué sonó.", dayPrev:"Día anterior con música", dayNext:"Siguiente día con música", dayLatest:"Más reciente", dayEmpty:"Sin música este día.", dayErr:"No se pudo cargar este día.", part0:"Madrugada", part1:"Mañana", part2:"Tarde", part3:"Noche", dayTop:"Más escuchada", dayArtist:"Artista del día",
     editProfile:"Editar perfil", closeEditor:"Editando…", asVisitor:"Ver como visitante", backOwner:"Volver a la vista del dueño", yourPage:"Esta es tu página.", visiting:"Estás viendo lo que ven los visitantes.", share:"Copiar enlace", copied:"¡Enlace copiado!", copyFail:"No se pudo copiar. Usa la barra de direcciones.",
     privateOwner:"Tu perfil es privado. Solo tú ves esta página.",
     edit:"Decorar", t_look:"Aspecto", t_about:"Sobre mí", t_layout:"Diseño", t_privacy:"Privacidad",
@@ -853,7 +887,7 @@ const STRINGS = {
     night:"Oiseau de nuit certifié.", morning:"Lève-tôt avec du goût.", afternoon:"Les après-midi ont leur bande-son.", evening:"Heure dorée, volume à fond.",
     newTracks:"Découvertes", newSub:"chansons écoutées pour la première fois", longest:"Plus longue série", longestSub:"d’affilée sans un jour de silence", perMonth:"Minutes par mois, {y}",
     lastPlayed:"Dernière écoute", thisMonth:"Ce mois-ci", top5:"En boucle", heat:"Une année de musique, {y}", less:"moins", more:"plus", noMusic:"pas de musique",
-    heatHelp:"Utilise les flèches pour parcourir les jours", history:"Historique",
+    heatHelp:"Utilise les flèches pour parcourir les jours", history:"Historique", pvTitle:"Onglets publics", pvHint:"Décoche un onglet pour le garder pour toi. Avec la Chronologie privée, la carte et l’historique ne quittent pas le serveur.", yAll:"Toute l’année", yAllHint:"Voir tout l’historique de l’année", yBack:"Revenir au jour", yTitle:"Tout {y}", dayPick:"Choisis un jour sur la carte pour voir ce qui a joué.", dayPrev:"Jour précédent avec musique", dayNext:"Jour suivant avec musique", dayLatest:"Le plus récent", dayEmpty:"Pas de musique ce jour-là.", dayErr:"Impossible de charger ce jour.", part0:"Nuit", part1:"Matin", part2:"Après-midi", part3:"Soir", dayTop:"La plus écoutée", dayArtist:"Artiste du jour",
     editProfile:"Modifier le profil", closeEditor:"Modification…", asVisitor:"Voir en visiteur", backOwner:"Revenir à la vue propriétaire", yourPage:"C’est ta page.", visiting:"Tu vois ce que voient les visiteurs.", share:"Copier le lien", copied:"Lien copié !", copyFail:"Copie impossible. Utilise la barre d’adresse.",
     privateOwner:"Ton profil est privé. Toi seul vois cette page.",
     edit:"Décorer", t_look:"Apparence", t_about:"À propos", t_layout:"Disposition", t_privacy:"Confidentialité",
@@ -895,7 +929,7 @@ const STRINGS = {
     night:"Nottambulo certificato.", morning:"Mattiniero e con buon gusto.", afternoon:"I pomeriggi hanno una colonna sonora.", evening:"Ora d’oro, volume su.",
     newTracks:"Scoperte", newSub:"canzoni ascoltate per la prima volta", longest:"Serie più lunga", longestSub:"di fila senza un giorno di silenzio", perMonth:"Minuti al mese, {y}",
     lastPlayed:"Ultimo ascolto", thisMonth:"Questo mese", top5:"Sempre in rotazione", heat:"Un anno di musica, {y}", less:"meno", more:"più", noMusic:"niente musica",
-    heatHelp:"Usa le frecce per scorrere i giorni", history:"Cronologia",
+    heatHelp:"Usa le frecce per scorrere i giorni", history:"Cronologia", pvTitle:"Schede pubbliche", pvHint:"Togli la spunta a una scheda per tenerla solo per te. Con la Cronologia privata, mappa e cronologia non lasciano il server.", yAll:"Tutto l’anno", yAllHint:"Vedi la cronologia completa dell’anno", yBack:"Torna al giorno", yTitle:"Tutto il {y}", dayPick:"Scegli un giorno sulla mappa per vedere cosa è passato.", dayPrev:"Giorno precedente con musica", dayNext:"Giorno successivo con musica", dayLatest:"Più recente", dayEmpty:"Nessuna musica in questo giorno.", dayErr:"Impossibile caricare questo giorno.", part0:"Notte", part1:"Mattina", part2:"Pomeriggio", part3:"Sera", dayTop:"La più ascoltata", dayArtist:"Artista del giorno",
     editProfile:"Modifica profilo", closeEditor:"Modifica in corso…", asVisitor:"Guarda come visitatore", backOwner:"Torna alla vista del proprietario", yourPage:"Questa è la tua pagina.", visiting:"Stai vedendo ciò che vedono i visitatori.", share:"Copia link", copied:"Link copiato!", copyFail:"Impossibile copiare. Usa la barra degli indirizzi.",
     privateOwner:"Il tuo profilo è privato. Solo tu vedi questa pagina.",
     edit:"Decora", t_look:"Aspetto", t_about:"Su di me", t_layout:"Layout", t_privacy:"Privacy",
@@ -937,7 +971,7 @@ const STRINGS = {
     night:"筋金入りの夜ふかしさん。", morning:"センスのいい早起きさん。", afternoon:"午後にはサウンドトラックがある。", evening:"夕暮れどき、ボリュームアップ。",
     newTracks:"新しい発見", newSub:"はじめて聴いた曲", longest:"最長連続記録", longestSub:"静かな日なしで連続", perMonth:"月ごとの再生時間(分)、{y}",
     lastPlayed:"最後に再生", thisMonth:"今月", top5:"ヘビーローテーション", heat:"音楽の1年、{y}", less:"少ない", more:"多い", noMusic:"音楽なし",
-    heatHelp:"矢印キーで日を移動できます", history:"履歴",
+    heatHelp:"矢印キーで日を移動できます", history:"履歴", pvTitle:"公開するタブ", pvHint:"チェックを外すとそのタブは自分だけに表示されます。タイムラインを非公開にすると、マップと履歴はサーバーから送られません。", yAll:"1年分", yAllHint:"1年分の履歴を見る", yBack:"日別表示に戻る", yTitle:"{y}年のすべて", dayPick:"マップで日を選ぶと、その日に聴いた曲が表示されます。", dayPrev:"音楽のある前の日", dayNext:"音楽のある次の日", dayLatest:"最新", dayEmpty:"この日は音楽なし。", dayErr:"この日を読み込めませんでした。", part0:"深夜", part1:"朝", part2:"午後", part3:"夜", dayTop:"最多再生", dayArtist:"トップアーティスト",
     editProfile:"プロフィールを編集", closeEditor:"編集中…", asVisitor:"訪問者として表示", backOwner:"オーナー表示に戻る", yourPage:"これはあなたのページです。", visiting:"訪問者に見える状態を表示しています。", share:"リンクをコピー", copied:"リンクをコピーしました！", copyFail:"コピーできませんでした。アドレスバーを使ってください。",
     privateOwner:"プロフィールは非公開です。このページはあなただけが見られます。",
     edit:"デコる", t_look:"見た目", t_about:"自己紹介", t_layout:"レイアウト", t_privacy:"プライバシー",
@@ -979,7 +1013,7 @@ const STRINGS = {
     night:"资深夜猫子。", morning:"品味不错的早起鸟。", afternoon:"午后自带背景音乐。", evening:"黄昏时分，音量调大。",
     newTracks:"新发现", newSub:"首次听到的歌曲", longest:"最长连续记录", longestSub:"连续不间断的天数", perMonth:"每月分钟数，{y}",
     lastPlayed:"最近播放", thisMonth:"本月", top5:"循环最多", heat:"一年的音乐，{y}", less:"少", more:"多", noMusic:"无音乐",
-    heatHelp:"使用方向键浏览日期", history:"历史记录",
+    heatHelp:"使用方向键浏览日期", history:"历史记录", pvTitle:"公开的标签页", pvHint:"取消勾选即可仅自己可见。时间线设为私密时，地图和历史不会离开服务器。", yAll:"全年", yAllHint:"查看全年完整历史", yBack:"返回单日视图", yTitle:"{y} 全年", dayPick:"在地图上选择一天，查看当天播放的歌曲。", dayPrev:"上一个有音乐的日子", dayNext:"下一个有音乐的日子", dayLatest:"最新", dayEmpty:"这一天没有音乐。", dayErr:"无法加载这一天。", part0:"凌晨", part1:"上午", part2:"下午", part3:"晚上", dayTop:"播放最多", dayArtist:"当日艺人",
     editProfile:"编辑个人主页", closeEditor:"编辑中…", asVisitor:"以访客身份查看", backOwner:"返回主人视图", yourPage:"这是你的主页。", visiting:"你看到的是访客视角。", share:"复制链接", copied:"链接已复制！", copyFail:"无法复制，请使用地址栏。",
     privateOwner:"你的主页是私密的，只有你能看到此页面。",
     edit:"装扮", t_look:"外观", t_about:"关于", t_layout:"布局", t_privacy:"隐私",
@@ -1056,7 +1090,9 @@ function langMenu(root, getLang, setLang) {
 const VIEWS = ["card","recap","timeline"];
 /* Views open to the public. Launch ships the Card only; Recap ("Retrô") and Timeline (and later Story)
    stay in the code and are switched on here one by one. Saved settings for hidden views are preserved. */
-const ON_VIEWS = ["card"];
+const ON_VIEWS = ["card","timeline"];
+/* settings.pv lists the views kept private; the owner still sees them. */
+const views = () => asOwner() ? ON_VIEWS : ON_VIEWS.filter(v => !(cfg().pv || []).includes(v));
 const SECTIONS = { card:["st","pin","tt","ta","rc","mix","spot"], recap:["rmin","rtr","rar","rhr","rnw","rsk","rch"], timeline:["grid","heat","hist"] };
 const ALL_IDS = Object.values(SECTIONS).flat();
 const SC_IDS = ["id", ...ALL_IDS];
@@ -1243,6 +1279,7 @@ function normalize(raw = {}) {
   if (!FRAMES.includes(s.frame)) s.frame = "tape";
   if (!VIEWS.includes(s.defaultView)) s.defaultView = "card";
   s.bio = [...String(s.bio || "")].slice(0, 160).join("");
+  s.pv = Array.isArray(s.pv) ? ON_VIEWS.filter(v => s.pv.includes(v)) : [];
   const cut = (v, n) => [...String(v || "").replace(/\s+/g, " ")].slice(0, n).join("");
   s.mixName = cut(s.mixName, 32);
   s.name = cut(s.name, 32).trim();
@@ -1615,39 +1652,168 @@ function viewRecap(d) {
 
 /* ---- Timeline view ---- */
 const level = m => !m ? 0 : m < 30 ? 1 : m < 70 ? 2 : m < 130 ? 3 : 4;
-const dayDate = i => new Date(Date.UTC(year(), 0, 1 + i));
-const todayIndex = () => { const n = new Date(nowSec() * 1000); return Math.floor((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(year(), 0, 1)) / 864e5); };
-const dayText = i => `${df(dayDate(i), { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" })} · ${data().year.minutesByDay[i] ? t("min", { n: nf(data().year.minutesByDay[i]) }) : t("noMusic")}`;
+/* The map can show an earlier year: its minutes per day come from one request, only when picked. */
+const YEARS = new Map();
+let hyr = null;
+const hy = () => hyr ?? year();
+const minYear = () => Math.min(year(), +(String(PROFILE.since || "").slice(0, 4)) || year());
+const tl = () => hy() === year() ? data().year : (YEARS.get(hy()) || { minutesByDay: Array(hy() % 4 ? 365 : 366).fill(0), minutesByMonth: Array(12).fill(0) });
+function demoYear(Y) {
+  const src = data().year.minutesByDay, len = Y % 4 ? 365 : 366;
+  const minutesByDay = Array.from({ length: len }, (_, i) => Math.round((src[(i * 7 + 3) % src.length] || 0) * .8)), minutesByMonth = Array(12).fill(0);
+  minutesByDay.forEach((m, i) => minutesByMonth[new Date(Date.UTC(Y, 0, 1 + i)).getUTCMonth()] += m);
+  return { year: Y, minutesByDay, minutesByMonth };
+}
+async function pickYear(Y) {
+  if (Y < minYear() || Y > year()) return;
+  if (Y !== year() && !YEARS.has(Y)) {
+    if (!LIVE) YEARS.set(Y, demoYear(Y));
+    else {
+      const sess = PROFILE.isOwner ? getSession() : null;
+      try {
+        const r = await fetch(sess ? `${API}/profile/me/year/${Y}` : `${API}/profile/${encodeURIComponent(PID)}/year/${Y}`, sess ? { headers:{ authorization:`Bearer ${sess.session}` }, cache:"no-store" } : {});
+        if (sess) keepSession(r);
+        if (!r.ok) throw new Error(String(r.status));
+        YEARS.set(Y, await r.json());
+      } catch { toast(t("dayErr")); return; }
+    }
+  }
+  hyr = Y === year() ? null : Y; sel = null; yearMode = false; MONTHS_DONE.clear();
+  const sy = scrollY; renderMain(); scrollTo({ top: sy });
+}
+const dayDate = i => new Date(Date.UTC(hy(), 0, 1 + i));
+const todayIndex = () => { const n = new Date(nowSec() * 1000); return Math.floor((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(hy(), 0, 1)) / 864e5); };
+const dayText = i => `${df(dayDate(i), { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" })} · ${tl().minutesByDay[i] ? t("min", { n: nf(tl().minutesByDay[i]) }) : t("noMusic")}`;
 
 function heatmap(d) {
   const off = dayDate(0).getUTCDay(), today = todayIndex();
-  const cells = "<i class='pad'></i>".repeat(off) + d.year.minutesByDay.map((m, i) => `<i data-d="${i}" class="l${level(m)}${i > today ? " future" : ""}"></i>`).join("");
+  const cells = "<i class='pad'></i>".repeat(off) + tl().minutesByDay.map((m, i) => `<i data-d="${i}" class="l${level(m)}${i > today ? " future" : ""}"></i>`).join("");
   const months = Array.from({ length:12 }, (_, m) => {
-    const col = Math.floor(((Date.UTC(year(), m, 1) - dayDate(0)) / 864e5 + off) / 7) + 1;
-    return `<span style="grid-column:${col} / span 4">${df(new Date(year(), m, 1), { month:"short" }).replace(".", "")}</span>`;
+    const col = Math.floor(((Date.UTC(hy(), m, 1) - dayDate(0)) / 864e5 + off) / 7) + 1;
+    return `<span style="grid-column:${col} / span 4">${df(new Date(hy(), m, 1), { month:"short" }).replace(".", "")}</span>`;
   }).join("");
-  return `<section class="card"><h2>${t("heat", { y: year() })}</h2><div class="heatscroll"><div class="heatinner"><div class="months" aria-hidden="true">${months}</div>
-    <div class="heat" tabindex="0" role="application" aria-label="${t("heat", { y: year() })}. ${t("heatHelp")}">${cells}</div></div></div>
+  return `<section class="card"><div class="heathead"><h2>${t("heat", { y: hy() })}</h2>${minYear() < year() ? `<div class="daynav"><button type="button" data-yr="${hy() - 1}" ${hy() <= minYear() ? "disabled" : ""} aria-label="${hy() - 1}" title="${hy() - 1}">‹ ${hy() - 1}</button><button type="button" data-yr="${hy() + 1}" ${hy() >= year() ? "disabled" : ""} aria-label="${hy() + 1}" title="${hy() + 1}">${hy() + 1} ›</button></div>` : ""}</div><div class="heatscroll"><div class="heatinner"><div class="months" aria-hidden="true">${months}</div>
+    <div class="heat" tabindex="0" role="application" aria-label="${t("heat", { y: hy() })}. ${t("heatHelp")}">${cells}</div></div></div>
     <div class="heatfoot"><span id="heatcap" aria-live="polite">${dayText(Math.max(0, Math.min(364, today)))}</span><span class="legend" aria-hidden="true">${t("less")} <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> ${t("more")}</span></div></section>`;
 }
-function history_(d) {
-  if (!d.recent.length) return "";
-  const groups = new Map();
-  d.recent.forEach(x => { const k = new Date(x.ts * 1000).toDateString(); (groups.get(k) || groups.set(k, []).get(k)).push(x); });
-  const midnight = ts => new Date(ts * 1000).setHours(0, 0, 0, 0);
-  const rel = new Intl.RelativeTimeFormat(state.lang, { numeric:"auto" });
-  return `<section class="card"><h2>${t("history")}</h2>${[...groups.values()].map(list => {
-    const diff = Math.round((midnight(list[0].ts) - midnight(nowSec())) / 864e5);
-    const head = diff >= -1 ? rel.format(diff, "day") : df(list[0].ts * 1000, { weekday:"long", day:"numeric", month:"long" });
-    return `<div class="day"><h3>${head}<small>${plural("plays", list.length)}</small></h3><ul class="tracks">${list.map(x => `<li class="track"><time datetime="${new Date(x.ts * 1000).toISOString()}">${df(x.ts * 1000, { hour:"numeric", minute:"2-digit" })}</time>${cover(x)}<span class="meta"><b class="ell">${esc(x.title)}</b><small class="ell">${esc(x.artist)}</small></span>${listenBtn(x)}</li>`).join("")}</ul></div>`;
-  }).join("")}</section>`;
+/* One day of history, fetched only when the timeline shows it (memoized; closed days never change). */
+const DAYS = new Map();
+let dayReq = null;
+const y0 = () => Date.UTC(hy(), 0, 1) / 864e5;
+const absDay = i => y0() + i;
+const localDay = ts => Math.floor(ts / 86400) - y0();
+function fromRecent(i) {
+  const d = data(), list = d.recent.filter(x => localDay(x.ts) === i);
+  if (!list.length) return null;
+  const last = d.recent[d.recent.length - 1];
+  if (d.recent.length >= 42 && localDay(last.ts) >= i) return null;
+  return { day: absDay(i), minutes: tl().minutesByDay[i] || 0, plays: [...list].sort((a, b) => a.ts - b.ts) };
+}
+function demoDay(i) {
+  const d = data(), m = tl().minutesByDay[i] || 0, pool = [...d.month.top, ...d.year.top, ...d.recent];
+  let seed = i * 9301 + 49297; const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const n = Math.round(m / 3.3), base = (y0() + i) * 86400;
+  const plays = Array.from({ length: n }, () => { const x = pool[Math.floor(r() * pool.length)]; return { v: x.v, title: x.title, artist: x.artist, ts: base + Math.floor((7 + r() * 17) * 3600) }; }).sort((a, b) => a.ts - b.ts);
+  return { day: absDay(i), minutes: m, plays };
+}
+async function loadDay(i) {
+  const k = absDay(i);
+  if (DAYS.has(k)) return DAYS.get(k);
+  const quick = state.demo !== "full" || !LIVE ? null : fromRecent(i);
+  if (quick || !(tl().minutesByDay[i] > 0)) { const v = quick || { day: k, minutes: 0, plays: [] }; DAYS.set(k, v); return v; }
+  if (!LIVE) { const v = demoDay(i); DAYS.set(k, v); return v; }
+  dayReq?.abort(); dayReq = new AbortController();
+  const sess = PROFILE.isOwner ? getSession() : null;
+  const r = await fetch(sess ? `${API}/profile/me/day/${k}` : `${API}/profile/${encodeURIComponent(PID)}/day/${k}`,
+    { signal: dayReq.signal, ...(sess ? { headers:{ authorization:`Bearer ${sess.session}` }, cache:"no-store" } : {}) });
+  if (sess) keepSession(r);
+  if (!r.ok) throw new Error(String(r.status));
+  const v = await r.json();
+  if (k < Math.floor(nowSec() / 86400)) DAYS.set(k, v);
+  return v;
+}
+const hasMusic = i => (tl().minutesByDay[i] || 0) > 0;
+function stepDay(i, dir) { const L = tl().minutesByDay; for (let j = i + dir; j >= 0 && j < L.length; j += dir) if (L[j] > 0) return j; return null; }
+function latestDay() { const d = data(), r = d.recent[0]; if (r && hasMusic(localDay(r.ts))) return localDay(r.ts); return stepDay(Math.min(tl().minutesByDay.length, todayIndex() + 1), -1); }
+function dayBody(v) {
+  if (!v.plays.length) return `<p class="daymsg">${t("dayEmpty")}</p>`;
+  const hrs = Array(24).fill(0), cnt = new Map(), art = new Map();
+  v.plays.forEach(x => { hrs[new Date(x.ts * 1000).getHours()]++; const c = cnt.get(x.v) || { x, n: 0 }; c.n++; cnt.set(x.v, c); if (x.artist) art.set(x.artist, (art.get(x.artist) || 0) + 1); });
+  const top = [...cnt.values()].sort((a, b) => b.n - a.n)[0], topA = [...art.entries()].sort((a, b) => b[1] - a[1])[0], hmax = Math.max(...hrs);
+  const parts = [[], [], [], []];
+  v.plays.forEach(x => parts[Math.floor(new Date(x.ts * 1000).getHours() / 6)].push(x));
+  const li = x => `<li class="track"><time datetime="${new Date(x.ts * 1000).toISOString()}">${df(x.ts * 1000, { hour:"numeric", minute:"2-digit" })}</time>${cover(x)}<span class="meta"><b class="ell">${esc(x.title)}</b><small class="ell">${esc(x.artist)}</small></span>${listenBtn(x)}</li>`;
+  return `<div class="daysum"><div><b>${nf(v.minutes)}</b>${t("minutes")}</div><div><b>${nf(v.plays.length)}</b>${t("plays")}</div>
+    ${top && top.n > 1 ? `<div><b class="ell">${esc(top.x.title)}</b>${t("dayTop")} · ${plural("plays", top.n)}</div>` : ""}${topA ? `<div><b class="ell">${esc(topA[0])}</b>${t("dayArtist")}</div>` : ""}</div>
+    <div class="hours" aria-hidden="true">${hrs.map(n => `<i class="${n ? "on" : ""}" style="height:${n ? Math.max(12, n / hmax * 100) : 6}%"></i>`).join("")}</div>
+    <div class="hourlbl" aria-hidden="true"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>
+    <div class="daylist">${parts.map((L, k) => L.length ? `<h3>${t("part" + k)}<small>${plural("plays", L.length)}</small></h3><ul class="tracks">${L.map(li).join("")}</ul>` : "").join("")}</div>`;
+}
+function dayPanel() {
+  return `<section class="card" id="daypanel"><div id="dayin" aria-live="polite">${yearMode ? "" : dayInner(sel ?? latestDay(), null)}</div></section>`;
+}
+function dayInner(i, body) {
+  if (i == null) return `<h2>${t("history")}</h2><p class="daymsg">${t("dayPick")}</p>`;
+  const prev = stepDay(i, -1), next = stepDay(i, 1), latest = latestDay();
+  return `<div class="dayhead"><h2>${df(dayDate(i), { weekday:"long", day:"numeric", month:"long", timeZone:"UTC" })}</h2>
+    <div class="daynav"><button type="button" data-day="${prev ?? ""}" ${prev == null ? "disabled" : ""} aria-label="${t("dayPrev")}" title="${t("dayPrev")}">‹</button>
+    <button type="button" data-day="${latest ?? ""}" ${latest == null || latest === i ? "disabled" : ""}>${t("dayLatest")}</button>
+    <button type="button" data-day="${next ?? ""}" ${next == null ? "disabled" : ""} aria-label="${t("dayNext")}" title="${t("dayNext")}">›</button>
+    <button type="button" data-yall title="${t("yAllHint")}">${t("yAll")}</button></div></div>
+    ${body ?? `<div class="skel"></div><div class="skel"></div><div class="skel"></div>`}`;
+}
+/* Whole year: built from minutesByDay with no request; each month's plays load once it scrolls near (one request per month). */
+let yearMode = false, yObs = null;
+const MONTHS_DONE = new Set();
+function yearList() {
+  const d = data(), L = tl().minutesByDay, byM = new Map();
+  L.forEach((m, i) => { if (m > 0) { const k = dayDate(i).getUTCMonth(); (byM.get(k) || byM.set(k, []).get(k)).push(i); } });
+  const months = [...byM.keys()].sort((a, b) => b - a);
+  return `<div class="yearbar"><h2>${t("yTitle", { y: hy() })}</h2><button type="button" class="yback" data-yback>← ${t("yBack")}</button></div>
+    ${months.length ? months.map(k => `<div class="ymonth" data-ym="${k}"><h3 class="mh">${df(new Date(Date.UTC(hy(), k, 1)), { month:"long", timeZone:"UTC" })}</h3>
+      ${byM.get(k).reverse().map(i => `<div class="yday" id="yd${i}" data-yd="${i}"><h4>${df(dayDate(i), { weekday:"long", day:"numeric", month:"short", timeZone:"UTC" })}<small>${t("min", { n: nf(L[i]) })}</small></h4><div class="ybody">${DAYS.has(absDay(i)) ? yDayBody(DAYS.get(absDay(i))) : `<div class="skel"></div>`}</div></div>`).join("")}</div>`).join("") : `<p class="daymsg">${t("dayEmpty")}</p>`}`;
+}
+const yDayBody = v => v.plays.length ? `<ul class="tracks">${v.plays.map(x => `<li class="track"><time datetime="${new Date(x.ts * 1000).toISOString()}">${df(x.ts * 1000, { hour:"numeric", minute:"2-digit" })}</time>${cover(x)}<span class="meta"><b class="ell">${esc(x.title)}</b><small class="ell">${esc(x.artist)}</small></span>${listenBtn(x)}</li>`).join("")}</ul>` : `<p class="daymsg">${t("dayEmpty")}</p>`;
+async function loadMonth(k) {
+  if (MONTHS_DONE.has(k)) return;
+  MONTHS_DONE.add(k);
+  const a = Date.UTC(hy(), k, 1) / 864e5, b = Math.min(Date.UTC(hy(), k + 1, 1) / 864e5 - 1, Math.floor(nowSec() / 86400) + 1);
+  const put = v => { if (v.day < Math.floor(nowSec() / 86400)) DAYS.set(v.day, v); const el = $(`#yd${v.day - y0()} .ybody`); if (el) el.innerHTML = yDayBody(v); };
+  try {
+    if (!LIVE) { for (let i = a - y0(); i <= b - y0(); i++) if (hasMusic(i)) put(DAYS.get(absDay(i)) || demoDay(i)); return; }
+    const sess = PROFILE.isOwner ? getSession() : null;
+    const r = await fetch(sess ? `${API}/profile/me/days/${a}/${b}` : `${API}/profile/${encodeURIComponent(PID)}/days/${a}/${b}`, sess ? { headers:{ authorization:`Bearer ${sess.session}` }, cache:"no-store" } : {});
+    if (sess) keepSession(r);
+    if (!r.ok) throw new Error(String(r.status));
+    (await r.json()).days.forEach(put);
+  } catch {
+    MONTHS_DONE.delete(k);
+    $$(`[data-ym="${k}"] .ybody`).forEach(el => { if (el.querySelector(".skel")) el.innerHTML = `<p class="daymsg">${t("dayErr")} <button type="button" class="btn" data-ymretry="${k}">${t("retry")}</button></p>`; });
+  }
+}
+function openYear(on) {
+  yearMode = on; yObs?.disconnect(); yObs = null;
+  const el = $("#dayin"); if (!el) return;
+  if (!on) { el.innerHTML = dayInner(sel ?? latestDay(), null); showDay(sel ?? latestDay()); $("#daypanel").scrollIntoView({ block:"start" }); return; }
+  el.innerHTML = yearList();
+  yObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { yObs.unobserve(e.target); loadMonth(+e.target.dataset.ym); } }), { rootMargin:"600px 0px" });
+  $$("[data-ym]", el).forEach(m => MONTHS_DONE.has(+m.dataset.ym) || yObs.observe(m));
+  (sel != null && $(`#yd${sel}`) ? $(`#yd${sel}`) : el).scrollIntoView({ block:"start" });
+}
+async function showDay(i) {
+  if (yearMode) { $(`#yd${i}`)?.scrollIntoView({ block:"start", behavior:"smooth" }); return; }
+  const el = $("#dayin"); if (!el || i == null) return;
+  el.innerHTML = dayInner(i, DAYS.get(absDay(i)) ? dayBody(DAYS.get(absDay(i))) : null);
+  if (DAYS.has(absDay(i))) return;
+  try { const v = await loadDay(i); if (sel === i || (sel == null && latestDay() === i)) el.innerHTML = dayInner(i, dayBody(v)); }
+  catch (e) { if (e.name !== "AbortError" && (sel === i || sel == null)) el.innerHTML = dayInner(i, `<p class="daymsg">${t("dayErr")} <button type="button" class="btn" data-day="${i}">${t("retry")}</button></p>`); }
 }
 function viewTimeline(d) {
   const s = cfg(), last = d.recent[0], pin = trackMap().get(s.pinned);
   const T = {
     grid: () => d.month.top.length ? `<section class="card tape"><h2>${t("top5")}</h2><ol class="covergrid">${d.month.top.slice(0, 5).map(x => `<li>${ext(x, "", `${cover(x)}<b class="ell">${esc(x.title)}</b><small class="ell muted">${esc(x.artist)} · ${plural("plays", x.plays)}</small>`)}</li>`).join("")}</ol></section>` : "",
     heat: () => heatmap(d),
-    hist: () => history_(d)
+    hist: () => dayPanel()
   };
   return `<div class="timeline">${framed("timeline", "id", `<aside class="card sidebar">${avatar()}<h1>${etext("name")}</h1><p class="since">${sinceText()}</p>${s.bio || editOn() ? `<p class="bio">${etext("bio")}</p>` : `<p class="bio bio-def">${t("bioDefault")}</p>`}
     <p class="hint muted" style="margin-top:14px">${t("thisMonth")}</p><div class="quick" style="margin-top:4px">${[["minutes","minutes"],["plays","plays"],["artists","artists"],["streak","streakDays"]].map(([k, l]) => `<div><b>${nf(d.month[k])}</b><small>${t(l)}</small></div>`).join("")}</div>
@@ -1689,7 +1855,9 @@ function renderChrome() {
   $$("[data-i]").forEach(el => el.textContent = t(el.dataset.i));
   LANG_UI.sync();
   $("#tabs").setAttribute("aria-label", `${t("card")} / ${t("recap")} / ${t("timeline")}`);
-  ON_VIEWS.forEach(v => { const a = $("#tab-" + v); a.setAttribute("aria-selected", v === state.view); a.tabIndex = v === state.view ? 0 : -1; });
+  $("#tabs").hidden = views().length < 2;
+  ["card","recap","timeline"].forEach(v => { const a = $("#tab-" + v); a.hidden = !views().includes(v); a.setAttribute("aria-selected", v === state.view); a.tabIndex = v === state.view ? 0 : -1;
+    a.querySelector("span").textContent = t(v) + (asOwner() && (cfg().pv || []).includes(v) ? " 🔒" : ""); });
   $("#main").setAttribute("aria-labelledby", "tab-" + state.view);
   document.title = state.status === "ready" && state.demo !== "error" && !(state.demo === "private") ? `${dname()} · YTune` : "YTune";
 
@@ -1709,13 +1877,19 @@ function renderMain() {
   main.setAttribute("aria-busy", state.status === "loading");
   if (state.status === "loading") main.innerHTML = skeleton();
   else if (state.demo === "error") main.innerHTML = viewState("error");
-  else if (state.demo === "private" || (!isPublic() && !asOwner())) main.innerHTML = viewState("private");
+  else if (state.demo === "private" || (!isPublic() && !asOwner()) || !views().length) main.innerHTML = viewState("private");
   else {
     const d = data();
+    if (!views().includes(state.view)) state.view = views()[0];
     if (!d.recent.length && !d.month.plays) main.innerHTML = viewState("empty");
     else main.innerHTML = { card:viewCard, recap:viewRecap, timeline:viewTimeline }[state.view](d);
     const hs = $(".heatscroll", main);
     if (hs) hs.scrollLeft = hs.scrollWidth * todayIndex() / 365 - hs.clientWidth + 40;
+    if ($("#daypanel", main)) {
+      const i = sel ?? latestDay();
+      if (i != null) { $(`.heat [data-d="${i}"]`, main)?.classList.add("sel"); $("#heatcap", main).textContent = dayText(i); }
+      if (yearMode) { const sy = scrollY; openYear(true); scrollTo({ top:sy }); } else if (i != null) showDay(i);
+    }
   }
   if (key) $(`[data-k="${key}"]`, main)?.focus();
 }
@@ -1940,7 +2114,8 @@ function popBody(kind) {
   if (kind === "spot") return [t("s_spot"), field(t("mixLink"), `<input type="text" id="spotImg" data-k="spotImg" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(state.spotLink ?? s.spot)}" placeholder="${t("mixLinkPh")}" aria-label="${esc(t("mixLink"))}" aria-describedby="spotErr" aria-invalid="${!!state.spotLinkBad}"><p class="ferr" id="spotErr" aria-live="polite">${state.spotLinkBad ? t("mixLinkErr") : ""}</p>`)
     + (tracks.length ? field(t("spotHist"), `<select id="spotPick" data-k="spotPick" aria-label="${esc(t("spotHist"))}"><option value="">${t("none")}</option>${tracks.map(x => `<option value="${esc(x.v)}" ${s.spot === x.v ? "selected" : ""}>${esc(x.title)} · ${esc(x.artist)}</option>`).join("")}</select>`) : "")];
   const pub = state.draft.public;
-  return [t("t_privacy"), `<label class="switch"><input type="checkbox" role="switch" id="public" data-k="public" aria-describedby="pexp" ${pub ? "checked" : ""}>${t(pub ? "public" : "privateL")}</label><p id="pexp" style="margin-top:12px">${t(pub ? "pubExp" : "privExp")}</p>`];
+  return [t("t_privacy"), `<label class="switch"><input type="checkbox" role="switch" id="public" data-k="public" aria-describedby="pexp" ${pub ? "checked" : ""}>${t(pub ? "public" : "privateL")}</label><p id="pexp" style="margin-top:12px">${t(pub ? "pubExp" : "privExp")}</p>
+    ${pub ? `<fieldset class="pvset"><legend>${t("pvTitle")}</legend>${ON_VIEWS.map(v => `<label class="switch"><input type="checkbox" data-pv="${v}" data-k="pv-${v}" ${(s.pv || []).includes(v) ? "" : "checked"}>${t(v)}</label>`).join("")}<p class="hint">${t("pvHint")}</p></fieldset>` : ""}`];
 }
 /* cover colors as buttons: click copies the hex, drag drops it onto a role swatch */
 /* one cover at a time; its id survives reload locally, never part of the saved profile */
@@ -2237,6 +2412,7 @@ $("#pop").addEventListener("change", e => {
   else if (el.id === "pinned") { checkpoint(); s.pinned = el.value || null; changed(); }
   else if (el.id === "spotPick") { checkpoint(); s.spot = el.value; state.spotLink = null; state.spotLinkBad = false; changed(); }
   else if (el.id === "public") { checkpoint(); state.draft.public = el.checked; changed(); }
+  else if (el.dataset.pv) { checkpoint(); const v = el.dataset.pv, pv = (s.pv || []).filter(x => x !== v); if (!el.checked) pv.push(v); s.pv = pv; changed(); }
   else if (el.dataset.mix) {
     checkpoint();
     el.checked ? s.mix.length < 5 && s.mix.push(el.dataset.mix) : s.mix = s.mix.filter(v => v !== el.dataset.mix);
@@ -2319,12 +2495,14 @@ function arrowTabs(e, items) {
 }
 let sel = null;
 function selectDay(i, showTip) {
-  sel = Math.max(0, Math.min(364, i));
+  sel = Math.max(0, Math.min(tl().minutesByDay.length - 1, i));
   const cell = $(`.heat [data-d="${sel}"]`);
   $(".heat .sel")?.classList.remove("sel"); cell.classList.add("sel");
   $("#heatcap").textContent = dayText(sel);
   if (showTip) cell.scrollIntoView({ block:"nearest", inline:"nearest" });
+  clearTimeout(dayTimer); dayTimer = setTimeout(() => showDay(sel), showTip ? 180 : 0);
 }
+let dayTimer;
 document.addEventListener("keydown", e => {
   if (e.target.id === "mixAdd" && e.key === "Enter") { e.preventDefault(); mixAddLink(); return; }
   if (e.target.id === "mixQ" && e.key === "Escape" && e.target.value) { e.preventDefault(); e.stopPropagation(); state.mixQ = ""; e.target.value = ""; mixFilter(); return; }
@@ -2362,7 +2540,14 @@ $("#main").addEventListener("pointerover", e => {
   tip.style.top = r.top - 32 + "px";
 });
 $("#main").addEventListener("pointerleave", () => $("#tip").hidden = true);
-$("#main").addEventListener("click", e => { const c = e.target.closest(".heat [data-d]"); if (c) selectDay(+c.dataset.d); });
+$("#main").addEventListener("click", e => {
+  const c = e.target.closest(".heat [data-d]"); if (c) return selectDay(+c.dataset.d);
+  const b = e.target.closest("#daypanel [data-day]"); if (b && b.dataset.day !== "") return selectDay(+b.dataset.day);
+  if (e.target.closest("[data-yall]")) return openYear(true);
+  const yb = e.target.closest("#main [data-yr]"); if (yb) return pickYear(+yb.dataset.yr);
+  if (e.target.closest("[data-yback]")) return openYear(false);
+  const y = e.target.closest("[data-ymretry]"); if (y) loadMonth(+y.dataset.ymretry);
+});
 addEventListener("scroll", () => $("#tip").hidden = true, { passive:true, capture:true });
 
 $("#skip").addEventListener("click", e => { e.preventDefault(); $("#main").focus(); });
@@ -2373,8 +2558,8 @@ $("#storeLink").addEventListener("click", e => {
 });
 addEventListener("hashchange", () => {
   const v = location.hash.slice(1);
-  const dv0 = ON_VIEWS.includes(cfg().defaultView) ? cfg().defaultView : ON_VIEWS[0];
-  const next = ON_VIEWS.includes(v) ? v : v === "" ? dv0 : null;
+  const dv0 = views().includes(cfg().defaultView) ? cfg().defaultView : views()[0];
+  const next = views().includes(v) ? v : v === "" ? dv0 : null;
   if (!next || next === state.view) return;
   if (state.inline) commitInline("enter");
   if (state.pop && !["priv","dv","pal"].includes(state.pop)) { state.pop = null; state.mixLink = null; state.mixLinkBad = false; state.spotLink = null; state.spotLinkBad = false; renderPop(); }
@@ -2386,6 +2571,7 @@ let loadTimer;
 function load(demo) {
   if (state.editing) closeEditor(false);
   state.demo = demo; state.status = "loading"; state.visitor = false;
+  DAYS.clear(); MONTHS_DONE.clear(); YEARS.clear(); hyr = null; sel = null; yearMode = false;
   const hash = location.hash.slice(1);
   state.view = ON_VIEWS.includes(hash) ? hash : ON_VIEWS.includes(state.settings.defaultView) ? state.settings.defaultView : ON_VIEWS[0];
   render();

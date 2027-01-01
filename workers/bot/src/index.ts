@@ -466,7 +466,7 @@ async function buildProfile(db: D1Database, u: ProfileUser, isOwner: boolean): P
     settings: { accent: "#e8b86b", style: "paper", banner: "waves", frame: "tape", bio: "", pinned: top1,
       defaultView: "card", hidden: [], order: [], stickers: [], mixName: "", mix: [], ...saved },
     month: { key: `${Y}-${String(M + 1).padStart(2, "0")}`, ...summary(cur, cTop) },
-    year: { ...year, minutesByMonth, minutesByDay: minutesByDay.slice(0, (Y % 4 ? 365 : 366)) },
+    year: { ...year, minutesByMonth, minutesByDay: !isOwner && tlPrivate(u.settings) ? [] : minutesByDay.slice(0, (Y % 4 ? 365 : 366)) },
     all: year,
     recent: recentL,
     extra,
@@ -487,6 +487,175 @@ async function profile(env: Env, id: string, ctx?: ExecutionContext): Promise<Re
   const res = new Response(JSON.stringify(await buildProfile(env.DB, u, false)), { headers: cors });
   ctx?.waitUntil(cache.put(key, res.clone()));
   return res;
+}
+
+// ---------------------------------------------------------------- one day of history (GET /profile/<id>/day/<n>)
+// The timeline asks for a day only when it is opened: one join on the primary keys plus one
+// tracks lookup. Closed days never change, so they are cached longer than today.
+
+const DAY_RE = /^\d{1,6}$/;
+const dayKey = (id: string, day: number) => new Request(`https://ytune-bot/profile/${id}/day/${day}`);
+
+async function dayPlays(db: D1Database, data: unknown, day: number) {
+  const list = unpack(toBytes(data)).sort((a, b) => a.minute - b.minute);
+  const byId = await tracksById(db, [...new Set(list.map((p) => p.track))]);
+  let minutes = 0;
+  const plays = list.map((p) => {
+    const x = byId.get(p.track);
+    minutes += Math.round((x?.dur ?? 180) / 60);
+    return { v: x?.vid ?? "", title: x?.title ?? "", artist: x?.artist ?? "", ts: day * DAY + p.minute * 60 };
+  });
+  return { day, minutes, plays };
+}
+
+async function profileDay(env: Env, id: string, d: string, ctx?: ExecutionContext): Promise<Response> {
+  const t0 = now(), today = dayOf(t0);
+  const day = Number(d);
+  const ttl = day < today ? 3600 : 60;
+  const cors = { "access-control-allow-origin": "*", "content-type": "application/json", "cache-control": `public, max-age=${Math.min(ttl, 300)}` };
+  if (!/^\d{1,25}$/.test(id) || !DAY_RE.test(d) || day > today + 1) return new Response('{"error":"bad_id"}', { status: 400, headers: cors });
+  const cache = cacheOf(), key = dayKey(id, day);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const row = await env.DB.prepare("SELECT u.public AS pub, u.settings AS settings, d.data AS data FROM users u LEFT JOIN days d ON d.user_id = u.id AND d.day = ? WHERE u.discord_id = ?")
+    .bind(day, id).first<{ pub: number; settings: string | null; data: unknown }>();
+  if (!row) return new Response('{"error":"not_found"}', { status: 404, headers: cors });
+  if (!row.pub || tlPrivate(row.settings)) return new Response('{"error":"private"}', { status: 403, headers: cors });
+  const res = new Response(JSON.stringify(await dayPlays(env.DB, row.data, day)), { headers: { ...cors, "cache-control": `public, max-age=${ttl}` } });
+  ctx?.waitUntil(cache.put(key, res.clone()));
+  return new Response(res.body, { headers: cors });
+}
+
+const tlPrivate = (settings: string | null) => { const pv = storedSettings(settings).pv; return Array.isArray(pv) && pv.includes("timeline"); };
+
+// ---------------------------------------------------------------- one year of the map (GET /profile/<id>/year/<y>)
+// Closed months come from their `months` rollup (built once from day rows when missing); the
+// running month is summed from its day rows and never stored.
+
+async function yearMap(db: D1Database, u: { id: number; tz: string | null }, Y: number) {
+  const tz = validTz(u.tz) ? u.tz : "UTC";
+  const t0 = now(), d = new Date(t0 * 1000), curY = d.getUTCFullYear(), curM = d.getUTCMonth();
+  const mk = (m: number) => Y * 100 + m + 1;
+  const mStart = (m: number) => dayOf(Date.UTC(Y, m, 1) / 1000);
+  const last = Y < curY ? 11 : curM;
+  const closed = Y < curY ? 12 : curM;
+  const stored = new Map<number, Agg>();
+  for (const r of (await db.prepare("SELECT month, top FROM months WHERE user_id = ? AND month >= ? AND month <= ?").bind(u.id, mk(0), mk(11))
+    .all<{ month: number; top: string | null }>()).results) { const g = parseAgg(r.top); if (g) stored.set(r.month, g); }
+  const need = Array.from({ length: last + 1 }, (_, m) => m).filter((m) => m >= closed || !stored.has(mk(m)));
+  if (need.length) {
+    const lo = mStart(need[0]), hi = mStart(need[need.length - 1] + 1);
+    const ev: { track: number; day: number; minute: number }[] = [];
+    for (const r of (await db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? AND day < ? ORDER BY day").bind(u.id, lo, hi)
+      .all<{ day: number; data: unknown }>()).results) for (const p of unpack(toBytes(r.data))) ev.push({ track: p.track, day: r.day, minute: p.minute });
+    const byId = await tracksById(db, [...new Set(ev.map((e) => e.track))]);
+    const put = db.prepare("INSERT OR REPLACE INTO months (user_id, month, minutes, plays, top) VALUES (?, ?, ?, ?, ?)");
+    const writes: D1PreparedStatement[] = [];
+    for (const m of need) {
+      const g = aggregate(ev.filter((e) => e.day >= mStart(m) && e.day < mStart(m + 1)), (k) => byId.get(k), tz);
+      stored.set(mk(m), g);
+      if (m < closed) writes.push(put.bind(u.id, mk(m), Math.round(g.s / 60), g.n, JSON.stringify(g)));
+    }
+    if (writes.length) await db.batch(writes);
+  }
+  const g = mergeAgg([...stored.values()]);
+  const y0 = mStart(0), len = Y % 4 ? 365 : 366;
+  const minutesByDay = Array(len).fill(0), minutesByMonth = Array(12).fill(0);
+  for (const [k, v] of Object.entries(g.dm)) {
+    const day = Number(k);
+    if (day < y0 || day - y0 >= len) continue;
+    minutesByDay[day - y0] += v;
+    minutesByMonth[new Date(day * DAY * 1000).getUTCMonth()] += v;
+  }
+  return { year: Y, minutes: Math.round(g.s / 60), plays: g.n, minutesByDay, minutesByMonth };
+}
+
+const yearKey = (id: string, y: number) => new Request(`https://ytune-bot/profile/${id}/year/${y}`);
+const badYear = (y: string, created: number) => !/^\d{4}$/.test(y) || Number(y) > new Date(now() * 1000).getUTCFullYear() || Number(y) < new Date(created * 1000).getUTCFullYear();
+
+async function profileYear(env: Env, id: string, y: string, ctx?: ExecutionContext): Promise<Response> {
+  const cur = Number(y) === new Date(now() * 1000).getUTCFullYear();
+  const cors = { "access-control-allow-origin": "*", "content-type": "application/json", "cache-control": `public, max-age=${cur ? 300 : 3600}` };
+  if (!/^\d{1,25}$/.test(id) || !/^\d{4}$/.test(y)) return new Response('{"error":"bad_id"}', { status: 400, headers: cors });
+  const cache = cacheOf(), key = yearKey(id, Number(y));
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const u = await env.DB.prepare("SELECT id, public, settings, tz, created FROM users WHERE discord_id = ?").bind(id)
+    .first<{ id: number; public: number; settings: string | null; tz: string | null; created: number }>();
+  if (!u) return new Response('{"error":"not_found"}', { status: 404, headers: cors });
+  if (!u.public || tlPrivate(u.settings)) return new Response('{"error":"private"}', { status: 403, headers: cors });
+  if (badYear(y, u.created)) return new Response('{"error":"bad_year"}', { status: 400, headers: cors });
+  const res = new Response(JSON.stringify(await yearMap(env.DB, u, Number(y))), { headers: cors });
+  ctx?.waitUntil(cache.put(key, res.clone()));
+  return new Response(res.body, { headers: cors });
+}
+
+async function profileMeYear(req: Request, env: Env, y: string): Promise<Response> {
+  const t = now();
+  const tok = await bearerSession(req, env, t);
+  if (!tok) return err(401, "bad_session");
+  const u = await env.DB.prepare("SELECT id, ver, tz, created FROM users WHERE id = ?").bind(tok.u).first<{ id: number; ver: number; tz: string | null; created: number }>();
+  if (!u || u.ver !== tok.v) return err(401, "revoked");
+  if (badYear(y, u.created)) return err(400, "bad_year");
+  return noStore(await yearMap(env.DB, u, Number(y)));
+}
+
+const MAX_SPAN = 31;
+const spanKey = (id: string, a: number, b: number) => new Request(`https://ytune-bot/profile/${id}/days/${a}/${b}`);
+
+async function spanPlays(db: D1Database, rows: { day: number; data: unknown }[], a: number, b: number) {
+  const out: Awaited<ReturnType<typeof dayPlays>>[] = [];
+  const got = new Map(rows.map((r) => [r.day, r.data]));
+  for (let d = a; d <= b; d++) if (got.has(d)) out.push(await dayPlays(db, got.get(d), d));
+  return { from: a, to: b, days: out };
+}
+
+function badSpan(a: string, b: string, today: number): boolean {
+  if (!DAY_RE.test(a) || !DAY_RE.test(b)) return true;
+  const x = Number(a), y = Number(b);
+  return y < x || y - x >= MAX_SPAN || y > today + 1;
+}
+
+async function profileSpan(env: Env, id: string, a: string, b: string, ctx?: ExecutionContext): Promise<Response> {
+  const today = dayOf(now());
+  const ttl = Number(b) < today ? 3600 : 60;
+  const cors = { "access-control-allow-origin": "*", "content-type": "application/json", "cache-control": `public, max-age=${Math.min(ttl, 300)}` };
+  if (!/^\d{1,25}$/.test(id) || badSpan(a, b, today)) return new Response('{"error":"bad_id"}', { status: 400, headers: cors });
+  const x = Number(a), y = Number(b);
+  const cache = cacheOf(), key = spanKey(id, x, y);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const u = await env.DB.prepare("SELECT id, public, settings FROM users WHERE discord_id = ?").bind(id).first<{ id: number; public: number; settings: string | null }>();
+  if (!u) return new Response('{"error":"not_found"}', { status: 404, headers: cors });
+  if (!u.public || tlPrivate(u.settings)) return new Response('{"error":"private"}', { status: 403, headers: cors });
+  const rows = (await env.DB.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? AND day <= ? ORDER BY day").bind(u.id, x, y)
+    .all<{ day: number; data: unknown }>()).results;
+  const res = new Response(JSON.stringify(await spanPlays(env.DB, rows, x, y)), { headers: { ...cors, "cache-control": `public, max-age=${ttl}` } });
+  ctx?.waitUntil(cache.put(key, res.clone()));
+  return new Response(res.body, { headers: cors });
+}
+
+async function profileMeSpan(req: Request, env: Env, a: string, b: string): Promise<Response> {
+  const t = now();
+  if (badSpan(a, b, dayOf(t))) return err(400, "bad_day");
+  const tok = await bearerSession(req, env, t);
+  if (!tok) return err(401, "bad_session");
+  const u = await env.DB.prepare("SELECT id, ver FROM users WHERE id = ?").bind(tok.u).first<{ id: number; ver: number }>();
+  if (!u || u.ver !== tok.v) return err(401, "revoked");
+  const rows = (await env.DB.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? AND day <= ? ORDER BY day").bind(u.id, Number(a), Number(b))
+    .all<{ day: number; data: unknown }>()).results;
+  return noStore(await spanPlays(env.DB, rows, Number(a), Number(b)));
+}
+
+async function profileMeDay(req: Request, env: Env, d: string): Promise<Response> {
+  const t = now();
+  if (!DAY_RE.test(d) || Number(d) > dayOf(t) + 1) return err(400, "bad_day");
+  const tok = await bearerSession(req, env, t);
+  if (!tok) return err(401, "bad_session");
+  const row = await env.DB.prepare("SELECT u.ver AS ver, d.data AS data FROM users u LEFT JOIN days d ON d.user_id = u.id AND d.day = ? WHERE u.id = ?")
+    .bind(Number(d), tok.u).first<{ ver: number; data: unknown }>();
+  if (!row || row.ver !== tok.v) return err(401, "revoked");
+  return noStore(await dayPlays(env.DB, row.data, Number(d)));
 }
 
 // ---------------------------------------------------------------- share page (GET /p/<id>)
@@ -828,6 +997,12 @@ export default {
     }
     try {
       if (req.method === "GET" && path === "/profile/me") return withCors(req, await profileMe(req, env));
+      const meYear = /^\/profile\/me\/year\/([^/]+)$/.exec(path);
+      if (req.method === "GET" && meYear) return withCors(req, await profileMeYear(req, env, meYear[1]));
+      const meSpan = /^\/profile\/me\/days\/([^/]+)\/([^/]+)$/.exec(path);
+      if (req.method === "GET" && meSpan) return withCors(req, await profileMeSpan(req, env, meSpan[1], meSpan[2]));
+      const meDay = /^\/profile\/me\/day\/([^/]+)$/.exec(path);
+      if (req.method === "GET" && meDay) return withCors(req, await profileMeDay(req, env, meDay[1]));
       if (req.method === "PUT" && path === "/profile") return withCors(req, await profileSave(req, env, ctx));
       if (req.method === "GET" && path === "/meta") return withCors(req, await meta(req, env, ctx));
       if (req.method === "POST" && path === "/session") return withCors(req, await sessionStart(req, env));
@@ -835,6 +1010,12 @@ export default {
       console.error(e);
       return withCors(req, err(500, "internal"));
     }
+    const pubYear = /^\/profile\/([^/]+)\/year\/([^/]+)$/.exec(path);
+    if (req.method === "GET" && pubYear) return await profileYear(env, pubYear[1], pubYear[2], ctx);
+    const pubSpan = /^\/profile\/([^/]+)\/days\/([^/]+)\/([^/]+)$/.exec(path);
+    if (req.method === "GET" && pubSpan) return await profileSpan(env, pubSpan[1], pubSpan[2], pubSpan[3], ctx);
+    const pubDay = /^\/profile\/([^/]+)\/day\/([^/]+)$/.exec(path);
+    if (req.method === "GET" && pubDay) return await profileDay(env, pubDay[1], pubDay[2], ctx);
     if (req.method === "GET" && path.startsWith("/profile/")) return await profile(env, path.slice(9), ctx);
     if (req.method === "GET" && path.startsWith("/p/")) return await share(env, path.slice(3).replace(/\/$/, ""), ctx);
     if (req.method !== "POST") return err(405, "method");
