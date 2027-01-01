@@ -265,10 +265,18 @@ export interface Agg {
   /** plays per track id */ p: Record<string, number>;
   /** seconds per artist */ a: Record<string, number>;
   /** plays per local hour */ h: number[];
-  /** minutes per day number */ dm: Record<string, number>;
+  /** minutes per day number of the owner's calendar */ dm: Record<string, number>;
+  /** rollup format; older ones are rebuilt */ v?: number;
 }
 
-export const emptyAgg = (): Agg => ({ s: 0, n: 0, p: {}, a: {}, h: Array(24).fill(0), dm: {} });
+export const AGG_V = 2;
+
+/** Day number of the owner's calendar for a moment (UTC day shifted by the zone offset). */
+export function localDayOf(unix: number, tz: string): number {
+  return Math.floor((unix + (tz === "UTC" ? 0 : tzOffsetMin(tz, unix)) * 60) / DAY);
+}
+
+export const emptyAgg = (): Agg => ({ s: 0, n: 0, p: {}, a: {}, h: Array(24).fill(0), dm: {}, v: AGG_V });
 
 export type TrackInfo = { dur: number | null; artist: string | null };
 
@@ -284,7 +292,8 @@ export function aggregate(ev: { track: number; day: number; minute: number }[], 
     let o = off.get(e.day);
     if (o === undefined) { o = tz === "UTC" ? 0 : tzOffsetMin(tz, e.day * DAY + 43200); off.set(e.day, o); }
     g.h[Math.floor((((e.minute + o) % 1440) + 1440) % 1440 / 60)]++;
-    g.dm[e.day] = (g.dm[e.day] ?? 0) + Math.round(dur / 60);
+    const ld = Math.floor((e.day * 1440 + e.minute + o) / 1440);
+    g.dm[ld] = (g.dm[ld] ?? 0) + Math.round(dur / 60);
   }
   return g;
 }
@@ -308,7 +317,7 @@ export function parseAgg(s: string | null): Agg | null {
   if (!s) return null;
   try {
     const v = JSON.parse(s);
-    if (typeof v?.s !== "number" || typeof v?.n !== "number" || !isNumMap(v.p) || !isNumMap(v.a) || !isNumMap(v.dm)
+    if (v?.v !== AGG_V || typeof v?.s !== "number" || typeof v?.n !== "number" || !isNumMap(v.p) || !isNumMap(v.a) || !isNumMap(v.dm)
       || !Array.isArray(v.h) || v.h.length !== 24 || !v.h.every((x: unknown) => typeof x === "number")) return null;
     return v as Agg;
   } catch {

@@ -5,7 +5,7 @@ import { ADDED_COLUMNS, SCHEMA } from "./schema";
 import { blockedField } from "./moderation";
 import {
   DAY, EDIT_CODE_RE, dayOf, formatLinkCode, hexToBytes, minuteOf, newEditCode, newLinkCode, newRecoveryCode, normalizeCode,
-  META_TTL, VID_RE, LOCAL_RE, isLocal, aggregate, longestStreak, mergeAgg, monthKeyOfDay, oembedUrl, parseAgg, validTz, type Agg, pack, parseOembed, settingsVids, sha256hex, signSession, signToken, slideExp, toBytes, unpack, verifySession, verifyToken, type Packed,
+  META_TTL, VID_RE, LOCAL_RE, isLocal, aggregate, longestStreak, mergeAgg, monthKeyOfDay, oembedUrl, parseAgg, validTz, type Agg, pack, parseOembed, settingsVids, sha256hex, signSession, signToken, slideExp, toBytes, unpack, verifySession, verifyToken, type Packed, localDayOf,
 } from "./lib";
 
 export interface Env {
@@ -469,6 +469,7 @@ async function buildProfile(db: D1Database, u: ProfileUser, isOwner: boolean): P
     year: { ...year, minutesByMonth, minutesByDay: !isOwner && tlPrivate(u.settings) ? [] : minutesByDay.slice(0, (Y % 4 ? 365 : 366)) },
     all: year,
     recent: recentL,
+    tz,
     extra,
     now: t0,
   };
@@ -496,17 +497,32 @@ async function profile(env: Env, id: string, ctx?: ExecutionContext): Promise<Re
 const DAY_RE = /^\d{1,6}$/;
 const dayKey = (id: string, day: number) => new Request(`https://ytune-bot/profile/${id}/day/${day}`);
 
-async function dayPlays(db: D1Database, data: unknown, day: number) {
-  const list = unpack(toBytes(data)).sort((a, b) => a.minute - b.minute);
-  const byId = await tracksById(db, [...new Set(list.map((p) => p.track))]);
-  let minutes = 0;
-  const plays = list.map((p) => {
-    const x = byId.get(p.track);
-    minutes += Math.round((x?.dur ?? 180) / 60);
-    return { v: x?.vid ?? "", title: x?.title ?? "", artist: x?.artist ?? "", ts: day * DAY + p.minute * 60 };
-  });
-  return { day, minutes, plays };
+type DayRow = { day: number; data: unknown };
+const zoneOf = (tz: string | null) => (validTz(tz) ? tz : "UTC") as string;
+
+/** Listens of UTC day rows regrouped by the owner's calendar day, for days a..b. */
+async function localDays(db: D1Database, rows: DayRow[], tz: string, a: number, b: number) {
+  const ev: { track: number; ts: number; ld: number }[] = [];
+  for (const r of rows) for (const p of unpack(toBytes(r.data))) {
+    const ts = r.day * DAY + p.minute * 60, ld = localDayOf(ts, tz);
+    if (ld >= a && ld <= b) ev.push({ track: p.track, ts, ld });
+  }
+  ev.sort((x, y) => x.ts - y.ts);
+  const byId = await tracksById(db, [...new Set(ev.map((e) => e.track))]);
+  const out = new Map<number, { day: number; minutes: number; plays: { v: string; title: string; artist: string; ts: number }[] }>();
+  for (const e of ev) {
+    const x = byId.get(e.track);
+    let d = out.get(e.ld);
+    if (!d) out.set(e.ld, (d = { day: e.ld, minutes: 0, plays: [] }));
+    d.minutes += Math.round((x?.dur ?? 180) / 60);
+    d.plays.push({ v: x?.vid ?? "", title: x?.title ?? "", artist: x?.artist ?? "", ts: e.ts });
+  }
+  return [...out.values()];
 }
+const rowsAround = (db: D1Database, uid: number, a: number, b: number) =>
+  db.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? AND day <= ? ORDER BY day").bind(uid, a - 1, b + 1).all<DayRow>().then((r) => r.results);
+const oneDay = async (db: D1Database, uid: number, tz: string, day: number) =>
+  (await localDays(db, await rowsAround(db, uid, day, day), tz, day, day))[0] ?? { day, minutes: 0, plays: [] };
 
 async function profileDay(env: Env, id: string, d: string, ctx?: ExecutionContext): Promise<Response> {
   const t0 = now(), today = dayOf(t0);
@@ -517,11 +533,11 @@ async function profileDay(env: Env, id: string, d: string, ctx?: ExecutionContex
   const cache = cacheOf(), key = dayKey(id, day);
   const hit = await cache.match(key);
   if (hit) return hit;
-  const row = await env.DB.prepare("SELECT u.public AS pub, u.settings AS settings, d.data AS data FROM users u LEFT JOIN days d ON d.user_id = u.id AND d.day = ? WHERE u.discord_id = ?")
-    .bind(day, id).first<{ pub: number; settings: string | null; data: unknown }>();
+  const row = await env.DB.prepare("SELECT id, public AS pub, settings, tz FROM users WHERE discord_id = ?")
+    .bind(id).first<{ id: number; pub: number; settings: string | null; tz: string | null }>();
   if (!row) return new Response('{"error":"not_found"}', { status: 404, headers: cors });
   if (!row.pub || tlPrivate(row.settings)) return new Response('{"error":"private"}', { status: 403, headers: cors });
-  const res = new Response(JSON.stringify(await dayPlays(env.DB, row.data, day)), { headers: { ...cors, "cache-control": `public, max-age=${ttl}` } });
+  const res = new Response(JSON.stringify(await oneDay(env.DB, row.id, zoneOf(row.tz), day)), { headers: { ...cors, "cache-control": `public, max-age=${ttl}` } });
   ctx?.waitUntil(cache.put(key, res.clone()));
   return new Response(res.body, { headers: cors });
 }
@@ -603,11 +619,8 @@ async function profileMeYear(req: Request, env: Env, y: string): Promise<Respons
 const MAX_SPAN = 31;
 const spanKey = (id: string, a: number, b: number) => new Request(`https://ytune-bot/profile/${id}/days/${a}/${b}`);
 
-async function spanPlays(db: D1Database, rows: { day: number; data: unknown }[], a: number, b: number) {
-  const out: Awaited<ReturnType<typeof dayPlays>>[] = [];
-  const got = new Map(rows.map((r) => [r.day, r.data]));
-  for (let d = a; d <= b; d++) if (got.has(d)) out.push(await dayPlays(db, got.get(d), d));
-  return { from: a, to: b, days: out };
+async function spanPlays(db: D1Database, uid: number, tz: string, a: number, b: number) {
+  return { from: a, to: b, days: await localDays(db, await rowsAround(db, uid, a, b), tz, a, b) };
 }
 
 function badSpan(a: string, b: string, today: number): boolean {
@@ -625,12 +638,10 @@ async function profileSpan(env: Env, id: string, a: string, b: string, ctx?: Exe
   const cache = cacheOf(), key = spanKey(id, x, y);
   const hit = await cache.match(key);
   if (hit) return hit;
-  const u = await env.DB.prepare("SELECT id, public, settings FROM users WHERE discord_id = ?").bind(id).first<{ id: number; public: number; settings: string | null }>();
+  const u = await env.DB.prepare("SELECT id, public, settings, tz FROM users WHERE discord_id = ?").bind(id).first<{ id: number; public: number; settings: string | null; tz: string | null }>();
   if (!u) return new Response('{"error":"not_found"}', { status: 404, headers: cors });
   if (!u.public || tlPrivate(u.settings)) return new Response('{"error":"private"}', { status: 403, headers: cors });
-  const rows = (await env.DB.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? AND day <= ? ORDER BY day").bind(u.id, x, y)
-    .all<{ day: number; data: unknown }>()).results;
-  const res = new Response(JSON.stringify(await spanPlays(env.DB, rows, x, y)), { headers: { ...cors, "cache-control": `public, max-age=${ttl}` } });
+  const res = new Response(JSON.stringify(await spanPlays(env.DB, u.id, zoneOf(u.tz), x, y)), { headers: { ...cors, "cache-control": `public, max-age=${ttl}` } });
   ctx?.waitUntil(cache.put(key, res.clone()));
   return new Response(res.body, { headers: cors });
 }
@@ -640,11 +651,9 @@ async function profileMeSpan(req: Request, env: Env, a: string, b: string): Prom
   if (badSpan(a, b, dayOf(t))) return err(400, "bad_day");
   const tok = await bearerSession(req, env, t);
   if (!tok) return err(401, "bad_session");
-  const u = await env.DB.prepare("SELECT id, ver FROM users WHERE id = ?").bind(tok.u).first<{ id: number; ver: number }>();
+  const u = await env.DB.prepare("SELECT id, ver, tz FROM users WHERE id = ?").bind(tok.u).first<{ id: number; ver: number; tz: string | null }>();
   if (!u || u.ver !== tok.v) return err(401, "revoked");
-  const rows = (await env.DB.prepare("SELECT day, data FROM days WHERE user_id = ? AND day >= ? AND day <= ? ORDER BY day").bind(u.id, Number(a), Number(b))
-    .all<{ day: number; data: unknown }>()).results;
-  return noStore(await spanPlays(env.DB, rows, Number(a), Number(b)));
+  return noStore(await spanPlays(env.DB, u.id, zoneOf(u.tz), Number(a), Number(b)));
 }
 
 async function profileMeDay(req: Request, env: Env, d: string): Promise<Response> {
@@ -652,10 +661,9 @@ async function profileMeDay(req: Request, env: Env, d: string): Promise<Response
   if (!DAY_RE.test(d) || Number(d) > dayOf(t) + 1) return err(400, "bad_day");
   const tok = await bearerSession(req, env, t);
   if (!tok) return err(401, "bad_session");
-  const row = await env.DB.prepare("SELECT u.ver AS ver, d.data AS data FROM users u LEFT JOIN days d ON d.user_id = u.id AND d.day = ? WHERE u.id = ?")
-    .bind(Number(d), tok.u).first<{ ver: number; data: unknown }>();
+  const row = await env.DB.prepare("SELECT id, ver, tz FROM users WHERE id = ?").bind(tok.u).first<{ id: number; ver: number; tz: string | null }>();
   if (!row || row.ver !== tok.v) return err(401, "revoked");
-  return noStore(await dayPlays(env.DB, row.data, Number(d)));
+  return noStore(await oneDay(env.DB, row.id, zoneOf(row.tz), Number(d)));
 }
 
 // ---------------------------------------------------------------- share page (GET /p/<id>)

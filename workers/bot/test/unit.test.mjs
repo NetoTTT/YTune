@@ -1,7 +1,7 @@
 // Unit tests for the pure helpers (Node 22.18+ strips the TS types natively).
 import { signSession, verifySession, slideExp, newEditCode, EDIT_CODE_RE, SESSION_TTL, SESSION_MAX } from "../src/lib.ts";
 import { VID_RE, LOCAL_RE, isLocal, oembedUrl, parseOembed, settingsVids } from "../src/lib.ts";
-import { validTz, tzOffsetMin, aggregate, mergeAgg, parseAgg, monthKeyOfDay, longestStreak } from "../src/lib.ts";
+import { validTz, tzOffsetMin, aggregate, mergeAgg, parseAgg, monthKeyOfDay, longestStreak, localDayOf } from "../src/lib.ts";
 import { isBlocked, blockedField } from "../src/moderation.ts";
 import { signToken, verifyToken, pack, unpack, toBytes, newRecoveryCode, newLinkCode, formatLinkCode, normalizeCode, dayOf, minuteOf } from "../src/lib.ts";
 
@@ -51,10 +51,12 @@ const d0 = dayOf(jan);
 const info = (k) => (k === 1 ? { dur: 240, artist: "A" } : { dur: 120, artist: "B" });
 // 02:30 UTC = 23:30 the day before in Sao Paulo
 const g = aggregate([{ track: 1, day: d0, minute: 150 }, { track: 2, day: d0, minute: 150 }, { track: 1, day: d0 + 1, minute: 600 }], info, "America/Sao_Paulo");
-ok(g.n === 3 && g.s === 600 && g.p[1] === 2 && g.a.A === 480 && g.h[23] === 2 && g.h[7] === 1 && g.dm[d0] === 6 && g.dm[d0 + 1] === 4, "aggregate in owner's zone");
+ok(g.n === 3 && g.s === 600 && g.p[1] === 2 && g.a.A === 480 && g.h[23] === 2 && g.h[7] === 1 && g.dm[d0 - 1] === 6 && !g.dm[d0] && g.dm[d0 + 1] === 4, "aggregate in owner's zone");
 const m = mergeAgg([g, g]);
-ok(m.n === 6 && m.p[1] === 4 && m.h[23] === 4 && m.dm[d0] === 12, "mergeAgg");
+ok(m.n === 6 && m.p[1] === 4 && m.h[23] === 4 && m.dm[d0 - 1] === 12, "mergeAgg");
 ok(JSON.stringify(parseAgg(JSON.stringify(g))) === JSON.stringify(g) && parseAgg("{}") === null && parseAgg("x") === null && parseAgg(null) === null, "parseAgg round trip and rejects");
+ok(parseAgg(JSON.stringify({ ...g, v: undefined })) === null, "rollup of the older format is rebuilt");
+ok(localDayOf(d0 * 86400 + 150 * 60, "America/Sao_Paulo") === d0 - 1 && localDayOf(d0 * 86400 + 150 * 60, "UTC") === d0 && localDayOf(d0 * 86400 + 23 * 3600, "Asia/Tokyo") === d0 + 1, "localDayOf");
 ok(monthKeyOfDay(d0) === 202601 && monthKeyOfDay(dayOf(Date.UTC(2026, 11, 31) / 1000)) === 202612, "monthKeyOfDay");
 ok(longestStreak([5, 6, 7, 9, 10, 6]) === 3 && longestStreak([]) === 0, "longestStreak");
 ok(LOCAL_RE.test("~0123456789abcdef") && isLocal("~0123456789abcdef") && !isLocal("~0123456789ABCDEF") && !isLocal("dQw4w9WgXcQ") && !isLocal(undefined) && !VID_RE.test("~0123456789abcdef"), "local song keys");

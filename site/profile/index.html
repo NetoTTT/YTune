@@ -1701,7 +1701,13 @@ const DAYS = new Map();
 let dayReq = null;
 const y0 = () => Date.UTC(hy(), 0, 1) / 864e5;
 const absDay = i => y0() + i;
-const localDay = ts => Math.floor(ts / 86400) - y0();
+/* Days and hours follow the owner's time zone (sent by the app), like the map built on the server. */
+const ZF = new Map();
+const zf = () => { const z = PROFILE.tz || "UTC"; if (!ZF.has(z)) { try { ZF.set(z, new Intl.DateTimeFormat("en-US", { timeZone: z, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric" })); } catch { ZF.set(z, new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric" })); } } return ZF.get(z); };
+const zparts = ts => { const p = {}; for (const x of zf().formatToParts(new Date(ts * 1000))) if (x.type !== "literal") p[x.type] = +x.value; return p; };
+const ownerHour = ts => zparts(ts).hour % 24;
+const ownerTime = ts => { try { return df(ts * 1000, { hour:"numeric", minute:"2-digit", timeZone: PROFILE.tz || "UTC" }); } catch { return df(ts * 1000, { hour:"numeric", minute:"2-digit" }); } };
+const localDay = ts => { const p = zparts(ts); return Date.UTC(p.year, p.month - 1, p.day) / 864e5 - y0(); };
 function fromRecent(i) {
   const d = data(), list = d.recent.filter(x => localDay(x.ts) === i);
   if (!list.length) return null;
@@ -1713,7 +1719,7 @@ function demoDay(i) {
   const d = data(), m = tl().minutesByDay[i] || 0, pool = [...d.month.top, ...d.year.top, ...d.recent];
   let seed = i * 9301 + 49297; const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
   const n = Math.round(m / 3.3), base = (y0() + i) * 86400;
-  const plays = Array.from({ length: n }, () => { const x = pool[Math.floor(r() * pool.length)]; return { v: x.v, title: x.title, artist: x.artist, ts: base + Math.floor((7 + r() * 17) * 3600) }; }).sort((a, b) => a.ts - b.ts);
+  const plays = Array.from({ length: n }, () => { const x = pool[Math.floor(r() * pool.length)]; return { v: x.v, title: x.title, artist: x.artist, ts: base + Math.floor((7 + r() * 16.9) * 3600) }; }).sort((a, b) => a.ts - b.ts);
   return { day: absDay(i), minutes: m, plays };
 }
 async function loadDay(i) {
@@ -1738,11 +1744,11 @@ function latestDay() { const d = data(), r = d.recent[0]; if (r && hasMusic(loca
 function dayBody(v) {
   if (!v.plays.length) return `<p class="daymsg">${t("dayEmpty")}</p>`;
   const hrs = Array(24).fill(0), cnt = new Map(), art = new Map();
-  v.plays.forEach(x => { hrs[new Date(x.ts * 1000).getHours()]++; const c = cnt.get(x.v) || { x, n: 0 }; c.n++; cnt.set(x.v, c); if (x.artist) art.set(x.artist, (art.get(x.artist) || 0) + 1); });
+  v.plays.forEach(x => { hrs[ownerHour(x.ts)]++; const c = cnt.get(x.v) || { x, n: 0 }; c.n++; cnt.set(x.v, c); if (x.artist) art.set(x.artist, (art.get(x.artist) || 0) + 1); });
   const top = [...cnt.values()].sort((a, b) => b.n - a.n)[0], topA = [...art.entries()].sort((a, b) => b[1] - a[1])[0], hmax = Math.max(...hrs);
   const parts = [[], [], [], []];
-  v.plays.forEach(x => parts[Math.floor(new Date(x.ts * 1000).getHours() / 6)].push(x));
-  const li = x => `<li class="track"><time datetime="${new Date(x.ts * 1000).toISOString()}">${df(x.ts * 1000, { hour:"numeric", minute:"2-digit" })}</time>${cover(x)}<span class="meta"><b class="ell">${esc(x.title)}</b><small class="ell">${esc(x.artist)}</small></span>${listenBtn(x)}</li>`;
+  v.plays.forEach(x => parts[Math.floor(ownerHour(x.ts) / 6)].push(x));
+  const li = x => `<li class="track"><time datetime="${new Date(x.ts * 1000).toISOString()}">${ownerTime(x.ts)}</time>${cover(x)}<span class="meta"><b class="ell">${esc(x.title)}</b><small class="ell">${esc(x.artist)}</small></span>${listenBtn(x)}</li>`;
   return `<div class="daysum"><div><b>${nf(v.minutes)}</b>${t("minutes")}</div><div><b>${nf(v.plays.length)}</b>${t("plays")}</div>
     ${top && top.n > 1 ? `<div><b class="ell">${esc(top.x.title)}</b>${t("dayTop")} · ${plural("plays", top.n)}</div>` : ""}${topA ? `<div><b class="ell">${esc(topA[0])}</b>${t("dayArtist")}</div>` : ""}</div>
     <div class="hours" aria-hidden="true">${hrs.map(n => `<i class="${n ? "on" : ""}" style="height:${n ? Math.max(12, n / hmax * 100) : 6}%"></i>`).join("")}</div>
@@ -1773,7 +1779,7 @@ function yearList() {
     ${months.length ? months.map(k => `<div class="ymonth" data-ym="${k}"><h3 class="mh">${df(new Date(Date.UTC(hy(), k, 1)), { month:"long", timeZone:"UTC" })}</h3>
       ${byM.get(k).reverse().map(i => `<div class="yday" id="yd${i}" data-yd="${i}"><h4>${df(dayDate(i), { weekday:"long", day:"numeric", month:"short", timeZone:"UTC" })}<small>${t("min", { n: nf(L[i]) })}</small></h4><div class="ybody">${DAYS.has(absDay(i)) ? yDayBody(DAYS.get(absDay(i))) : `<div class="skel"></div>`}</div></div>`).join("")}</div>`).join("") : `<p class="daymsg">${t("dayEmpty")}</p>`}`;
 }
-const yDayBody = v => v.plays.length ? `<ul class="tracks">${v.plays.map(x => `<li class="track"><time datetime="${new Date(x.ts * 1000).toISOString()}">${df(x.ts * 1000, { hour:"numeric", minute:"2-digit" })}</time>${cover(x)}<span class="meta"><b class="ell">${esc(x.title)}</b><small class="ell">${esc(x.artist)}</small></span>${listenBtn(x)}</li>`).join("")}</ul>` : `<p class="daymsg">${t("dayEmpty")}</p>`;
+const yDayBody = v => v.plays.length ? `<ul class="tracks">${v.plays.map(x => `<li class="track"><time datetime="${new Date(x.ts * 1000).toISOString()}">${ownerTime(x.ts)}</time>${cover(x)}<span class="meta"><b class="ell">${esc(x.title)}</b><small class="ell">${esc(x.artist)}</small></span>${listenBtn(x)}</li>`).join("")}</ul>` : `<p class="daymsg">${t("dayEmpty")}</p>`;
 async function loadMonth(k) {
   if (MONTHS_DONE.has(k)) return;
   MONTHS_DONE.add(k);
